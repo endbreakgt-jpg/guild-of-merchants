@@ -5,8 +5,11 @@ const MODES := ["off", "basic", "maintenance", "extended"]
 const DEFAULTS := {"mode":"off", "period":7, "admin_per_rank":1.0, "road_per_neighbor":0.25,
     "port_per_level":0.5, "extra_rate":0.05, "extra_cap":20.0, "reserve_per_rank":50.0}
 
+static func _finite_number(value: Variant) -> bool:
+    return (value is int or value is float) and is_finite(float(value))
+
 static func nonnegative(value: Variant) -> bool:
-    return (value is int or value is float) and is_finite(float(value)) and value >= 0.0
+    return _finite_number(value) and value >= 0.0
 
 static func valid_settings(settings: Variant) -> bool:
     if not settings is Dictionary or settings.get("mode") not in MODES:
@@ -36,14 +39,15 @@ static func _spend(w, city: String, settings: Dictionary, port_level: int) -> vo
     var rank := maxi(0, int(w.cities[city].rank))
     var roads := road_degree(w, city)
     var reserve: float = rank * settings.reserve_per_rank
-    var available: float = w.cities[city].funds
+    var funds = w.cities[city].get("funds")
     var private_before: Variant = w.city_private.get(city)
     var planned := [["public_admin", rank * settings.admin_per_rank]]
     if settings.mode in ["maintenance", "extended"]:
         planned.append(["public_maintenance", roads * settings.road_per_neighbor + port_level * settings.port_per_level])
-    if not is_finite(available) or not is_finite(reserve) or not (private_before is int or private_before is float) or not is_finite(float(private_before)):
-        _reject(w, city, settings.mode, rank, roads, port_level, reserve, planned, available, private_before)
+    if not _finite_number(funds) or not is_finite(reserve) or not _finite_number(private_before):
+        _reject(w, city, settings.mode, rank, roads, port_level, reserve, planned, funds, private_before)
         return
+    var available := float(funds)
     var remaining := available
     var legs := []
     var entries := []
@@ -69,7 +73,7 @@ static func _spend(w, city: String, settings: Dictionary, port_level: int) -> vo
             entries, available, private_before, true)
 
 static func _reject(w, city: String, mode: String, rank: int, roads: int, level: int, reserve: float,
-        entries: Array, funds: float, private_balance: Variant) -> void:
+        entries: Array, funds: Variant, private_balance: Variant) -> void:
     if w._trace.active:
         w._trace.public_spending_cycle(w.day, city, mode, rank, roads, level, reserve, entries,
             funds, private_balance, false)

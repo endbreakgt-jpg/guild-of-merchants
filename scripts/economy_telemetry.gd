@@ -303,7 +303,7 @@ func npc_recirculation_payment(day: int, npc: Dictionary, city: String, kind: St
                 totals[group]["recirculation_first_shortage_day"] = day
 
 func public_spending_cycle(day: int, city: String, mode: String, rank: int, roads: int, level: int,
-        reserve: float, entries: Array, funds: float, private_balance: Variant, settled: bool) -> void:
+        reserve: float, entries: Array, funds: Variant, private_balance: Variant, settled: bool) -> void:
     var group: String = "public_spending/" + city
     var shortage := false
     for item in entries:
@@ -320,7 +320,8 @@ func public_spending_cycle(day: int, city: String, mode: String, rank: int, road
             add(group, kind + "_paid", paid)
             add(group, kind + "_unpaid", unpaid)
         row("finance_public_spending_daily", [day,city,mode,rank,roads,level,kind,quote,paid,unpaid,
-            funds,funds-paid,private_balance,private_balance+paid if settled else private_balance,reserve,status])
+            funds,funds-paid if settled else funds,private_balance,
+            private_balance+paid if settled else private_balance,reserve,status])
         if settled:
             funds -= paid
             private_balance += paid
