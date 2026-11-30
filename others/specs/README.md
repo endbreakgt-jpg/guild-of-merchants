@@ -32,3 +32,5 @@
 - [Phase 4-C-01b-E2 世界経済収支計測仕様](gom_phase4c01be2_economic_flows_spec_2026-11-30.txt)：商品・都市財政・経済活動の計測拡張（未実装）
 
 - [Phase 4-C-01b-E4 需要・消費再設計](gom_phase4c01be4_demand_spec_2026-11-30.txt)／[E5 MAP外交易設計方針](gom_phase4c01be5_external_trade_design_2026-11-30.txt)（未実装）
+
+- [Phase 4-C-01b-E5-1 MAP外交易共通基盤](gom_phase4c01be51_external_trade_spec_2026-11-30.txt)／[E5-2以降 財政・民間経済・受発注方針](gom_phase4c01be52_finance_orders_design_2026-11-30.txt)（未実装）
