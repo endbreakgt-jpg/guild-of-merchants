@@ -20,3 +20,5 @@
 - [Phase 4-C-01b-E2 検証票](gom_phase4c01be2_economic_flows_test_2026-11-30.txt)：収支照合と120日・360日分析（未実施）
 
 - [Phase 4-C-01b-E4 検証票](gom_phase4c01be4_demand_test_2026-11-30.txt)（[比較結果](gom_c01be4_demand_results.txt)、Windows実機待ち）
+
+- [Phase 4-C-01b-E5-1 検証票](gom_phase4c01be51_external_trade_test_2026-11-30.txt)（未実施）
