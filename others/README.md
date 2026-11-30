@@ -40,4 +40,4 @@
 
 - [Phase 4-C-01b-E5-2b 資金決済・仮想会計](specs/gom_phase4c01be52b_finance_ledger_spec_2026-11-30.txt)／[検証票](tests/gom_phase4c01be52b_finance_ledger_test_2026-11-30.txt)／[検証・比較結果](tests/gom_c01be52b_finance_results.txt)／[将来構想：消費者・所得階層・投資](specs/gom_future_consumer_investment_design_2026-11-30.txt)（未実装）。
 
-- [Phase 4-C-01b-E5-2c-1 都市民間資金・実決済](specs/gom_phase4c01be52c1_private_finance_spec_2026-11-30.txt)／[検証票](tests/gom_phase4c01be52c1_private_finance_test_2026-11-30.txt)：民間資金、商業委託、実決済、実験債務（未実装）。
+- [Phase 4-C-01b-E5-2c-1 都市民間資金・実決済](specs/gom_phase4c01be52c1_private_finance_spec_2026-11-30.txt)／[検証票](tests/gom_phase4c01be52c1_private_finance_test_2026-11-30.txt)／[検証・比較結果](tests/gom_c01be52c1_private_finance_results.txt)。
