@@ -38,3 +38,5 @@
 - [Phase 4-C-01b-E5-2b 資金決済・仮想会計](gom_phase4c01be52b_finance_ledger_spec_2026-11-30.txt)／[将来構想：消費者・所得階層・投資](gom_future_consumer_investment_design_2026-11-30.txt)（未実装）
 
 - [Phase 4-C-01b-E5-2c-1 都市民間資金・実決済](gom_phase4c01be52c1_private_finance_spec_2026-11-30.txt)（未実装）
+
+- [E5-2c-2a NPC資金還流](gom_phase4c01be52c2a_npc_recirculation_spec_2026-11-30.txt)／[経済主体の存続・再建・景況可視化](gom_phase4c01be52c_economic_survival_design_2026-11-30.txt)（未実装）
