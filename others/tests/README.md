@@ -27,4 +27,4 @@
 
 - [Phase 4-C-01b-E5-2c-1 検証票](gom_phase4c01be52c1_private_finance_test_2026-11-30.txt)（[検証・比較結果](gom_c01be52c1_private_finance_results.txt)、Windows確認待ち）
 
-- [E5-2c-2a NPC資金還流検証票](gom_phase4c01be52c2a_npc_recirculation_test_2026-11-30.txt)（未実施）
+- [E5-2c-2a NPC資金還流検証票](gom_phase4c01be52c2a_npc_recirculation_test_2026-11-30.txt)（[検証・比較結果](gom_c01be52c2a_npc_recirculation_results.txt)、Windows確認待ち）

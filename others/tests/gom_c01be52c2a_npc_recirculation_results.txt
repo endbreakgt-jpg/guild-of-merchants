@@ -1,0 +1,2240 @@
+Phase 4-C-01b-E5-2c-2a NPC資金還流
+基準 main 8a77a6c4930f0e019322b09b038cc136b5e5c911
+実装 15b16cd0c5ac78e47c1614f9add3786edb7fa38e
+Godot 4.3.stable.official.77dcf97d8 Linux、Python 3 Decimal
+需要B、物流方式C、資金accountingで係数1,000G、Day120開始、プレイヤー無介入。120日目はDay240、360日目はDay480。
+
+実装と記録
+- npc_recirculation.gd の travel_payment / stay が支払上限と比例配分、滞在・追加サービスを担当。生活費・追加サービスに商品数量の更新はない。
+- World._prepare_carrier_travel は既存の移動費計算と口座配分を再利用。_reserve_commercial_delivery は商品/報酬の確保と旅費を同じ決済に含める。空荷は _depart_empty_carrier で確定後に出発。資金不足では保有現金までを支払い、診断上の免除額に後払い義務は付かない。
+- _pay_npc_daily_services は到着・出発前に一度だけ評価する。日初に滞在して当日出発したNPCは滞在分のサービス費が発生する。日初に移動中のNPCは当日到着や同日再出発があっても対象外。
+- 入金先は既存のtravel部分が到着先民間、tax/tollが同公共funds。生活・追加サービスは現在地民間。
+- SaveManager.prepare / valid_job が設定と日次処理日、移動中の記録を検証。旧保存はoff。元の保存データにない旅費を後から引き落とさない。
+- schema8の finance_npc_recirculation_daily.csv は出発時に費用、到着時に実報酬と業務採算を記録。offの旅費は reference_only。費用が付いた出発と報酬が付いた到着を別集計し、計測開始前の出発で見積不明なら net_quote は空欄。net_paid は報酬から当該業務の実旅費を控除した額で、空荷・滞在・追加サービスは別行。
+- 7日・30日収支は各時点の実確定残高から、その7日・30日間の期首残高を差し引いた数字。公共funds/treasury、民間、NPCを別集計。都市別の債務日数は日末の正の診断債務を数える。
+- 金額はG。利益型NPCの既存旅費は既存脚のみ。投資・在庫消費・運転資金の最低保証は実装対象外。
+
+再現
+1. LinuxのGodot 4.3を使用。mainとPR版を分け、PCごとの実セーブを避けるため空のXDG_DATA_HOMEを走行ごとに割り当てる。
+2. Godot --headless --path <PR> --script res://others/tests/gom_c01be52c2a_npc_run.gd -- <legacy|external> <日数> <off|full|reduced> 40401 <結果パス> accounting 1000 full_state <off|travel|basic|extended>
+   基準mainでは直前工程の gom_c01be52c1_private_run.gd を使い、末尾の還流モード引数を省略。日次状態はキー順正規化・フル精度JSONのSHA-256。版・セッション時刻等のメタは対象外。full_stateは民間ポジションを含む。
+3. python3 others/tests/gom_c01be52c2a_npc_check.py --detail "<計測フォルダ>"
+   先行工程の実資金・商品照合を実行し、還流明細を実取引脚に照合する。未払いは診断列のみ。まとめと全口座明細を出力。
+4. 空の隔離XDG_DATA_HOMEで --script res://others/tests/gom_c01be52c2a_npc_cases.gd を実行。旧形式は前工程の互換試験用 gom_c01be52b_finance_compat.gd の write/read で作成版とロード版を分ける。
+
+Windowsでの確認（実機未実施）
+1. PRブランチをGodot 4.3で起動し、CITY/MAPに0.4.0-dev.5。既定は資金legacy・還流off。EXPを3回開閉し、売買・移動・保存の既存操作を確認。
+2. 隔離したシーン設定でWorldの finance_mode=accounting、npc_recirculation_mode=extended。EXP計測を開始し、7日以上進める。finance_npc_recirculation_daily.csv と finance_transactions.csv で、出発した業務の旅費入金・日初滞在者の支払い・追加サービスが絶対日7の倍数に出ることを照合。
+3. 委託または空荷の輸送中にテストスロットへ保存・再保存し、再起動ロード。既に支払った旅費が再計上されないこと、到着時の報酬が一回だけ入ることを確認。
+4. 旧セーブをロードし、セッション設定がoffとして復元され、輸送中の貨物・所持金・確保報酬が維持されることを確認。
+
+検証票
+A01 OK — 会計offは最新mainと外部両条件で全361時点・次乱数一致。資金legacyは還流extendedを指定しても実効offとなり、mainの全121時点・次乱数と一致。
+A02 OK — 8条件の計測OFF・ON・商品明細OFFで、全361時点・次乱数一致。
+A03 OK — 受取口座の欠落および後続の公共口座に非有限値を注入し、商品/報酬確保・旅費の一括決済が拒否された際のNPC所持金・公共資金・在庫・業務の不変を確認。
+B01 OK — 委託・空荷の出発時一回、積載後の容量、到着先民間と公共への配分。旧案件の遡及なし。既存利益型旅費は別脚であり、新規旅費脚は物流型に限定。
+B02 OK — 現金0、0.4、旧負値の隔離試験。実額上限、比例配分、端数、未払いと実脚の独立照合。
+B03 OK — 週周期・上限20G・閾値500Gと基礎費払後の残高計算、到着前/移動中の除外、重複防止。在庫が直接減らないことを確認。
+B04 OK — off/travel/basic/extendedの切替は起動設定または隔離試験。異常な保存設定を拒否。報酬式・経路・数量・スコアは既存コード。
+C01 OK — ver.2、ver.3 rev1〜3の各旧版から保存と再起動ロード。旧job、新jobの確保旅費、設定と日次処理日、バックアップ、元ファイル保全、失敗ロード不変、成功ロード時の計測終了。
+C02 OK — 実資金の各口座・世界・債務・確保金、公共旧台帳、商品残差を独立再計算。未払いを明細の取引脚から除外して照合。出力フォルダ作成失敗後にも日次決済は継続。ディスク障害による書込途中の失敗は未実施。
+D01 OK — Day120・seed40401の120/360日、外部2条件×還流4条件。追加seed・延長結果は末尾。
+D02 OK — NPC所持金と都市の民間・公共の初期額を0にし12日間隔離。利益型は出発0件、生活費未払い36G。物流型の委託報酬65G、委託旅費未払い37.36G、空荷旅費未払い17.70G。物流型は委託を継続。
+D03 OK — 結果の読み取りと残課題は下記。
+E01 未実施 — Windows実画面上のCITY/MAP・EXP・既存操作。
+E02 OK — SHA・環境・再現方法・未実施項目を掲載。
+
+制約
+- 7/30日収支は計測区間の履歴から算出し、ロード前のセッションへはさかのぼらない。
+- 見積赤字は業務1件の報酬が見積旅費を下回った件数。空荷旅費・滞在費を含むNPC全体の期間収支とは別。未払い分は暗黙に回収しない。
+- 新規の生活費によって利益型の仕入可能額や候補が変わる場合がある。企画値としての報酬・旅費・NPC初期資金は変更なし。
+- 基準main、新版の両方でLinux起動時の地図ファイル名と終了時のリソース警告を観測。台帳と状態比較への影響は観測されなかった。
+
+結果の読み取り
+- travelだけを追加した場合、外部モード内で委託件数、利益型の売却件数、工房稼働率・品揃えはoffと一致した。basic・extendedの滞在費は、利益型の仕入可能額も変えるため、最終的な取引系列と市場・工房が動いた。今回の商品パラメータとNPC判断式は同じ。
+- 360日extendedの未払いは外部legacy 456.695G、external 482.045G。見積で赤字の完了委託は156/527件と150/509件で、約3割。委託単体の見積純収益は正でも、空荷の見積費用1,201.30G／1,154.20Gまで含めると負になる。滞在・追加サービス支出はこれらと別。
+- extendedの追加サービス支出は1,202.35G／1,083.41Gだが、物流型の保有現金がより大きく縮小したため、NPC内の利益型資金割合は両モードで99%を超えた。利益型の絶対額は外部legacyでは22,451.03G、外部externalでは18,809.94G。
+- 360日externalの民間債務はextendedで994.03G増加。Piltonの民間期末は−5,019.15Gから−4,906.40Gへ動いたが、Node20は−4,899.85Gから−6,532.19Gになった。都市別の資金偏在があり、還流の合計額から各都市の不足は判断できない。
+- 720日externalではoffの民間債務60,479.44Gに対し、extendedは63,072.68G。extendedの物流型6人の所持金は合計7.80G。外部純流出44,241Gに対し、民間への還流は8,704.29G。現行の比較値で外部流出を補える規模ではなかった。
+- seed40402のextendedでも利益型の資金割合は99%超。通常の初期資金では利益型の現金0による活動停止は観測されなかったが、全資金0の隔離試験では出発しなかった。
+- 物流採算と資本の偏在、港湾の外部流出を分けて扱う必要がある。現行の報酬・初期資金・料金設定は、試験時の値を維持した。
+
+使用値
+新規の初期既定は還流off、資金legacy、外部legacy、需要B。
+basicおよびextendedの生活費1G、extendedは周期7日、閾値500G、超過の2%、上限20G。
+追加720日は外部externalのoff/extended、追加seed40402は外部両条件のextended。
+他の組合せの720日、追加seed40403は未実施。
+seed40401 集計表（単位G・率は%）
+外部	還流	日数	民間還流	公共還流	期末診断債務	利益型資金率	委託納品	見積赤字	工房稼働率	全都市購入可能品種数計	外部純入出
+legacy	off	120	0.000	0.000	0.000	66.826	168	46	63.231	135	-6202.936
+legacy	off	360	0.000	0.000	14087.506	85.728	553	147	58.513	158	-19033.378
+legacy	travel	120	917.500	110.840	0.000	81.441	168	46	63.231	135	-6202.936
+legacy	travel	360	2854.293	416.454	12993.954	98.443	553	147	58.513	158	-19033.378
+legacy	basic	120	1326.100	98.442	0.000	82.339	158	48	62.426	128	-6188.237
+legacy	basic	360	3582.294	356.176	9550.795	99.618	528	157	59.001	152	-18728.371
+legacy	extended	120	1488.570	98.442	0.000	81.533	158	48	62.426	128	-6188.237
+legacy	extended	360	4789.644	356.176	8621.766	99.609	527	156	59.001	152	-18728.365
+external	off	120	0.000	0.000	117.351	68.274	167	46	63.204	135	-7280.000
+external	off	360	0.000	0.000	14586.437	86.604	466	141	57.177	158	-21975.000
+external	travel	120	916.100	109.150	35.651	82.345	167	46	63.204	135	-7280.000
+external	travel	360	2517.079	308.348	13623.437	98.212	466	141	57.177	158	-21975.000
+external	basic	120	1321.400	101.872	15.689	86.342	160	47	62.472	134	-7280.000
+external	basic	360	3601.467	365.605	15757.900	99.433	509	150	58.475	163	-22119.000
+external	extended	120	1443.861	101.872	15.689	85.986	160	47	62.472	134	-7280.000
+external	extended	360	4684.878	365.605	15580.470	99.401	509	150	58.475	163	-22119.000
+
+legacy の360日off→extendedで、民間診断債務は-5,465.74G、利益型の資金割合は85.728%→99.609%。
+  extendedの完了委託527件中、見積赤字156件。全額支払仮定の委託純収益397.382G。実旅費控除後642.772G。
+  空荷旅費と滞在費・追加サービスは上の業務単位純収益と別集計。
+external の360日off→extendedで、民間診断債務は+994.03G、利益型の資金割合は86.604%→99.401%。
+  extendedの完了委託509件中、見積赤字150件。全額支払仮定の委託純収益394.992G。実旅費控除後584.610G。
+  空荷旅費と滞在費・追加サービスは上の業務単位純収益と別集計。
+
+各条件の独立再計算と全口座明細
+
+--- seed40401 legacy/off ---
+max_residual account/world/product 4.5E-11 8.861E-11 1.069E-11
+days 120 closing=88497.064 cash_equivalent=88497.064 private_position=72776.137 private_debt=0.000 funds=9452.961 npc=5730.460 goods_escrow=30.506 reward_escrow=7.000
+cost commission 170 quoted_cost=597.140000 paid=0.000000 waived=0.000000 shortages 0
+cost empty 125 quoted_cost=431.200000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_stay_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_extra_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+reflow private_paid=0.000 public_paid=0.000
+commission_returns 168 reward=701.000 net_quote=110.912 net_paid=701.000 quote_losses 46 paid_losses 0
+npc logistics=1901.000 profit=3829.460 profit_share_pct=66.826 profit_arrivals 105 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=450.248
+economy workshop_pct=63.231 buyable_all=135 external_net=-6202.936 cities_ever_in_debt 0
+account city_public RE0001 funds close=592.140 min=500.000 net7=0.000 net30=40.633
+account city_public RE0001 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0002 funds close=408.453 min=300.000 net7=0.000 net30=23.571
+account city_public RE0002 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0003 funds close=758.101 min=700.000 net7=2.725 net30=38.498
+account city_public RE0003 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0004 funds close=379.699 min=300.000 net7=0.000 net30=0.000
+account city_public RE0004 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0005 funds close=541.859 min=500.000 net7=0.000 net30=0.000
+account city_public RE0005 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0006 funds close=342.734 min=300.000 net7=0.000 net30=12.623
+account city_public RE0006 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0007 funds close=522.961 min=500.000 net7=8.091 net30=22.961
+account city_public RE0007 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0008 funds close=507.817 min=500.000 net7=0.000 net30=0.000
+account city_public RE0008 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0009 funds close=334.265 min=300.000 net7=0.000 net30=0.000
+account city_public RE0009 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0010 funds close=363.101 min=300.000 net7=0.000 net30=0.000
+account city_public RE0010 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0011 funds close=327.733 min=300.000 net7=0.000 net30=0.000
+account city_public RE0011 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0012 funds close=382.064 min=300.000 net7=0.000 net30=0.000
+account city_public RE0012 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0013 funds close=365.317 min=300.000 net7=9.626 net30=25.864
+account city_public RE0013 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0014 funds close=365.579 min=300.000 net7=0.000 net30=18.473
+account city_public RE0014 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0015 funds close=373.550 min=300.000 net7=0.000 net30=15.395
+account city_public RE0015 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0016 funds close=317.181 min=300.000 net7=0.000 net30=0.000
+account city_public RE0016 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0017 funds close=313.002 min=300.000 net7=0.000 net30=0.000
+account city_public RE0017 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0018 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0018 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0019 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0019 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0020 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0020 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0021 funds close=320.987 min=300.000 net7=15.085 net30=20.987
+account city_public RE0021 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0022 funds close=383.041 min=300.000 net7=11.466 net30=83.041
+account city_public RE0022 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0023 funds close=325.622 min=300.000 net7=1.425 net30=24.482
+account city_public RE0023 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0024 funds close=327.755 min=300.000 net7=0.000 net30=0.000
+account city_public RE0024 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account npc NPC01  close=425.000 min=200.000 net7=9.000 net30=32.500
+npc_cost NPC01 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC02  close=1688.916 min=3.707 net7=-43.571 net30=145.704
+npc_cost NPC02 profit paid=0.000 waived=0.000 existing_travel=146.495 first_shortage - idle_no_cash_last30 0
+account npc NPC03  close=294.750 min=200.000 net7=3.750 net30=14.750
+npc_cost NPC03 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC04  close=1333.744 min=8.127 net7=-450.113 net30=345.985
+npc_cost NPC04 profit paid=0.000 waived=0.000 existing_travel=158.498 first_shortage - idle_no_cash_last30 0
+account npc NPC05  close=261.500 min=200.000 net7=0.000 net30=15.500
+npc_cost NPC05 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC06  close=806.799 min=10.363 net7=5.319 net30=107.564
+npc_cost NPC06 profit paid=0.000 waived=0.000 existing_travel=145.255 first_shortage - idle_no_cash_last30 0
+account npc NPC07  close=252.500 min=200.000 net7=5.000 net30=39.750
+npc_cost NPC07 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC08  close=324.500 min=200.000 net7=4.250 net30=36.500
+npc_cost NPC08 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC09  close=342.750 min=200.000 net7=18.000 net30=64.750
+npc_cost NPC09 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account city_private RE0001  close=4327.134 min=4068.474 net7=46.980 net30=-471.613
+debt RE0001 - 0 0
+account city_private RE0002  close=2295.558 min=1510.924 net7=56.071 net30=302.346
+debt RE0002 - 0 0
+account city_private RE0003  close=2922.796 min=2757.224 net7=-176.671 net30=-742.100
+debt RE0003 - 0 0
+account city_private RE0004  close=3065.702 min=2479.441 net7=0.000 net30=0.000
+debt RE0004 - 0 0
+account city_private RE0005  close=4353.953 min=4171.723 net7=0.000 net30=0.000
+debt RE0005 - 0 0
+account city_private RE0006  close=3610.366 min=2547.886 net7=0.000 net30=248.157
+debt RE0006 - 0 0
+account city_private RE0007  close=4592.217 min=4315.850 net7=-135.695 net30=-361.098
+debt RE0007 - 0 0
+account city_private RE0008  close=4753.775 min=4753.775 net7=0.000 net30=-112.526
+debt RE0008 - 0 0
+account city_private RE0009  close=2834.293 min=2644.803 net7=-14.692 net30=-41.639
+debt RE0009 - 0 0
+account city_private RE0010  close=2826.547 min=2524.428 net7=59.686 net30=74.541
+debt RE0010 - 0 0
+account city_private RE0011  close=3343.726 min=2704.515 net7=15.829 net30=124.876
+debt RE0011 - 0 0
+account city_private RE0012  close=2202.035 min=1778.106 net7=-67.454 net30=-193.744
+debt RE0012 - 0 0
+account city_private RE0013  close=2334.404 min=2334.404 net7=-280.965 net30=-484.327
+debt RE0013 - 0 0
+account city_private RE0014  close=2977.368 min=2429.030 net7=266.021 net30=352.371
+debt RE0014 - 0 0
+account city_private RE0015  close=3022.668 min=2716.220 net7=13.016 net30=24.494
+debt RE0015 - 0 0
+account city_private RE0016  close=2901.797 min=2684.973 net7=-17.266 net30=-111.226
+debt RE0016 - 0 0
+account city_private RE0017  close=2724.092 min=2584.916 net7=1.503 net30=14.803
+debt RE0017 - 0 0
+account city_private RE0018  close=2628.123 min=2626.073 net7=1.408 net30=-8.690
+debt RE0018 - 0 0
+account city_private RE0019  close=2974.357 min=2974.357 net7=0.000 net30=-12.848
+debt RE0019 - 0 0
+account city_private RE0020  close=909.960 min=909.960 net7=-463.912 net30=-873.421
+debt RE0020 - 0 0
+account city_private RE0021  close=2977.533 min=2683.349 net7=-228.959 net30=107.496
+debt RE0021 - 0 0
+account city_private RE0022  close=1663.821 min=1029.592 net7=634.229 net30=-1336.179
+debt RE0022 - 0 0
+account city_private RE0023  close=3707.255 min=2662.258 net7=3.800 net30=703.455
+debt RE0023 - 0 0
+account city_private RE0024  close=2826.658 min=2502.341 net7=14.828 net30=60.098
+debt RE0024 - 0 0
+wool_mid_gap 6.0249
+days 360 closing=75666.622 cash_equivalent=89754.129 private_position=36251.023 private_debt=14087.506 funds=13495.371 npc=25322.511 goods_escrow=82.718 reward_escrow=15.000
+cost commission 556 quoted_cost=2015.350000 paid=0.000000 waived=0.000000 shortages 0
+cost empty 380 quoted_cost=1330.200000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_stay_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_extra_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+reflow private_paid=0.000 public_paid=0.000
+commission_returns 553 reward=2414.000 net_quote=411.940 net_paid=2414.000 quote_losses 147 paid_losses 0
+npc logistics=3614.000 profit=21708.511 profit_share_pct=85.728 profit_arrivals 322 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=1391.040
+economy workshop_pct=58.513 buyable_all=158 external_net=-19033.378 cities_ever_in_debt 5
+account city_public RE0001 funds close=1219.545 min=500.000 net7=20.020 net30=93.607
+account city_public RE0001 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0002 funds close=902.107 min=300.000 net7=59.339 net30=118.681
+account city_public RE0002 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0003 funds close=1261.674 min=700.000 net7=0.000 net30=33.833
+account city_public RE0003 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0004 funds close=393.073 min=300.000 net7=0.000 net30=0.000
+account city_public RE0004 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0005 funds close=541.859 min=500.000 net7=0.000 net30=0.000
+account city_public RE0005 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0006 funds close=527.252 min=300.000 net7=0.000 net30=47.916
+account city_public RE0006 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0007 funds close=758.034 min=500.000 net7=0.000 net30=0.000
+account city_public RE0007 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0008 funds close=587.466 min=500.000 net7=0.000 net30=0.000
+account city_public RE0008 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0009 funds close=500.250 min=300.000 net7=0.000 net30=0.000
+account city_public RE0009 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0010 funds close=554.200 min=300.000 net7=0.000 net30=28.644
+account city_public RE0010 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0011 funds close=497.327 min=300.000 net7=0.000 net30=43.693
+account city_public RE0011 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0012 funds close=736.750 min=300.000 net7=0.000 net30=99.641
+account city_public RE0012 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0013 funds close=457.716 min=300.000 net7=0.000 net30=0.000
+account city_public RE0013 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0014 funds close=427.826 min=300.000 net7=0.000 net30=0.000
+account city_public RE0014 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0015 funds close=473.921 min=300.000 net7=0.000 net30=0.000
+account city_public RE0015 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0016 funds close=481.975 min=300.000 net7=0.000 net30=0.000
+account city_public RE0016 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0017 funds close=322.386 min=300.000 net7=0.000 net30=0.000
+account city_public RE0017 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0018 funds close=311.815 min=300.000 net7=0.000 net30=0.000
+account city_public RE0018 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0019 funds close=309.520 min=300.000 net7=0.000 net30=0.000
+account city_public RE0019 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0020 funds close=359.239 min=300.000 net7=0.000 net30=0.000
+account city_public RE0020 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0021 funds close=412.124 min=300.000 net7=0.000 net30=0.000
+account city_public RE0021 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0022 funds close=503.499 min=300.000 net7=0.000 net30=0.000
+account city_public RE0022 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0023 funds close=392.376 min=300.000 net7=28.815 net30=28.815
+account city_public RE0023 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0024 funds close=563.436 min=300.000 net7=56.005 net30=86.781
+account city_public RE0024 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account npc NPC01  close=681.000 min=200.000 net7=3.750 net30=21.000
+npc_cost NPC01 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC02  close=10218.896 min=3.707 net7=1653.356 net30=2208.846
+npc_cost NPC02 profit paid=0.000 waived=0.000 existing_travel=581.245 first_shortage - idle_no_cash_last30 0
+account npc NPC03  close=500.000 min=200.000 net7=8.500 net30=39.500
+npc_cost NPC03 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC04  close=8161.033 min=8.127 net7=943.280 net30=1780.483
+npc_cost NPC04 profit paid=0.000 waived=0.000 existing_travel=533.488 first_shortage - idle_no_cash_last30 0
+account npc NPC05  close=430.750 min=200.000 net7=0.000 net30=19.500
+npc_cost NPC05 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC06  close=3328.582 min=10.363 net7=0.000 net30=0.000
+npc_cost NPC06 profit paid=0.000 waived=0.000 existing_travel=276.308 first_shortage - idle_no_cash_last30 0
+account npc NPC07  close=729.750 min=200.000 net7=15.500 net30=73.750
+npc_cost NPC07 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC08  close=409.750 min=200.000 net7=4.500 net30=12.000
+npc_cost NPC08 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC09  close=862.750 min=200.000 net7=18.500 net30=66.500
+npc_cost NPC09 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account city_private RE0001  close=2008.183 min=1516.127 net7=-167.431 net30=-1052.863
+debt RE0001 - 0 0
+account city_private RE0002  close=-4518.292 min=-4518.292 net7=-1669.263 net30=-1988.190
+debt RE0002 318 4518.29169864081 115
+account city_private RE0003  close=-5858.233 min=-5861.256 net7=-386.357 net30=-1059.824
+debt RE0003 301 5861.25588363038 161
+account city_private RE0004  close=4946.202 min=2479.441 net7=80.300 net30=317.591
+debt RE0004 - 0 0
+account city_private RE0005  close=3325.229 min=3325.229 net7=-40.497 net30=-138.225
+debt RE0005 - 0 0
+account city_private RE0006  close=3431.225 min=2235.588 net7=0.000 net30=125.838
+debt RE0006 - 0 0
+account city_private RE0007  close=2656.791 min=1950.966 net7=0.000 net30=63.916
+debt RE0007 - 0 0
+account city_private RE0008  close=3911.930 min=3752.018 net7=0.000 net30=-35.747
+debt RE0008 - 0 0
+account city_private RE0009  close=2829.237 min=1430.668 net7=4.212 net30=-3.397
+debt RE0009 - 0 0
+account city_private RE0010  close=2384.724 min=1197.819 net7=0.000 net30=782.001
+debt RE0010 - 0 0
+account city_private RE0011  close=1844.719 min=1218.613 net7=6.517 net30=-323.906
+debt RE0011 - 0 0
+account city_private RE0012  close=-1021.900 min=-1731.832 net7=0.000 net30=-1185.616
+debt RE0012 367 1731.8321703124 78
+account city_private RE0013  close=1972.821 min=995.566 net7=0.000 net30=11.091
+debt RE0013 - 0 0
+account city_private RE0014  close=2483.698 min=2429.030 net7=0.000 net30=-18.380
+debt RE0014 - 0 0
+account city_private RE0015  close=2213.979 min=1716.640 net7=25.918 net30=125.522
+debt RE0015 - 0 0
+account city_private RE0016  close=-857.602 min=-1754.928 net7=-34.418 net30=-165.022
+debt RE0016 287 1754.92802370448 194
+account city_private RE0017  close=2445.880 min=2444.657 net7=0.892 net30=1.191
+debt RE0017 - 0 0
+account city_private RE0018  close=2170.271 min=2170.271 net7=-1.031 net30=-56.736
+debt RE0018 - 0 0
+account city_private RE0019  close=3627.883 min=2698.976 net7=23.935 net30=119.453
+debt RE0019 - 0 0
+account city_private RE0020  close=-1831.480 min=-1831.620 net7=-163.000 net30=-508.419
+debt RE0020 262 1831.61981031071 102
+account city_private RE0021  close=2219.237 min=2219.237 net7=-13.087 net30=-52.461
+debt RE0021 - 0 0
+account city_private RE0022  close=520.691 min=319.005 net7=0.000 net30=-10.376
+debt RE0022 - 0 0
+account city_private RE0023  close=5116.014 min=2662.258 net7=33.893 net30=40.769
+debt RE0023 - 0 0
+account city_private RE0024  close=229.816 min=229.816 net7=-1061.993 net30=-1352.683
+debt RE0024 - 0 0
+wool_mid_gap 6.7863
+
+--- seed40401 legacy/travel ---
+max_residual account/world/product 4.5E-11 5.700E-11 1.069E-11
+days 120 closing=88497.064 cash_equivalent=88497.064 private_position=73693.637 private_debt=0.000 funds=9563.801 npc=4702.120 goods_escrow=30.506 reward_escrow=7.000
+cost commission 170 quoted_cost=597.140000 paid=597.140000 waived=0.000000 shortages 0
+cost empty 125 quoted_cost=431.200000 paid=431.200000 waived=0.000000 shortages 0
+cost npc_stay_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_extra_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+reflow private_paid=917.500 public_paid=110.840
+commission_returns 168 reward=701.000 net_quote=110.912 net_paid=110.912 quote_losses 46 paid_losses 46
+npc logistics=872.660 profit=3829.460 profit_share_pct=81.441 profit_arrivals 105 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=450.248
+economy workshop_pct=63.231 buyable_all=135 external_net=-6202.936 cities_ever_in_debt 0
+account city_public RE0001 funds close=598.928 min=500.000 net7=0.000 net30=41.843
+account city_public RE0001 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0002 funds close=423.153 min=300.000 net7=0.000 net30=25.426
+account city_public RE0002 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0003 funds close=777.826 min=700.000 net7=6.070 net30=43.958
+account city_public RE0003 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0004 funds close=389.984 min=300.000 net7=0.000 net30=0.000
+account city_public RE0004 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0005 funds close=548.171 min=500.000 net7=0.000 net30=0.000
+account city_public RE0005 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0006 funds close=357.019 min=300.000 net7=0.000 net30=18.860
+account city_public RE0006 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0007 funds close=536.326 min=500.000 net7=11.721 net30=28.696
+account city_public RE0007 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0008 funds close=519.707 min=500.000 net7=0.000 net30=5.578
+account city_public RE0008 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0009 funds close=334.265 min=300.000 net7=0.000 net30=0.000
+account city_public RE0009 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0010 funds close=363.433 min=300.000 net7=0.000 net30=0.000
+account city_public RE0010 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0011 funds close=327.733 min=300.000 net7=0.000 net30=0.000
+account city_public RE0011 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0012 funds close=385.817 min=300.000 net7=0.332 net30=1.140
+account city_public RE0012 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0013 funds close=365.650 min=300.000 net7=9.626 net30=26.006
+account city_public RE0013 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0014 funds close=366.101 min=300.000 net7=0.000 net30=18.615
+account city_public RE0014 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0015 funds close=374.073 min=300.000 net7=0.000 net30=15.490
+account city_public RE0015 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0016 funds close=324.068 min=300.000 net7=0.238 net30=1.662
+account city_public RE0016 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0017 funds close=313.097 min=300.000 net7=0.000 net30=0.000
+account city_public RE0017 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0018 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0018 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0019 funds close=300.095 min=300.000 net7=0.000 net30=0.048
+account city_public RE0019 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0020 funds close=300.048 min=300.000 net7=0.000 net30=0.000
+account city_public RE0020 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0021 funds close=321.605 min=300.000 net7=15.132 net30=21.130
+account city_public RE0021 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0022 funds close=383.278 min=300.000 net7=11.466 net30=83.278
+account city_public RE0022 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0023 funds close=325.622 min=300.000 net7=1.425 net30=24.482
+account city_public RE0023 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0024 funds close=327.803 min=300.000 net7=0.000 net30=0.048
+account city_public RE0024 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account npc NPC01  close=132.392 min=130.292 net7=-0.595 net30=-22.848
+npc_cost NPC01 logistics paid=292.608 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC02  close=1688.916 min=3.707 net7=-43.571 net30=145.704
+npc_cost NPC02 profit paid=0.000 waived=0.000 existing_travel=146.495 first_shortage - idle_no_cash_last30 0
+account npc NPC03  close=135.435 min=135.435 net7=-7.698 net30=-27.240
+npc_cost NPC03 logistics paid=159.315 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC04  close=1333.744 min=8.127 net7=-450.113 net30=345.985
+npc_cost NPC04 profit paid=0.000 waived=0.000 existing_travel=158.498 first_shortage - idle_no_cash_last30 0
+account npc NPC05  close=110.022 min=110.022 net7=-7.648 net30=-22.880
+npc_cost NPC05 logistics paid=151.478 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC06  close=806.799 min=10.363 net7=5.319 net30=107.564
+npc_cost NPC06 profit paid=0.000 waived=0.000 existing_travel=145.255 first_shortage - idle_no_cash_last30 0
+account npc NPC07  close=176.880 min=175.680 net7=-6.590 net30=-10.552
+npc_cost NPC07 logistics paid=75.620 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC08  close=177.060 min=167.692 net7=-1.688 net30=4.295
+npc_cost NPC08 logistics paid=147.440 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC09  close=140.870 min=140.870 net7=-2.175 net30=-16.858
+npc_cost NPC09 logistics paid=201.880 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account city_private RE0001  close=4360.734 min=4097.874 net7=46.980 net30=-465.313
+debt RE0001 - 0 0
+account city_private RE0002  close=2331.658 min=1545.124 net7=56.071 net30=308.046
+debt RE0002 - 0 0
+account city_private RE0003  close=2964.196 min=2791.724 net7=-169.771 net30=-730.600
+debt RE0003 - 0 0
+account city_private RE0004  close=3084.702 min=2490.841 net7=0.000 net30=0.000
+debt RE0004 - 0 0
+account city_private RE0005  close=4364.453 min=4173.823 net7=0.000 net30=0.000
+debt RE0005 - 0 0
+account city_private RE0006  close=3655.966 min=2557.386 net7=0.000 net30=269.057
+debt RE0006 - 0 0
+account city_private RE0007  close=4617.417 min=4338.950 net7=-129.395 net30=-350.598
+debt RE0007 - 0 0
+account city_private RE0008  close=4806.275 min=4806.275 net7=0.000 net30=-87.326
+debt RE0008 - 0 0
+account city_private RE0009  close=2851.393 min=2652.403 net7=-14.692 net30=-35.939
+debt RE0009 - 0 0
+account city_private RE0010  close=2898.747 min=2581.428 net7=67.286 net30=89.741
+debt RE0010 - 0 0
+account city_private RE0011  close=3353.226 min=2706.415 net7=17.729 net30=132.476
+debt RE0011 - 0 0
+account city_private RE0012  close=2317.935 min=1857.906 net7=-56.054 net30=-157.644
+debt RE0012 - 0 0
+account city_private RE0013  close=2380.004 min=2380.004 net7=-277.165 net30=-469.127
+debt RE0013 - 0 0
+account city_private RE0014  close=3000.168 min=2438.530 net7=266.021 net30=358.071
+debt RE0014 - 0 0
+account city_private RE0015  close=3098.668 min=2784.620 net7=16.816 net30=43.494
+debt RE0015 - 0 0
+account city_private RE0016  close=2960.697 min=2713.473 net7=-15.366 net30=-97.926
+debt RE0016 - 0 0
+account city_private RE0017  close=2727.892 min=2588.716 net7=1.503 net30=14.803
+debt RE0017 - 0 0
+account city_private RE0018  close=2628.123 min=2626.073 net7=1.408 net30=-8.690
+debt RE0018 - 0 0
+account city_private RE0019  close=2981.957 min=2981.957 net7=0.000 net30=-9.048
+debt RE0019 - 0 0
+account city_private RE0020  close=991.660 min=985.960 net7=-458.212 net30=-852.521
+debt RE0020 - 0 0
+account city_private RE0021  close=3051.633 min=2757.449 net7=-223.259 net30=124.596
+debt RE0021 - 0 0
+account city_private RE0022  close=1679.021 min=1044.792 net7=634.229 net30=-1324.779
+debt RE0022 - 0 0
+account city_private RE0023  close=3714.855 min=2662.258 net7=3.800 net30=711.055
+debt RE0023 - 0 0
+account city_private RE0024  close=2872.258 min=2536.541 net7=18.628 net30=71.498
+debt RE0024 - 0 0
+wool_mid_gap 6.0249
+days 360 closing=75666.622 cash_equivalent=88660.577 private_position=39105.316 private_debt=12993.954 funds=13911.825 npc=22051.764 goods_escrow=82.718 reward_escrow=15.000
+cost commission 556 quoted_cost=2015.350000 paid=1969.595000 waived=45.755000 shortages 13
+cost empty 380 quoted_cost=1330.200000 paid=1301.152500 waived=29.047500 shortages 12
+cost npc_stay_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_extra_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+reflow private_paid=2854.293 public_paid=416.454
+commission_returns 553 reward=2414.000 net_quote=411.940 net_paid=457.695 quote_losses 147 paid_losses 143
+npc logistics=343.252 profit=21708.511 profit_share_pct=98.443 profit_arrivals 322 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=1391.040
+economy workshop_pct=58.513 buyable_all=158 external_net=-19033.378 cities_ever_in_debt 5
+account city_public RE0001 funds close=1258.480 min=500.000 net7=22.650 net30=99.762
+account city_public RE0001 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0002 funds close=964.752 min=300.000 net7=60.194 net30=126.671
+account city_public RE0002 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0003 funds close=1334.184 min=700.000 net7=0.000 net30=37.638
+account city_public RE0003 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0004 funds close=446.596 min=300.000 net7=2.000 net30=9.000
+account city_public RE0004 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0005 funds close=577.681 min=500.000 net7=1.262 net30=4.892
+account city_public RE0005 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0006 funds close=569.822 min=300.000 net7=0.000 net30=49.963
+account city_public RE0006 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0007 funds close=800.444 min=500.000 net7=0.000 net30=1.000
+account city_public RE0007 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0008 funds close=617.556 min=500.000 net7=0.000 net30=1.263
+account city_public RE0008 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0009 funds close=500.488 min=300.000 net7=0.000 net30=0.000
+account city_public RE0009 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0010 funds close=554.532 min=300.000 net7=0.000 net30=28.644
+account city_public RE0010 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0011 funds close=497.422 min=300.000 net7=0.000 net30=43.693
+account city_public RE0011 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0012 funds close=744.208 min=300.000 net7=0.000 net30=99.831
+account city_public RE0012 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0013 funds close=458.571 min=300.000 net7=0.000 net30=0.095
+account city_public RE0013 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0014 funds close=428.871 min=300.000 net7=0.000 net30=0.095
+account city_public RE0014 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0015 funds close=475.631 min=300.000 net7=0.000 net30=0.000
+account city_public RE0015 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0016 funds close=502.605 min=300.000 net7=0.475 net30=2.375
+account city_public RE0016 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0017 funds close=323.241 min=300.000 net7=0.000 net30=0.000
+account city_public RE0017 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0018 funds close=312.480 min=300.000 net7=0.000 net30=0.285
+account city_public RE0018 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0019 funds close=309.615 min=300.000 net7=0.000 net30=0.000
+account city_public RE0019 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0020 funds close=359.911 min=300.000 net7=0.142 net30=0.142
+account city_public RE0020 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0021 funds close=414.568 min=300.000 net7=0.048 net30=0.106
+account city_public RE0021 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0022 funds close=504.021 min=300.000 net7=0.000 net30=0.048
+account city_public RE0022 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0023 funds close=392.566 min=300.000 net7=28.815 net30=28.815
+account city_public RE0023 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0024 funds close=563.579 min=300.000 net7=56.005 net30=86.781
+account city_public RE0024 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account npc NPC01  close=0.000 min=0.000 net7=0.000 net30=-3.305
+npc_cost NPC01 logistics paid=681.000 waived=23.623 existing_travel=0.000 first_shortage 455 idle_no_cash_last30 0
+account npc NPC02  close=10218.896 min=3.707 net7=1653.356 net30=2208.846
+npc_cost NPC02 profit paid=0.000 waived=0.000 existing_travel=581.245 first_shortage - idle_no_cash_last30 0
+account npc NPC03  close=16.852 min=0.000 net7=0.425 net30=2.925
+npc_cost NPC03 logistics paid=483.147 waived=51.180 existing_travel=0.000 first_shortage 361 idle_no_cash_last30 0
+account npc NPC04  close=8161.033 min=8.127 net7=943.280 net30=1780.483
+npc_cost NPC04 profit paid=0.000 waived=0.000 existing_travel=533.488 first_shortage - idle_no_cash_last30 0
+account npc NPC05  close=68.515 min=64.515 net7=0.000 net30=-9.427
+npc_cost NPC05 logistics paid=362.235 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC06  close=3328.582 min=10.363 net7=0.000 net30=0.000
+npc_cost NPC06 profit paid=0.000 waived=0.000 existing_travel=276.308 first_shortage - idle_no_cash_last30 0
+account npc NPC07  close=82.087 min=77.417 net7=-2.532 net30=-4.232
+npc_cost NPC07 logistics paid=647.662 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC08  close=128.360 min=128.360 net7=-5.190 net30=-18.875
+npc_cost NPC08 logistics paid=281.390 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC09  close=47.437 min=47.190 net7=-0.115 net30=-11.870
+npc_cost NPC09 logistics paid=815.312 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account city_private RE0001  close=2218.183 min=1695.902 net7=-154.831 net30=-1015.063
+debt RE0001 - 0 0
+account city_private RE0002  close=-4307.392 min=-4307.392 net7=-1657.863 net30=-1950.190
+debt RE0002 318 4307.39169864081 111
+account city_private RE0003  close=-5711.033 min=-5714.056 net7=-386.357 net30=-1052.924
+debt RE0003 305 5714.05588363038 145
+account city_private RE0004  close=5046.902 min=2490.841 net7=84.100 net30=334.691
+debt RE0004 - 0 0
+account city_private RE0005  close=3384.029 min=3384.029 net7=-38.397 net30=-129.825
+debt RE0005 - 0 0
+account city_private RE0006  close=3558.525 min=2362.888 net7=0.000 net30=131.538
+debt RE0006 - 0 0
+account city_private RE0007  close=2736.591 min=2016.066 net7=0.000 net30=66.016
+debt RE0007 - 0 0
+account city_private RE0008  close=4033.730 min=3852.818 net7=0.000 net30=-31.547
+debt RE0008 - 0 0
+account city_private RE0009  close=2857.737 min=1453.468 net7=4.212 net30=-3.397
+debt RE0009 - 0 0
+account city_private RE0010  close=2506.324 min=1319.419 net7=0.000 net30=782.001
+debt RE0010 - 0 0
+account city_private RE0011  close=1867.519 min=1241.413 net7=6.517 net30=-322.006
+debt RE0011 - 0 0
+account city_private RE0012  close=-782.500 min=-1492.432 net7=0.000 net30=-1178.016
+debt RE0012 367 1492.4321703124 37
+account city_private RE0013  close=2064.021 min=1071.566 net7=0.000 net30=18.691
+debt RE0013 - 0 0
+account city_private RE0014  close=2540.698 min=2438.530 net7=0.000 net30=-14.580
+debt RE0014 - 0 0
+account city_private RE0015  close=2415.379 min=1870.540 net7=29.718 net30=142.622
+debt RE0015 - 0 0
+account city_private RE0016  close=-644.845 min=-1673.228 net7=-30.618 net30=-147.922
+debt RE0016 287 1673.22802370448 194
+account city_private RE0017  close=2495.280 min=2466.955 net7=0.892 net30=1.191
+debt RE0017 - 0 0
+account city_private RE0018  close=2187.371 min=2187.371 net7=-1.031 net30=-51.036
+debt RE0018 - 0 0
+account city_private RE0019  close=3674.933 min=2706.576 net7=23.935 net30=128.953
+debt RE0019 - 0 0
+account city_private RE0020  close=-1548.185 min=-1552.075 net7=-155.450 net30=-481.717
+debt RE0020 262 1552.07462738388 89
+account city_private RE0021  close=2478.328 min=2442.683 net7=-7.387 net30=-39.717
+debt RE0021 - 0 0
+account city_private RE0022  close=562.491 min=341.805 net7=0.000 net30=-6.576
+debt RE0022 - 0 0
+account city_private RE0023  close=5142.614 min=2662.258 net7=33.893 net30=44.569
+debt RE0023 - 0 0
+account city_private RE0024  close=328.616 min=328.616 net7=-1061.993 net30=-1352.683
+debt RE0024 - 0 0
+wool_mid_gap 6.7863
+
+--- seed40401 legacy/basic ---
+max_residual account/world/product 1.083E-11 4.04E-11 1.033E-11
+days 120 closing=88511.763 cash_equivalent=88511.763 private_position=74588.915 private_debt=0.000 funds=9545.014 npc=3721.313 goods_escrow=135.271 reward_escrow=21.250
+cost commission 161 quoted_cost=569.242500 paid=569.242500 waived=0.000000 shortages 0
+cost empty 100 quoted_cost=342.300000 paid=342.300000 waived=0.000000 shortages 0
+cost npc_stay_service 513 quoted_cost=513.000000 paid=513.000000 waived=0.000000 shortages 0
+cost npc_extra_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+reflow private_paid=1326.100 public_paid=98.442
+commission_returns 158 reward=676.750 net_quote=118.290 net_paid=118.290 quote_losses 48 paid_losses 48
+npc logistics=657.207 profit=3064.106 profit_share_pct=82.339 profit_arrivals 109 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=451.515
+economy workshop_pct=62.426 buyable_all=128 external_net=-6188.237 cities_ever_in_debt 0
+account city_public RE0001 funds close=576.302 min=500.000 net7=1.472 net30=11.734
+account city_public RE0001 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0002 funds close=401.166 min=300.000 net7=1.950 net30=3.185
+account city_public RE0002 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0003 funds close=807.525 min=700.000 net7=23.615 net30=72.625
+account city_public RE0003 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0004 funds close=391.945 min=300.000 net7=2.048 net30=3.048
+account city_public RE0004 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0005 funds close=545.801 min=500.000 net7=1.262 net30=2.630
+account city_public RE0005 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0006 funds close=332.428 min=300.000 net7=0.000 net30=0.000
+account city_public RE0006 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0007 funds close=556.066 min=500.000 net7=0.000 net30=47.384
+account city_public RE0007 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0008 funds close=580.725 min=500.000 net7=10.057 net30=60.419
+account city_public RE0008 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0009 funds close=431.821 min=300.000 net7=11.825 net30=60.329
+account city_public RE0009 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0010 funds close=385.569 min=300.000 net7=0.475 net30=18.064
+account city_public RE0010 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0011 funds close=309.835 min=300.000 net7=0.000 net30=0.000
+account city_public RE0011 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0012 funds close=349.594 min=300.000 net7=0.285 net30=0.665
+account city_public RE0012 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0013 funds close=353.476 min=300.000 net7=0.000 net30=17.230
+account city_public RE0013 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0014 funds close=371.190 min=300.000 net7=0.000 net30=29.630
+account city_public RE0014 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0015 funds close=387.694 min=300.000 net7=10.307 net30=31.289
+account city_public RE0015 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0016 funds close=336.813 min=300.000 net7=12.983 net30=14.170
+account city_public RE0016 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0017 funds close=313.097 min=300.000 net7=0.000 net30=0.000
+account city_public RE0017 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0018 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0018 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0019 funds close=300.095 min=300.000 net7=0.000 net30=0.048
+account city_public RE0019 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0020 funds close=301.282 min=300.000 net7=1.235 net30=1.235
+account city_public RE0020 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0021 funds close=300.618 min=300.000 net7=0.048 net30=0.142
+account city_public RE0021 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0022 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0022 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0023 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0023 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0024 funds close=311.972 min=300.000 net7=0.048 net30=0.048
+account city_public RE0024 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account npc NPC01  close=165.152 min=151.772 net7=-1.362 net30=-1.288
+npc_cost NPC01 logistics paid=302.348 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC02  close=1268.524 min=2.516 net7=-476.862 net30=92.691
+npc_cost NPC02 profit paid=84.000 waived=0.000 existing_travel=142.188 first_shortage - idle_no_cash_last30 0
+account npc NPC03  close=75.335 min=75.335 net7=-8.698 net30=-36.240
+npc_cost NPC03 logistics paid=204.665 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC04  close=1570.092 min=2.112 net7=29.389 net30=917.428
+npc_cost NPC04 profit paid=61.000 waived=0.000 existing_travel=155.665 first_shortage - idle_no_cash_last30 0
+account npc NPC05  close=78.840 min=78.840 net7=-7.000 net30=-30.000
+npc_cost NPC05 logistics paid=148.660 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC06  close=225.490 min=11.887 net7=-546.163 net30=-232.630
+npc_cost NPC06 profit paid=60.000 waived=0.000 existing_travel=153.662 first_shortage - idle_no_cash_last30 0
+account npc NPC07  close=81.220 min=81.220 net7=-8.038 net30=-26.412
+npc_cost NPC07 logistics paid=152.030 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC08  close=137.875 min=135.210 net7=0.362 net30=-10.080
+npc_cost NPC08 logistics paid=198.125 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC09  close=118.785 min=118.785 net7=-12.132 net30=-22.655
+npc_cost NPC09 logistics paid=213.715 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account city_private RE0001  close=5351.589 min=4434.437 net7=-12.693 net30=527.688
+debt RE0001 - 0 0
+account city_private RE0002  close=2017.999 min=1959.445 net7=-91.628 net30=-194.892
+debt RE0002 - 0 0
+account city_private RE0003  close=2578.401 min=2074.409 net7=-411.582 net30=-1194.142
+debt RE0003 - 0 0
+account city_private RE0004  close=3140.272 min=2467.729 net7=103.467 net30=105.367
+debt RE0004 - 0 0
+account city_private RE0005  close=4495.359 min=4303.139 net7=-31.997 net30=-84.932
+debt RE0005 - 0 0
+account city_private RE0006  close=3305.246 min=2543.033 net7=0.000 net30=0.000
+debt RE0006 - 0 0
+account city_private RE0007  close=4714.205 min=4087.889 net7=621.315 net30=-253.484
+debt RE0007 - 0 0
+account city_private RE0008  close=4756.532 min=4538.565 net7=-62.663 net30=-412.694
+debt RE0008 - 0 0
+account city_private RE0009  close=2343.564 min=2087.530 net7=-35.526 net30=-263.904
+debt RE0009 - 0 0
+account city_private RE0010  close=2580.302 min=2348.404 net7=3.800 net30=-375.534
+debt RE0010 - 0 0
+account city_private RE0011  close=3228.188 min=2752.692 net7=23.112 net30=61.776
+debt RE0011 - 0 0
+account city_private RE0012  close=2516.824 min=2249.867 net7=-38.166 net30=-86.226
+debt RE0012 - 0 0
+account city_private RE0013  close=2728.582 min=2623.888 net7=0.000 net30=-195.832
+debt RE0013 - 0 0
+account city_private RE0014  close=2832.738 min=2434.314 net7=275.442 net30=143.786
+debt RE0014 - 0 0
+account city_private RE0015  close=3334.832 min=2855.595 net7=86.834 net30=131.200
+debt RE0015 - 0 0
+account city_private RE0016  close=3176.427 min=2613.442 net7=157.398 net30=120.561
+debt RE0016 - 0 0
+account city_private RE0017  close=2735.929 min=2591.694 net7=4.947 net30=10.551
+debt RE0017 - 0 0
+account city_private RE0018  close=2637.340 min=2633.917 net7=0.841 net30=-2.152
+debt RE0018 - 0 0
+account city_private RE0019  close=2983.955 min=2982.955 net7=0.000 net30=-8.045
+debt RE0019 - 0 0
+account city_private RE0020  close=1015.422 min=1005.922 net7=-453.194 net30=-843.764
+debt RE0020 - 0 0
+account city_private RE0021  close=3065.667 min=2988.671 net7=0.635 net30=15.638
+debt RE0021 - 0 0
+account city_private RE0022  close=3004.800 min=3000.000 net7=0.000 net30=0.000
+debt RE0022 - 0 0
+account city_private RE0023  close=3001.000 min=3000.000 net7=0.000 net30=0.000
+debt RE0023 - 0 0
+account city_private RE0024  close=3043.744 min=2797.762 net7=-9.037 net30=-9.037
+debt RE0024 - 0 0
+wool_mid_gap 6.0249
+days 360 closing=75971.629 cash_equivalent=85522.424 private_position=36885.178 private_debt=9550.795 funds=14624.886 npc=23948.462 goods_escrow=9.353 reward_escrow=3.750
+cost commission 529 quoted_cost=1902.712500 paid=1647.727500 waived=254.985000 shortages 61
+cost empty 345 quoted_cost=1201.300000 paid=1102.185000 waived=99.115000 shortages 46
+cost npc_stay_service 1293 quoted_cost=1293.000000 paid=1188.557500 waived=104.442500 shortages 109
+cost npc_extra_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+reflow private_paid=3582.294 public_paid=356.176
+commission_returns 528 reward=2294.000 net_quote=397.035 net_paid=646.272 quote_losses 157 paid_losses 118
+npc logistics=91.530 profit=23856.932 profit_share_pct=99.618 profit_arrivals 370 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=1564.185
+economy workshop_pct=59.001 buyable_all=152 external_net=-18728.371 cities_ever_in_debt 6
+account city_public RE0001 funds close=1244.525 min=500.000 net7=23.130 net30=134.385
+account city_public RE0001 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0002 funds close=718.015 min=300.000 net7=50.426 net30=78.684
+account city_public RE0002 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0003 funds close=1506.483 min=700.000 net7=23.054 net30=102.462
+account city_public RE0003 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0004 funds close=440.301 min=300.000 net7=4.000 net30=10.048
+account city_public RE0004 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0005 funds close=567.998 min=500.000 net7=1.210 net30=6.732
+account city_public RE0005 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0006 funds close=404.978 min=300.000 net7=0.000 net30=3.095
+account city_public RE0006 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0007 funds close=844.082 min=500.000 net7=1.788 net30=31.162
+account city_public RE0007 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0008 funds close=724.787 min=500.000 net7=0.000 net30=12.441
+account city_public RE0008 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0009 funds close=629.244 min=300.000 net7=0.000 net30=44.972
+account city_public RE0009 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0010 funds close=556.567 min=300.000 net7=1.425 net30=30.293
+account city_public RE0010 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0011 funds close=412.350 min=300.000 net7=26.769 net30=34.193
+account city_public RE0011 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0012 funds close=584.850 min=300.000 net7=25.543 net30=38.519
+account city_public RE0012 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0013 funds close=566.728 min=300.000 net7=7.770 net30=17.593
+account city_public RE0013 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0014 funds close=554.427 min=300.000 net7=0.000 net30=8.621
+account city_public RE0014 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0015 funds close=811.838 min=300.000 net7=9.584 net30=9.631
+account city_public RE0015 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0016 funds close=737.808 min=300.000 net7=33.153 net30=33.999
+account city_public RE0016 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0017 funds close=442.588 min=300.000 net7=0.000 net30=0.000
+account city_public RE0017 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0018 funds close=412.858 min=300.000 net7=0.000 net30=0.000
+account city_public RE0018 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0019 funds close=389.508 min=300.000 net7=0.000 net30=0.000
+account city_public RE0019 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0020 funds close=380.118 min=300.000 net7=1.425 net30=1.439
+account city_public RE0020 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0021 funds close=353.409 min=300.000 net7=0.000 net30=0.079
+account city_public RE0021 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0022 funds close=480.174 min=300.000 net7=0.000 net30=0.000
+account city_public RE0022 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0023 funds close=392.519 min=300.000 net7=0.000 net30=0.000
+account city_public RE0023 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0024 funds close=468.729 min=300.000 net7=0.000 net30=9.321
+account city_public RE0024 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account npc NPC01  close=85.680 min=82.745 net7=-4.138 net30=-6.855
+npc_cost NPC01 logistics paid=924.820 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC02  close=8727.038 min=2.516 net7=1009.005 net30=1150.043
+npc_cost NPC02 profit paid=209.000 waived=0.000 existing_travel=569.292 first_shortage - idle_no_cash_last30 0
+account npc NPC03  close=0.000 min=0.000 net7=0.000 net30=0.000
+npc_cost NPC03 logistics paid=411.750 waived=211.453 existing_travel=0.000 first_shortage 302 idle_no_cash_last30 0
+account npc NPC04  close=7285.990 min=2.112 net7=414.465 net30=815.181
+npc_cost NPC04 profit paid=153.000 waived=0.000 existing_travel=535.188 first_shortage - idle_no_cash_last30 0
+account npc NPC05  close=0.000 min=0.000 net7=0.000 net30=-2.750
+npc_cost NPC05 logistics paid=462.750 waived=107.697 existing_travel=0.000 first_shortage 380 idle_no_cash_last30 0
+account npc NPC06  close=7843.904 min=0.004 net7=303.625 net30=86.860
+npc_cost NPC06 profit paid=174.000 waived=0.000 existing_travel=459.705 first_shortage - idle_no_cash_last30 0
+account npc NPC07  close=0.000 min=0.000 net7=0.000 net30=0.000
+npc_cost NPC07 logistics paid=409.000 waived=81.568 existing_travel=0.000 first_shortage 399 idle_no_cash_last30 0
+account npc NPC08  close=2.350 min=0.000 net7=2.350 net30=-3.538
+npc_cost NPC08 logistics paid=560.900 waived=12.492 existing_travel=0.000 first_shortage 437 idle_no_cash_last30 0
+account npc NPC09  close=3.500 min=0.000 net7=2.000 net30=3.500
+npc_cost NPC09 logistics paid=633.250 waived=45.333 existing_travel=0.000 first_shortage 429 idle_no_cash_last30 0
+account city_private RE0001  close=2514.977 min=1190.880 net7=-234.243 net30=-567.125
+debt RE0001 - 0 0
+account city_private RE0002  close=-2868.023 min=-3425.785 net7=-1178.846 net30=-1667.541
+debt RE0002 341 3425.78524490266 112
+account city_private RE0003  close=-5032.295 min=-5890.093 net7=-191.750 net30=-37.376
+debt RE0003 310 5890.0932037934 171
+account city_private RE0004  close=4898.723 min=2467.729 net7=201.985 net30=510.179
+debt RE0004 - 0 0
+account city_private RE0005  close=3689.929 min=3689.929 net7=-38.661 net30=-280.059
+debt RE0005 - 0 0
+account city_private RE0006  close=3437.337 min=2542.378 net7=0.000 net30=171.945
+debt RE0006 - 0 0
+account city_private RE0007  close=2083.621 min=1822.437 net7=2.100 net30=-663.289
+debt RE0007 - 0 0
+account city_private RE0008  close=3716.288 min=2918.091 net7=0.000 net30=433.008
+debt RE0008 - 0 0
+account city_private RE0009  close=1323.341 min=540.001 net7=30.612 net30=-849.032
+debt RE0009 - 0 0
+account city_private RE0010  close=2118.812 min=1603.599 net7=3.800 net30=-192.682
+debt RE0010 - 0 0
+account city_private RE0011  close=2582.643 min=2389.486 net7=-701.166 net30=-868.825
+debt RE0011 - 0 0
+account city_private RE0012  close=880.517 min=125.937 net7=200.891 net30=284.997
+debt RE0012 - 0 0
+account city_private RE0013  close=865.509 min=-412.345 net7=-44.452 net30=-93.338
+debt RE0013 403 412.34468153563 1
+account city_private RE0014  close=2424.351 min=930.294 net7=0.000 net30=219.068
+debt RE0014 - 0 0
+account city_private RE0015  close=1349.487 min=252.611 net7=623.520 net30=699.375
+debt RE0015 - 0 0
+account city_private RE0016  close=-788.767 min=-1761.935 net7=-954.246 net30=-1017.990
+debt RE0016 273 1761.9347918918 18
+account city_private RE0017  close=1000.682 min=341.599 net7=15.876 net30=53.899
+debt RE0017 - 0 0
+account city_private RE0018  close=674.295 min=398.871 net7=-29.535 net30=-94.983
+debt RE0018 - 0 0
+account city_private RE0019  close=3519.303 min=1139.226 net7=28.503 net30=147.565
+debt RE0019 - 0 0
+account city_private RE0020  close=-861.710 min=-876.830 net7=-128.880 net30=-488.780
+debt RE0020 431 876.82973999581 50
+account city_private RE0021  close=2813.774 min=2490.547 net7=-11.103 net30=-35.657
+debt RE0021 - 0 0
+account city_private RE0022  close=466.376 min=-3.952 net7=0.000 net30=0.000
+debt RE0022 340 3.95242108744486 1
+account city_private RE0023  close=4520.853 min=2620.563 net7=0.000 net30=0.000
+debt RE0023 - 0 0
+account city_private RE0024  close=1555.156 min=1109.394 net7=0.000 net30=187.202
+debt RE0024 - 0 0
+wool_mid_gap 6.4715
+
+--- seed40401 legacy/extended ---
+max_residual account/world/product 1.083E-11 3.267E-11 1.033E-11
+days 120 closing=88511.763 cash_equivalent=88511.763 private_position=74751.385 private_debt=0.000 funds=9545.014 npc=3558.843 goods_escrow=135.271 reward_escrow=21.250
+cost commission 161 quoted_cost=569.242500 paid=569.242500 waived=0.000000 shortages 0
+cost empty 100 quoted_cost=342.300000 paid=342.300000 waived=0.000000 shortages 0
+cost npc_stay_service 513 quoted_cost=513.000000 paid=513.000000 waived=0.000000 shortages 0
+cost npc_extra_service 14 quoted_cost=162.470330 paid=162.470330 waived=0.000000 shortages 0
+reflow private_paid=1488.570 public_paid=98.442
+commission_returns 158 reward=676.750 net_quote=118.290 net_paid=118.290 quote_losses 48 paid_losses 48
+npc logistics=657.207 profit=2901.635 profit_share_pct=81.533 profit_arrivals 109 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=451.515
+economy workshop_pct=62.426 buyable_all=128 external_net=-6188.237 cities_ever_in_debt 0
+account city_public RE0001 funds close=576.302 min=500.000 net7=1.472 net30=11.734
+account city_public RE0001 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0002 funds close=401.166 min=300.000 net7=1.950 net30=3.185
+account city_public RE0002 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0003 funds close=807.525 min=700.000 net7=23.615 net30=72.625
+account city_public RE0003 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0004 funds close=391.945 min=300.000 net7=2.048 net30=3.048
+account city_public RE0004 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0005 funds close=545.801 min=500.000 net7=1.262 net30=2.630
+account city_public RE0005 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0006 funds close=332.428 min=300.000 net7=0.000 net30=0.000
+account city_public RE0006 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0007 funds close=556.066 min=500.000 net7=0.000 net30=47.384
+account city_public RE0007 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0008 funds close=580.725 min=500.000 net7=10.057 net30=60.419
+account city_public RE0008 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0009 funds close=431.821 min=300.000 net7=11.825 net30=60.329
+account city_public RE0009 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0010 funds close=385.569 min=300.000 net7=0.475 net30=18.064
+account city_public RE0010 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0011 funds close=309.835 min=300.000 net7=0.000 net30=0.000
+account city_public RE0011 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0012 funds close=349.594 min=300.000 net7=0.285 net30=0.665
+account city_public RE0012 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0013 funds close=353.476 min=300.000 net7=0.000 net30=17.230
+account city_public RE0013 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0014 funds close=371.190 min=300.000 net7=0.000 net30=29.630
+account city_public RE0014 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0015 funds close=387.694 min=300.000 net7=10.307 net30=31.289
+account city_public RE0015 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0016 funds close=336.813 min=300.000 net7=12.983 net30=14.170
+account city_public RE0016 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0017 funds close=313.097 min=300.000 net7=0.000 net30=0.000
+account city_public RE0017 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0018 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0018 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0019 funds close=300.095 min=300.000 net7=0.000 net30=0.048
+account city_public RE0019 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0020 funds close=301.282 min=300.000 net7=1.235 net30=1.235
+account city_public RE0020 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0021 funds close=300.618 min=300.000 net7=0.048 net30=0.142
+account city_public RE0021 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0022 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0022 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0023 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0023 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0024 funds close=311.972 min=300.000 net7=0.048 net30=0.048
+account city_public RE0024 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account npc NPC01  close=165.152 min=151.772 net7=-1.362 net30=-1.288
+npc_cost NPC01 logistics paid=302.348 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC02  close=1168.763 min=2.516 net7=-496.862 net30=32.691
+npc_cost NPC02 profit paid=183.761 waived=0.000 existing_travel=142.188 first_shortage - idle_no_cash_last30 0
+account npc NPC03  close=75.335 min=75.335 net7=-8.698 net30=-36.240
+npc_cost NPC03 logistics paid=204.665 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC04  close=1519.839 min=2.112 net7=29.389 net30=880.550
+npc_cost NPC04 profit paid=111.253 waived=0.000 existing_travel=155.665 first_shortage - idle_no_cash_last30 0
+account npc NPC05  close=78.840 min=78.840 net7=-7.000 net30=-30.000
+npc_cost NPC05 logistics paid=148.660 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC06  close=213.033 min=11.887 net7=-551.856 net30=-242.928
+npc_cost NPC06 profit paid=72.457 waived=0.000 existing_travel=153.662 first_shortage - idle_no_cash_last30 0
+account npc NPC07  close=81.220 min=81.220 net7=-8.038 net30=-26.412
+npc_cost NPC07 logistics paid=152.030 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC08  close=137.875 min=135.210 net7=0.362 net30=-10.080
+npc_cost NPC08 logistics paid=198.125 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC09  close=118.785 min=118.785 net7=-12.132 net30=-22.655
+npc_cost NPC09 logistics paid=213.715 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account city_private RE0001  close=5351.589 min=4434.437 net7=-12.693 net30=527.688
+debt RE0001 - 0 0
+account city_private RE0002  close=2052.455 min=1993.901 net7=-91.628 net30=-194.892
+debt RE0002 - 0 0
+account city_private RE0003  close=2578.401 min=2074.409 net7=-411.582 net30=-1194.142
+debt RE0003 - 0 0
+account city_private RE0004  close=3145.577 min=2473.033 net7=103.467 net30=105.367
+debt RE0004 - 0 0
+account city_private RE0005  close=4495.359 min=4303.139 net7=-31.997 net30=-84.932
+debt RE0005 - 0 0
+account city_private RE0006  close=3305.246 min=2543.033 net7=0.000 net30=0.000
+debt RE0006 - 0 0
+account city_private RE0007  close=4774.205 min=4107.889 net7=641.315 net30=-193.484
+debt RE0007 - 0 0
+account city_private RE0008  close=4773.411 min=4555.443 net7=-62.663 net30=-395.816
+debt RE0008 - 0 0
+account city_private RE0009  close=2363.564 min=2087.530 net7=-35.526 net30=-243.904
+debt RE0009 - 0 0
+account city_private RE0010  close=2580.302 min=2348.404 net7=3.800 net30=-375.534
+debt RE0010 - 0 0
+account city_private RE0011  close=3228.188 min=2752.692 net7=23.112 net30=61.776
+debt RE0011 - 0 0
+account city_private RE0012  close=2530.198 min=2249.867 net7=-38.166 net30=-86.226
+debt RE0012 - 0 0
+account city_private RE0013  close=2730.741 min=2623.888 net7=0.000 net30=-195.832
+debt RE0013 - 0 0
+account city_private RE0014  close=2837.343 min=2434.314 net7=275.442 net30=148.391
+debt RE0014 - 0 0
+account city_private RE0015  close=3340.524 min=2855.595 net7=92.526 net30=136.893
+debt RE0015 - 0 0
+account city_private RE0016  close=3176.427 min=2613.442 net7=157.398 net30=120.561
+debt RE0016 - 0 0
+account city_private RE0017  close=2735.929 min=2591.694 net7=4.947 net30=10.551
+debt RE0017 - 0 0
+account city_private RE0018  close=2637.340 min=2633.917 net7=0.841 net30=-2.152
+debt RE0018 - 0 0
+account city_private RE0019  close=2983.955 min=2982.955 net7=0.000 net30=-8.045
+debt RE0019 - 0 0
+account city_private RE0020  close=1015.422 min=1005.922 net7=-453.194 net30=-843.764
+debt RE0020 - 0 0
+account city_private RE0021  close=3065.667 min=2988.671 net7=0.635 net30=15.638
+debt RE0021 - 0 0
+account city_private RE0022  close=3004.800 min=3000.000 net7=0.000 net30=0.000
+debt RE0022 - 0 0
+account city_private RE0023  close=3001.000 min=3000.000 net7=0.000 net30=0.000
+debt RE0023 - 0 0
+account city_private RE0024  close=3043.744 min=2797.762 net7=-9.037 net30=-9.037
+debt RE0024 - 0 0
+wool_mid_gap 6.0249
+days 360 closing=75971.635 cash_equivalent=84593.401 private_position=38384.703 private_debt=8621.766 funds=14534.773 npc=22539.056 goods_escrow=9.353 reward_escrow=3.750
+cost commission 528 quoted_cost=1898.865000 paid=1647.727500 waived=251.137500 shortages 60
+cost empty 345 quoted_cost=1201.300000 paid=1102.185000 waived=99.115000 shortages 46
+cost npc_stay_service 1300 quoted_cost=1300.000000 paid=1193.557500 waived=106.442500 shortages 111
+cost npc_extra_service 66 quoted_cost=1202.350357 paid=1202.350357 waived=0.000000 shortages 0
+reflow private_paid=4789.644 public_paid=356.176
+commission_returns 527 reward=2290.500 net_quote=397.382 net_paid=642.772 quote_losses 156 paid_losses 118
+npc logistics=88.030 profit=22451.026 profit_share_pct=99.609 profit_arrivals 367 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=1546.515
+economy workshop_pct=59.001 buyable_all=152 external_net=-18728.365 cities_ever_in_debt 5
+account city_public RE0001 funds close=1244.525 min=500.000 net7=23.130 net30=134.385
+account city_public RE0001 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0002 funds close=718.015 min=300.000 net7=50.426 net30=78.684
+account city_public RE0002 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0003 funds close=1506.483 min=700.000 net7=23.054 net30=102.462
+account city_public RE0003 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0004 funds close=440.301 min=300.000 net7=4.000 net30=10.048
+account city_public RE0004 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0005 funds close=567.998 min=500.000 net7=1.210 net30=6.732
+account city_public RE0005 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0006 funds close=404.978 min=300.000 net7=0.000 net30=3.095
+account city_public RE0006 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0007 funds close=844.082 min=500.000 net7=1.788 net30=31.162
+account city_public RE0007 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0008 funds close=724.787 min=500.000 net7=0.000 net30=12.441
+account city_public RE0008 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0009 funds close=629.244 min=300.000 net7=0.000 net30=44.972
+account city_public RE0009 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0010 funds close=556.567 min=300.000 net7=1.425 net30=30.293
+account city_public RE0010 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0011 funds close=412.350 min=300.000 net7=26.769 net30=34.193
+account city_public RE0011 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0012 funds close=584.850 min=300.000 net7=25.543 net30=38.519
+account city_public RE0012 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0013 funds close=549.099 min=300.000 net7=0.000 net30=9.680
+account city_public RE0013 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0014 funds close=542.281 min=300.000 net7=0.000 net30=5.819
+account city_public RE0014 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0015 funds close=787.112 min=300.000 net7=0.000 net30=0.048
+account city_public RE0015 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0016 funds close=695.737 min=300.000 net7=0.000 net30=0.846
+account city_public RE0016 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0017 funds close=445.070 min=300.000 net7=0.000 net30=0.000
+account city_public RE0017 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0018 funds close=415.355 min=300.000 net7=0.000 net30=0.000
+account city_public RE0018 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0019 funds close=392.414 min=300.000 net7=0.000 net30=0.000
+account city_public RE0019 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0020 funds close=378.693 min=300.000 net7=0.000 net30=0.014
+account city_public RE0020 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0021 funds close=353.409 min=300.000 net7=0.000 net30=0.079
+account city_public RE0021 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0022 funds close=480.174 min=300.000 net7=0.000 net30=0.000
+account city_public RE0022 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0023 funds close=392.519 min=300.000 net7=0.000 net30=0.000
+account city_public RE0023 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0024 funds close=468.729 min=300.000 net7=0.000 net30=9.321
+account city_public RE0024 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account npc NPC01  close=85.680 min=82.745 net7=-4.138 net30=-6.855
+npc_cost NPC01 logistics paid=924.820 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC02  close=8267.277 min=2.516 net7=1009.005 net30=1130.043
+npc_cost NPC02 profit paid=668.761 waived=0.000 existing_travel=569.292 first_shortage - idle_no_cash_last30 0
+account npc NPC03  close=0.000 min=0.000 net7=0.000 net30=0.000
+npc_cost NPC03 logistics paid=411.750 waived=211.453 existing_travel=0.000 first_shortage 302 idle_no_cash_last30 0
+account npc NPC04  close=6895.738 min=2.112 net7=414.465 net30=775.181
+npc_cost NPC04 profit paid=543.253 waived=0.000 existing_travel=535.188 first_shortage - idle_no_cash_last30 0
+account npc NPC05  close=0.000 min=0.000 net7=0.000 net30=-2.750
+npc_cost NPC05 logistics paid=462.750 waived=107.697 existing_travel=0.000 first_shortage 380 idle_no_cash_last30 0
+account npc NPC06  close=7288.011 min=11.887 net7=-27.000 net30=-47.513
+npc_cost NPC06 profit paid=531.337 waived=0.000 existing_travel=442.035 first_shortage - idle_no_cash_last30 0
+account npc NPC07  close=0.000 min=0.000 net7=0.000 net30=0.000
+npc_cost NPC07 logistics paid=409.000 waived=81.568 existing_travel=0.000 first_shortage 399 idle_no_cash_last30 0
+account npc NPC08  close=2.350 min=0.000 net7=2.350 net30=-3.538
+npc_cost NPC08 logistics paid=560.900 waived=12.492 existing_travel=0.000 first_shortage 437 idle_no_cash_last30 0
+account npc NPC09  close=0.000 min=0.000 net7=-1.500 net30=0.000
+npc_cost NPC09 logistics paid=633.250 waived=43.485 existing_travel=0.000 first_shortage 429 idle_no_cash_last30 0
+account city_private RE0001  close=2574.977 min=1250.880 net7=-234.243 net30=-567.125
+debt RE0001 - 0 0
+account city_private RE0002  close=-2793.567 min=-3351.329 net7=-1178.846 net30=-1667.541
+debt RE0002 341 3351.32900145605 108
+account city_private RE0003  close=-4912.295 min=-5773.358 net7=-191.750 net30=-17.376
+debt RE0003 310 5773.35763910638 168
+account city_private RE0004  close=4904.027 min=2473.033 net7=201.985 net30=510.179
+debt RE0004 - 0 0
+account city_private RE0005  close=3689.929 min=3689.929 net7=-38.661 net30=-280.059
+debt RE0005 - 0 0
+account city_private RE0006  close=3457.337 min=2542.378 net7=0.000 net30=171.945
+debt RE0006 - 0 0
+account city_private RE0007  close=2263.621 min=2002.437 net7=2.100 net30=-663.289
+debt RE0007 - 0 0
+account city_private RE0008  close=3733.167 min=2934.969 net7=0.000 net30=433.008
+debt RE0008 - 0 0
+account city_private RE0009  close=1463.341 min=620.001 net7=30.612 net30=-829.032
+debt RE0009 - 0 0
+account city_private RE0010  close=2198.812 min=1663.599 net7=3.800 net30=-172.682
+debt RE0010 - 0 0
+account city_private RE0011  close=2602.643 min=2409.486 net7=-701.166 net30=-868.825
+debt RE0011 - 0 0
+account city_private RE0012  close=923.920 min=179.311 net7=190.920 net30=275.026
+debt RE0012 - 0 0
+account city_private RE0013  close=991.264 min=-295.579 net7=0.000 net30=-128.442
+debt RE0013 403 295.579444429164 1
+account city_private RE0014  close=2459.971 min=1107.374 net7=27.000 net30=132.317
+debt RE0014 - 0 0
+account city_private RE0015  close=875.804 min=466.550 net7=29.192 net30=105.047
+debt RE0015 - 0 0
+account city_private RE0016  close=251.370 min=-1692.031 net7=-31.542 net30=-95.285
+debt RE0016 273 1692.0310282916 14
+account city_private RE0017  close=1005.720 min=257.071 net7=15.876 net30=53.899
+debt RE0017 - 0 0
+account city_private RE0018  close=686.892 min=313.794 net7=-29.535 net30=-94.983
+debt RE0018 - 0 0
+account city_private RE0019  close=3487.517 min=1039.994 net7=28.503 net30=147.565
+debt RE0019 - 0 0
+account city_private RE0020  close=-915.905 min=-927.224 net7=-132.680 net30=-492.580
+debt RE0020 431 927.224060702291 50
+account city_private RE0021  close=2833.774 min=2510.547 net7=-11.103 net30=-35.657
+debt RE0021 - 0 0
+account city_private RE0022  close=486.376 min=16.048 net7=0.000 net30=0.000
+debt RE0022 - 0 0
+account city_private RE0023  close=4520.853 min=2620.563 net7=0.000 net30=0.000
+debt RE0023 - 0 0
+account city_private RE0024  close=1595.156 min=1149.394 net7=0.000 net30=187.202
+debt RE0024 - 0 0
+wool_mid_gap 6.4715
+
+--- seed40401 external/off ---
+max_residual account/world/product 6.8E-11 5.678E-11 9.7E-12
+days 120 closing=87420.000 cash_equivalent=87537.351 private_position=71420.164 private_debt=117.351 funds=9452.991 npc=5999.780 goods_escrow=39.565 reward_escrow=7.500
+cost commission 169 quoted_cost=594.850000 paid=0.000000 waived=0.000000 shortages 0
+cost empty 125 quoted_cost=430.400000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_stay_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_extra_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+reflow private_paid=0.000 public_paid=0.000
+commission_returns 167 reward=703.500 net_quote=115.808 net_paid=703.500 quote_losses 46 paid_losses 0
+npc logistics=1903.500 profit=4096.280 profit_share_pct=68.274 profit_arrivals 105 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=444.908
+economy workshop_pct=63.204 buyable_all=135 external_net=-7280.000 cities_ever_in_debt 1
+window_days 7 30
+account city_public RE0001 funds close=589.725 min=500.000 net7=0.000 net30=38.218
+account city_public RE0001 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0002 funds close=408.453 min=300.000 net7=0.000 net30=23.571
+account city_public RE0002 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0003 funds close=755.396 min=700.000 net7=0.000 net30=35.793
+account city_public RE0003 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0004 funds close=379.699 min=300.000 net7=0.000 net30=0.000
+account city_public RE0004 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0005 funds close=541.859 min=500.000 net7=0.000 net30=0.000
+account city_public RE0005 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0006 funds close=342.734 min=300.000 net7=0.000 net30=12.623
+account city_public RE0006 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0007 funds close=528.110 min=500.000 net7=15.210 net30=28.110
+account city_public RE0007 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0008 funds close=507.817 min=500.000 net7=0.000 net30=0.000
+account city_public RE0008 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0009 funds close=334.265 min=300.000 net7=0.000 net30=0.000
+account city_public RE0009 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0010 funds close=363.101 min=300.000 net7=0.000 net30=0.000
+account city_public RE0010 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0011 funds close=327.733 min=300.000 net7=0.000 net30=0.000
+account city_public RE0011 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0012 funds close=382.064 min=300.000 net7=0.000 net30=0.000
+account city_public RE0012 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0013 funds close=365.317 min=300.000 net7=9.626 net30=25.864
+account city_public RE0013 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0014 funds close=365.579 min=300.000 net7=0.000 net30=18.473
+account city_public RE0014 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0015 funds close=373.550 min=300.000 net7=0.000 net30=15.395
+account city_public RE0015 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0016 funds close=317.181 min=300.000 net7=0.000 net30=0.000
+account city_public RE0016 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0017 funds close=313.002 min=300.000 net7=0.000 net30=0.000
+account city_public RE0017 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0018 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0018 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0019 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0019 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0020 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0020 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0021 funds close=320.987 min=300.000 net7=15.085 net30=20.987
+account city_public RE0021 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0022 funds close=383.041 min=300.000 net7=11.466 net30=83.041
+account city_public RE0022 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0023 funds close=325.622 min=300.000 net7=1.425 net30=24.482
+account city_public RE0023 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0024 funds close=327.755 min=300.000 net7=0.000 net30=0.000
+account city_public RE0024 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account npc NPC01  close=425.000 min=200.000 net7=9.000 net30=32.500
+npc_cost NPC01 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC02  close=1955.737 min=3.707 net7=491.778 net30=412.525
+npc_cost NPC02 profit paid=0.000 waived=0.000 existing_travel=141.155 first_shortage - idle_no_cash_last30 0
+account npc NPC03  close=294.750 min=200.000 net7=3.750 net30=14.750
+npc_cost NPC03 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC04  close=1333.744 min=8.127 net7=-450.113 net30=345.985
+npc_cost NPC04 profit paid=0.000 waived=0.000 existing_travel=158.498 first_shortage - idle_no_cash_last30 0
+account npc NPC05  close=261.500 min=200.000 net7=0.000 net30=15.500
+npc_cost NPC05 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC06  close=806.799 min=10.363 net7=5.319 net30=107.564
+npc_cost NPC06 profit paid=0.000 waived=0.000 existing_travel=145.255 first_shortage - idle_no_cash_last30 0
+account npc NPC07  close=252.500 min=200.000 net7=5.000 net30=39.750
+npc_cost NPC07 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC08  close=324.500 min=200.000 net7=4.250 net30=36.500
+npc_cost NPC08 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC09  close=345.250 min=200.000 net7=20.500 net30=67.250
+npc_cost NPC09 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account city_private RE0001  close=4433.758 min=4147.230 net7=74.874 net30=-364.991
+debt RE0001 - 0 0
+account city_private RE0002  close=2209.684 min=1510.924 net7=-29.803 net30=216.472
+debt RE0002 - 0 0
+account city_private RE0003  close=3262.681 min=3097.833 net7=-279.707 net30=-711.926
+debt RE0003 - 0 0
+account city_private RE0004  close=3109.152 min=2479.441 net7=43.449 net30=43.449
+debt RE0004 - 0 0
+account city_private RE0005  close=4272.670 min=4171.723 net7=-81.283 net30=-81.283
+debt RE0005 - 0 0
+account city_private RE0006  close=3610.366 min=2547.886 net7=0.000 net30=248.157
+debt RE0006 - 0 0
+account city_private RE0007  close=3904.426 min=3904.426 net7=-546.987 net30=-803.608
+debt RE0007 - 0 0
+account city_private RE0008  close=4753.775 min=4753.775 net7=0.000 net30=-112.526
+debt RE0008 - 0 0
+account city_private RE0009  close=2834.909 min=2644.825 net7=-13.698 net30=-41.044
+debt RE0009 - 0 0
+account city_private RE0010  close=2826.547 min=2524.428 net7=59.686 net30=74.541
+debt RE0010 - 0 0
+account city_private RE0011  close=3337.139 min=2704.531 net7=15.715 net30=118.273
+debt RE0011 - 0 0
+account city_private RE0012  close=2202.035 min=1778.106 net7=-67.454 net30=-193.744
+debt RE0012 - 0 0
+account city_private RE0013  close=2334.404 min=2334.404 net7=-280.965 net30=-484.327
+debt RE0013 - 0 0
+account city_private RE0014  close=2977.368 min=2429.030 net7=266.021 net30=352.371
+debt RE0014 - 0 0
+account city_private RE0015  close=3022.668 min=2716.220 net7=13.016 net30=24.494
+debt RE0015 - 0 0
+account city_private RE0016  close=2901.797 min=2684.973 net7=-17.266 net30=-111.226
+debt RE0016 - 0 0
+account city_private RE0017  close=2723.753 min=2584.961 net7=1.503 net30=14.418
+debt RE0017 - 0 0
+account city_private RE0018  close=2630.780 min=2628.731 net7=1.408 net30=-8.690
+debt RE0018 - 0 0
+account city_private RE0019  close=2974.354 min=2974.354 net7=0.000 net30=-12.849
+debt RE0019 - 0 0
+account city_private RE0020  close=-117.351 min=-126.669 net7=-291.902 net30=-869.310
+debt RE0020 235 126.668882922296 6
+account city_private RE0021  close=2977.515 min=2683.331 net7=-228.961 net30=107.492
+debt RE0021 - 0 0
+account city_private RE0022  close=1665.003 min=1030.773 net7=634.229 net30=-1334.997
+debt RE0022 - 0 0
+account city_private RE0023  close=3746.074 min=2692.258 net7=3.800 net30=712.274
+debt RE0023 - 0 0
+account city_private RE0024  close=2826.658 min=2502.341 net7=14.828 net30=60.098
+debt RE0024 - 0 0
+wool_mid_gap 6.0249
+days 360 closing=72725.000 cash_equivalent=87311.437 private_position=35049.307 private_debt=14586.437 funds=13257.944 npc=23904.631 goods_escrow=9.368 reward_escrow=3.750
+cost commission 467 quoted_cost=1704.500000 paid=0.000000 waived=0.000000 shortages 0
+cost empty 333 quoted_cost=1196.700000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_stay_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_extra_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+reflow private_paid=0.000 public_paid=0.000
+commission_returns 466 reward=2002.250 net_quote=303.498 net_paid=2002.250 quote_losses 141 paid_losses 0
+npc logistics=3202.250 profit=20702.381 profit_share_pct=86.604 profit_arrivals 318 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=1393.550
+economy workshop_pct=57.177 buyable_all=158 external_net=-21975.000 cities_ever_in_debt 5
+window_days 7 30
+account city_public RE0001 funds close=1198.591 min=500.000 net7=24.497 net30=87.897
+account city_public RE0001 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0002 funds close=932.914 min=300.000 net7=0.000 net30=92.998
+account city_public RE0002 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0003 funds close=1229.679 min=700.000 net7=46.327 net30=46.327
+account city_public RE0003 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0004 funds close=499.638 min=300.000 net7=0.000 net30=0.000
+account city_public RE0004 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0005 funds close=590.963 min=500.000 net7=0.000 net30=0.000
+account city_public RE0005 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0006 funds close=553.546 min=300.000 net7=0.000 net30=61.130
+account city_public RE0006 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0007 funds close=638.121 min=500.000 net7=2.365 net30=2.365
+account city_public RE0007 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0008 funds close=556.695 min=500.000 net7=0.000 net30=0.000
+account city_public RE0008 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0009 funds close=474.270 min=300.000 net7=0.000 net30=14.756
+account city_public RE0009 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0010 funds close=597.731 min=300.000 net7=16.371 net30=67.760
+account city_public RE0010 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0011 funds close=432.595 min=300.000 net7=0.000 net30=0.000
+account city_public RE0011 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0012 funds close=686.725 min=300.000 net7=25.998 net30=48.538
+account city_public RE0012 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0013 funds close=454.692 min=300.000 net7=0.000 net30=0.000
+account city_public RE0013 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0014 funds close=461.078 min=300.000 net7=0.000 net30=0.000
+account city_public RE0014 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0015 funds close=478.436 min=300.000 net7=0.000 net30=0.000
+account city_public RE0015 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0016 funds close=491.056 min=300.000 net7=0.000 net30=0.000
+account city_public RE0016 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0017 funds close=322.386 min=300.000 net7=0.000 net30=0.000
+account city_public RE0017 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0018 funds close=311.815 min=300.000 net7=0.000 net30=0.000
+account city_public RE0018 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0019 funds close=309.520 min=300.000 net7=0.000 net30=0.000
+account city_public RE0019 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0020 funds close=359.239 min=300.000 net7=0.000 net30=0.000
+account city_public RE0020 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0021 funds close=412.124 min=300.000 net7=0.000 net30=0.000
+account city_public RE0021 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0022 funds close=503.499 min=300.000 net7=0.000 net30=0.000
+account city_public RE0022 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0023 funds close=345.588 min=300.000 net7=0.000 net30=0.000
+account city_public RE0023 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0024 funds close=417.042 min=300.000 net7=13.247 net30=29.343
+account city_public RE0024 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account npc NPC01  close=655.250 min=200.000 net7=3.750 net30=17.250
+npc_cost NPC01 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC02  close=10771.735 min=3.707 net7=96.281 net30=864.857
+npc_cost NPC02 profit paid=0.000 waived=0.000 existing_travel=602.642 first_shortage - idle_no_cash_last30 0
+account npc NPC03  close=424.750 min=200.000 net7=6.000 net30=20.000
+npc_cost NPC03 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC04  close=6573.638 min=8.127 net7=1024.510 net30=584.107
+npc_cost NPC04 profit paid=0.000 waived=0.000 existing_travel=518.685 first_shortage - idle_no_cash_last30 0
+account npc NPC05  close=421.750 min=200.000 net7=0.000 net30=0.000
+npc_cost NPC05 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC06  close=3357.007 min=10.363 net7=0.000 net30=0.000
+npc_cost NPC06 profit paid=0.000 waived=0.000 existing_travel=272.222 first_shortage - idle_no_cash_last30 0
+account npc NPC07  close=365.000 min=200.000 net7=0.000 net30=0.000
+npc_cost NPC07 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC08  close=411.750 min=200.000 net7=0.000 net30=0.000
+npc_cost NPC08 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC09  close=923.750 min=200.000 net7=19.000 net30=78.500
+npc_cost NPC09 logistics paid=0.000 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account city_private RE0001  close=1831.286 min=1279.492 net7=249.986 net30=-502.927
+debt RE0001 - 0 0
+account city_private RE0002  close=-2777.318 min=-3706.785 net7=0.000 net30=389.944
+debt RE0002 358 3706.78513135438 120
+account city_private RE0003  close=-5019.153 min=-5387.903 net7=-595.383 net30=-1231.670
+debt RE0003 329 5387.90332801125 149
+account city_private RE0004  close=4761.844 min=2337.887 net7=0.000 net30=227.455
+debt RE0004 - 0 0
+account city_private RE0005  close=2586.845 min=2586.845 net7=0.000 net30=-124.793
+debt RE0005 - 0 0
+account city_private RE0006  close=2253.351 min=1512.180 net7=0.000 net30=-631.102
+debt RE0006 - 0 0
+account city_private RE0007  close=2189.947 min=2187.847 net7=-111.764 net30=-211.866
+debt RE0007 - 0 0
+account city_private RE0008  close=4495.857 min=4046.579 net7=0.000 net30=0.000
+debt RE0008 - 0 0
+account city_private RE0009  close=2682.144 min=1283.377 net7=6.272 net30=272.636
+debt RE0009 - 0 0
+account city_private RE0010  close=1997.641 min=1640.874 net7=-515.147 net30=-347.203
+debt RE0010 - 0 0
+account city_private RE0011  close=2707.812 min=1960.489 net7=6.522 net30=30.432
+debt RE0011 - 0 0
+account city_private RE0012  close=-1027.011 min=-1538.187 net7=-576.362 net30=-456.558
+debt RE0012 393 1538.18679766061 73
+account city_private RE0013  close=2124.706 min=925.349 net7=0.000 net30=0.000
+debt RE0013 - 0 0
+account city_private RE0014  close=2443.452 min=1569.896 net7=0.000 net30=0.000
+debt RE0014 - 0 0
+account city_private RE0015  close=1911.320 min=1618.209 net7=0.000 net30=0.000
+debt RE0015 - 0 0
+account city_private RE0016  close=-863.104 min=-2063.649 net7=0.000 net30=0.000
+debt RE0016 287 2063.64903523418 194
+account city_private RE0017  close=2465.047 min=2459.788 net7=0.892 net30=1.223
+debt RE0017 - 0 0
+account city_private RE0018  close=2066.704 min=2066.704 net7=-37.997 net30=-95.071
+debt RE0018 - 0 0
+account city_private RE0019  close=3747.088 min=2698.973 net7=30.966 net30=131.535
+debt RE0019 - 0 0
+account city_private RE0020  close=-4899.851 min=-4909.436 net7=-290.415 net30=-935.176
+debt RE0020 235 4909.4357883188 210
+account city_private RE0021  close=2215.205 min=2215.205 net7=-13.118 net30=-52.879
+debt RE0021 - 0 0
+account city_private RE0022  close=571.913 min=320.482 net7=0.000 net30=0.000
+debt RE0022 - 0 0
+account city_private RE0023  close=4119.076 min=2692.258 net7=0.000 net30=10.000
+debt RE0023 - 0 0
+account city_private RE0024  close=2464.505 min=2046.422 net7=11.382 net30=-214.646
+debt RE0024 - 0 0
+wool_mid_gap 7.0321
+
+--- seed40401 external/travel ---
+max_residual account/world/product 6.8E-11 6.478E-11 9.7E-12
+days 120 closing=87420.000 cash_equivalent=87455.651 private_position=72336.264 private_debt=35.651 funds=9562.141 npc=4974.530 goods_escrow=39.565 reward_escrow=7.500
+cost commission 169 quoted_cost=594.850000 paid=594.850000 waived=0.000000 shortages 0
+cost empty 125 quoted_cost=430.400000 paid=430.400000 waived=0.000000 shortages 0
+cost npc_stay_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_extra_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+reflow private_paid=916.100 public_paid=109.150
+commission_returns 167 reward=703.500 net_quote=115.808 net_paid=115.808 quote_losses 46 paid_losses 46
+npc logistics=878.250 profit=4096.280 profit_share_pct=82.345 profit_arrivals 105 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=444.908
+economy workshop_pct=63.204 buyable_all=135 external_net=-7280.000 cities_ever_in_debt 1
+account city_public RE0001 funds close=596.513 min=500.000 net7=0.000 net30=39.428
+account city_public RE0001 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0002 funds close=423.913 min=300.000 net7=0.760 net30=26.186
+account city_public RE0002 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0003 funds close=771.776 min=700.000 net7=0.000 net30=37.908
+account city_public RE0003 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0004 funds close=391.984 min=300.000 net7=2.000 net30=2.000
+account city_public RE0004 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0005 funds close=550.696 min=500.000 net7=2.525 net30=2.525
+account city_public RE0005 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0006 funds close=357.019 min=300.000 net7=0.000 net30=18.860
+account city_public RE0006 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0007 funds close=537.845 min=500.000 net7=15.210 net30=30.215
+account city_public RE0007 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0008 funds close=519.707 min=500.000 net7=0.000 net30=5.578
+account city_public RE0008 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0009 funds close=334.265 min=300.000 net7=0.000 net30=0.000
+account city_public RE0009 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0010 funds close=363.433 min=300.000 net7=0.000 net30=0.000
+account city_public RE0010 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0011 funds close=327.733 min=300.000 net7=0.000 net30=0.000
+account city_public RE0011 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0012 funds close=385.817 min=300.000 net7=0.332 net30=1.140
+account city_public RE0012 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0013 funds close=365.650 min=300.000 net7=9.626 net30=26.006
+account city_public RE0013 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0014 funds close=366.101 min=300.000 net7=0.000 net30=18.615
+account city_public RE0014 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0015 funds close=374.073 min=300.000 net7=0.000 net30=15.490
+account city_public RE0015 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0016 funds close=324.068 min=300.000 net7=0.238 net30=1.662
+account city_public RE0016 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0017 funds close=313.097 min=300.000 net7=0.000 net30=0.000
+account city_public RE0017 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0018 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0018 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0019 funds close=300.095 min=300.000 net7=0.000 net30=0.048
+account city_public RE0019 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0020 funds close=300.048 min=300.000 net7=0.000 net30=0.000
+account city_public RE0020 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0021 funds close=321.605 min=300.000 net7=15.132 net30=21.130
+account city_public RE0021 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0022 funds close=383.278 min=300.000 net7=11.466 net30=83.278
+account city_public RE0022 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0023 funds close=325.622 min=300.000 net7=1.425 net30=24.482
+account city_public RE0023 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0024 funds close=327.803 min=300.000 net7=0.000 net30=0.048
+account city_public RE0024 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account npc NPC01  close=132.392 min=130.292 net7=-0.595 net30=-22.848
+npc_cost NPC01 logistics paid=292.608 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC02  close=1955.737 min=3.707 net7=491.778 net30=412.525
+npc_cost NPC02 profit paid=0.000 waived=0.000 existing_travel=141.155 first_shortage - idle_no_cash_last30 0
+account npc NPC03  close=135.435 min=135.435 net7=-7.698 net30=-27.240
+npc_cost NPC03 logistics paid=159.315 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC04  close=1333.744 min=8.127 net7=-450.113 net30=345.985
+npc_cost NPC04 profit paid=0.000 waived=0.000 existing_travel=158.498 first_shortage - idle_no_cash_last30 0
+account npc NPC05  close=110.022 min=110.022 net7=-7.648 net30=-22.880
+npc_cost NPC05 logistics paid=151.478 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC06  close=806.799 min=10.363 net7=5.319 net30=107.564
+npc_cost NPC06 profit paid=0.000 waived=0.000 existing_travel=145.255 first_shortage - idle_no_cash_last30 0
+account npc NPC07  close=176.880 min=175.680 net7=-6.590 net30=-10.552
+npc_cost NPC07 logistics paid=75.620 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC08  close=177.060 min=167.692 net7=-1.688 net30=4.295
+npc_cost NPC08 logistics paid=147.440 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC09  close=146.460 min=143.045 net7=3.415 net30=-11.268
+npc_cost NPC09 logistics paid=198.790 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account city_private RE0001  close=4467.358 min=4176.630 net7=74.874 net30=-358.691
+debt RE0001 - 0 0
+account city_private RE0002  close=2249.584 min=1545.124 net7=-26.003 net30=225.972
+debt RE0002 - 0 0
+account city_private RE0003  close=3297.181 min=3132.333 net7=-279.707 net30=-707.326
+debt RE0003 - 0 0
+account city_private RE0004  close=3131.952 min=2490.841 net7=47.249 net30=47.249
+debt RE0004 - 0 0
+account city_private RE0005  close=4287.370 min=4173.823 net7=-77.083 net30=-77.083
+debt RE0005 - 0 0
+account city_private RE0006  close=3655.966 min=2557.386 net7=0.000 net30=269.057
+debt RE0006 - 0 0
+account city_private RE0007  close=3923.326 min=3923.326 net7=-546.987 net30=-799.408
+debt RE0007 - 0 0
+account city_private RE0008  close=4806.275 min=4806.275 net7=0.000 net30=-87.326
+debt RE0008 - 0 0
+account city_private RE0009  close=2852.009 min=2652.425 net7=-13.698 net30=-35.344
+debt RE0009 - 0 0
+account city_private RE0010  close=2898.747 min=2581.428 net7=67.286 net30=89.741
+debt RE0010 - 0 0
+account city_private RE0011  close=3346.639 min=2706.431 net7=17.615 net30=125.873
+debt RE0011 - 0 0
+account city_private RE0012  close=2317.935 min=1857.906 net7=-56.054 net30=-157.644
+debt RE0012 - 0 0
+account city_private RE0013  close=2380.004 min=2380.004 net7=-277.165 net30=-469.127
+debt RE0013 - 0 0
+account city_private RE0014  close=3000.168 min=2438.530 net7=266.021 net30=358.071
+debt RE0014 - 0 0
+account city_private RE0015  close=3098.668 min=2784.620 net7=16.816 net30=43.494
+debt RE0015 - 0 0
+account city_private RE0016  close=2960.697 min=2713.473 net7=-15.366 net30=-97.926
+debt RE0016 - 0 0
+account city_private RE0017  close=2727.553 min=2588.761 net7=1.503 net30=14.418
+debt RE0017 - 0 0
+account city_private RE0018  close=2630.780 min=2628.731 net7=1.408 net30=-8.690
+debt RE0018 - 0 0
+account city_private RE0019  close=2981.954 min=2981.954 net7=0.000 net30=-9.049
+debt RE0019 - 0 0
+account city_private RE0020  close=-35.651 min=-50.669 net7=-286.202 net30=-848.410
+debt RE0020 235 50.6688829222971 6
+account city_private RE0021  close=3051.615 min=2757.431 net7=-223.261 net30=124.592
+debt RE0021 - 0 0
+account city_private RE0022  close=1680.203 min=1045.973 net7=634.229 net30=-1323.597
+debt RE0022 - 0 0
+account city_private RE0023  close=3753.674 min=2692.258 net7=3.800 net30=719.874
+debt RE0023 - 0 0
+account city_private RE0024  close=2872.258 min=2536.541 net7=18.628 net30=71.498
+debt RE0024 - 0 0
+wool_mid_gap 6.0249
+days 360 closing=72725.000 cash_equivalent=86348.437 private_position=37566.386 private_debt=13623.437 funds=13566.292 npc=21079.203 goods_escrow=9.368 reward_escrow=3.750
+cost commission 467 quoted_cost=1704.500000 paid=1650.727500 waived=53.772500 shortages 13
+cost empty 333 quoted_cost=1196.700000 paid=1174.700000 waived=22.000000 shortages 12
+cost npc_stay_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_extra_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+reflow private_paid=2517.079 public_paid=308.348
+commission_returns 466 reward=2002.250 net_quote=303.498 net_paid=357.270 quote_losses 141 paid_losses 136
+npc logistics=376.822 profit=20702.381 profit_share_pct=98.212 profit_arrivals 318 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=1393.550
+economy workshop_pct=57.177 buyable_all=158 external_net=-21975.000 cities_ever_in_debt 5
+account city_public RE0001 funds close=1220.056 min=500.000 net7=24.497 net30=88.054
+account city_public RE0001 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0002 funds close=977.199 min=300.000 net7=0.000 net30=98.660
+account city_public RE0002 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0003 funds close=1286.854 min=700.000 net7=50.442 net30=51.672
+account city_public RE0003 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0004 funds close=539.065 min=300.000 net7=0.000 net30=6.000
+account city_public RE0004 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0005 funds close=618.053 min=500.000 net7=0.000 net30=3.683
+account city_public RE0005 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0006 funds close=578.926 min=300.000 net7=0.000 net30=62.130
+account city_public RE0006 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0007 funds close=680.213 min=500.000 net7=5.785 net30=7.100
+account city_public RE0007 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0008 funds close=574.947 min=500.000 net7=0.000 net30=0.000
+account city_public RE0008 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0009 funds close=474.270 min=300.000 net7=0.000 net30=14.756
+account city_public RE0009 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0010 funds close=598.064 min=300.000 net7=16.371 net30=67.760
+account city_public RE0010 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0011 funds close=432.738 min=300.000 net7=0.000 net30=0.000
+account city_public RE0011 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0012 funds close=694.325 min=300.000 net7=25.998 net30=48.538
+account city_public RE0012 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0013 funds close=455.357 min=300.000 net7=0.000 net30=0.000
+account city_public RE0013 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0014 funds close=461.981 min=300.000 net7=0.000 net30=0.000
+account city_public RE0014 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0015 funds close=480.146 min=300.000 net7=0.000 net30=0.000
+account city_public RE0015 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0016 funds close=507.206 min=300.000 net7=0.000 net30=0.000
+account city_public RE0016 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0017 funds close=323.336 min=300.000 net7=0.000 net30=0.000
+account city_public RE0017 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0018 funds close=312.628 min=300.000 net7=0.000 net30=0.142
+account city_public RE0018 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0019 funds close=309.615 min=300.000 net7=0.000 net30=0.000
+account city_public RE0019 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0020 funds close=360.094 min=300.000 net7=0.000 net30=0.142
+account city_public RE0020 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0021 funds close=414.662 min=300.000 net7=0.048 net30=0.184
+account city_public RE0021 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0022 funds close=503.784 min=300.000 net7=0.000 net30=0.000
+account city_public RE0022 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0023 funds close=345.588 min=300.000 net7=0.000 net30=0.000
+account city_public RE0023 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0024 funds close=417.185 min=300.000 net7=13.247 net30=29.343
+account city_public RE0024 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account npc NPC01  close=9.052 min=9.052 net7=-7.698 net30=-36.378
+npc_cost NPC01 logistics paid=646.198 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC02  close=10771.735 min=3.707 net7=96.281 net30=864.857
+npc_cost NPC02 profit paid=0.000 waived=0.000 existing_travel=602.642 first_shortage - idle_no_cash_last30 0
+account npc NPC03  close=0.300 min=0.000 net7=0.300 net30=0.300
+npc_cost NPC03 logistics paid=424.450 waived=75.773 existing_travel=0.000 first_shortage 375 idle_no_cash_last30 0
+account npc NPC04  close=6573.638 min=8.127 net7=1024.510 net30=584.107
+npc_cost NPC04 profit paid=0.000 waived=0.000 existing_travel=518.685 first_shortage - idle_no_cash_last30 0
+account npc NPC05  close=44.600 min=40.850 net7=0.000 net30=0.000
+npc_cost NPC05 logistics paid=377.150 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC06  close=3357.007 min=10.363 net7=0.000 net30=0.000
+npc_cost NPC06 profit paid=0.000 waived=0.000 existing_travel=272.222 first_shortage - idle_no_cash_last30 0
+account npc NPC07  close=102.372 min=98.622 net7=0.000 net30=0.000
+npc_cost NPC07 logistics paid=262.628 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC08  close=134.445 min=130.695 net7=0.000 net30=0.000
+npc_cost NPC08 logistics paid=277.305 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC09  close=86.052 min=84.082 net7=-4.035 net30=-7.382
+npc_cost NPC09 logistics paid=837.698 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account city_private RE0001  close=1948.886 min=1384.492 net7=249.986 net30=-494.527
+debt RE0001 - 0 0
+account city_private RE0002  close=-2653.818 min=-3583.285 net7=0.000 net30=401.344
+debt RE0002 358 3583.28513135438 120
+account city_private RE0003  close=-4899.553 min=-5270.603 net7=-586.183 net30=-1220.170
+debt RE0003 329 5270.60332801125 147
+account city_private RE0004  close=4837.844 min=2370.187 net7=0.000 net30=238.855
+debt RE0004 - 0 0
+account city_private RE0005  close=2630.945 min=2630.945 net7=0.000 net30=-118.493
+debt RE0005 - 0 0
+account city_private RE0006  close=2327.451 min=1584.380 net7=0.000 net30=-629.202
+debt RE0006 - 0 0
+account city_private RE0007  close=2267.647 min=2265.547 net7=-105.464 net30=-203.466
+debt RE0007 - 0 0
+account city_private RE0008  close=4575.657 min=4109.579 net7=0.000 net30=0.000
+debt RE0008 - 0 0
+account city_private RE0009  close=2708.744 min=1304.277 net7=6.272 net30=272.636
+debt RE0009 - 0 0
+account city_private RE0010  close=2123.041 min=1766.274 net7=-515.147 net30=-347.203
+debt RE0010 - 0 0
+account city_private RE0011  close=2730.612 min=1983.289 net7=6.522 net30=30.432
+debt RE0011 - 0 0
+account city_private RE0012  close=-795.211 min=-1306.387 net7=-576.362 net30=-456.558
+debt RE0012 393 1306.38679766061 70
+account city_private RE0013  close=2208.306 min=1005.149 net7=0.000 net30=0.000
+debt RE0013 - 0 0
+account city_private RE0014  close=2504.252 min=1630.696 net7=0.000 net30=0.000
+debt RE0014 - 0 0
+account city_private RE0015  close=2086.120 min=1774.009 net7=0.000 net30=0.000
+debt RE0015 - 0 0
+account city_private RE0016  close=-667.404 min=-1981.949 net7=0.000 net30=0.000
+debt RE0016 287 1981.94903523418 194
+account city_private RE0017  close=2529.647 min=2466.618 net7=0.892 net30=1.223
+debt RE0017 - 0 0
+account city_private RE0018  close=2095.400 min=2095.400 net7=-37.997 net30=-89.371
+debt RE0018 - 0 0
+account city_private RE0019  close=3835.488 min=2706.573 net7=36.666 net30=151.985
+debt RE0019 - 0 0
+account city_private RE0020  close=-4607.451 min=-4622.736 net7=-284.715 net30=-910.526
+debt RE0020 235 4622.7357883188 206
+account city_private RE0021  close=2491.289 min=2442.657 net7=-7.418 net30=-30.820
+debt RE0021 - 0 0
+account city_private RE0022  close=598.513 min=343.282 net7=0.000 net30=0.000
+debt RE0022 - 0 0
+account city_private RE0023  close=4130.476 min=2692.258 net7=0.000 net30=10.000
+debt RE0023 - 0 0
+account city_private RE0024  close=2559.505 min=2141.422 net7=11.382 net30=-214.646
+debt RE0024 - 0 0
+wool_mid_gap 7.0321
+
+--- seed40401 external/basic ---
+max_residual account/world/product 7.5E-11 8.380E-11 1.082E-11
+days 120 closing=87420.000 cash_equivalent=87435.689 private_position=72348.288 private_debt=15.689 funds=9659.024 npc=4810.316 goods_escrow=87.622 reward_escrow=14.750
+cost commission 163 quoted_cost=576.372500 paid=576.372500 waived=0.000000 shortages 0
+cost empty 102 quoted_cost=347.900000 paid=347.900000 waived=0.000000 shortages 0
+cost npc_stay_service 499 quoted_cost=499.000000 paid=499.000000 waived=0.000000 shortages 0
+cost npc_extra_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+reflow private_paid=1321.400 public_paid=101.872
+commission_returns 160 reward=683.250 net_quote=118.458 net_paid=118.458 quote_losses 47 paid_losses 47
+npc logistics=656.977 profit=4153.339 profit_share_pct=86.342 profit_arrivals 115 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=482.352
+economy workshop_pct=62.472 buyable_all=134 external_net=-7280.000 cities_ever_in_debt 1
+account city_public RE0001 funds close=637.122 min=500.000 net7=0.000 net30=72.554
+account city_public RE0001 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0002 funds close=400.074 min=300.000 net7=0.000 net30=2.092
+account city_public RE0002 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0003 funds close=819.583 min=700.000 net7=16.084 net30=84.683
+account city_public RE0003 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0004 funds close=421.345 min=300.000 net7=0.000 net30=32.447
+account city_public RE0004 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0005 funds close=572.656 min=500.000 net7=0.000 net30=29.485
+account city_public RE0005 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0006 funds close=334.523 min=300.000 net7=1.095 net30=2.095
+account city_public RE0006 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0007 funds close=547.054 min=500.000 net7=26.591 net30=38.372
+account city_public RE0007 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0008 funds close=583.439 min=500.000 net7=11.351 net30=63.133
+account city_public RE0008 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0009 funds close=431.964 min=300.000 net7=11.967 net30=60.472
+account city_public RE0009 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0010 funds close=385.569 min=300.000 net7=0.475 net30=18.064
+account city_public RE0010 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0011 funds close=309.835 min=300.000 net7=0.000 net30=0.000
+account city_public RE0011 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0012 funds close=349.594 min=300.000 net7=0.285 net30=0.665
+account city_public RE0012 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0013 funds close=354.901 min=300.000 net7=1.425 net30=18.655
+account city_public RE0013 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0014 funds close=373.537 min=300.000 net7=2.342 net30=31.976
+account city_public RE0014 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0015 funds close=387.694 min=300.000 net7=10.307 net30=31.289
+account city_public RE0015 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0016 funds close=324.306 min=300.000 net7=0.475 net30=1.662
+account city_public RE0016 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0017 funds close=313.097 min=300.000 net7=0.000 net30=0.000
+account city_public RE0017 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0018 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0018 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0019 funds close=300.095 min=300.000 net7=0.000 net30=0.048
+account city_public RE0019 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0020 funds close=300.048 min=300.000 net7=0.000 net30=0.000
+account city_public RE0020 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0021 funds close=300.618 min=300.000 net7=0.048 net30=0.142
+account city_public RE0021 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0022 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0022 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0023 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0023 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0024 funds close=311.972 min=300.000 net7=0.048 net30=0.048
+account city_public RE0024 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account npc NPC01  close=164.922 min=151.772 net7=3.750 net30=-1.518
+npc_cost NPC01 logistics paid=309.078 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC02  close=2066.811 min=2.516 net7=-148.821 net30=890.978
+npc_cost NPC02 profit paid=76.000 waived=0.000 existing_travel=172.360 first_shortage - idle_no_cash_last30 0
+account npc NPC03  close=75.335 min=75.335 net7=-8.698 net30=-36.240
+npc_cost NPC03 logistics paid=204.665 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC04  close=1571.362 min=2.112 net7=30.404 net30=918.698
+npc_cost NPC04 profit paid=61.000 waived=0.000 existing_travel=155.665 first_shortage - idle_no_cash_last30 0
+account npc NPC05  close=78.840 min=78.840 net7=-7.000 net30=-30.000
+npc_cost NPC05 logistics paid=148.660 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC06  close=515.166 min=11.887 net7=-256.637 net30=57.046
+npc_cost NPC06 profit paid=60.000 waived=0.000 existing_travel=154.328 first_shortage - idle_no_cash_last30 0
+account npc NPC07  close=81.220 min=81.220 net7=-8.038 net30=-26.412
+npc_cost NPC07 logistics paid=152.030 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC08  close=137.875 min=135.210 net7=0.362 net30=-10.080
+npc_cost NPC08 logistics paid=198.125 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC09  close=118.785 min=118.785 net7=-12.132 net30=-22.655
+npc_cost NPC09 logistics paid=213.715 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account city_private RE0001  close=4170.434 min=3951.450 net7=218.984 net30=-653.467
+debt RE0001 - 0 0
+account city_private RE0002  close=2117.895 min=1959.445 net7=0.000 net30=-94.997
+debt RE0002 - 0 0
+account city_private RE0003  close=3186.384 min=2123.648 net7=348.209 net30=-892.986
+debt RE0003 - 0 0
+account city_private RE0004  close=3448.742 min=2467.729 net7=0.000 net30=413.837
+debt RE0004 - 0 0
+account city_private RE0005  close=4056.676 min=3773.266 net7=0.000 net30=-523.615
+debt RE0005 - 0 0
+account city_private RE0006  close=3340.008 min=2543.033 net7=32.862 net30=34.762
+debt RE0006 - 0 0
+account city_private RE0007  close=4398.574 min=4396.078 net7=-715.341 net30=-326.689
+debt RE0007 - 0 0
+account city_private RE0008  close=4694.805 min=4487.233 net7=-71.000 net30=-474.421
+debt RE0008 - 0 0
+account city_private RE0009  close=2296.621 min=2087.634 net7=-81.920 net30=-310.871
+debt RE0009 - 0 0
+account city_private RE0010  close=2580.302 min=2348.404 net7=3.800 net30=-375.534
+debt RE0010 - 0 0
+account city_private RE0011  close=3248.280 min=2752.708 net7=24.141 net30=81.851
+debt RE0011 - 0 0
+account city_private RE0012  close=2516.824 min=2249.867 net7=-38.166 net30=-86.226
+debt RE0012 - 0 0
+account city_private RE0013  close=2732.383 min=2623.888 net7=3.800 net30=-192.030
+debt RE0013 - 0 0
+account city_private RE0014  close=3074.208 min=2434.314 net7=517.068 net30=385.256
+debt RE0014 - 0 0
+account city_private RE0015  close=2991.618 min=2855.595 net7=-256.380 net30=-212.013
+debt RE0015 - 0 0
+account city_private RE0016  close=2998.463 min=2734.473 net7=-20.566 net30=-57.403
+debt RE0016 - 0 0
+account city_private RE0017  close=2732.591 min=2591.739 net7=0.795 net30=7.168
+debt RE0017 - 0 0
+account city_private RE0018  close=2640.024 min=2636.601 net7=0.841 net30=-2.152
+debt RE0018 - 0 0
+account city_private RE0019  close=2983.952 min=2982.952 net7=0.000 net30=-8.047
+debt RE0019 - 0 0
+account city_private RE0020  close=-15.689 min=-30.705 net7=-284.983 net30=-843.453
+debt RE0020 235 30.7052719933901 6
+account city_private RE0021  close=3065.649 min=2988.669 net7=0.633 net30=15.634
+debt RE0021 - 0 0
+account city_private RE0022  close=3004.800 min=3000.000 net7=0.000 net30=0.000
+debt RE0022 - 0 0
+account city_private RE0023  close=3041.000 min=2992.000 net7=0.000 net30=10.000
+debt RE0023 - 0 0
+account city_private RE0024  close=3043.744 min=2797.762 net7=-9.037 net30=-9.037
+debt RE0024 - 0 0
+wool_mid_gap 6.0249
+days 360 closing=72581.000 cash_equivalent=88338.900 private_position=38415.744 private_debt=15757.900 funds=13528.645 npc=20020.344 goods_escrow=105.267 reward_escrow=11.000
+cost commission 512 quoted_cost=1891.917500 paid=1696.552500 waived=195.365000 shortages 68
+cost empty 330 quoted_cost=1154.200000 paid=1060.570000 waived=93.630000 shortages 39
+cost npc_stay_service 1403 quoted_cost=1403.000000 paid=1209.950000 waived=193.050000 shortages 198
+cost npc_extra_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+reflow private_paid=3601.467 public_paid=365.605
+commission_returns 509 reward=2273.500 net_quote=394.992 net_paid=584.610 quote_losses 150 paid_losses 129
+npc logistics=113.428 profit=19906.917 profit_share_pct=99.433 profit_arrivals 337 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=1423.738
+economy workshop_pct=58.475 buyable_all=163 external_net=-22119.000 cities_ever_in_debt 5
+account city_public RE0001 funds close=1135.648 min=500.000 net7=16.051 net30=68.116
+account city_public RE0001 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0002 funds close=814.493 min=300.000 net7=22.645 net30=69.690
+account city_public RE0002 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0003 funds close=1395.890 min=700.000 net7=14.049 net30=76.171
+account city_public RE0003 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0004 funds close=570.338 min=300.000 net7=1.000 net30=27.727
+account city_public RE0004 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0005 funds close=651.986 min=500.000 net7=0.000 net30=4.788
+account city_public RE0005 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0006 funds close=524.522 min=300.000 net7=0.000 net30=24.469
+account city_public RE0006 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0007 funds close=849.500 min=500.000 net7=2.472 net30=60.958
+account city_public RE0007 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0008 funds close=669.921 min=500.000 net7=0.000 net30=30.700
+account city_public RE0008 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0009 funds close=559.871 min=300.000 net7=0.000 net30=56.156
+account city_public RE0009 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0010 funds close=496.732 min=300.000 net7=0.000 net30=4.283
+account city_public RE0010 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0011 funds close=442.842 min=300.000 net7=0.000 net30=15.622
+account city_public RE0011 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0012 funds close=682.867 min=300.000 net7=32.595 net30=43.247
+account city_public RE0012 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0013 funds close=415.109 min=300.000 net7=0.000 net30=0.000
+account city_public RE0013 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0014 funds close=461.592 min=300.000 net7=0.000 net30=0.000
+account city_public RE0014 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0015 funds close=452.272 min=300.000 net7=0.000 net30=0.000
+account city_public RE0015 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0016 funds close=392.752 min=300.000 net7=0.000 net30=0.000
+account city_public RE0016 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0017 funds close=313.572 min=300.000 net7=0.000 net30=0.000
+account city_public RE0017 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0018 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0018 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0019 funds close=300.278 min=300.000 net7=0.000 net30=0.043
+account city_public RE0019 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0020 funds close=325.803 min=300.000 net7=0.000 net30=0.136
+account city_public RE0020 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0021 funds close=350.453 min=300.000 net7=0.000 net30=0.079
+account city_public RE0021 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0022 funds close=488.098 min=300.000 net7=0.000 net30=0.000
+account city_public RE0022 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0023 funds close=407.213 min=300.000 net7=0.000 net30=0.000
+account city_public RE0023 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0024 funds close=526.893 min=300.000 net7=15.814 net30=15.814
+account city_public RE0024 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account npc NPC01  close=106.775 min=104.192 net7=1.778 net30=-21.742
+npc_cost NPC01 logistics paid=968.975 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC02  close=10219.378 min=2.516 net7=-127.917 net30=1334.145
+npc_cost NPC02 profit paid=196.000 waived=0.000 existing_travel=631.770 first_shortage - idle_no_cash_last30 0
+account npc NPC03  close=0.000 min=0.000 net7=0.000 net30=0.000
+npc_cost NPC03 logistics paid=483.000 waived=118.758 existing_travel=0.000 first_shortage 303 idle_no_cash_last30 0
+account npc NPC04  close=8082.662 min=2.112 net7=683.256 net30=772.468
+npc_cost NPC04 profit paid=154.000 waived=0.000 existing_travel=529.958 first_shortage - idle_no_cash_last30 0
+account npc NPC05  close=0.000 min=0.000 net7=0.000 net30=-2.750
+npc_cost NPC05 logistics paid=430.500 waived=123.795 existing_travel=0.000 first_shortage 349 idle_no_cash_last30 0
+account npc NPC06  close=1604.877 min=11.887 net7=-7.000 net30=-30.000
+npc_cost NPC06 profit paid=257.000 waived=0.000 existing_travel=262.010 first_shortage - idle_no_cash_last30 0
+account npc NPC07  close=6.652 min=0.000 net7=6.652 net30=1.648
+npc_cost NPC07 logistics paid=623.097 waived=57.865 existing_travel=0.000 first_shortage 342 idle_no_cash_last30 0
+account npc NPC08  close=0.000 min=0.000 net7=0.000 net30=0.000
+npc_cost NPC08 logistics paid=409.750 waived=98.628 existing_travel=0.000 first_shortage 383 idle_no_cash_last30 0
+account npc NPC09  close=0.000 min=0.000 net7=0.000 net30=0.000
+npc_cost NPC09 logistics paid=444.750 waived=83.000 existing_travel=0.000 first_shortage 397 idle_no_cash_last30 0
+account city_private RE0001  close=3719.729 min=2966.275 net7=309.454 net30=-21.444
+debt RE0001 - 0 0
+account city_private RE0002  close=-3703.350 min=-4307.388 net7=-140.872 net30=-877.171
+debt RE0002 296 4307.38808235486 149
+account city_private RE0003  close=-4946.401 min=-5379.684 net7=-519.250 net30=-877.844
+debt RE0003 319 5379.68436374013 140
+account city_private RE0004  close=5273.474 min=2467.729 net7=51.157 net30=451.942
+debt RE0004 - 0 0
+account city_private RE0005  close=2267.942 min=2267.942 net7=0.000 net30=-120.237
+debt RE0005 - 0 0
+account city_private RE0006  close=3397.260 min=2153.738 net7=0.000 net30=-50.023
+debt RE0006 - 0 0
+account city_private RE0007  close=932.168 min=637.506 net7=35.693 net30=-1203.085
+debt RE0007 - 0 0
+account city_private RE0008  close=4427.962 min=3343.243 net7=0.000 net30=663.724
+debt RE0008 - 0 0
+account city_private RE0009  close=429.686 min=316.075 net7=-0.370 net30=-1019.999
+debt RE0009 - 0 0
+account city_private RE0010  close=2261.695 min=1894.469 net7=0.000 net30=139.031
+debt RE0010 - 0 0
+account city_private RE0011  close=3578.250 min=2752.708 net7=21.977 net30=-0.199
+debt RE0011 - 0 0
+account city_private RE0012  close=-626.363 min=-626.363 net7=-699.784 net30=-597.873
+debt RE0012 424 626.363297147962 46
+account city_private RE0013  close=2458.670 min=2174.376 net7=0.000 net30=0.000
+debt RE0013 - 0 0
+account city_private RE0014  close=2634.443 min=2434.314 net7=7.000 net30=30.000
+debt RE0014 - 0 0
+account city_private RE0015  close=3700.435 min=2738.840 net7=0.000 net30=0.000
+debt RE0015 - 0 0
+account city_private RE0016  close=1508.759 min=1508.759 net7=0.000 net30=0.000
+debt RE0016 - 0 0
+account city_private RE0017  close=2364.523 min=2363.314 net7=-10.413 net30=-72.947
+debt RE0017 - 0 0
+account city_private RE0018  close=2415.166 min=2415.082 net7=-29.874 net30=-81.261
+debt RE0018 - 0 0
+account city_private RE0019  close=3209.541 min=2954.063 net7=28.508 net30=129.973
+debt RE0019 - 0 0
+account city_private RE0020  close=-6481.785 min=-6492.918 net7=-288.867 net30=-926.984
+debt RE0020 235 6492.91839903676 246
+account city_private RE0021  close=3178.536 min=2556.252 net7=-11.118 net30=-35.724
+debt RE0021 - 0 0
+account city_private RE0022  close=232.236 min=-342.228 net7=0.000 net30=0.000
+debt RE0022 389 342.228374353483 4
+account city_private RE0023  close=4976.500 min=2665.563 net7=0.000 net30=10.000
+debt RE0023 - 0 0
+account city_private RE0024  close=1206.669 min=577.451 net7=-31.882 net30=-31.882
+debt RE0024 - 0 0
+wool_mid_gap 7.1412
+
+--- seed40401 external/extended ---
+max_residual account/world/product 4.8E-11 4.740E-11 1.082E-11
+days 120 closing=87420.000 cash_equivalent=87435.689 private_position=72470.750 private_debt=15.689 funds=9659.024 npc=4687.855 goods_escrow=87.622 reward_escrow=14.750
+cost commission 163 quoted_cost=576.372500 paid=576.372500 waived=0.000000 shortages 0
+cost empty 102 quoted_cost=347.900000 paid=347.900000 waived=0.000000 shortages 0
+cost npc_stay_service 499 quoted_cost=499.000000 paid=499.000000 waived=0.000000 shortages 0
+cost npc_extra_service 12 quoted_cost=122.461470 paid=122.461470 waived=0.000000 shortages 0
+reflow private_paid=1443.861 public_paid=101.872
+commission_returns 160 reward=683.250 net_quote=118.458 net_paid=118.458 quote_losses 47 paid_losses 47
+npc logistics=656.977 profit=4030.877 profit_share_pct=85.986 profit_arrivals 115 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=482.352
+economy workshop_pct=62.472 buyable_all=134 external_net=-7280.000 cities_ever_in_debt 1
+account city_public RE0001 funds close=637.122 min=500.000 net7=0.000 net30=72.554
+account city_public RE0001 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0002 funds close=400.074 min=300.000 net7=0.000 net30=2.092
+account city_public RE0002 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0003 funds close=819.583 min=700.000 net7=16.084 net30=84.683
+account city_public RE0003 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0004 funds close=421.345 min=300.000 net7=0.000 net30=32.447
+account city_public RE0004 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0005 funds close=572.656 min=500.000 net7=0.000 net30=29.485
+account city_public RE0005 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0006 funds close=334.523 min=300.000 net7=1.095 net30=2.095
+account city_public RE0006 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0007 funds close=547.054 min=500.000 net7=26.591 net30=38.372
+account city_public RE0007 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0008 funds close=583.439 min=500.000 net7=11.351 net30=63.133
+account city_public RE0008 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0009 funds close=431.964 min=300.000 net7=11.967 net30=60.472
+account city_public RE0009 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0010 funds close=385.569 min=300.000 net7=0.475 net30=18.064
+account city_public RE0010 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0011 funds close=309.835 min=300.000 net7=0.000 net30=0.000
+account city_public RE0011 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0012 funds close=349.594 min=300.000 net7=0.285 net30=0.665
+account city_public RE0012 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0013 funds close=354.901 min=300.000 net7=1.425 net30=18.655
+account city_public RE0013 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0014 funds close=373.537 min=300.000 net7=2.342 net30=31.976
+account city_public RE0014 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0015 funds close=387.694 min=300.000 net7=10.307 net30=31.289
+account city_public RE0015 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0016 funds close=324.306 min=300.000 net7=0.475 net30=1.662
+account city_public RE0016 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0017 funds close=313.097 min=300.000 net7=0.000 net30=0.000
+account city_public RE0017 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0018 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0018 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0019 funds close=300.095 min=300.000 net7=0.000 net30=0.048
+account city_public RE0019 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0020 funds close=300.048 min=300.000 net7=0.000 net30=0.000
+account city_public RE0020 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0021 funds close=300.618 min=300.000 net7=0.048 net30=0.142
+account city_public RE0021 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0022 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0022 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0023 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0023 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0024 funds close=311.972 min=300.000 net7=0.048 net30=0.048
+account city_public RE0024 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account npc NPC01  close=164.922 min=151.772 net7=3.750 net30=-1.518
+npc_cost NPC01 logistics paid=309.078 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC02  close=2007.050 min=2.516 net7=-168.821 net30=870.978
+npc_cost NPC02 profit paid=135.761 waived=0.000 existing_travel=172.360 first_shortage - idle_no_cash_last30 0
+account npc NPC03  close=75.335 min=75.335 net7=-8.698 net30=-36.240
+npc_cost NPC03 logistics paid=204.665 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC04  close=1521.110 min=2.112 net7=30.404 net30=881.820
+npc_cost NPC04 profit paid=111.253 waived=0.000 existing_travel=155.665 first_shortage - idle_no_cash_last30 0
+account npc NPC05  close=78.840 min=78.840 net7=-7.000 net30=-30.000
+npc_cost NPC05 logistics paid=148.660 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC06  close=502.718 min=11.887 net7=-262.321 net30=46.757
+npc_cost NPC06 profit paid=72.448 waived=0.000 existing_travel=154.328 first_shortage - idle_no_cash_last30 0
+account npc NPC07  close=81.220 min=81.220 net7=-8.038 net30=-26.412
+npc_cost NPC07 logistics paid=152.030 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC08  close=137.875 min=135.210 net7=0.362 net30=-10.080
+npc_cost NPC08 logistics paid=198.125 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC09  close=118.785 min=118.785 net7=-12.132 net30=-22.655
+npc_cost NPC09 logistics paid=213.715 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account city_private RE0001  close=4170.434 min=3951.450 net7=218.984 net30=-653.467
+debt RE0001 - 0 0
+account city_private RE0002  close=2152.351 min=1993.901 net7=0.000 net30=-94.997
+debt RE0002 - 0 0
+account city_private RE0003  close=3186.384 min=2123.648 net7=348.209 net30=-892.986
+debt RE0003 - 0 0
+account city_private RE0004  close=3454.047 min=2473.033 net7=0.000 net30=413.837
+debt RE0004 - 0 0
+account city_private RE0005  close=4056.676 min=3773.266 net7=0.000 net30=-523.615
+debt RE0005 - 0 0
+account city_private RE0006  close=3340.008 min=2543.033 net7=32.862 net30=34.762
+debt RE0006 - 0 0
+account city_private RE0007  close=4418.574 min=4396.078 net7=-695.341 net30=-306.689
+debt RE0007 - 0 0
+account city_private RE0008  close=4711.684 min=4504.112 net7=-71.000 net30=-457.542
+debt RE0008 - 0 0
+account city_private RE0009  close=2316.621 min=2087.634 net7=-81.920 net30=-290.871
+debt RE0009 - 0 0
+account city_private RE0010  close=2580.302 min=2348.404 net7=3.800 net30=-375.534
+debt RE0010 - 0 0
+account city_private RE0011  close=3248.280 min=2752.708 net7=24.141 net30=81.851
+debt RE0011 - 0 0
+account city_private RE0012  close=2530.198 min=2249.867 net7=-38.166 net30=-86.226
+debt RE0012 - 0 0
+account city_private RE0013  close=2734.542 min=2623.888 net7=3.800 net30=-192.030
+debt RE0013 - 0 0
+account city_private RE0014  close=3084.497 min=2434.314 net7=522.752 net30=395.545
+debt RE0014 - 0 0
+account city_private RE0015  close=2991.618 min=2855.595 net7=-256.380 net30=-212.013
+debt RE0015 - 0 0
+account city_private RE0016  close=2998.463 min=2734.473 net7=-20.566 net30=-57.403
+debt RE0016 - 0 0
+account city_private RE0017  close=2732.591 min=2591.739 net7=0.795 net30=7.168
+debt RE0017 - 0 0
+account city_private RE0018  close=2640.024 min=2636.601 net7=0.841 net30=-2.152
+debt RE0018 - 0 0
+account city_private RE0019  close=2983.952 min=2982.952 net7=0.000 net30=-8.047
+debt RE0019 - 0 0
+account city_private RE0020  close=-15.689 min=-30.705 net7=-284.983 net30=-843.453
+debt RE0020 235 30.7052719933901 6
+account city_private RE0021  close=3065.649 min=2988.669 net7=0.633 net30=15.634
+debt RE0021 - 0 0
+account city_private RE0022  close=3004.800 min=3000.000 net7=0.000 net30=0.000
+debt RE0022 - 0 0
+account city_private RE0023  close=3041.000 min=2992.000 net7=0.000 net30=10.000
+debt RE0023 - 0 0
+account city_private RE0024  close=3043.744 min=2797.762 net7=-9.037 net30=-9.037
+debt RE0024 - 0 0
+wool_mid_gap 6.0249
+days 360 closing=72581.000 cash_equivalent=88161.470 private_position=39514.909 private_debt=15580.470 funds=13526.455 npc=18923.370 goods_escrow=105.267 reward_escrow=11.000
+cost commission 512 quoted_cost=1891.917500 paid=1696.552500 waived=195.365000 shortages 68
+cost empty 330 quoted_cost=1154.200000 paid=1060.570000 waived=93.630000 shortages 39
+cost npc_stay_service 1403 quoted_cost=1403.000000 paid=1209.950000 waived=193.050000 shortages 198
+cost npc_extra_service 68 quoted_cost=1083.410203 paid=1083.410203 waived=0.000000 shortages 0
+reflow private_paid=4684.878 public_paid=365.605
+commission_returns 509 reward=2273.500 net_quote=394.992 net_paid=584.610 quote_losses 150 paid_losses 129
+npc logistics=113.428 profit=18809.942 profit_share_pct=99.401 profit_arrivals 337 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=1423.452
+economy workshop_pct=58.475 buyable_all=163 external_net=-22119.000 cities_ever_in_debt 5
+account city_public RE0001 funds close=1135.648 min=500.000 net7=16.051 net30=68.116
+account city_public RE0001 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0002 funds close=814.493 min=300.000 net7=22.645 net30=69.690
+account city_public RE0002 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0003 funds close=1395.890 min=700.000 net7=14.049 net30=76.171
+account city_public RE0003 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0004 funds close=570.338 min=300.000 net7=1.000 net30=27.727
+account city_public RE0004 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0005 funds close=651.986 min=500.000 net7=0.000 net30=4.788
+account city_public RE0005 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0006 funds close=524.522 min=300.000 net7=0.000 net30=24.469
+account city_public RE0006 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0007 funds close=849.500 min=500.000 net7=2.472 net30=60.958
+account city_public RE0007 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0008 funds close=669.921 min=500.000 net7=0.000 net30=30.700
+account city_public RE0008 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0009 funds close=559.871 min=300.000 net7=0.000 net30=56.156
+account city_public RE0009 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0010 funds close=496.732 min=300.000 net7=0.000 net30=4.283
+account city_public RE0010 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0011 funds close=442.842 min=300.000 net7=0.000 net30=15.622
+account city_public RE0011 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0012 funds close=682.867 min=300.000 net7=32.595 net30=43.247
+account city_public RE0012 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0013 funds close=415.109 min=300.000 net7=0.000 net30=0.000
+account city_public RE0013 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0014 funds close=461.592 min=300.000 net7=0.000 net30=0.000
+account city_public RE0014 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0015 funds close=452.272 min=300.000 net7=0.000 net30=0.000
+account city_public RE0015 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0016 funds close=390.562 min=300.000 net7=0.000 net30=0.000
+account city_public RE0016 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0017 funds close=313.572 min=300.000 net7=0.000 net30=0.000
+account city_public RE0017 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0018 funds close=300.000 min=300.000 net7=0.000 net30=0.000
+account city_public RE0018 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0019 funds close=300.278 min=300.000 net7=0.000 net30=0.043
+account city_public RE0019 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0020 funds close=325.803 min=300.000 net7=0.000 net30=0.136
+account city_public RE0020 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0021 funds close=350.453 min=300.000 net7=0.000 net30=0.079
+account city_public RE0021 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0022 funds close=488.098 min=300.000 net7=0.000 net30=0.000
+account city_public RE0022 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0023 funds close=407.213 min=300.000 net7=0.000 net30=0.000
+account city_public RE0023 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account city_public RE0024 funds close=526.893 min=300.000 net7=15.814 net30=15.814
+account city_public RE0024 treasury close=0.000 min=0.000 net7=0.000 net30=0.000
+account npc NPC01  close=106.775 min=104.192 net7=1.778 net30=-21.742
+npc_cost NPC01 logistics paid=968.975 waived=0.000 existing_travel=0.000 first_shortage - idle_no_cash_last30 0
+account npc NPC02  close=9799.617 min=2.516 net7=-127.917 net30=1314.145
+npc_cost NPC02 profit paid=615.761 waived=0.000 existing_travel=631.770 first_shortage - idle_no_cash_last30 0
+account npc NPC03  close=0.000 min=0.000 net7=0.000 net30=0.000
+npc_cost NPC03 logistics paid=483.000 waived=118.758 existing_travel=0.000 first_shortage 303 idle_no_cash_last30 0
+account npc NPC04  close=7832.409 min=2.112 net7=683.256 net30=752.468
+npc_cost NPC04 profit paid=404.253 waived=0.000 existing_travel=529.958 first_shortage - idle_no_cash_last30 0
+account npc NPC05  close=0.000 min=0.000 net7=0.000 net30=-2.750
+npc_cost NPC05 logistics paid=430.500 waived=123.795 existing_travel=0.000 first_shortage 349 idle_no_cash_last30 0
+account npc NPC06  close=1177.916 min=11.887 net7=-20.917 net30=-88.263
+npc_cost NPC06 profit paid=670.397 waived=0.000 existing_travel=261.725 first_shortage - idle_no_cash_last30 0
+account npc NPC07  close=6.652 min=0.000 net7=6.652 net30=1.648
+npc_cost NPC07 logistics paid=623.097 waived=57.865 existing_travel=0.000 first_shortage 342 idle_no_cash_last30 0
+account npc NPC08  close=0.000 min=0.000 net7=0.000 net30=0.000
+npc_cost NPC08 logistics paid=409.750 waived=98.628 existing_travel=0.000 first_shortage 383 idle_no_cash_last30 0
+account npc NPC09  close=0.000 min=0.000 net7=0.000 net30=0.000
+npc_cost NPC09 logistics paid=444.750 waived=83.000 existing_travel=0.000 first_shortage 397 idle_no_cash_last30 0
+account city_private RE0001  close=3799.729 min=3046.275 net7=309.454 net30=-21.444
+debt RE0001 - 0 0
+account city_private RE0002  close=-3568.894 min=-4172.932 net7=-140.872 net30=-877.171
+debt RE0002 296 4172.93183890824 127
+account city_private RE0003  close=-4906.401 min=-5339.684 net7=-519.250 net30=-877.844
+debt RE0003 319 5339.68436374013 140
+account city_private RE0004  close=5298.779 min=2473.033 net7=51.157 net30=451.942
+debt RE0004 - 0 0
+account city_private RE0005  close=2267.942 min=2267.942 net7=0.000 net30=-120.237
+debt RE0005 - 0 0
+account city_private RE0006  close=3397.260 min=2153.738 net7=0.000 net30=-50.023
+debt RE0006 - 0 0
+account city_private RE0007  close=1072.168 min=777.506 net7=35.693 net30=-1183.085
+debt RE0007 - 0 0
+account city_private RE0008  close=4464.841 min=3360.121 net7=0.000 net30=683.724
+debt RE0008 - 0 0
+account city_private RE0009  close=449.686 min=336.075 net7=-0.370 net30=-1019.999
+debt RE0009 - 0 0
+account city_private RE0010  close=2261.695 min=1894.469 net7=0.000 net30=139.031
+debt RE0010 - 0 0
+account city_private RE0011  close=3638.250 min=2752.708 net7=21.977 net30=-0.199
+debt RE0011 - 0 0
+account city_private RE0012  close=-572.989 min=-572.989 net7=-699.784 net30=-597.873
+debt RE0012 424 572.98935234603 10
+account city_private RE0013  close=2473.924 min=2189.630 net7=0.000 net30=0.000
+debt RE0013 - 0 0
+account city_private RE0014  close=3016.325 min=2434.314 net7=20.917 net30=88.263
+debt RE0014 - 0 0
+account city_private RE0015  close=3700.435 min=2738.840 net7=0.000 net30=0.000
+debt RE0015 - 0 0
+account city_private RE0016  close=1591.175 min=1576.801 net7=0.000 net30=0.000
+debt RE0016 - 0 0
+account city_private RE0017  close=2364.523 min=2363.314 net7=-10.413 net30=-72.947
+debt RE0017 - 0 0
+account city_private RE0018  close=2415.166 min=2415.082 net7=-29.874 net30=-81.261
+debt RE0018 - 0 0
+account city_private RE0019  close=3209.541 min=2954.063 net7=28.508 net30=129.973
+debt RE0019 - 0 0
+account city_private RE0020  close=-6532.185 min=-6543.318 net7=-288.867 net30=-926.984
+debt RE0020 235 6543.31839911478 246
+account city_private RE0021  close=3198.536 min=2576.252 net7=-11.118 net30=-35.724
+debt RE0021 - 0 0
+account city_private RE0022  close=232.236 min=-342.228 net7=0.000 net30=0.000
+debt RE0022 389 342.228374353483 4
+account city_private RE0023  close=4976.500 min=2665.563 net7=0.000 net30=10.000
+debt RE0023 - 0 0
+account city_private RE0024  close=1266.669 min=637.451 net7=-31.882 net30=-31.882
+debt RE0024 - 0 0
+wool_mid_gap 7.1412
+
+追加試験の集計
+
+--- legacy-extended-reduced-360-40402-accounting ---
+max_residual account/world/product 7.14E-11 6.750E-11 9.59E-12
+days 120 closing=87796.927 cash_equivalent=87796.927 private_position=72676.569 private_debt=0.000 funds=9682.136 npc=4858.217 goods_escrow=66.504 reward_escrow=13.500
+cost commission 154 quoted_cost=542.857500 paid=542.857500 waived=0.000000 shortages 0
+cost empty 98 quoted_cost=336.700000 paid=336.700000 waived=0.000000 shortages 0
+cost npc_stay_service 514 quoted_cost=514.000000 paid=514.000000 waived=0.000000 shortages 0
+cost npc_extra_service 11 quoted_cost=102.461478 paid=102.461478 waived=0.000000 shortages 0
+reflow private_paid=1405.961 public_paid=90.058
+commission_returns 151 reward=644.500 net_quote=111.018 net_paid=111.018 quote_losses 46 paid_losses 46
+npc logistics=645.942 profit=4212.275 profit_share_pct=86.704 profit_arrivals 113 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=474.718
+economy workshop_pct=62.372 buyable_all=133 external_net=-6903.073 cities_ever_in_debt 0
+days 360 closing=75448.384 cash_equivalent=89381.016 private_position=43768.836 private_debt=13932.631 funds=13320.525 npc=17824.113 goods_escrow=27.660 reward_escrow=7.250
+cost commission 537 quoted_cost=1956.757500 paid=1779.890000 waived=176.867500 shortages 48
+cost empty 344 quoted_cost=1177.900000 paid=1058.525000 waived=119.375000 shortages 35
+cost npc_stay_service 1402 quoted_cost=1402.000000 paid=1269.655000 waived=132.345000 shortages 137
+cost npc_extra_service 69 quoted_cost=1097.092867 paid=1097.092867 waived=0.000000 shortages 0
+reflow private_paid=4782.919 public_paid=422.243
+commission_returns 535 reward=2364.500 net_quote=416.905 net_paid=588.025 quote_losses 144 paid_losses 124
+npc logistics=74.430 profit=17749.683 profit_share_pct=99.582 profit_arrivals 314 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=1342.858
+economy workshop_pct=59.556 buyable_all=153 external_net=-19251.616 cities_ever_in_debt 4
+
+--- external-extended-reduced-360-40402-accounting ---
+max_residual account/world/product 4.3E-11 5.220E-11 1.011E-11
+days 120 closing=87420.000 cash_equivalent=87434.734 private_position=72470.750 private_debt=14.734 funds=9659.024 npc=4687.855 goods_escrow=87.622 reward_escrow=14.750
+cost commission 163 quoted_cost=576.372500 paid=576.372500 waived=0.000000 shortages 0
+cost empty 102 quoted_cost=347.900000 paid=347.900000 waived=0.000000 shortages 0
+cost npc_stay_service 499 quoted_cost=499.000000 paid=499.000000 waived=0.000000 shortages 0
+cost npc_extra_service 12 quoted_cost=122.461470 paid=122.461470 waived=0.000000 shortages 0
+reflow private_paid=1443.861 public_paid=101.872
+commission_returns 160 reward=683.250 net_quote=118.458 net_paid=118.458 quote_losses 47 paid_losses 47
+npc logistics=656.977 profit=4030.877 profit_share_pct=85.986 profit_arrivals 115 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=482.352
+economy workshop_pct=62.472 buyable_all=134 external_net=-7280.000 cities_ever_in_debt 1
+days 360 closing=72581.000 cash_equivalent=88160.514 private_position=39514.908 private_debt=15579.514 funds=13526.455 npc=18923.370 goods_escrow=105.267 reward_escrow=11.000
+cost commission 512 quoted_cost=1891.917500 paid=1696.552500 waived=195.365000 shortages 68
+cost empty 330 quoted_cost=1154.200000 paid=1060.570000 waived=93.630000 shortages 39
+cost npc_stay_service 1403 quoted_cost=1403.000000 paid=1209.950000 waived=193.050000 shortages 198
+cost npc_extra_service 68 quoted_cost=1083.410203 paid=1083.410203 waived=0.000000 shortages 0
+reflow private_paid=4684.878 public_paid=365.605
+commission_returns 509 reward=2273.500 net_quote=394.992 net_paid=584.610 quote_losses 150 paid_losses 129
+npc logistics=113.428 profit=18809.942 profit_share_pct=99.401 profit_arrivals 337 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=1423.452
+economy workshop_pct=58.475 buyable_all=163 external_net=-22119.000 cities_ever_in_debt 5
+
+--- external-off-reduced-720-40401-accounting ---
+max_residual account/world/product 1.01E-10 2.6638E-10 1.014E-11
+days 120 closing=87420.000 cash_equivalent=87537.351 private_position=71420.164 private_debt=117.351 funds=9452.991 npc=5999.780 goods_escrow=39.565 reward_escrow=7.500
+cost commission 169 quoted_cost=594.850000 paid=0.000000 waived=0.000000 shortages 0
+cost empty 125 quoted_cost=430.400000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_stay_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_extra_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+reflow private_paid=0.000 public_paid=0.000
+commission_returns 167 reward=703.500 net_quote=115.808 net_paid=703.500 quote_losses 46 paid_losses 0
+npc logistics=1903.500 profit=4096.280 profit_share_pct=68.274 profit_arrivals 105 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=444.908
+economy workshop_pct=63.204 buyable_all=135 external_net=-7280.000 cities_ever_in_debt 1
+days 360 closing=72725.000 cash_equivalent=87311.437 private_position=35049.307 private_debt=14586.437 funds=13257.944 npc=23904.631 goods_escrow=9.368 reward_escrow=3.750
+cost commission 467 quoted_cost=1704.500000 paid=0.000000 waived=0.000000 shortages 0
+cost empty 333 quoted_cost=1196.700000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_stay_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_extra_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+reflow private_paid=0.000 public_paid=0.000
+commission_returns 466 reward=2002.250 net_quote=303.498 net_paid=2002.250 quote_losses 141 paid_losses 0
+npc logistics=3202.250 profit=20702.381 profit_share_pct=86.604 profit_arrivals 318 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=1393.550
+economy workshop_pct=57.177 buyable_all=158 external_net=-21975.000 cities_ever_in_debt 5
+days 720 closing=50795.000 cash_equivalent=111274.435 private_position=-25769.894 private_debt=60479.435 funds=19936.007 npc=56112.961 goods_escrow=12.426 reward_escrow=3.500
+cost commission 826 quoted_cost=3047.885000 paid=0.000000 waived=0.000000 shortages 0
+cost empty 565 quoted_cost=2029.300000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_stay_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+cost npc_extra_service 0 quoted_cost=0.000000 paid=0.000000 waived=0.000000 shortages 0
+reflow private_paid=0.000 public_paid=0.000
+commission_returns 825 reward=3659.250 net_quote=615.618 net_paid=3659.250 quote_losses 240 paid_losses 0
+npc logistics=4859.250 profit=51253.711 profit_share_pct=91.340 profit_arrivals 622 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=2705.198
+economy workshop_pct=56.825 buyable_all=172 external_net=-43905.000 cities_ever_in_debt 12
+
+--- external-extended-reduced-720-40401-accounting ---
+max_residual account/world/product 9.4E-11 2.119E-10 1.082E-11
+days 120 closing=87420.000 cash_equivalent=87435.689 private_position=72470.750 private_debt=15.689 funds=9659.024 npc=4687.855 goods_escrow=87.622 reward_escrow=14.750
+cost commission 163 quoted_cost=576.372500 paid=576.372500 waived=0.000000 shortages 0
+cost empty 102 quoted_cost=347.900000 paid=347.900000 waived=0.000000 shortages 0
+cost npc_stay_service 499 quoted_cost=499.000000 paid=499.000000 waived=0.000000 shortages 0
+cost npc_extra_service 12 quoted_cost=122.461470 paid=122.461470 waived=0.000000 shortages 0
+reflow private_paid=1443.861 public_paid=101.872
+commission_returns 160 reward=683.250 net_quote=118.458 net_paid=118.458 quote_losses 47 paid_losses 47
+npc logistics=656.977 profit=4030.877 profit_share_pct=85.986 profit_arrivals 115 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=482.352
+economy workshop_pct=62.472 buyable_all=134 external_net=-7280.000 cities_ever_in_debt 1
+days 360 closing=72581.000 cash_equivalent=88161.470 private_position=39514.909 private_debt=15580.470 funds=13526.455 npc=18923.370 goods_escrow=105.267 reward_escrow=11.000
+cost commission 512 quoted_cost=1891.917500 paid=1696.552500 waived=195.365000 shortages 68
+cost empty 330 quoted_cost=1154.200000 paid=1060.570000 waived=93.630000 shortages 39
+cost npc_stay_service 1403 quoted_cost=1403.000000 paid=1209.950000 waived=193.050000 shortages 198
+cost npc_extra_service 68 quoted_cost=1083.410203 paid=1083.410203 waived=0.000000 shortages 0
+reflow private_paid=4684.878 public_paid=365.605
+commission_returns 509 reward=2273.500 net_quote=394.992 net_paid=584.610 quote_losses 150 paid_losses 129
+npc logistics=113.428 profit=18809.942 profit_share_pct=99.401 profit_arrivals 337 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=1423.452
+economy workshop_pct=58.475 buyable_all=163 external_net=-22119.000 cities_ever_in_debt 5
+days 720 closing=50459.000 cash_equivalent=113531.683 private_position=-16563.382 private_debt=63072.683 funds=20282.667 npc=46091.257 goods_escrow=138.958 reward_escrow=9.500
+cost commission 1021 quoted_cost=3856.667500 paid=3017.140000 waived=839.527500 shortages 266
+cost empty 677 quoted_cost=2365.400000 paid=2008.607500 waived=356.792500 shortages 145
+cost npc_stay_service 2889 quoted_cost=2889.000000 paid=2087.202500 waived=801.797500 shortages 819
+cost npc_extra_service 168 quoted_cost=2411.450097 paid=2411.450097 waived=0.000000 shortages 0
+reflow private_paid=8704.287 public_paid=820.113
+commission_returns 1019 reward=4638.750 net_quote=791.388 net_paid=1625.025 quote_losses 304 paid_losses 206
+npc logistics=7.800 profit=46083.457 profit_share_pct=99.983 profit_arrivals 617 profit_no_cash_candidates 0 profit_idle_zero_cash_days 0 existing_npc_travel=2643.612
+economy workshop_pct=58.905 buyable_all=175 external_net=-44241.000 cities_ever_in_debt 9
+
+独立照合の最大差（追加720日含む）
+個別口座1.01e-10 G、世界純資金2.6638e-10 G、商品1.082e-11。
+
+全361状態と次乱数の照合済み出力
+資金legacyでextended指定（実効off） 121時点と次乱数一致
+legacy/off rng=2102247921 状態のハッシュ列SHA256=5efcf99f69b996360cd9ed2860b921c463e4232cc531c2b49a537fe932daced7
+legacy/travel rng=2102247921 状態のハッシュ列SHA256=9784b7268e58fa6df5f4886b68fb103f8581eb88b91cc0c834c63e10622d51a1
+legacy/basic rng=2102247921 状態のハッシュ列SHA256=7f61e21e4c83f86f4e8fd93cec66289d5b451fef9b657c295f6ad8445b5a2f9e
+legacy/extended rng=2102247921 状態のハッシュ列SHA256=a392de423382235c9b1dd4544c296a0f38b1db25ee1d40d8c4ef16c26f9337d6
+external/off rng=3775117007 状態のハッシュ列SHA256=7b9d2908308a5fccd93338ea2998ab5400130501b3c08bd98bf42009a057839a
+external/travel rng=3775117007 状態のハッシュ列SHA256=ed6b44f6c9fa96e32d3d4fc91e6eb94e17d341bdecde975c5d71e9082308a671
+external/basic rng=3775117007 状態のハッシュ列SHA256=4221a9bb469ce61e236e92b20e848d28925efe2d84b0d6afc069910abf12b195
+external/extended rng=3775117007 状態のハッシュ列SHA256=10894066c397f442df609138f9ee9aa22096de6701bb81505723dac9531d2244
+
+市場間価格差の参考（羊毛PR002、Highmoor仕入→Pilton売却、税と移動費控除前）
+外部	還流	Day	Highmoor数量	仕入単価	売却単価	単価差
+legacy	off	240	193.77	10.5626	14.8890	4.3264
+legacy	off	480	545.43	10.8879	15.5433	4.6554
+legacy	travel	240	193.77	10.5626	14.8890	4.3264
+legacy	travel	480	545.43	10.8879	15.5433	4.6554
+legacy	basic	240	193.77	10.5626	14.8890	4.3264
+legacy	basic	480	547.58	11.2184	15.5433	4.3249
+legacy	extended	240	193.77	10.5626	14.8890	4.3264
+legacy	extended	480	547.58	11.2184	15.5433	4.3249
+external	off	240	193.77	10.5626	14.8890	4.3264
+external	off	480	544.56	10.6298	15.5433	4.9135
+external	travel	240	193.77	10.5626	14.8890	4.3264
+external	travel	480	544.56	10.6298	15.5433	4.9135
+external	basic	240	193.77	10.5626	14.8890	4.3264
+external	basic	480	544.41	10.5152	15.5433	5.0281
+external	extended	240	193.77	10.5626	14.8890	4.3264
+external	extended	480	544.41	10.5152	15.5433	5.0281
