@@ -286,6 +286,8 @@ func npc_recirculation_payment(day: int, npc: Dictionary, city: String, kind: St
         cost.paid,waived,cash_before,cash_after,null,null,null,status,cost.private_paid,cost.public_paid])
     if status != "settled":
         return
+    if kind in ["commission", "empty"]:
+        ledger.account(city, "travel_income", cost.public_paid)
     for group in ["npc/"+npc.id, "role/"+npc.role, "recirculation/city/"+city]:
         add(group,kind+"_quoted",cost.quoted)
         add(group,kind+"_paid",cost.paid)
