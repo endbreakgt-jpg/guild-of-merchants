@@ -15,6 +15,7 @@ const EXTERNAL_FIELDS := ["day","market_id","route_id","city_id","mode","directi
 const EXTERNAL_ROUTE_FIELDS := ["day","market_id","route_id","city_id","mode","scheduled","enabled","multiplier",
     "capacity","effective_capacity","capacity_used","capacity_left"]
 const HEADERS = {
+    "finance_npc_recirculation_daily": "day,npc_id,role,city_id,kind,job_id,quoted_cost,paid,waived,cash_before,cash_after,reward,net_quote,net_paid,status,private_paid,public_paid",
     "npc_deliveries": "delivery_id,phase,day,npc_id,commissioner_type,commissioner_id,src,dst,pid,planned_qty,actual_qty,capacity_used,days,reward_reserved,reward_paid,reference_travel_cost,reference_toll,reference_tax,reference_total,delivered_qty,backlog_absorbed,net_stock_delta,status,settlement_model,payer_id,goods_unit_price,goods_reserved,goods_paid",
     "npc_empty_moves": "move_id,phase,day,npc_id,src,dst,days,reference_cost,followup_delivery,status",
     "city_funds_daily": "day,city_id,funds,reward_spent,reserved_balance,rejected_candidates,unassigned_funds_days",
@@ -91,9 +92,11 @@ func start(w, detailed: bool) -> bool:
     var industry_count := 0
     for group in w.industries_by_city.values():
         industry_count += group.size()
-    meta = {"schema_version":7,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
+    meta = {"schema_version":8,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
     meta["game_version"] = w.game_version()
     meta["finance_mode"] = w.finance_mode
+    meta["npc_recirculation"] = w._npc_recirculation.duplicate()
+    meta["effective_npc_recirculation"] = w.effective_npc_recirculation_mode()
     meta["finance_shadow_applicable"] = w.finance_mode == "legacy"
     meta["private_funds_per_rank"] = w.private_funds_per_rank
     meta["finance_initialization"] = w.finance_initialization.duplicate()
@@ -275,8 +278,34 @@ func _carrier_row(tid, job, phase, day, status, cost = {}, net = null, success =
         job.get("settlement_model","legacy"), job.commissioner_id, job.get("goods_unit_price"),
         job.get("reserved_goods") if departing else null, job.get("reserved_goods") if arriving else null])
 
+func npc_recirculation_payment(day: int, npc: Dictionary, city: String, kind: String,
+        job_id: String, cost: Dictionary, cash_before, status: String = "settled") -> void:
+    var waived: float = cost.quoted - cost.paid if status == "settled" else 0.0
+    var cash_after = npc.cash if cash_before != null else null
+    row("finance_npc_recirculation_daily", [day,npc.id,npc.role,city,kind,job_id,cost.quoted,
+        cost.paid,waived,cash_before,cash_after,null,null,null,status,cost.private_paid,cost.public_paid])
+    if status != "settled":
+        return
+    if kind in ["commission", "empty"]:
+        ledger.account(city, "travel_income", cost.public_paid)
+    for group in ["npc/"+npc.id, "role/"+npc.role, "recirculation/city/"+city]:
+        add(group,kind+"_quoted",cost.quoted)
+        add(group,kind+"_paid",cost.paid)
+        add(group,kind+"_waived",waived)
+        add(group,"recirculation_private",cost.private_paid)
+        add(group,"recirculation_public",cost.public_paid)
+        if waived > 0.0:
+            add(group,kind+"_shortages",1)
+            if not totals[group].has("recirculation_first_shortage_day"):
+                totals[group]["recirculation_first_shortage_day"] = day
+
 func carrier_depart(t: Dictionary, job: Dictionary, cost: Dictionary) -> void:
     carrier_legs[t.id] = job.duplicate()
+    carrier_legs[t.id]["recirculation_quote_ref"] = cost.total
+    if not job.has("recirculation_travel"):
+        var reference := {"quoted":cost.total,"paid":0.0,"private_paid":0.0,"public_paid":0.0}
+        npc_recirculation_payment(job.departure_day, t, job.destination_city, job.movement_kind,
+            "%s@%d" % [t.id,job.departure_day], reference, null, "reference_only")
     _carrier_row(t.id,job,"depart",job.departure_day,"open",cost)
     flag(t,"departed",true)
     flag(t,"depart_kind",job.movement_kind)
@@ -295,11 +324,25 @@ func carrier_arrive(t: Dictionary, job: Dictionary, day: int, net: float) -> voi
     var status := "partial" if partial_legs.has(t.id) else "complete"
     partial_legs.erase(t.id)
     _carrier_row(t.id,job,"arrive",day,status,{},net)
+    var departure: Dictionary = carrier_legs.get(t.id, {})
     carrier_legs.erase(t.id)
     flag(t,"arrive_kind",job.movement_kind)
     if job.movement_kind == "empty":
         waiting_followup[t.id] = job.duplicate()
     else:
+        var booked: Dictionary = job.get("recirculation_travel", {})
+        var quote = booked.get("quoted", departure.get("recirculation_quote_ref"))
+        var net_quote = job.reward - quote if quote != null else null
+        var net_paid: float = job.reward - booked.get("paid", 0.0)
+        row("finance_npc_recirculation_daily", [day,t.id,t.role,job.destination_city,"commission_arrival",
+            "%s@%d" % [t.id,job.departure_day],null,null,null,null,null,job.reward,net_quote,net_paid,status,null,null])
+        for group in ["npc/"+t.id, "role/"+t.role]:
+            add(group,"recirculation_rewards",job.reward)
+            add(group,"commission_net_paid",net_paid)
+            if net_quote != null:
+                add(group,"commission_net_quote",net_quote)
+                add(group,"commission_quoted_jobs",1)
+                add(group,"commission_quote_loss_jobs",int(net_quote < 0.0))
         ledger.product(job.destination_city,job.product_id,"npc_in",job.quantity)
         if not job.has("settlement_model"):
             ledger.account(job.source_city,"reward_paid",job.reward)

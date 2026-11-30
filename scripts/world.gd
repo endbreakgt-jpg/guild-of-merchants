@@ -547,6 +547,43 @@ func _on_day_tick() -> void:
 
 
 const Finance = preload("res://scripts/finance_system.gd")
+const NpcRecirculation = preload("res://scripts/npc_recirculation.gd")
+@export_enum("off", "travel", "basic", "extended") var npc_recirculation_mode: String = "off"
+@export var npc_stay_cost := 1.0
+@export var npc_extra_period := 7
+@export var npc_extra_threshold := 500.0
+@export var npc_extra_rate := 0.02
+@export var npc_extra_cap := 20.0
+var _npc_recirculation := NpcRecirculation.DEFAULTS.duplicate()
+var _npc_last_stay_day := -1
+
+func effective_npc_recirculation_mode() -> String:
+    return _npc_recirculation.mode if finance_mode == "accounting" else "off"
+
+func _initialize_npc_recirculation() -> void:
+    var settings := {"mode":npc_recirculation_mode, "stay_cost":npc_stay_cost,
+        "extra_period":npc_extra_period, "extra_threshold":npc_extra_threshold,
+        "extra_rate":npc_extra_rate, "extra_cap":npc_extra_cap}
+    if not NpcRecirculation.valid_settings(settings):
+        push_warning("NPC還流設定が不正です。既定値（off）を使用します。")
+        settings = NpcRecirculation.DEFAULTS.duplicate()
+    _restore_npc_recirculation(settings, -1)
+
+func _restore_npc_recirculation(settings: Dictionary, last_stay_day: int) -> void:
+    _npc_recirculation = settings
+    _npc_last_stay_day = last_stay_day
+    npc_recirculation_mode = settings.mode
+    npc_stay_cost = settings.stay_cost
+    npc_extra_period = int(settings.extra_period)
+    npc_extra_threshold = settings.extra_threshold
+    npc_extra_rate = settings.extra_rate
+    npc_extra_cap = settings.extra_cap
+
+func _pay_npc_daily_services() -> void:
+    if effective_npc_recirculation_mode() not in ["basic", "extended"] or day <= _npc_last_stay_day:
+        return
+    _npc_last_stay_day = day
+    NpcRecirculation.stay(self, _npc_recirculation)
 var _finance_mode := "legacy"
 @export_enum("legacy", "accounting") var finance_mode: String:
     get:
@@ -829,6 +866,8 @@ func finalize_day() -> void:
     if enable_stalls:
         _process_auto_sales()
 
+    # 日初に滞在中のNPCのみ。今日到着するNPCはまだ移動中。
+    _pay_npc_daily_services()
     # NPC商人の到着＆出発
     for t in traders:
         var just_arrived: bool = bool(t.get("enroute", false)) and int(t.get("arrival_day", 0)) <= day
@@ -2385,6 +2424,7 @@ func load_escort_templates() -> void:
 
 func load_data() -> void:
     _trace.finish("new_game", self)
+    _initialize_npc_recirculation()
     _day_in_progress = false
     # products
     var prod_rows: Array[Dictionary] = _loader.load_csv_dicts(data_dir + "products.csv")
@@ -3489,6 +3529,7 @@ func _dispatch_commission(t: Dictionary, plan: Dictionary) -> bool:
     job.reserved_reward = job.reward
     job.planned_qty = plan.quantity
     job.capacity_used = job.quantity * maxi(1, int(products[job.product_id].size))
+    var cash_before: float = t.cash
     var escrow := Finance.escrow(t, job)
     if finance_mode == "accounting":
         if not _reserve_commercial_delivery(t, job):
@@ -3509,6 +3550,7 @@ func _dispatch_commission(t: Dictionary, plan: Dictionary) -> bool:
     stock[src][job.product_id].qty -= job.quantity
     t.cargo[job.product_id] = int(t.cargo.get(job.product_id, 0)) + int(job.quantity)
     _start_carrier_leg(t, job)
+    _record_carrier_travel(t, job, cash_before)
     _update_price_for(src, job.product_id)
     return true
 
@@ -3529,8 +3571,44 @@ func _reserve_commercial_delivery(t: Dictionary, job: Dictionary) -> bool:
     var reward := Finance.commercial_escrow(t, job, "reward")
     var legs := [Finance.leg(payer, goods, job.goods_amount, "commission_goods_reserve"),
         Finance.leg(payer, reward, job.reward, "commission_reward_reserve")]
-    return _real_settle(legs, [job.source_city, job.product_id, job.quantity, goods[1]],
-        {"npc_id":t.id, "job":job})
+    if not _prepare_carrier_travel(t, job, _cargo_used(t) + job.capacity_used, legs):
+        return false
+    if not _real_settle(legs, [job.source_city, job.product_id, job.quantity, goods[1]],
+            {"npc_id":t.id, "job":job}):
+        return false
+    return true
+
+func _prepare_carrier_travel(t: Dictionary, job: Dictionary, used: int, legs: Array) -> bool:
+    if effective_npc_recirculation_mode() == "off":
+        return true
+    var dst: String = job.destination_city
+    var edge := _calc_edge_travel_cost(job.source_city, dst, used)
+    var payment := NpcRecirculation.travel_payment(t,
+        _travel_legs(Finance.actor(t), dst, edge, "carrier_travel"), edge.total)
+    if payment.is_empty():
+        return false
+    legs.append_array(payment.legs)
+    payment.erase("legs")
+    job["recirculation_travel"] = payment
+    return true
+
+func _record_carrier_travel(t: Dictionary, job: Dictionary, cash_before: float) -> void:
+    if _trace.active and job.has("recirculation_travel"):
+        _trace.npc_recirculation_payment(day, t, job.destination_city, job.movement_kind,
+            "%s@%d" % [t.id, job.departure_day], job.recirculation_travel, cash_before)
+
+func _depart_empty_carrier(t: Dictionary, job: Dictionary) -> bool:
+    if t.enroute or t.has("carrier_job"):
+        return false
+    var cash_before: float = t.cash
+    var legs := []
+    if not _prepare_carrier_travel(t, job, _cargo_used(t), legs):
+        return false
+    if not legs.is_empty() and not _real_settle(legs, [job.destination_city, "", 0, "%s@%d" % [t.id, day]]):
+        return false
+    _start_carrier_leg(t, job)
+    _record_carrier_travel(t, job, cash_before)
+    return true
 
 func _plan_carrier_day(t: Dictionary, allow_empty: bool) -> void:
     var incoming := _incoming_cargo()
@@ -3554,7 +3632,7 @@ func _plan_carrier_day(t: Dictionary, allow_empty: bool) -> void:
             best = {"movement_kind":"empty", "source_city":t.city, "destination_city":next,
                 "days":days, "score":opportunity.score}
     if not best.is_empty():
-        _start_carrier_leg(t, best)
+        _depart_empty_carrier(t, best)
 
 func _finish_carrier_leg(t: Dictionary) -> bool:
     if not t.enroute or not t.has("carrier_job"):
@@ -5992,6 +6070,7 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
     private_funds_per_rank = candidate.finance.coefficient
     city_private = candidate.finance.positions
     finance_initialization = candidate.finance.initialization
+    _restore_npc_recirculation(candidate.recirculation, candidate.last_stay_day)
     external_trade_mode = saved_trade_mode
     _external_trade.restore_runtime(candidate.trade.multipliers,int(candidate.trade.last_trade_day))
     _apply_save_payload(candidate)
@@ -6026,6 +6105,8 @@ func _make_save_payload() -> Dictionary:
     }
     var payload := _save.pack(meta,_extract_save_state())
     meta["finance_mode"] = finance_mode
+    meta["npc_recirculation"] = _npc_recirculation.duplicate()
+    payload.state["npc_last_stay_day"] = _npc_last_stay_day
     if finance_mode == "accounting":
         meta["finance_model"] = Finance.PRIVATE_MODEL
         payload.state["private_finance"] = {"positions":city_private,
