@@ -123,7 +123,7 @@ func snapshot(w) -> Dictionary:
             if holdings.has(pid):
                 _add(holdings[pid],"npc",npc.cargo[pid])
         var job: Dictionary = npc.get("carrier_job",{})
-        if job.get("movement_kind") == "commission" and balances.has(job.commissioner_id):
+        if job.get("movement_kind") == "commission" and not job.has("settlement_model") and balances.has(job.commissioner_id):
             _add(balances[job.commissioner_id],"escrow",job.reserved_reward)
     for pid in w.player.get("cargo",{}):
         if holdings.has(pid):

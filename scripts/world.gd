@@ -3238,7 +3238,11 @@ func _accounting_npc_arrival(t: Dictionary) -> void:
         previous.append(table.get(dst))
         table[dst] = table.get(dst, {}).duplicate(true)
     var prior_reason_day := _price_reason_last_day
+    var reasons_before := {}
+    if prior_reason_day != day:
+        reasons_before = _price_reason_today.duplicate()
     var legs := []
+    var contexts := []
     var sales := []
     for pid in t.cargo:
         var qty: float = t.cargo[pid]
@@ -3252,22 +3256,26 @@ func _accounting_npc_arrival(t: Dictionary) -> void:
         var tax := gross * get_trade_tax_rate(dst)
         var sale_legs := _market_sale_legs(t, dst, gross, tax)
         legs.append_array(sale_legs)
-        sales.append([pid, qty, gross, tax, absorbed, sale_legs])
+        contexts.append_array([[dst, pid, qty], [dst, pid, qty]])
+        sales.append([pid, qty, gross, tax, absorbed])
     if not Finance.settle(self, legs):
         for i in tables.size():
             if previous[i] == null:
                 tables[i].erase(dst)
             else:
                 tables[i][dst] = previous[i]
+        if prior_reason_day != day:
+            _price_reason_today.merge(reasons_before)
         _price_reason_last_day = prior_reason_day
         return
+    if _trace.active:
+        _trace.finance.record(self, _trace, legs, [], [], contexts)
     t.city = dst
     t.enroute = false
     for sale in sales:
         var pid: String = sale[0]
         t.cargo[pid] = 0
         if _trace.active:
-            _trace.finance.record(self, _trace, sale[5], [dst, pid, sale[1]])
             _trace.ledger.product(dst, pid, "backlog_absorbed", sale[4])
             _trace.sell(day, t, pid, sale[1], sale[2], sale[3])
         _log("%s sold %s x%d @%.1f in %s (+%.1f, tax %.1f)" % [
@@ -3362,6 +3370,8 @@ func _plan_and_depart(t: Dictionary, plan: Dictionary) -> void:
         _settle(writes, [Finance.leg(Finance.actor(t), receiver, travel_total, "npc_travel")], [city, pid, qty, dest])
 
     if _trace.active:
+        if finance_mode == "accounting":
+            edge_cost["public_total"] = edge_cost.tax + edge_cost.toll
         _trace.depart(day,t,plan,qty,purchase_cost,edge_cost)
     _log("%s depart %s -> %s carrying %s x%d (profit≈%.1f)" % [
         t.get("id", "?"),
