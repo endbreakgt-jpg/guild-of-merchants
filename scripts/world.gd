@@ -558,13 +558,13 @@ func start_economy_trace(include_product_daily: bool = true) -> bool:
 func stop_economy_trace() -> bool:
     if not _trace.active or not trace_boundary_safe():
         return false
-    _trace.finish("stopped")
+    _trace.finish("stopped", self)
     return _trace.error.is_empty()
 
 func reset_economy_trace(include_product_daily: bool = true) -> bool:
     if not trace_boundary_safe():
         return false
-    _trace.finish("reset")
+    _trace.finish("reset", self)
     return start_economy_trace(include_product_daily)
 
 func get_economy_trace_status() -> Dictionary:
@@ -573,10 +573,10 @@ func get_economy_trace_status() -> Dictionary:
 func export_economy_trace_summary() -> String:
     if _day_in_progress:
         return ""
-    return _trace.summary()
+    return _trace.summary(self)
 
 func _exit_tree() -> void:
-    _trace.finish("exit")
+    _trace.finish("exit", self)
 
 func step_one_turn() -> void:
     # 1ターン進める。最終ターンの次は日付を進める。
@@ -616,6 +616,8 @@ func _decay_backlog_daily() -> void:
             if cur > 0.0:
                 var dec: float = cur * backlog_decay_rate
                 d[pid] = max(0.0, cur - dec)
+                if _trace.active:
+                    _trace.ledger.product(cid,pid,"backlog_decay",cur - d[pid])
         backlog[cid] = d
 
 func finalize_day() -> void:
@@ -665,9 +667,16 @@ func finalize_day() -> void:
             stock[city_id2][pid2]["qty"] = have
 
             var unmet: float = max(0.0, demand2 - sold)
+            if _trace.active:
+                _trace.ledger.product(city_id2,pid2,"total_demand",demand2)
+                _trace.ledger.product(city_id2,pid2,"market_consumed",sold)
+                _trace.ledger.product(city_id2,pid2,"unmet",unmet)
+                _trace.ledger.at_mid(self,city_id2,pid2,"local_consumption_value",sold)
             if use_backlog_absorption and unmet > 0.0:
                 _ensure_backlog_record(city_id2, pid2)
                 backlog[city_id2][pid2] = float(backlog[city_id2].get(pid2, 0.0)) + unmet
+                if _trace.active:
+                    _trace.ledger.product(city_id2,pid2,"backlog_added",unmet)
 
     # 追加: ランダム供給（既存機能）
     if enable_auto_supply:
@@ -1585,6 +1594,8 @@ func apply_rumor(r: Dictionary, truth_prob: float = 1.0, _false_mode: String = "
         var qty := int(r.get("qty", 0))
         if cid2 != "" and pid2 != "" and qty > 0:
             _ensure_stock_record(cid2, pid2)
+            if _trace.active:
+                _trace.ledger.product(cid2,pid2,"other_external_in",qty)
             _add_stock_inflow(cid2, pid2, float(qty))
             update_prices()
             var msg2 := String(r.get("flavor_ja", ""))
@@ -1685,9 +1696,14 @@ func _consumption_for_today(cid: String, pid: String) -> float:
         if do_consume:
             house_today = house_per_day * float(period)
 
-        return house_today + _port_consume_bonus(cid, pid)
+        house_per_day = house_today
 
-    return house_per_day + _port_consume_bonus(cid, pid)
+    var port_demand := _port_consume_bonus(cid, pid)
+    if _trace.active:
+        _trace.ledger.product(cid,pid,"household_demand",house_per_day)
+        _trace.ledger.product(cid,pid,"port_demand",port_demand)
+        _trace.ledger.at_mid(self,cid,pid,"port_demand_value",port_demand)
+    return house_per_day + port_demand
 
 # --- Industries helpers ---
 func _parse_industry_inputs(s: String) -> Dictionary:
@@ -1796,10 +1812,15 @@ func _tick_industries() -> void:
                 var have: float = float(stock[cid][in_pid2].get("qty", 0.0))
                 if _trace.active:
                     _trace.input_used(day,cid,ind,in_pid2,ratio2*desire_out,have,need)
+                if _trace.active:
+                    _trace.ledger.at_mid(self,cid,in_pid2,"industry_input_value",minf(have,need))
                 stock[cid][in_pid2]["qty"] = max(0.0, have - need)
 
             # Output supply as inflow (absorbs backlog immediately).
             _ensure_stock_record(cid, out_pid)
+            if _trace.active:
+                _trace.ledger.product(cid,out_pid,"industry_output",actual_out)
+                _trace.ledger.at_mid(self,cid,out_pid,"industry_output_value",actual_out)
             _add_stock_inflow(cid, out_pid, actual_out)
 
             if industry_log and float(ind.get("last_util", 1.0)) < industry_log_util_threshold:
@@ -1935,6 +1956,8 @@ func _apply_travel_outcome(chosen: Dictionary) -> void:
                     cargo[pid] = int(_lots_total(pid))
                 else:
                     cargo[pid] = max(0, have - loss)
+                if _trace.active:
+                    _trace.ledger.product(player.get("city",""),pid,"travel_event_loss",have - int(cargo[pid]))
         player["cargo"] = cargo
     var msg := String(chosen.get("flavor_ja", ""))
     if msg != "":
@@ -2057,6 +2080,8 @@ func _roll_travel_event_for_player() -> void:
                     cargo[pid] = int(_lots_total(pid))
                 else:
                     cargo[pid] = max(0, have - loss)
+                if _trace.active:
+                    _trace.ledger.product(player.get("city",""),pid,"travel_event_loss",have - int(cargo[pid]))
         player["cargo"] = cargo
         var msg3 := String(chosen.get("flavor_ja", ""))
         if msg3 != "": _world_message(msg3)
@@ -2136,7 +2161,7 @@ func load_escort_templates() -> void:
 
 
 func load_data() -> void:
-    _trace.finish("new_game")
+    _trace.finish("new_game", self)
     _day_in_progress = false
     # products
     var prod_rows: Array[Dictionary] = _loader.load_csv_dicts(data_dir + "products.csv")
@@ -2570,6 +2595,8 @@ func _tick_port_imports() -> void:
 
         _ensure_stock_record_smart(cid, pid)
         var before_import: float = stock[cid][pid].qty if _trace.active else 0.0
+        if _trace.active:
+            _trace.ledger.at_mid(self,cid,pid,"import_value",qty)
         _add_stock_inflow(cid, pid, float(qty))
 
         if _trace.active:
@@ -2690,6 +2717,9 @@ func _tick_water_logistics() -> void:
             if ship <= 0.0:
                 continue
 
+            if _trace.active:
+                _trace.ledger.at_mid(self,src,pid,"water_dispatch_value",ship)
+                _trace.ledger.at_mid(self,dst,pid,"water_received_value",ship * keep_ratio)
             stock[src][pid]["qty"] = max(0.0, src_have - ship)
             var received: float = ship * keep_ratio
             stock[dst][pid]["qty"] = float(stock[dst][pid].get("qty", 0.0)) + received
@@ -3136,6 +3166,8 @@ func _dispatch_commission(t: Dictionary, plan: Dictionary) -> bool:
     job.reserved_reward = job.reward
     job.planned_qty = plan.quantity
     job.capacity_used = job.quantity * maxi(1, int(products[job.product_id].size))
+    if _trace.active:
+        _trace.ledger.at_mid(self,src,job.product_id,"commission_dispatch_value",job.quantity)
     stock[src][job.product_id].qty -= job.quantity
     cities[src].funds -= job.reward
     t.cargo[job.product_id] = int(t.cargo.get(job.product_id, 0)) + int(job.quantity)
@@ -3184,6 +3216,8 @@ func _finish_carrier_leg(t: Dictionary) -> bool:
             push_error("Invalid commissioned cargo or escrow: " + str(t.id))
             return false
         var before: float = stock[dst][pid].qty
+        if _trace.active:
+            _trace.ledger.at_mid(self,dst,pid,"commission_delivery_value",qty)
         _add_stock_inflow(dst, pid, qty)
         net = stock[dst][pid].qty - before
         t.cargo[pid] = 0
@@ -3532,6 +3566,8 @@ func _apply_supply_events() -> void:
                 var q: int = randi_range(min(qmin, qmax), max(qmin, qmax))
 
                 _ensure_stock_record(cid, pid)
+                if _trace.active:
+                    _trace.ledger.product(cid,pid,"random_supply",q)
                 _add_stock_inflow(cid, pid, float(q))
                 _update_price_for(cid, pid)
 
@@ -3652,6 +3688,8 @@ func _tick_emergency_supply() -> void:
             var q: int = int(max(1.0, ceil(add_f)))
 
             _ensure_stock_record_smart(cid, pid)
+            if _trace.active:
+                _trace.ledger.product(cid,pid,"emergency_supply",q)
             _add_stock_inflow(cid, pid, float(q))
 
             var flavor: String = _format_emergency_supply_flavor(cid, pid, q)
@@ -4003,6 +4041,8 @@ func debug_test_inventory_restore() -> bool:
     if _debug_test_inventory_snapshot.is_empty():
         return false
 
+    if _trace.active:
+        _trace.ledger.cargo_adjustment(player.get("city",""),player.get("cargo",{}),_debug_test_inventory_snapshot.get("cargo",{}))
     player["cargo"] = (_debug_test_inventory_snapshot.get("cargo", {}) as Dictionary).duplicate(true)
     player["key_items"] = (_debug_test_inventory_snapshot.get("key_items", {}) as Dictionary).duplicate(true)
     cargo_lots = (_debug_test_inventory_snapshot.get("cargo_lots", {}) as Dictionary).duplicate(true)
@@ -4041,6 +4081,8 @@ func debug_set_player_cargo(pid: String, target_qty: int, capacity_exempt: bool 
         return false
 
     target_qty = clampi(target_qty, 0, 999999)
+    if _trace.active:
+        _trace.ledger.product(player.get("city",""),pid,"debug_adjustment",target_qty - int(player.get("cargo",{}).get(pid,0)))
     var cargo: Dictionary = player.get("cargo", {}) as Dictionary
     if target_qty > 0:
         cargo[pid] = target_qty
@@ -4627,6 +4669,8 @@ func apply_escort_offer_selection(selected_offers: Array) -> bool:
         var city_id: String = String(player.get("city", ""))
         if cities.has(city_id):
             cities[city_id]["funds"] = float(cities[city_id].get("funds", 0.0)) + hire_fee
+            if _trace.active:
+                _trace.ledger.account(city_id,"escort_income",hire_fee)
 
     world_updated.emit()
     return true
@@ -4926,6 +4970,8 @@ func player_move_via(dest: String, path: Array[String], escort_level: int = 0) -
         if not cities.has(cid):
             continue
         cities[cid]["funds"] = float(cities[cid].get("funds", 0.0)) + float(per_city_cost[cid])
+        if _trace.active:
+            _trace.ledger.account(cid,"travel_income",per_city_cost[cid])
 
     # 出発
     player["escort_level"] = escort_lv
@@ -4957,6 +5003,9 @@ func player_buy(pid: String, qty: int) -> bool:
     stock[city][pid]["qty"] = float(stock[city][pid]["qty"]) - float(qty)
     player["cash"] = float(player["cash"]) - float(qty) * price_u
     player["cargo"][pid] = int(player["cargo"].get(pid, 0)) + qty
+    if _trace.active:
+        _trace.ledger.product(city,pid,"player_buy",qty)
+        _trace.ledger.value(city,"player_purchase_value",qty * price_u)
     _lots_add(pid, qty)
     _update_price_for(city, pid)
     player_trade_completed.emit("buy", city, pid, qty)
@@ -4992,6 +5041,10 @@ func player_sell(pid: String, qty: int) -> bool:
     # 4) 資金/税・価格更新・通知
     player["cash"] = float(player["cash"]) + (gross - tax)
     cities[city]["funds"] = float(cities[city]["funds"]) + tax
+    if _trace.active:
+        _trace.ledger.product(city,pid,"player_sell",qty)
+        _trace.ledger.value(city,"player_sale_value",gross)
+        _trace.ledger.account(city,"player_sale_tax",tax)
     _update_price_for(city, pid)
     player_trade_completed.emit("sell", city, pid, qty)
     world_updated.emit()
@@ -5173,12 +5226,18 @@ func _process_auto_sales() -> void:
             player["cash"] = float(player.get("cash", 0.0)) + (gross - tax - commission - fee)
 
             s["qty"] = q - sell
+            if _trace.active:
+                _trace.ledger.product(city,pid,"stall_sold",sell)
+                _trace.ledger.value(city,"stall_sale_value",gross)
+                _trace.ledger.account(city,"stall_tax",tax)
             stall_sold.emit(city, pid, sell, unit_price, gross, tax, commission, fee)
             _log("StallSold: %s %s x%d @%.1f (net %.1f)" % [city, pid, sell, unit_price, gross - tax - commission - fee])
 
         for k in by_pid.keys():
             var ss: Dictionary = by_pid[k] as Dictionary
             if int(ss["qty"]) <= 0 or int(ss["days_left"]) <= 0:
+                if _trace.active:
+                    _trace.ledger.product(city,k,"stall_expired",maxi(0,int(ss.qty)))
                 by_pid.erase(k)
     for c in stalls.keys():
         if (stalls[c] as Dictionary).is_empty():
@@ -5264,6 +5323,8 @@ func _apply_player_decay() -> void:
 
          cargo_lots[pid] = lots
          var after_total: int = _lots_total(pid)
+         if _trace.active:
+             _trace.ledger.product(player.get("city",""),pid,"decay_loss",int(player.get("cargo",{}).get(pid,0)) - after_total)
          if after_total > 0:
              player["cargo"][pid] = after_total
          else:
@@ -5497,7 +5558,7 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
         if not backup and FileAccess.file_exists(_slot_path(slot) + ".bak"):
             save_message += "\nバックアップは読込確認画面から選択できます。"
         return false
-    _trace.finish("load")
+    _trace.finish("load", self)
     _apply_save_payload(candidate)
     pause()
     set_speed(1.0)
@@ -6718,6 +6779,8 @@ func _add_stock_inflow(cid: String, pid: String, added: float) -> void:
     # 市場に「在庫として」乗る前に backlog を吸収し、残りだけを qty へ加算
     _ensure_stock_record(cid, pid)
     var used_immediate: float = _backlog_absorb_on_inflow(cid, pid, added)
+    if _trace.active:
+        _trace.ledger.product(cid,pid,"backlog_absorbed",used_immediate)
     var remain: float = max(0.0, added - used_immediate)
     stock[cid][pid]["qty"] = float(stock[cid][pid]["qty"]) + remain
 
@@ -7075,6 +7138,8 @@ func contracts_try_auto_deliver_at(city_id: String) -> void:
             _contracts_debug_auto_delivery(ct, city_id, "resolve_failed_rolled_back", have, lot_total, need, deadline_i)
             continue
 
+        if _trace.active:
+            _trace.ledger.product(city_id,pid,"contract_delivered",have - int(cargo.get(pid,0)))
         changed = true
         _world_message("契約達成: %s を %s に %d個 納品した。" % [
             get_product_name(pid), get_city_name(city_id), need
@@ -7211,6 +7276,9 @@ func _enqueue_prod(cid: String, pid: String, base_prod_today: float) -> void:
     var cal: Dictionary = get_calendar()
     var m: int = int(cal.get("month", 1))
     var prod_today: float = base_prod_today * _prod_month_multiplier(pid, m)
+    if _trace.active:
+        _trace.ledger.product(cid,pid,"base_capacity",base_prod_today)
+        _trace.ledger.product(cid,pid,"base_produced",maxf(0,prod_today))
     if prod_today <= 0.0:
         return
     var s: Dictionary = _supply_sched[cid][pid]
@@ -7242,6 +7310,8 @@ func _try_release_batches(cid: String, pid: String) -> void:
     release = clamp(release, float(supply_min_batch), float(supply_max_batch))
 
     if release > 0.0:
+        if _trace.active:
+            _trace.ledger.product(cid,pid,"release",release)
         _add_stock_inflow(cid, pid, release)
         buf -= release
 
