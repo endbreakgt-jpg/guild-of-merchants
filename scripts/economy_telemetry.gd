@@ -3,6 +3,10 @@ extends RefCounted
 # File handles and counters only. A journey is retained until its observed arrival.
 signal recording_failed(message: String)
 
+const FlowLedger = preload("res://scripts/economic_flow_ledger.gd")
+var ledger := FlowLedger.new()
+var final_unfinished := {}
+
 const HEADERS = {
     "npc_deliveries": "delivery_id,phase,day,npc_id,commissioner_type,commissioner_id,src,dst,pid,planned_qty,actual_qty,capacity_used,days,reward_reserved,reward_paid,reference_travel_cost,reference_toll,reference_tax,reference_total,delivered_qty,backlog_absorbed,net_stock_delta,status",
     "npc_empty_moves": "move_id,phase,day,npc_id,src,dst,days,reference_cost,followup_delivery,status",
@@ -80,7 +84,7 @@ func start(w, detailed: bool) -> bool:
     var industry_count := 0
     for group in w.industries_by_city.values():
         industry_count += group.size()
-    meta = {"schema_version":2,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
+    meta = {"schema_version":3,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
     for key in ["enable_commission_logistics","commission_source_keep_ratio","logistics_target_fill_ratio","logistics_reward_base","logistics_reward_per_cap_day","logistics_allow_empty_move","logistics_depart_same_day","commission_city_initial_funds_per_rank"]:
         meta[key] = w.get(key)
     var initial_funds := {}
@@ -89,7 +93,9 @@ func start(w, detailed: bool) -> bool:
         totals["funds/"+c] = {"initial":initial_funds[c],"minimum":initial_funds[c],"final":initial_funds[c],"initial_reserved":0}
     for r in w._loader.load_csv_dicts(w.data_dir + "products.csv"):
         scopes[r.product_id] = r.get("trade_scope","player")
-    for table in HEADERS:
+    var headers := HEADERS.duplicate()
+    headers.merge(ledger.headers())
+    for table in headers:
         if table == "product_daily" and not detail:
             continue
         var f := FileAccess.open(path + "/" + table + ".csv", FileAccess.WRITE)
@@ -97,7 +103,7 @@ func start(w, detailed: bool) -> bool:
             fail("CSV作成失敗: " + table)
             return false
         files[table] = f
-        f.store_line(HEADERS[table])
+        f.store_line(headers[table])
     for t in w.traders:
         totals["npc/" + t.id] = {"start_cash":t.cash,"min_cash":t.cash,"cash":t.cash}
         if t.enroute and t.has("carrier_job"):
@@ -111,7 +117,8 @@ func start(w, detailed: bool) -> bool:
                 if t.cargo[pid] > 0:
                     var j := journey(t, t.city, t.dest, pid)
                     journeys[t.id + "/" + pid] = j
-    report_file("baseline", {"day":w.day,"stock":w.stock,"traders":w.traders,"backlog":w.backlog,"city_funds":initial_funds})
+    ledger.opening = ledger.snapshot(w)
+    report_file("baseline", {"day":w.day,"stock":w.stock,"traders":w.traders,"backlog":w.backlog,"city_funds":initial_funds,"economic_flows":ledger.opening})
     if active:
         report_file("session",meta)
     return active
@@ -153,6 +160,9 @@ func trade_row(j, phase, day, qty, gross, tax, profit, status) -> void:
     row("npc_trades",[j.id,phase,day,j.npc,j.role,j.src,j.dst,j.pid,j.get("planned"),qty,j.get("estimate"),j.get("purchase"),j.get("travel"),j.get("toll"),j.get("tax"),j.get("total"),gross,tax,profit,status])
 
 func depart(day, t, plan, qty, purchase, cost) -> void:
+    ledger.product(t.city,plan.pid,"npc_out",qty)
+    ledger.value(t.city,"npc_purchase_value",purchase)
+    ledger.account(t.dest,"travel_income",cost.total)
     var j := journey(t,t.city,t.dest,plan.pid)
     j.merge({"planned":plan.qty,"estimate":plan.profit,"purchase":purchase,"travel":cost.travel,"toll":cost.toll,"tax":cost.tax,"total":cost.total})
     journeys[t.id + "/" + plan.pid] = j
@@ -163,6 +173,9 @@ func depart(day, t, plan, qty, purchase, cost) -> void:
     add("npc_out/" + j.src + "/" + j.dst,j.pid,qty)
 
 func sell(day, t, pid, qty, gross, tax) -> void:
+    ledger.product(t.city,pid,"npc_in",qty)
+    ledger.value(t.city,"npc_sale_value",gross)
+    ledger.account(t.city,"npc_sale_tax",tax)
     var key: String = t.id + "/" + pid
     var j: Dictionary = journeys.get(key,{})
     if j.is_empty():
@@ -181,6 +194,9 @@ func sell(day, t, pid, qty, gross, tax) -> void:
     journeys.erase(key)
 
 func shipment(day, route, src, dst, pid, q, received, keep) -> void:
+    ledger.product(src,pid,"water_out",q)
+    ledger.product(dst,pid,"water_in",received)
+    ledger.product(src,pid,"water_loss",q-received)
     row("water_shipments",[day,route,src,dst,pid,q,received,q-received,keep])
     flow(src,"water_out",q)
     flow(dst,"water_in",received)
@@ -196,6 +212,7 @@ func water(day, route, capacity, left, status) -> void:
     add("route/"+route,"lost",q-received)
 
 func imported(day,c,p,q,net) -> void:
+    ledger.product(c,p,"imported",q)
     row("port_imports",[day,c,p,q,q-net,net])
     add("imports/"+c+"/"+p,"gross",q)
     add("imports/"+c+"/"+p,"absorbed",q-net)
@@ -206,6 +223,8 @@ func industry(day,c,ind,desired,actual) -> void:
     add("industry/"+c+"/"+ind.industry_id,"days",1)
 
 func input_used(day,c,ind,p,required,available,used) -> void:
+    ledger.product(c,p,"industry_required_full",required)
+    ledger.product(c,p,"industry_input",minf(available,used))
     var shortage := maxf(0,required-available)
     row("industry_inputs",[day,c,ind.industry_id,p,required,available,used,shortage])
     if shortage > 0:
@@ -240,6 +259,8 @@ func carrier_depart(t: Dictionary, job: Dictionary, cost: Dictionary) -> void:
     flag(t,"execution",job.movement_kind)
     add("carrier/"+t.id,job.movement_kind+"_departures",1)
     if job.movement_kind == "commission":
+        ledger.product(job.source_city,job.product_id,"npc_out",job.quantity)
+        ledger.account(job.source_city,"commission_reserved",job.reward)
         flow(job.source_city,"npc_out",job.quantity)
         flow(job.source_city,"reward_spent",job.reward)
         add("carrier_out/"+job.source_city+"/"+job.destination_city,job.product_id,job.quantity)
@@ -254,6 +275,8 @@ func carrier_arrive(t: Dictionary, job: Dictionary, day: int, net: float) -> voi
     if job.movement_kind == "empty":
         waiting_followup[t.id] = job.duplicate()
     else:
+        ledger.product(job.destination_city,job.product_id,"npc_in",job.quantity)
+        ledger.account(job.source_city,"reward_paid",job.reward)
         flow(job.destination_city,"npc_in",job.quantity)
         add("carrier/"+t.id,"reward_paid",job.reward)
         add("funds/"+job.source_city,"paid",job.reward)
@@ -279,11 +302,14 @@ func _record_city_funds(w, c, reserved: float) -> void:
         account.first_zero_day = w.day
     var rejects_today: int = flows.get(c+"/funds_rejections",0)
     var unassigned: int = flows.get(c+"/unassigned_funds_days",0)
+    if rejects_today > 0 and not account.has("first_funds_rejection_day"):
+        account.first_funds_rejection_day = w.day
     add("funds/"+c,"rejected_candidates",rejects_today)
     add("funds/"+c,"unassigned_funds_days",unassigned)
     row("city_funds_daily",[w.day,c,funds,flows.get(c+"/reward_spent",0),reserved,rejects_today,unassigned])
 
 func close_day(w) -> void:
+    ledger.close_day(w,self)
     for k in rejects:
         var cols: Array = [w.day]
         cols.append_array(k.split("/"))
@@ -346,13 +372,16 @@ func close_day(w) -> void:
     meta.days += 1
     report_file("session",meta)
 
-func summary() -> String:
+func summary(w = null) -> String:
     if path.is_empty() or not error.is_empty():
         return ""
-    report_file("summary",{"session":meta,"totals":totals,"pending":journeys.values(),"pending_carriers":carrier_legs,"awaiting_empty_decision":waiting_followup})
+    var unfinished := final_unfinished
+    if active and w != null:
+        unfinished = ledger.unfinished(w)
+    report_file("summary",{"session":meta,"totals":totals,"pending":journeys.values(),"pending_carriers":carrier_legs,"awaiting_empty_decision":waiting_followup,"economic_flows":ledger.report(unfinished)})
     return ProjectSettings.globalize_path(path+"/summary.txt") if error.is_empty() else ""
 
-func finish(reason: String) -> void:
+func finish(reason: String, w = null) -> void:
     if not active:
         return
     for tid in carrier_legs:
@@ -368,6 +397,8 @@ func finish(reason: String) -> void:
             return
     meta.end_reason = reason
     report_file("session",meta)
+    if w != null:
+        final_unfinished = ledger.unfinished(w)
     summary()
     active = false
     files.clear()

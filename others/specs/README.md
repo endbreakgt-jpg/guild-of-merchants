@@ -28,3 +28,5 @@
 - [Phase 4-C-01b-2 委託輸送型NPC仕様](gom_phase4c01b2_commission_logistics_spec_2026-11-27.txt)：都市金庫による報酬・需給判断・空荷移動（実装済み）
 
 - [Phase 4-C-01b-S 保存対象台帳](gom_phase4c01bs_save_state_inventory_2026-11-27.txt)／[セーブver.3仕様](gom_phase4c01bs_save_v3_spec_2026-11-27.txt)：マスター分離・旧版移行・安全な保存復元（実装済み）
+
+- [Phase 4-C-01b-E2 世界経済収支計測仕様](gom_phase4c01be2_economic_flows_spec_2026-11-30.txt)：商品・都市財政・経済活動の計測拡張（未実装）
