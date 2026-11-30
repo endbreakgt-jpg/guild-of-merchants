@@ -174,6 +174,7 @@ func _ready() -> void:
     if dialog_player_path != NodePath():
         dialog_player = get_node_or_null(dialog_player_path)
     _fit_hud_to_viewport()
+    _create_game_version_label()
     _apply_full_rect($Margin)
     # VBoxはMarginContainerの直下なので、サイズとオフセットはContainerに任せる。
     # ここでFull Rectを指定すると、実行時に最小サイズへ潰れる場合がある。
@@ -4612,3 +4613,21 @@ func sync_after_save_load() -> void:
     if _is_map_mode_open():
         _close_map_mode()
     _sync_pause_state()
+
+
+func _create_game_version_label() -> void:
+    var label := Label.new()
+    label.name = "GameVersion"
+    label.text = World.game_version()
+    label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    label.focus_mode = Control.FOCUS_NONE
+    label.add_theme_font_size_override("font_size",11)
+    label.add_theme_color_override("font_color",Color(0.69,0.69,0.69))
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+    label.z_index = 1
+    add_child(label)
+    label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+    label.offset_left = -122.0
+    label.offset_top = -19.0
+    label.offset_right = -9.0
+    label.offset_bottom = -3.0

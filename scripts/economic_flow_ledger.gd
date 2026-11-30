@@ -2,8 +2,8 @@ extends RefCounted
 
 const PRODUCTION := ["base_capacity","base_produced","release","industry_output","industry_input","industry_required_full"]
 const INFLOWS := ["imported","random_supply","emergency_supply","other_external_in"]
-const DEMAND := ["household_demand","port_demand","total_demand","market_consumed","unmet"]
-const BACKLOG := ["backlog_added","backlog_decay","backlog_absorbed"]
+const DEMAND := ["household_demand","port_demand","total_demand","market_consumed","unmet","household_consumed","unregistered_demand"]
+const BACKLOG := ["backlog_added","backlog_decay","backlog_absorbed","deferred_repaid","deferred_discarded"]
 const TRANSFERS := ["npc_out","npc_in","water_out","water_in","player_buy","player_sell"]
 const OTHER := ["water_loss","decay_loss","contract_delivered","stall_sold","stall_expired","travel_event_loss","other_external_out","debug_adjustment"]
 const STOCK_FIELDS := ["market","buffer","npc","player","stall"]
@@ -165,7 +165,7 @@ func close_day(w, telemetry) -> void:
             var market_change := _sum(flow,INFLOWS + ["release","industry_output","npc_in","water_in","player_sell"]) - _sum(flow,["industry_input","market_consumed","backlog_absorbed","npc_out","water_out","player_buy"])
             flow["market_residual"] = b.get("market",0) - a.get("market",0) - market_change
             flow["buffer_residual"] = b.get("buffer",0) - a.get("buffer",0) - flow.get("base_produced",0) + flow.get("release",0)
-            flow["backlog_residual"] = b.get("backlog",0) - a.get("backlog",0) - flow.get("backlog_added",0) + flow.get("backlog_decay",0) + flow.get("backlog_absorbed",0)
+            flow["backlog_residual"] = b.get("backlog",0) - a.get("backlog",0) - flow.get("backlog_added",0) + _sum(flow,["backlog_decay","backlog_absorbed","deferred_repaid","deferred_discarded"])
             for field in ["market_residual","buffer_residual","backlog_residual"]:
                 _track_residual(field,flow[field])
             var mid = null
