@@ -24,3 +24,5 @@
 - [Phase 4-C-01b-E5-1 検証票](gom_phase4c01be51_external_trade_test_2026-11-30.txt)（[比較結果](gom_c01be51_external_trade_results.txt)、Windows確認待ち）
 
 - [Phase 4-C-01b-E5-2b 検証票](gom_phase4c01be52b_finance_ledger_test_2026-11-30.txt)（[資金変異監査](gom_c01be52b_finance_audit.txt)、[検証・比較結果](gom_c01be52b_finance_results.txt)）
+
+- [Phase 4-C-01b-E5-2c-1 検証票](gom_phase4c01be52c1_private_finance_test_2026-11-30.txt)（未実施）
