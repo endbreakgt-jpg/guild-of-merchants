@@ -547,6 +547,63 @@ func _on_day_tick() -> void:
 
 
 const Finance = preload("res://scripts/finance_system.gd")
+var _finance_mode := "legacy"
+@export_enum("legacy", "accounting") var finance_mode: String:
+    get:
+        return _finance_mode
+    set(value):
+        if not is_node_ready() and value in Finance.MODES:
+            _finance_mode = value
+@export var private_funds_per_rank := 1000.0
+var city_private := {}
+
+func _initialize_private_finance(coefficient: float) -> bool:
+    if not is_finite(coefficient) or coefficient < 0.0:
+        return false
+    var positions := {}
+    for city in cities:
+        var position := Finance.initial_position(cities[city].rank, coefficient)
+        if not is_finite(position):
+            return false
+        positions[city] = position
+    city_private = positions
+    private_funds_per_rank = coefficient
+    return true
+
+# Explicit experiment transition. Existing public escrow stays attached to its job.
+func begin_private_finance_experiment(coefficient: float = 1000.0) -> bool:
+    if finance_mode != "legacy" or not _save_boundary_safe():
+        return false
+    if not _initialize_private_finance(coefficient):
+        return false
+    # Close the legacy trace against its legacy opening balances.
+    var positions := city_private
+    city_private = {}
+    _trace.finish("finance_migration", self)
+    city_private = positions
+    _finance_mode = "accounting"
+    finance_initialization = {"reason":"explicit_experiment", "day":day,
+        "initial_total":positions.values().reduce(func(total, value): return total + value, 0.0)}
+    _log("民間会計を明示初期化: %.2f G (rank × %.2f)" % [finance_initialization.initial_total, coefficient])
+    return true
+
+var finance_initialization := {}
+
+func _real_settle(legs: Array, context: Array, staged: Dictionary = {}, stall_loss: bool = false,
+        record: bool = true) -> bool:
+    if not Finance.settle(self, legs, staged, true, stall_loss):
+        return false
+    if record and _trace.active:
+        _trace.finance.record(self, _trace, legs, context)
+    return true
+
+func _trade_payment(city: String, reason: String) -> Array:
+    return Finance.market_account(city, reason, finance_mode)
+
+func _travel_legs(payer: Array, dst: String, edge: Dictionary, reason: String) -> Array:
+    return [Finance.leg(payer, Finance.private_account(dst), edge.travel, reason + "_service"),
+        Finance.leg(payer, Finance.public_account(dst), edge.tax, reason + "_tax"),
+        Finance.leg(payer, Finance.public_account(dst), edge.toll, reason + "_toll")]
 
 func _settle(writes: Array, legs: Array, context: Array = [],
         v2_shift: Array = [], opening_escrow: Array = []) -> bool:
@@ -558,16 +615,23 @@ func _settle(writes: Array, legs: Array, context: Array = [],
     return true
 
 func _market_finance(seller: Dictionary, city: String, pid: String, qty: float, gross: float, tax: float) -> bool:
-    var market := Finance.boundary(city, "market")
-    var legs := [
-        Finance.leg(market, Finance.actor(seller, is_same(seller, player)), gross - tax, "market_sale"),
-        Finance.leg(market, Finance.public_account(city), tax, "market_tax")]
+    var legs := _market_sale_legs(seller, city, gross, tax)
+    if finance_mode == "accounting":
+        return _real_settle(legs, [city, pid, qty])
     return _settle([Finance.write(seller, "cash", gross - tax),
         Finance.write(cities[city], "funds", tax)], legs, [city, pid, qty])
 
+func _market_sale_legs(seller: Dictionary, city: String, gross: float, tax: float) -> Array:
+    var market := _trade_payment(city, "market")
+    return [Finance.leg(market, Finance.actor(seller, is_same(seller, player)), gross - tax, "market_sale"),
+        Finance.leg(market, Finance.public_account(city), tax, "market_tax")]
+
 func _actor_boundary_payment(actor: Dictionary, city: String, reason: String, cost: float, context: Array = []) -> bool:
-    var legs := [Finance.leg(Finance.actor(actor, is_same(actor, player)), Finance.boundary(city, reason), cost, reason)]
-    return _settle([Finance.write(actor, "cash", -cost, true)], legs, context if not context.is_empty() else [city])
+    var metadata := context if not context.is_empty() else [city]
+    var legs := [Finance.leg(Finance.actor(actor, is_same(actor, player)), _trade_payment(city, reason), cost, reason)]
+    if finance_mode == "accounting":
+        return _real_settle(legs, metadata)
+    return _settle([Finance.write(actor, "cash", -cost, true)], legs, metadata)
 
 # UI owns presentation and day advancement. Keep the charge inside World.
 func pay_maintenance(cost: float) -> bool:
@@ -2346,6 +2410,14 @@ func load_data() -> void:
         if enable_commission_logistics:
             cities[cid].funds = cities[cid].rank * commission_city_initial_funds_per_rank
 
+    city_private.clear()
+    finance_initialization.clear()
+    if finance_mode == "accounting":
+        if not _initialize_private_finance(private_funds_per_rank):
+            push_warning("民間資金の初期係数が不正です。比較用既定値1000を使用します。")
+            _initialize_private_finance(1000.0)
+        finance_initialization = {"reason":"new_game", "coefficient":private_funds_per_rank}
+
     # routes
     routes.clear()
     var route_rows: Array[Dictionary] = _loader.load_csv_dicts(data_dir + "routes.csv")
@@ -3111,6 +3183,9 @@ func init_traders() -> void:
 
 # -------- trading / travel --------
 func _arrive_and_trade(t: Dictionary) -> void:
+    if finance_mode == "accounting":
+        _accounting_npc_arrival(t)
+        return
     # 到着処理：売却のみ（仕入れは出発計画で行う）
     t["enroute"] = false
     t["city"] = t["dest"]
@@ -3131,6 +3206,53 @@ func _arrive_and_trade(t: Dictionary) -> void:
         t["cargo"][pid] = 0
         _log("%s sold %s x%d @%.1f in %s (+%.1f, tax %.1f)" % [t["id"], pid, int(qty), get_bid_price(t["city"], pid), t["city"], revenue, tax])
 
+
+# NPC sale pricing reads the market after inflow. Stage the touched city slices
+# and defer telemetry until the entire cargo sale has settled.
+func _accounting_npc_arrival(t: Dictionary) -> void:
+    var dst: String = t.dest
+    if not cities.has(dst):
+        return
+    var tables := [stock, backlog, price, history, _shortage_ema, _price_reason_today]
+    var previous := []
+    for table in tables:
+        previous.append(table.get(dst))
+        table[dst] = table.get(dst, {}).duplicate(true)
+    var prior_reason_day := _price_reason_last_day
+    var legs := []
+    var sales := []
+    for pid in t.cargo:
+        var qty: float = t.cargo[pid]
+        if qty <= 0:
+            continue
+        _ensure_stock_record(dst, pid)
+        var absorbed := _backlog_absorb_on_inflow(dst, pid, qty)
+        stock[dst][pid].qty = float(stock[dst][pid].qty) + maxf(0.0, qty - absorbed)
+        _update_price_for(dst, pid)
+        var gross := qty * get_bid_price(dst, pid)
+        var tax := gross * get_trade_tax_rate(dst)
+        var sale_legs := _market_sale_legs(t, dst, gross, tax)
+        legs.append_array(sale_legs)
+        sales.append([pid, qty, gross, tax, absorbed, sale_legs])
+    if not Finance.settle(self, legs):
+        for i in tables.size():
+            if previous[i] == null:
+                tables[i].erase(dst)
+            else:
+                tables[i][dst] = previous[i]
+        _price_reason_last_day = prior_reason_day
+        return
+    t.city = dst
+    t.enroute = false
+    for sale in sales:
+        var pid: String = sale[0]
+        t.cargo[pid] = 0
+        if _trace.active:
+            _trace.finance.record(self, _trace, sale[5], [dst, pid, sale[1]])
+            _trace.ledger.product(dst, pid, "backlog_absorbed", sale[4])
+            _trace.sell(day, t, pid, sale[1], sale[2], sale[3])
+        _log("%s sold %s x%d @%.1f in %s (+%.1f, tax %.1f)" % [
+            t.id, pid, int(sale[1]), sale[2] / sale[1], dst, sale[2] - sale[3], sale[3]])
 
 func _plan_and_depart(t: Dictionary, plan: Dictionary) -> void:
     if plan.is_empty():
@@ -3192,9 +3314,16 @@ func _plan_and_depart(t: Dictionary, plan: Dictionary) -> void:
         return
 
     # 実際の取引
-    stock[city][pid]["qty"] = float(stock[city][pid]["qty"]) - float(qty)
     var purchase_cost: float = float(qty) * ask_price
-    _actor_boundary_payment(t, city, "market_purchase", purchase_cost, [city, pid, qty])
+    if finance_mode == "accounting":
+        var payer := Finance.actor(t)
+        var legs := [Finance.leg(payer, Finance.private_account(city), purchase_cost, "market_purchase")]
+        legs.append_array(_travel_legs(payer, dest, edge_cost, "npc_travel"))
+        if not _real_settle(legs, [city, pid, qty, dest]):
+            return
+    stock[city][pid]["qty"] = float(stock[city][pid]["qty"]) - float(qty)
+    if finance_mode == "legacy":
+        _actor_boundary_payment(t, city, "market_purchase", purchase_cost, [city, pid, qty])
     t["cargo"][pid] = int(t["cargo"].get(pid, 0)) + qty
     _update_price_for(city, pid)
 
@@ -3204,7 +3333,7 @@ func _plan_and_depart(t: Dictionary, plan: Dictionary) -> void:
     t["enroute"] = true
 
     # 旅費支払い＋到着都市へ反映
-    if travel_total > 0.0:
+    if finance_mode == "legacy" and travel_total > 0.0:
         var travel_cash := maxf(0.0, float(t.cash) - travel_total)
         var writes := [[t, "cash", travel_cash, false]]
         var receiver := Finance.boundary(dest, "travel")
@@ -4837,8 +4966,11 @@ func apply_escort_offer_selection(selected_offers: Array) -> bool:
     if float(player.get("cash", 0.0)) < hire_fee:
         return false
 
+    if finance_mode == "accounting" and hire_fee > 0.0:
+        if not _actor_boundary_payment(player, player.city, "escort_hire", hire_fee):
+            return false
     player["escort_offers"] = copied
-    if hire_fee > 0.0:
+    if finance_mode == "legacy" and hire_fee > 0.0:
         var city_id: String = String(player.get("city", ""))
         var writes := [Finance.write(player, "cash", -hire_fee, true)]
         var receiver := Finance.boundary(city_id, "escort_hire")
@@ -5114,6 +5246,8 @@ func player_move_via(dest: String, path: Array[String], escort_level: int = 0) -
     var days_total: int = 0
     var total_cost: float = 0.0
     var per_city_cost: Dictionary = {}  # city_id -> float
+    var travel_legs := []
+    var public_travel := {}
 
     for i in range(path.size() - 1):
         var u := String(path[i])
@@ -5126,6 +5260,9 @@ func player_move_via(dest: String, path: Array[String], escort_level: int = 0) -
         days_total += d_edge
         total_cost += c_edge
         per_city_cost[v] = float(per_city_cost.get(v, 0.0)) + c_edge
+        if finance_mode == "accounting":
+            travel_legs.append_array(_travel_legs(Finance.actor(player, true), v, edge_cost, "player_travel"))
+            public_travel[v] = public_travel.get(v, 0.0) + edge_cost.tax + edge_cost.toll
 
     if days_total <= 0:
         return false
@@ -5136,24 +5273,33 @@ func player_move_via(dest: String, path: Array[String], escort_level: int = 0) -
     if float(player.get("cash", 0.0)) < total_cost:
         return false
 
-    clear_escort_offer_cache(String(player.get("city", "")))
-
-    # 各ステップの到着側へ旅費を配分し、追加護衛費は未管理相手へ支払う。
     var src := String(player.get("city", ""))
-    var writes := [Finance.write(player, "cash", -total_cost)]
-    var legs := [Finance.leg(Finance.actor(player, true), Finance.boundary(src, "escort_travel"), escort_cost, "escort_travel")]
-    for cid in per_city_cost:
-        var receiver := Finance.boundary(cid, "travel")
-        if cities.has(cid):
-            receiver = Finance.public_account(cid)
-            writes.append(Finance.write(cities[cid], "funds", per_city_cost[cid], true))
-        legs.append(Finance.leg(Finance.actor(player, true), receiver, per_city_cost[cid], "player_travel"))
-    if not _settle(writes, legs, [src, "", 0, dest]):
-        return false
-    if _trace.active:
+    if finance_mode == "accounting":
+        travel_legs.append(Finance.leg(Finance.actor(player, true), Finance.private_account(src),
+            escort_cost, "escort_travel"))
+        if not _real_settle(travel_legs, [src, "", 0, dest]):
+            return false
+        if _trace.active:
+            for cid in public_travel:
+                _trace.ledger.account(cid, "travel_income", public_travel[cid])
+    else:
+        # 各ステップの到着側へ旅費を配分し、追加護衛費は未管理相手へ支払う。
+        var writes := [Finance.write(player, "cash", -total_cost)]
+        var legs := [Finance.leg(Finance.actor(player, true), Finance.boundary(src, "escort_travel"), escort_cost, "escort_travel")]
         for cid in per_city_cost:
+            var receiver := Finance.boundary(cid, "travel")
             if cities.has(cid):
-                _trace.ledger.account(cid,"travel_income",per_city_cost[cid])
+                receiver = Finance.public_account(cid)
+                writes.append(Finance.write(cities[cid], "funds", per_city_cost[cid], true))
+            legs.append(Finance.leg(Finance.actor(player, true), receiver, per_city_cost[cid], "player_travel"))
+        if not _settle(writes, legs, [src, "", 0, dest]):
+            return false
+        if _trace.active:
+            for cid in per_city_cost:
+                if cities.has(cid):
+                    _trace.ledger.account(cid,"travel_income",per_city_cost[cid])
+
+    clear_escort_offer_cache(src)
 
     # 出発
     player["escort_level"] = escort_lv
@@ -5399,20 +5545,25 @@ func _process_auto_sales() -> void:
             var sell: int = clampi(roundi(base_rate * (0.7 + randf() * 0.6)), 0, q)
             var unit_price: float = min(get_ask_price(city, pid), get_bid_price(city, pid) * float(s["price_mult"]))
 
-            s["days_left"] = int(s["days_left"]) - 1
+            if sell <= 0 or finance_mode == "legacy":
+                s["days_left"] = int(s["days_left"]) - 1
             if sell <= 0: continue
 
             var gross: float = unit_price * float(sell)
             var tax: float = gross * get_trade_tax_rate(city)
             var commission: float = gross * stall_commission
             var fee: float = stall_fee_per_day
-            var market := Finance.boundary(city, "stall_buyer")
+            var market := _trade_payment(city, "stall_buyer")
             var legs := [
                 Finance.leg(market, Finance.actor(player, true), gross - tax, "stall_sale"),
                 Finance.leg(market, Finance.public_account(city, "treasury"), tax, "stall_tax"),
-                Finance.leg(Finance.actor(player, true), Finance.boundary(city, "stall_commission"), commission, "stall_commission"),
-                Finance.leg(Finance.actor(player, true), Finance.boundary(city, "stall_fee"), fee, "stall_fee")]
-            if not _settle([Finance.write(cities[city], "treasury", tax, true),
+                Finance.leg(Finance.actor(player, true), _trade_payment(city, "stall_commission"), commission, "stall_commission"),
+                Finance.leg(Finance.actor(player, true), _trade_payment(city, "stall_fee"), fee, "stall_fee")]
+            if finance_mode == "accounting":
+                if not _real_settle(legs, [city, pid, sell], {}, true):
+                    continue
+                s["days_left"] = int(s["days_left"]) - 1
+            elif not _settle([Finance.write(cities[city], "treasury", tax, true),
                     Finance.write(player, "cash", gross - tax - commission - fee, true)], legs, [city, pid, sell]):
                 continue
 
@@ -7344,7 +7495,14 @@ func contracts_try_auto_deliver_at(city_id: String) -> void:
             cargo[pid] = have - need
 
         player["cargo"] = cargo
-        if not _settle([Finance.write(player, "cash", reward, true)], []):
+        var paid: bool
+        if finance_mode == "accounting":
+            var reward_leg := Finance.leg(Finance.boundary(city_id, "contract_client"),
+                Finance.actor(player, true), reward, "contract_reward")
+            paid = _real_settle([reward_leg], [], {}, false, false)
+        else:
+            paid = _settle([Finance.write(player, "cash", reward, true)], [])
+        if not paid:
             cargo = cargo_before
             cargo_lots = cargo_lots_before
             player["cargo"] = cargo
