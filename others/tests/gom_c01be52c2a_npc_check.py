@@ -72,11 +72,12 @@ def summarize(folder, detail):
     npcs = list(read(folder, "npc_daily"))
     trades = list(read(folder, "npc_trades"))
     rejections = [r for r in read(folder, "npc_rejections") if r["reason"] == "NO_CASH"]
-    checkpoints = {dates[h - 1] for h in (120, 360, 720) if h <= len(dates)}
+    horizons = sorted({120, 360, 720, len(dates)})
+    checkpoints = {dates[h - 1] for h in horizons if h <= len(dates)}
     quotes = [r for r in read(folder, "city_product_flows_daily")
               if int(r["day"]) in checkpoints and r["pid"] == "PR002"
               and r["city_id"] in {"RE0003", "RE0004"}] if detail else []
-    for horizon in (120, 360, 720):
+    for horizon in horizons:
         if len(dates) < horizon:
             continue
         endpoint = dates[horizon - 1]
@@ -102,8 +103,10 @@ def summarize(folder, detail):
               for key in ("reward", "net_quote", "net_paid")),
               "quote_losses", sum(num(r,"net_quote") < 0 for r in completed),
               "paid_losses", sum(num(r,"net_paid") < 0 for r in completed))
+        npc_total = num(now, "npc")
+        profit_share = 100 * by_role["profit"] / npc_total if npc_total else ZERO
         print("npc", *(f"{role}={total:.3f}" for role, total in sorted(by_role.items())),
-              f"profit_share_pct={100 * by_role['profit'] / num(now,'npc'):.3f}",
+              f"profit_share_pct={profit_share:.3f}",
               "profit_arrivals", sum(r["phase"] == "arrive" and r["role"] == "profit"
                                      and int(r["day"]) <= endpoint for r in trades),
               "profit_no_cash_candidates", sum(int(r["count"]) for r in rejections
@@ -119,7 +122,10 @@ def summarize(folder, detail):
               "cities_ever_in_debt", len(affected))
         if not detail:
             continue
-        account_rows = [r for r in cash if int(r["day"]) in {endpoint, endpoint - 6, endpoint - 29}]
+        week_start = max(dates[0], endpoint - 6)
+        month_start = max(dates[0], endpoint - 29)
+        print("window_days", endpoint - week_start + 1, endpoint - month_start + 1)
+        account_rows = [r for r in cash if int(r["day"]) in {endpoint, week_start, month_start}]
         openings = {(int(r["day"]), account(r)): num(r, "opening") for r in account_rows}
         npc_ends = {r["npc_id"]: r for r in npcs if int(r["day"]) == endpoint}
         idle = Counter(r["npc_id"] for r in npcs if endpoint - 30 < int(r["day"]) <= endpoint
@@ -131,7 +137,7 @@ def summarize(folder, detail):
             end = num(r, "closing")
             low = min(num(x, "min_intraday") for x in cash if int(x["day"]) <= endpoint and account(x) == ref)
             print("account", *ref, f"close={end:.3f}", f"min={low:.3f}",
-                  f"net7={end-openings[endpoint-6,ref]:.3f}", f"net30={end-openings[endpoint-29,ref]:.3f}")
+                  f"net7={end-openings[week_start,ref]:.3f}", f"net30={end-openings[month_start,ref]:.3f}")
             if r["type"] == "city_private":
                 p = private[endpoint, r["id"]]
                 days_in_debt = sum(num(row, "diagnostic_debt") > ZERO for (d,c), row in private.items()

@@ -67,7 +67,13 @@ func _test_carrier(w) -> void:
     assert(not w._dispatch_commission(npc, plan))
     assert(npc == before and w.stock[src][plan.product_id].qty == stock_before)
     assert(w.cities[dst].funds == treasury_before)
-    w.city_private = private_before
+    w.city_private = private_before.duplicate()
+    # The public toll/tax leg comes after the two escrow legs.
+    w.cities[dst].funds = INF
+    assert(not w._dispatch_commission(npc, plan))
+    assert(npc == before and w.stock[src][plan.product_id].qty == stock_before)
+    assert(w.city_private == private_before and w.cities[dst].funds == INF)
+    w.cities[dst].funds = treasury_before
     assert(w._dispatch_commission(npc, plan))
     var job: Dictionary = npc.carrier_job.duplicate(true)
     var cost: Dictionary = job.recirculation_travel
@@ -80,6 +86,9 @@ func _test_carrier(w) -> void:
 
     var invalid: Dictionary = w._make_save_payload()
     invalid.meta.npc_recirculation.extra_period = 0
+    assert(w._save.prepare(invalid, w._save_defaults, w._master, w.turns_per_day).is_empty())
+    invalid.meta.npc_recirculation.extra_period = 7
+    invalid.state.erase("npc_last_stay_day")
     assert(w._save.prepare(invalid, w._save_defaults, w._master, w.turns_per_day).is_empty())
     w._npc_last_stay_day = w.day
     assert(w.save_to_slot(1), w.save_message)
