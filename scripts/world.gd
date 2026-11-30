@@ -3232,15 +3232,15 @@ func _accounting_npc_arrival(t: Dictionary) -> void:
     var dst: String = t.dest
     if not cities.has(dst):
         return
+    var prior_reason_day := _price_reason_last_day
+    var reasons_before := {}
+    if prior_reason_day != day:
+        reasons_before = _price_reason_today.duplicate()
     var tables := [stock, backlog, price, history, _shortage_ema, _price_reason_today]
     var previous := []
     for table in tables:
         previous.append(table.get(dst))
         table[dst] = table.get(dst, {}).duplicate(true)
-    var prior_reason_day := _price_reason_last_day
-    var reasons_before := {}
-    if prior_reason_day != day:
-        reasons_before = _price_reason_today.duplicate()
     var legs := []
     var contexts := []
     var sales := []
@@ -3265,6 +3265,7 @@ func _accounting_npc_arrival(t: Dictionary) -> void:
             else:
                 tables[i][dst] = previous[i]
         if prior_reason_day != day:
+            _price_reason_today.clear()
             _price_reason_today.merge(reasons_before)
         _price_reason_last_day = prior_reason_day
         return
@@ -5977,6 +5978,10 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
         if not _save.notice.is_empty():
             _save.notice += "\n"
         _save.notice += "MAP外交易モードをセーブ設定へ復元しました（%s → %s）。" % [external_trade_mode,saved_trade_mode]
+    if candidate.finance.mode != finance_mode:
+        if not _save.notice.is_empty():
+            _save.notice += "\n"
+        _save.notice += "資金モードをセーブ設定へ復元: %s → %s" % [finance_mode, candidate.finance.mode]
     _trace.finish("load", self)
     _finance_mode = candidate.finance.mode
     private_funds_per_rank = candidate.finance.coefficient
