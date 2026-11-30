@@ -18,3 +18,5 @@
 - [Phase 4-C-01b-S 検証票](gom_phase4c01bs_save_v3_test_2026-11-27.txt)：保存復元・旧版移行・CSV更新・ファイル保護（結果追記済み、Windows実機確認待ち）
 
 - [Phase 4-C-01b-E2 検証票](gom_phase4c01be2_economic_flows_test_2026-11-30.txt)：収支照合と120日・360日分析（未実施）
+
+- [Phase 4-C-01b-E4 検証票](gom_phase4c01be4_demand_test_2026-11-30.txt)（未実施）
