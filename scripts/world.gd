@@ -5968,6 +5968,10 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
             _save.notice += "\n"
         _save.notice += "MAP外交易モードをセーブ設定へ復元しました（%s → %s）。" % [external_trade_mode,saved_trade_mode]
     _trace.finish("load", self)
+    _finance_mode = candidate.finance.mode
+    private_funds_per_rank = candidate.finance.coefficient
+    city_private = candidate.finance.positions
+    finance_initialization = candidate.finance.initialization
     external_trade_mode = saved_trade_mode
     _external_trade.restore_runtime(candidate.trade.multipliers,int(candidate.trade.last_trade_day))
     _apply_save_payload(candidate)
@@ -6001,6 +6005,11 @@ func _make_save_payload() -> Dictionary:
         "saved_at": Time.get_datetime_string_from_system(),
     }
     var payload := _save.pack(meta,_extract_save_state())
+    meta["finance_mode"] = finance_mode
+    if finance_mode == "accounting":
+        meta["finance_model"] = Finance.PRIVATE_MODEL
+        payload.state["private_finance"] = {"positions":city_private,
+            "coefficient":private_funds_per_rank, "initialization":finance_initialization}
     payload.state["external_trade"] = {"multipliers":_external_trade.multipliers,
         "last_trade_day":_external_trade.last_trade_day}
     return payload

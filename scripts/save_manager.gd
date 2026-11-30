@@ -1,6 +1,7 @@
 extends RefCounted
 
 const VERSION := 3
+const Finance = preload("res://scripts/finance_system.gd")
 const ExternalTradeSystem = preload("res://scripts/external_trade_system.gd")
 const GROUPS := {
     "clock":["day","turn"],
@@ -190,7 +191,8 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
             return fail("型が不正です: " + key)
     if not integer(state.day, 0) or not integer(state.turn, 0) or state.turn >= turns:
         return fail("日付またはターンが不正です")
-    if not valid_state(state, master, old):
+    var finance := prepare_finance(data, master, old)
+    if finance.is_empty() or not valid_state(state, master, old, finance.mode):
         return {}
     state.stock = master.merge_stock(state.stock, state._smart_stock_targets)
     state.price = master.merge_market_values(state.price, master.price)
@@ -228,9 +230,45 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
             return fail("保存されたMAP外接続が現行マスターにありません: " + str(route))
         if not number(multiplier) or multiplier < 0.0 or multiplier > 1.0:
             return fail("保存されたMAP外接続の稼働率が不正です: " + str(route))
-    return {"state":state,"trade":trade}
+    return {"state":state,"trade":trade,"finance":finance}
 
-func valid_state(s: Dictionary, m, old: bool) -> bool:
+func prepare_finance(data: Dictionary, master, old: bool) -> Dictionary:
+    var mode = data.meta.get("finance_mode", "legacy")
+    if mode not in Finance.MODES or (old and mode != "legacy"):
+        return fail("未対応の資金モードです")
+    if mode == "legacy":
+        if data.state.has("private_finance") or data.meta.has("finance_model"):
+            return fail("旧資金モードに民間会計の保存状態があります")
+        return {"mode":mode, "coefficient":1000.0, "positions":{}, "initialization":{}}
+    if data.meta.get("finance_model") != Finance.PRIVATE_MODEL:
+        return fail("未対応の民間資金モデルです")
+    var book = data.state.get("private_finance")
+    if not book is Dictionary or not book.get("positions") is Dictionary or not book.get("initialization") is Dictionary:
+        return fail("民間資金の保存状態がありません")
+    var coefficient = book.get("coefficient")
+    if not number(coefficient) or coefficient < 0.0:
+        return fail("民間資金の初期係数が不正です")
+    var positions: Dictionary = book.positions.duplicate()
+    # city_funds is the saved city roster. A missing private position for one
+    # of those cities is corruption, while a newly introduced city needs a seed.
+    var saved_funds = data.state.cities.city_funds
+    if not saved_funds is Dictionary or positions.size() != saved_funds.size():
+        return fail("民間資金と保存済み都市の一覧が一致しません")
+    for city in positions:
+        if not saved_funds.has(city) or not master.city_ranks.has(city) or not number(positions[city]):
+            return fail("民間資金の保存値が不正です: " + str(city))
+    for city in master.city_ranks:
+        if positions.has(city):
+            continue
+        var position := Finance.initial_position(master.city_ranks[city], coefficient)
+        if not is_finite(position):
+            return fail("追加都市の民間資金初期値が不正です: " + city)
+        positions[city] = position
+        notice += "\n追加都市の民間資金を初期化: %s %.2f G" % [city, position]
+    return {"mode":mode, "coefficient":float(coefficient),
+        "positions":positions, "initialization":book.initialization}
+
+func valid_state(s: Dictionary, m, old: bool, finance_mode: String = "legacy") -> bool:
     for table in ["stock","price","history","backlog","_shortage_ema","_supply_sched","_last_supply_day","_smart_stock_targets"]:
         for city in s[table]:
             if not m.funds.has(city) or not s[table][city] is Dictionary:
@@ -277,7 +315,7 @@ func valid_state(s: Dictionary, m, old: bool) -> bool:
         if npc.enroute and not npc.dest in m.routes.get(npc.city, []):
             fail("輸送経路が現行マスターにありません: " + npc.id)
             return false
-        if npc.has("carrier_job") and not valid_job(npc, s.stock):
+        if npc.has("carrier_job") and not valid_job(npc, s.stock, finance_mode):
             fail("輸送中の業務・積荷・確保報酬が不正です: " + npc.id)
             return false
     for pid in s.cargo_lots:
@@ -342,16 +380,25 @@ func valid_quantities(values: Variant, definitions: Dictionary) -> bool:
             return false
     return true
 
-func valid_job(npc: Dictionary, stock: Dictionary) -> bool:
+func valid_job(npc: Dictionary, stock: Dictionary, finance_mode: String = "legacy") -> bool:
     var job = npc.carrier_job
     if not job is Dictionary or not npc.enroute or job.get("source_city") != npc.city or job.get("destination_city") != npc.dest:
         return false
     if not integer(job.get("departure_day"),0) or not integer(job.get("days"),1) or job.get("arrival_day") != npc.arrival_day or job.departure_day + job.days != npc.arrival_day:
         return false
     if job.get("movement_kind") == "empty":
-        return npc.cargo.values().all(func(q): return q == 0)
-    if job.get("movement_kind") != "commission" or job.get("commissioner_id") != npc.city or job.get("commissioner_type") != "city":
+        return not job.has("settlement_model") and npc.cargo.values().all(func(q): return q == 0)
+    if job.get("movement_kind") != "commission":
         return false
+    if job.has("settlement_model"):
+        if finance_mode != "accounting" or not Finance.valid_commercial_job(job):
+            return false
+    else:
+        if job.get("commissioner_id") != npc.city or job.get("commissioner_type") != "city":
+            return false
+        for field in ["payer_type", "payer_id", "goods_unit_price", "goods_amount", "reserved_goods"]:
+            if job.has(field):
+                return false
     var pid = job.get("product_id")
     return stock.get(npc.dest,{}).has(pid) and integer(job.get("quantity"),1) and npc.cargo.get(pid) == job.quantity and number(job.get("reserved_reward")) and job.reserved_reward >= 0 and job.get("reward") == job.reserved_reward and integer(job.get("planned_qty"),1) and integer(job.get("capacity_used"),1)
 
