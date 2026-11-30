@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://0inewrrgkga0"
+
+[deps]
+
+files=["res://others/tests/gom_c01be52c2b_public_spending_load_metrics.wall.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.cpu.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.peak.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.exit.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.loop.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.trace.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.aggregate.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.external.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.npc.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.public.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.tracking.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.days.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.seed.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.finance.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.source.translation"]
+
+source_file="res://others/tests/gom_c01be52c2b_public_spending_load_metrics.csv"
+dest_files=["res://others/tests/gom_c01be52c2b_public_spending_load_metrics.wall.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.cpu.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.peak.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.exit.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.loop.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.trace.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.aggregate.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.external.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.npc.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.public.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.tracking.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.days.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.seed.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.finance.translation", "res://others/tests/gom_c01be52c2b_public_spending_load_metrics.source.translation"]
+
+[params]
+
+compress=true
+delimiter=0
