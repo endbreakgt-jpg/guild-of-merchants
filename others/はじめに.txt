@@ -82,6 +82,8 @@
 
 - 経済関連の検証は others/tests/economy_test_policy.txt を参照。T1～T4の段階別試験、要約と詳細の分離、再現情報・実行負荷の記録を行う。
 
+- 商品・都市の経済マスターを追加/調整する際は others/specs/gom_product_expansion_economy_policy_2026-11-30.txt を参照。件数固定、全都市への暗黙需要追加、商品数比例の輸送枠自動増加を避ける。
+
 【資料配置と保守】
 - others直下は入口（はじめに、引継、憲法、索引）とGodotが参照し得る素材に限定する。
 - 現行の設計・仕様資料は others/specs/。参考案は others/reference/。
