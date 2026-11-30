@@ -31,3 +31,5 @@
 
 - [経済テスト運用](economy_test_policy.txt)（T1～T4、要約・詳細分離）
 - [E5-2c-2b 都市公共支出検証票](gom_phase4c01be52c2b_public_spending_test_2026-11-30.txt)（[要約](gom_c01be52c2b_public_spending_summary.txt)・[比較](gom_c01be52c2b_public_spending_comparison.csv)・[都市別](gom_c01be52c2b_public_spending_city_summary.csv)・[NPC別](gom_c01be52c2b_public_spending_npc_summary.csv)・[実行負荷](gom_c01be52c2b_public_spending_load_metrics.csv)、Windows確認待ち）
+
+- [E5-3 外部交易調整検証票](gom_phase4c01be53_external_balance_test_2026-11-30.txt)（未実施）
