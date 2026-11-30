@@ -5,6 +5,9 @@ signal recording_failed(message: String)
 
 const FlowLedger = preload("res://scripts/economic_flow_ledger.gd")
 var ledger := FlowLedger.new()
+const FinanceLedger = preload("res://scripts/finance_ledger.gd")
+const Finance = preload("res://scripts/finance_system.gd")
+var finance := FinanceLedger.new()
 var final_unfinished := {}
 
 const EXTERNAL_FIELDS := ["day","market_id","route_id","city_id","mode","direction","pid","scheduled",
@@ -88,7 +91,7 @@ func start(w, detailed: bool) -> bool:
     var industry_count := 0
     for group in w.industries_by_city.values():
         industry_count += group.size()
-    meta = {"schema_version":5,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
+    meta = {"schema_version":6,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
     meta["game_version"] = w.game_version()
     meta["external_trade_mode"] = w.external_trade_mode
     meta["external_configuration_errors"] = w._external_trade.errors.duplicate()
@@ -106,6 +109,7 @@ func start(w, detailed: bool) -> bool:
         scopes[r.product_id] = r.get("trade_scope","player")
     var headers := HEADERS.duplicate()
     headers.merge(ledger.headers())
+    headers.merge(FinanceLedger.HEADERS)
     headers["external_trade_daily"] = ",".join(EXTERNAL_FIELDS)
     headers["external_route_daily"] = ",".join(EXTERNAL_ROUTE_FIELDS)
     for table in headers:
@@ -131,6 +135,7 @@ func start(w, detailed: bool) -> bool:
                     var j := journey(t, t.city, t.dest, pid)
                     journeys[t.id + "/" + pid] = j
     ledger.opening = ledger.snapshot(w)
+    finance.start(w)
     report_file("baseline", {"day":w.day,"stock":w.stock,"traders":w.traders,"backlog":w.backlog,"city_funds":initial_funds,"economic_flows":ledger.opening})
     if active:
         report_file("session",meta)
@@ -323,6 +328,7 @@ func _record_city_funds(w, c, reserved: float) -> void:
 
 func close_day(w) -> void:
     ledger.close_day(w,self)
+    finance.close_day(w,self)
     for k in rejects:
         var cols: Array = [w.day]
         cols.append_array(k.split("/"))
@@ -389,9 +395,11 @@ func summary(w = null) -> String:
     if path.is_empty() or not error.is_empty():
         return ""
     var unfinished := final_unfinished
+    var finance_pending: Dictionary = finance.final_pending
     if active and w != null:
         unfinished = ledger.unfinished(w)
-    report_file("summary",{"session":meta,"totals":totals,"pending":journeys.values(),"pending_carriers":carrier_legs,"awaiting_empty_decision":waiting_followup,"economic_flows":ledger.report(unfinished)})
+        finance_pending = finance.unfinished(w)
+    report_file("summary",{"session":meta,"totals":totals,"pending":journeys.values(),"pending_carriers":carrier_legs,"awaiting_empty_decision":waiting_followup,"economic_flows":ledger.report(unfinished),"finance":finance.report(finance_pending)})
     return ProjectSettings.globalize_path(path+"/summary.txt") if error.is_empty() else ""
 
 func finish(reason: String, w = null) -> void:
@@ -412,12 +420,20 @@ func finish(reason: String, w = null) -> void:
     report_file("session",meta)
     if w != null:
         final_unfinished = ledger.unfinished(w)
+        finance.final_pending = finance.unfinished(w)
     summary()
     active = false
     files.clear()
 
 
-func external_trade(event: Dictionary) -> void:
+func external_trade(event: Dictionary, w) -> void:
+    var city := Finance.account("city_private", event.city_id)
+    var market := Finance.account("external", event.market_id)
+    var context := [event.city_id, event.pid, event.executed, event.route_id]
+    if event.direction == "import":
+        finance.value_transfer(w, self, city, market, "external_import", event.unit_price_ref, context)
+    else:
+        finance.value_transfer(w, self, market, city, "external_export", event.unit_price_ref, context)
     row("external_trade_daily",_external_columns(event,EXTERNAL_FIELDS))
     var field := "external_import" if event.direction == "import" else "external_export"
     ledger.product(event.city_id,event.pid,field,event.executed)

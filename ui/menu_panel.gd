@@ -524,7 +524,8 @@ func _on_maint() -> void:
         _show_info("所持金が足りません（必要: %.1f / 所持: %.1f）。" % [cost, cash])
         return
 
-    world.player["cash"] = cash - cost
+    if not world.pay_maintenance(cost):
+        return
     if world.has_method("repair_convoy"):
         world.call("repair_convoy", restore)
     else:
@@ -793,7 +794,8 @@ func _buy_rumor(mode: String) -> void:
         _show_info("所持金が足りません。（必要: %d）" % cost)
         return
     if cost > 0:
-        world.player["cash"] = cash - float(cost)
+        if not world.pay_rumor(float(cost)):
+            return
         if world.has_method("world_updated"):
             world.world_updated.emit()
     # 噂生成（nearは近隣優先、targetは現在地優先のフォールバック）
