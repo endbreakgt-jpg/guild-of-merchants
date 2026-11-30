@@ -17,8 +17,8 @@ func load_rules(loader: CsvLoader, directory: String, consume_path: String, citi
     configuration_errors.clear()
     var city_path := directory + "city_demand.csv"
     for row in loader.load_csv_dicts(city_path):
-        var city: String = row.get("city_id","")
-        var pid: String = row.get("product_id","")
+        var city := str(row.get("city_id",""))
+        var pid := str(row.get("product_id",""))
         var multiplier := str(row.get("demand_mult",""))
         if not cities.has(city) or not products.has(pid) or not _nonnegative(multiplier) or city_overrides.get(city,{}).has(pid):
             configuration_errors.append("都市別需要設定が不正です: %s/%s" % [city,pid])
@@ -27,7 +27,7 @@ func load_rules(loader: CsvLoader, directory: String, consume_path: String, citi
             city_overrides[city] = {}
         city_overrides[city][pid] = multiplier.to_float()
     for row in loader.load_csv_dicts(consume_path):
-        var pid: String = row.get("product_id","")
+        var pid := str(row.get("product_id",""))
         var profile := {}
         for field in ["retain","decay","cap_days","repay_daily_ratio"]:
             var raw := str(row.get(field,""))
