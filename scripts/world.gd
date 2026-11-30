@@ -183,6 +183,16 @@ func _rank_travel_mult(rank: int) -> float:
     "general":0.20    # その他
 }
 @export var consume_base_override: Dictionary = {} # pid→ベース値の上書き（あれば最優先）
+const DemandSystem = preload("res://scripts/demand_system.gd")
+@export_enum("L", "P", "D", "B") var demand_mode: String = "B"
+var _demand := DemandSystem.new()
+
+func _uses_household_model() -> bool:
+    return demand_mode == DemandSystem.HOUSEHOLD or demand_mode == DemandSystem.DEFERRED
+
+func demand_save_model() -> String:
+    return "deferred_v1" if demand_mode == DemandSystem.DEFERRED else "legacy"
+
 var consume_rules: Dictionary = {}                 # pid→{consume_model, period_days, base?}
 var _consume_period_cache: Dictionary = {}         # pid→period（最適化）
 
@@ -625,7 +635,11 @@ func finalize_day() -> void:
     _day_in_progress = true
     if _trace.active and day != _trace.meta.last_day + 1:
         _trace.fail("日付が連続していません: Day %d" % day)
-    _decay_backlog_daily()  # バックログを日次で少し蒸発
+    if demand_mode != DemandSystem.DEFERRED:
+        _decay_backlog_daily()
+    var scheduled := {}
+    if _uses_household_model():
+        scheduled = _prepare_household_day()
 
     # --- Pass A: 需要計算 & 基礎供給（バッチ放出） ---
     for city_id_any in stock.keys():
@@ -635,7 +649,7 @@ func finalize_day() -> void:
             var rec: Dictionary = stock[city_id][pid] as Dictionary
 
             # 需要（Elasticity を含む基礎関数で算出）
-            var demand: float = _consumption_for_today(city_id, pid)
+            var demand: float = scheduled[city_id][pid].today if _uses_household_model() else _consumption_for_today(city_id, pid)
             rec["cons"] = demand
 
             # 生産の取り込み: バッファへ積み、条件成立時だけ市場に出す
@@ -655,28 +669,10 @@ func finalize_day() -> void:
     _tick_water_logistics()
 
     # --- Pass C: 当日の販売（市場在庫から需要ぶんだけ減る） & backlog ---
-    for city_id_any2 in stock.keys():
-        var city_id2: String = String(city_id_any2)
-        for pid_any2 in stock[city_id2].keys():
-            var pid2: String = String(pid_any2)
-            var demand2: float = float(stock[city_id2][pid2].get("cons", 0.0))
-
-            var have: float = float(stock[city_id2][pid2].get("qty", 0.0))
-            var sold: float = min(have, demand2)
-            have -= sold
-            stock[city_id2][pid2]["qty"] = have
-
-            var unmet: float = max(0.0, demand2 - sold)
-            if _trace.active:
-                _trace.ledger.product(city_id2,pid2,"total_demand",demand2)
-                _trace.ledger.product(city_id2,pid2,"market_consumed",sold)
-                _trace.ledger.product(city_id2,pid2,"unmet",unmet)
-                _trace.ledger.at_mid(self,city_id2,pid2,"local_consumption_value",sold)
-            if use_backlog_absorption and unmet > 0.0:
-                _ensure_backlog_record(city_id2, pid2)
-                backlog[city_id2][pid2] = float(backlog[city_id2].get(pid2, 0.0)) + unmet
-                if _trace.active:
-                    _trace.ledger.product(city_id2,pid2,"backlog_added",unmet)
+    if _uses_household_model():
+        _settle_household_day(scheduled)
+    else:
+        _settle_legacy_demand()
 
     # 追加: ランダム供給（既存機能）
     if enable_auto_supply:
@@ -742,6 +738,32 @@ func finalize_day() -> void:
     if log_daily_supply_count:
         _log_supply_daily_count()
 
+
+func _settle_legacy_demand() -> void:
+    for city_id_any2 in stock.keys():
+        var city_id2: String = String(city_id_any2)
+        for pid_any2 in stock[city_id2].keys():
+            var pid2: String = String(pid_any2)
+            var demand2: float = float(stock[city_id2][pid2].get("cons", 0.0))
+
+            var have: float = float(stock[city_id2][pid2].get("qty", 0.0))
+            var sold: float = min(have, demand2)
+            have -= sold
+            stock[city_id2][pid2]["qty"] = have
+
+            var unmet: float = max(0.0, demand2 - sold)
+            if _trace.active:
+                _trace.ledger.product(city_id2,pid2,"total_demand",demand2)
+                _trace.ledger.product(city_id2,pid2,"market_consumed",sold)
+                _trace.ledger.product(city_id2,pid2,"unmet",unmet)
+                if demand_mode == DemandSystem.PORT_OFF:
+                    _trace.ledger.product(city_id2,pid2,"household_consumed",sold)
+                _trace.ledger.at_mid(self,city_id2,pid2,"local_consumption_value",sold)
+            if use_backlog_absorption and unmet > 0.0:
+                _ensure_backlog_record(city_id2, pid2)
+                backlog[city_id2][pid2] = float(backlog[city_id2].get(pid2, 0.0)) + unmet
+                if _trace.active:
+                    _trace.ledger.product(city_id2,pid2,"backlog_added",unmet)
 
 func pause() -> void:
     _paused = true
@@ -1664,46 +1686,106 @@ func _consume_base_for(pid: String) -> float:
     var cat := String(product_category.get(pid, "general"))
     return float(category_base_consume.get(cat, category_base_consume.get("general", 0.2)))
 
+func _average_household(cid: String, pid: String) -> float:
+    var rank := int(cities[cid].get("rank",5))
+    var base := _consume_base_for(pid)
+    var rank_factor := _rank_consume_mult(rank)
+    if _uses_household_model():
+        return _demand.daily_average(cid,pid,base,rank_factor,_master.stock.get(cid,{}).has(pid))
+    return base * rank_factor
+
+func _household_today(cid: String, pid: String, average: float) -> float:
+    var elasticity: float = 0.0
+    var mid: float = 1.0
+    var base_price: float = 1.0
+    if elasticity_by_category != null:
+        elasticity = float(elasticity_by_category.get(product_category.get(pid,"general"),0.0))
+    if elasticity != 0.0 and products.has(pid):
+        base_price = float(products[pid].get("base",1.0))
+        mid = get_mid_price(cid,pid)
+    else:
+        elasticity = 0.0
+    var period := 1
+    var rule: Dictionary = consume_rules.get(pid,{})
+    if String(rule.get("consume_model","per_day")).to_lower() == "periodic":
+        period = maxi(1,int(_consume_period_cache.get(pid,rule.get("period_days",5))))
+    return _demand.household_today(average,elasticity,mid,base_price,period,day)
+
 func _consumption_for_today(cid: String, pid: String) -> float:
-    # household（既存） + port bonus（新規）
-    var rank: int = int(cities.get(cid, {}).get("rank", 5))
-    var base: float = _consume_base_for(pid)
-    var house_per_day: float = base * _rank_consume_mult(rank)
-
-    # price elasticity（既存：household のみ）
-    var eps: float = 0.0
-    if elasticity_by_category != null and elasticity_by_category.size() > 0:
-        var cat: String = String(product_category.get(pid, "general"))
-        if elasticity_by_category.has(cat):
-            eps = float(elasticity_by_category.get(cat, 0.0))
-    if eps != 0.0 and products.has(pid):
-        var p_now: float = get_mid_price(cid, pid)
-        var p_base: float = max(1.0, float(products[pid].get("base", 1.0)))
-        var ratio: float = max(0.2, p_now / p_base)
-        house_per_day = house_per_day * pow(ratio, -eps)
-
-    # periodic model（既存：household に適用）
-    var model: String = String(consume_rules.get(pid, {}).get("consume_model", "per_day")).to_lower()
-    if model == "periodic":
-        var period: int = int(_consume_period_cache.get(pid, int(consume_rules.get(pid, {}).get("period_days", 5))))
-        period = max(1, period)
-
-        var do_consume := false
-        if int(day) % period == 0:
-            do_consume = true
-
-        var house_today: float = 0.0
-        if do_consume:
-            house_today = house_per_day * float(period)
-
-        house_per_day = house_today
-
-    var port_demand := _port_consume_bonus(cid, pid)
+    var household := _household_today(cid,pid,_average_household(cid,pid))
+    var port_demand := _port_consume_bonus(cid,pid)
     if _trace.active:
-        _trace.ledger.product(cid,pid,"household_demand",house_per_day)
+        _trace.ledger.product(cid,pid,"household_demand",household)
         _trace.ledger.product(cid,pid,"port_demand",port_demand)
         _trace.ledger.at_mid(self,cid,pid,"port_demand_value",port_demand)
-    return house_per_day + port_demand
+    return household + port_demand
+
+func _prepare_household_day() -> Dictionary:
+    var scheduled := {}
+    for cid in cities:
+        var live: Dictionary = stock[cid]
+        var keys := live.duplicate()
+        keys.merge(_master.stock.get(cid,{}))
+        keys.merge(_demand.city_overrides.get(cid,{}))
+        keys.merge(backlog.get(cid,{}))
+        var demands := {}
+        for pid in keys:
+            var average := _average_household(cid,pid)
+            var today := _household_today(cid,pid,average)
+            var entry := {"today":today}
+            if demand_mode == DemandSystem.DEFERRED:
+                var old_balance: float = backlog.get(cid,{}).get(pid,0.0)
+                var opening := _demand.prepare_deferral(pid,old_balance,average,use_backlog_absorption)
+                entry["opening"] = opening
+                _set_deferred_balance(cid,pid,opening.available)
+                if _trace.active:
+                    _trace.ledger.product(cid,pid,"backlog_decay",opening.decay)
+                    _trace.ledger.product(cid,pid,"deferred_discarded",opening.discarded)
+            demands[pid] = entry
+            if _trace.active:
+                _trace.ledger.product(cid,pid,"household_demand",today)
+                if not live.has(pid):
+                    _trace.ledger.product(cid,pid,"unregistered_demand",today)
+        scheduled[cid] = demands
+    return scheduled
+
+func _set_deferred_balance(cid: String, pid: String, balance: float) -> void:
+    if balance > 0.0 or backlog.get(cid,{}).has(pid):
+        _ensure_backlog_record(cid,pid)
+        backlog[cid][pid] = balance
+
+func _settle_household_day(scheduled: Dictionary) -> void:
+    for cid in scheduled:
+        var markets: Dictionary = stock[cid]
+        for pid in scheduled[cid]:
+            var entry: Dictionary = scheduled[cid][pid]
+            var record: Dictionary = markets.get(pid,{})
+            var have: float = record.get("qty",0.0)
+            var sold := minf(have,entry.today)
+            var unmet: float = entry.today - sold
+            var repaid := 0.0
+            if demand_mode == DemandSystem.DEFERRED:
+                var result := _demand.settle_deferral(entry.opening,have-sold,unmet)
+                repaid = result.repaid
+                _set_deferred_balance(cid,pid,result.balance)
+                if _trace.active:
+                    _trace.ledger.product(cid,pid,"backlog_added",result.accrued)
+                    _trace.ledger.product(cid,pid,"deferred_repaid",repaid)
+                    _trace.ledger.product(cid,pid,"deferred_discarded",result.discarded)
+            elif use_backlog_absorption and unmet > 0.0:
+                _ensure_backlog_record(cid,pid)
+                backlog[cid][pid] += unmet
+                if _trace.active:
+                    _trace.ledger.product(cid,pid,"backlog_added",unmet)
+            if not record.is_empty():
+                record.qty = have - sold - repaid
+                record.cons = entry.today
+            if _trace.active:
+                _trace.ledger.product(cid,pid,"total_demand",entry.today)
+                _trace.ledger.product(cid,pid,"market_consumed",sold+repaid)
+                _trace.ledger.product(cid,pid,"household_consumed",sold)
+                _trace.ledger.product(cid,pid,"unmet",unmet)
+                _trace.ledger.at_mid(self,cid,pid,"local_consumption_value",sold+repaid)
 
 # --- Industries helpers ---
 func _parse_industry_inputs(s: String) -> Dictionary:
@@ -2252,6 +2334,8 @@ func load_data() -> void:
             var bl: Dictionary = route_hazard_layers.get(key3, {})
             route_hazard_map[key3] = _combine_hazard_layers(bl)
 
+    _demand.load_rules(_loader,data_dir,data_dir + consume_rules_file,cities,products)
+
     # --- 消費ルール読込（pidごと） ---
     consume_rules.clear()
     _consume_period_cache.clear()
@@ -2502,7 +2586,7 @@ func _port_category_for(pid: String) -> String:
 
 
 func _port_consume_bonus(cid: String, pid: String) -> float:
-    if not _is_port_city(cid):
+    if demand_mode != DemandSystem.LEGACY or not _is_port_city(cid):
         return 0.0
 
     var info: Dictionary = city_ports[cid] as Dictionary
@@ -2516,13 +2600,13 @@ func _port_consume_bonus(cid: String, pid: String) -> float:
         return 0.0
 
     var traffic: float = float(info.get("traffic_base", 0.0))
-    return traffic * float(lvl) * coeff * port_cons_scale
+    return _demand.port_amount(traffic,lvl,coeff,port_cons_scale)
 
 
 func _target_eff(cid: String, pid: String, base_target: float) -> float:
     var t: float = max(1.0, base_target)
 
-    if not _is_port_city(cid):
+    if demand_mode != DemandSystem.LEGACY or not _is_port_city(cid):
         return t
 
     var info: Dictionary = city_ports[cid] as Dictionary
@@ -2536,7 +2620,7 @@ func _target_eff(cid: String, pid: String, base_target: float) -> float:
         return t
 
     var traffic: float = float(info.get("traffic_base", 0.0))
-    t += traffic * float(lvl) * coeff * port_export_scale
+    t += _demand.port_amount(traffic,lvl,coeff,port_export_scale)
     return t
 
 
@@ -5495,6 +5579,7 @@ var _master := MasterData.new()
 var _save_defaults := {}
 var _smart_stock_targets := {}
 var save_message := ""
+var last_demand_migration := {}
 
 func _capture_save_defaults() -> void:
     var automatic_targets := {}
@@ -5558,8 +5643,12 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
         if not backup and FileAccess.file_exists(_slot_path(slot) + ".bak"):
             save_message += "\nバックアップは読込確認画面から選択できます。"
         return false
+    if not _save.migrate_demand(candidate,data.meta.get("demand_model","legacy"),demand_save_model()):
+        save_message = _save.error
+        return false
     _trace.finish("load", self)
     _apply_save_payload(candidate)
+    last_demand_migration = _save.demand_migration.duplicate()
     pause()
     set_speed(1.0)
     var hud = get_node_or_null("GameHUD")
@@ -5576,6 +5665,9 @@ func _make_save_payload() -> Dictionary:
     var meta: Dictionary = {
         "ver": SaveManager.VERSION,
         "master_revision": MasterData.REVISION,
+        "game_version": game_version(),
+        "demand_model": demand_save_model(),
+        "demand_mode": demand_mode,
         "settings": {"commission":enable_commission_logistics,"empty_move":logistics_allow_empty_move,
             "same_day":logistics_depart_same_day,"turns_per_day":turns_per_day},
         "date": (format_date() if has_method("format_date") else "Day %d" % day),
@@ -6755,7 +6847,7 @@ func _ensure_backlog_record(cid: String, pid: String) -> void:
 
 func _backlog_absorb_on_inflow(cid: String, pid: String, added: float) -> float:
     # 入荷(added)のうち、未充足需要(backlog)に即時に飲まれる分を返す（部分吸収＋上限）
-    if not use_backlog_absorption:
+    if demand_mode == DemandSystem.DEFERRED or not use_backlog_absorption:
         return 0.0
 
     _ensure_backlog_record(cid, pid)
@@ -7435,6 +7527,9 @@ func _is_active_stock_record(rec: Dictionary) -> bool:
     return false
 
 
+static func game_version() -> String:
+    return str(ProjectSettings.get_setting("application/config/version",""))
+
 func build_action_log_text() -> String:
     var lines: Array[String] = []
     var city_id := String(player.get("city", ""))
@@ -7481,14 +7576,14 @@ func export_action_log_txt(tag: String = "action_log") -> String:
     if f == null:
         return ""
 
-    f.store_string(build_action_log_text())
+    f.store_string("Game version: %s\n" % game_version() + build_action_log_text())
     f.flush()
     return _globalize_user_path(path)
 
 
 func build_economy_snapshot_csv(include_inactive: bool = false) -> String:
     var lines: Array[String] = []
-    lines.append("day,city_id,city_name,province,rank,is_port,port_level,product_id,product_name,category,qty,target,target_eff,delta,ratio,prod_per_day,cons_per_day,mid_price,bid_price,ask_price")
+    lines.append("day,city_id,city_name,province,rank,is_port,port_level,product_id,product_name,category,qty,target,target_eff,delta,ratio,prod_per_day,cons_per_day,mid_price,bid_price,ask_price,game_version")
 
     var cids: Array = cities.keys()
     cids.sort()
@@ -7569,6 +7664,7 @@ func build_economy_snapshot_csv(include_inactive: bool = false) -> String:
                 ("%.2f" % bid),
                 ("%.2f" % ask),
             ]
+            row.append(_csv_escape(game_version()))
             lines.append(",".join(row))
 
     return "\n".join(lines)
@@ -7710,7 +7806,7 @@ func export_economy_report_txt(tag: String = "eco_report", top_n: int = 5) -> St
     if f == null:
         return ""
 
-    f.store_string(build_economy_report_text(top_n))
+    f.store_string("Game version: %s\n" % game_version() + build_economy_report_text(top_n))
     f.flush()
     return _globalize_user_path(path)
 

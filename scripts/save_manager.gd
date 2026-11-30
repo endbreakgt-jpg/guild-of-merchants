@@ -16,6 +16,7 @@ const GROUPS := {
 }
 var error := ""
 var notice := ""
+var demand_migration := {}
 
 func pack(meta: Dictionary, flat: Dictionary) -> Dictionary:
     var state := {}
@@ -45,6 +46,9 @@ func read(path: String) -> Dictionary:
             return fail("スロット情報が不正です: " + key)
     if not number(data.meta.get("player_cash",0)) or not integer(data.meta.get("day",0),0):
         return fail("スロットの数値が不正です")
+    var model = data.meta.get("demand_model","legacy")
+    if model not in ["legacy","deferred_v1"]:
+        return fail("未対応の需要モデルです")
     var version = data.meta.get("ver")
     if not number(version) or (version != 2 and version != VERSION):
         return fail("未対応のセーブバージョンです")
@@ -409,4 +413,27 @@ func valid_auxiliary(s: Dictionary, m) -> bool:
             if not integer(s[key][item],0):
                 return false
             s[key][item] = int(s[key][item])
+    return true
+
+# Transform only a validated candidate, never the live world or the source file.
+func migrate_demand(candidate: Dictionary, previous: String, current: String) -> bool:
+    demand_migration = {}
+    if previous == current:
+        return true
+    if current == "legacy":
+        fail("延期需要のセーブはBで読み込んでください。比較用に別スロットを使用してください。")
+        return false
+    var quantity := 0.0
+    var affected := 0
+    for city in candidate.state.backlog.values():
+        for balance in city.values():
+            if balance != 0:
+                affected += 1
+                quantity += float(balance)
+    demand_migration = {"source":previous,"destination":current,"discarded_units":quantity,
+        "affected_markets":affected,"reason":"legacy_household_and_port_demand"}
+    candidate.state.backlog = {}
+    if not notice.is_empty():
+        notice += "\n"
+    notice += "旧方式のバックログを初期化しました（%d市場、%.6f個）。生活需要と港湾需要を区別できないためです。" % [affected,quantity]
     return true
