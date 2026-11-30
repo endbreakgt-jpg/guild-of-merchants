@@ -33,3 +33,5 @@
 - [Phase 4-C-01b-S 保存対象台帳](specs/gom_phase4c01bs_save_state_inventory_2026-11-27.txt)／[セーブver.3仕様](specs/gom_phase4c01bs_save_v3_spec_2026-11-27.txt)／[検証票](tests/gom_phase4c01bs_save_v3_test_2026-11-27.txt)：実装済み。Windows実機確認待ち。
 
 - [Phase 4-C-01b-E2 世界経済収支計測仕様](specs/gom_phase4c01be2_economic_flows_spec_2026-11-30.txt)／[検証票](tests/gom_phase4c01be2_economic_flows_test_2026-11-30.txt)：計測拡張、経済挙動変更なし（未実装）。
+
+- [Phase 4-C-01b-E4 需要・消費再設計](specs/gom_phase4c01be4_demand_spec_2026-11-30.txt)／[検証票](tests/gom_phase4c01be4_demand_test_2026-11-30.txt)／[E5 MAP外交易設計方針](specs/gom_phase4c01be5_external_trade_design_2026-11-30.txt)：需要分離、購入延期、バージョン表示、外部交易の制約（未実装）。
