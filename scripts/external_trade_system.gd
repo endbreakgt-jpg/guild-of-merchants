@@ -1,6 +1,8 @@
 extends RefCounted
 
 const MODES := ["legacy", "off", "external"]
+const PROFILES := ["test_v1", "balanced_v1"]
+const DEFAULT_PROFILE := "test_v1"
 const DIRECTIONS := ["import", "export"]
 
 var markets := {}
@@ -11,6 +13,7 @@ var errors: Array[String] = []
 var multipliers := {}
 var last_trade_day := -1
 
+var _split_capacity := false
 var _day := -1
 var _phase := 0
 var _route_remaining := {}
@@ -18,7 +21,9 @@ var _shared_remaining := {}
 var _sizes := {}
 var _base_prices := {}
 
-func configure(tables: Dictionary, cities: Dictionary, products: Dictionary, ports: Dictionary) -> void:
+func configure(tables: Dictionary, cities: Dictionary, products: Dictionary, ports: Dictionary,
+        profile: String = DEFAULT_PROFILE) -> void:
+    _split_capacity = profile == "balanced_v1"
     markets.clear()
     routes.clear()
     goods = {"import":[],"export":[]}
@@ -55,6 +60,14 @@ func configure(tables: Dictionary, cities: Dictionary, products: Dictionary, por
         routes[id] = {"id":id,"city":city,"market":market,"transport":transport,
             "enabled":bool(int(_numeric(row.enabled))),"period":int(period),"phase":int(phase),
             "capacity":capacity,"priority":priority}
+        if _split_capacity:
+            var imports := _numeric(row.get("import_capacity"))
+            var exports := _numeric(row.get("export_capacity"))
+            if not _quantity_limit(imports) or not _quantity_limit(exports) or imports + exports > capacity:
+                routes.erase(id)
+                _warn("direction capacity",id)
+                continue
+            routes[id]["direction_capacity"] = {"import":imports,"export":exports}
     var registered := {}
     for row in tables.goods:
         var route := str(row.get("route_id",""))
@@ -93,6 +106,15 @@ func configure(tables: Dictionary, cities: Dictionary, products: Dictionary, por
             continue
         explicit_limits[key] = true
         limits[key] = amount
+    if _split_capacity:
+        for direction in DIRECTIONS:
+            goods[direction] = goods[direction].filter(func(item):
+                if not item.enabled or not item.route.enabled or _numeric(markets[item.route.market].enabled) == 0:
+                    return true
+                if explicit_limits.has(item.market_key):
+                    return true
+                _warn("missing explicit market limit", str([item.route.id,item.pid,direction]))
+                return false)
 
 func _before(a: Dictionary, b: Dictionary) -> bool:
     if a.route.priority != b.route.priority:
@@ -161,8 +183,15 @@ func start_day(day: int) -> bool:
     _shared_remaining = limits.duplicate()
     _route_remaining.clear()
     for route in routes.values():
-        _route_remaining[route.id] = _capacity(route)
+        if _split_capacity:
+            for direction in DIRECTIONS:
+                _route_remaining[[route.id,direction]] = _direction_capacity(route,direction)
+        else:
+            _route_remaining[route.id] = _capacity(route)
     return true
+
+func _direction_capacity(route: Dictionary, direction: String) -> float:
+    return route.direction_capacity[direction] * multipliers.get(route.id,1.0)
 
 # The World callback commits goods and money together and acknowledges success.
 func run_phase(day: int, direction: String, stock: Dictionary, transfer: Callable, observe: Callable = Callable()) -> void:
@@ -177,7 +206,9 @@ func run_phase(day: int, direction: String, stock: Dictionary, transfer: Callabl
         var size: int = _sizes[pid]
         var scheduled := _scheduled(route,day)
         var shared: float = _shared_remaining.get(item.market_key,0.0)
-        var remaining: float = _route_remaining[route.id]
+        var capacity_key = [route.id,direction] if _split_capacity else route.id
+        var remaining: float = _route_remaining[capacity_key]
+        var exportable = null
         var requested: float = item.maximum
         var status := "executed"
         var quantity := 0
@@ -200,26 +231,39 @@ func run_phase(day: int, direction: String, stock: Dictionary, transfer: Callabl
                 if record.is_empty():
                     status = "unregistered"
                 else:
-                    ceiling = minf(ceiling,maxf(0.0,float(record.qty)-maxf(1.0,float(record.target))*item.reserve))
+                    exportable = maxf(0.0,float(record.qty)-maxf(1.0,float(record.target))*item.reserve)
+                    ceiling = minf(ceiling,exportable)
                     if ceiling < 1:
                         status = "protected_stock"
             quantity = floori(ceiling) if status == "executed" else 0
         var unit_price: float = _base_prices[pid] * item.multiplier
         if quantity > 0:
             if transfer.call(route.city, pid, direction, quantity, unit_price, route.market, route.id):
-                _route_remaining[route.id] = remaining - quantity * size
+                _route_remaining[capacity_key] = remaining - quantity * size
                 _shared_remaining[item.market_key] = shared - quantity
             else:
                 quantity = 0
                 status = "settlement_failed"
                 _settlement_failed = true
         if observe.is_valid():
+            var constraints := PackedStringArray()
+            if status == "executed" and quantity < floori(requested):
+                if floori(shared) == quantity:
+                    constraints.append("market_limit")
+                if floori(remaining / size) == quantity:
+                    constraints.append("route_capacity")
+                if exportable != null and floori(exportable) == quantity:
+                    constraints.append("protected_stock")
+            elif status not in ["executed","not_scheduled","disabled"]:
+                constraints.append(status)
             observe.call({"day":day,"route_id":route.id,"market_id":route.market,"city_id":route.city,
                 "mode":route.transport,"direction":direction,"pid":pid,"scheduled":scheduled,
                 "requested":requested if scheduled else 0,"executed":quantity,"unit_size":size,
-                "capacity_used":quantity * size,"capacity_left":_route_remaining[route.id],
+                "capacity_used":quantity * size,"capacity_left":_route_remaining[capacity_key],
                 "shared_limit_left":_shared_remaining.get(item.market_key,0.0),"unit_price_ref":unit_price,
-                "value_ref":unit_price * quantity,"status":status})
+                "value_ref":unit_price * quantity,"status":status,"limit_reasons":"|".join(constraints),
+                "capacity_before":remaining,"market_limit":limits.get(item.market_key,0.0),
+                "market_before":shared,"reserve_ratio":item.reserve,"exportable_before":exportable})
     if direction == "export" and not _settlement_failed:
         last_trade_day = day
 
@@ -232,8 +276,20 @@ func route_daily(day: int) -> Array[Dictionary]:
         var scheduled := _scheduled(route,day)
         var capacity := _capacity(route)
         var enabled: bool = route.enabled and int(_numeric(markets[route.market].enabled)) == 1
-        rows.append({"day":day,"route_id":id,"city_id":route.city,"market_id":route.market,"mode":route.transport,
+        var left: float = _route_remaining.get(id,capacity)
+        var directional := {}
+        if _split_capacity:
+            left = capacity
+            for direction in DIRECTIONS:
+                var own := _direction_capacity(route,direction)
+                var rest: float = _route_remaining.get([id,direction],own)
+                directional[direction+"_effective_capacity"] = own
+                directional[direction+"_used"] = own - rest
+                directional[direction+"_left"] = rest
+                left -= own - rest
+        var row := {"day":day,"route_id":id,"city_id":route.city,"market_id":route.market,"mode":route.transport,
             "scheduled":scheduled,"enabled":enabled,"multiplier":multipliers.get(id,1.0),"capacity":route.capacity,
-            "effective_capacity":capacity,"capacity_used":capacity-_route_remaining.get(id,capacity),
-            "capacity_left":_route_remaining.get(id,capacity)})
+            "effective_capacity":capacity,"capacity_used":capacity-left,"capacity_left":left}
+        row.merge(directional)
+        rows.append(row)
     return rows

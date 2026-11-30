@@ -2,7 +2,7 @@ extends RefCounted
 
 # Capture the baseline immediately after the existing CSV initialization pipeline.
 # This preserves the loader's ordering, rank adjustments, and initial prices.
-const REVISION := 3
+const REVISION := 4
 
 var external_route_ids := {}
 var stock := {}
@@ -149,7 +149,8 @@ func read_industries(loader: CsvLoader, path: String, cities: Dictionary, numeri
         entries.append({"city":cid4,"industry":ind})
     return {"entries":entries,"rows_read":rows.size()}
 
-func read_external_trade(loader: CsvLoader, directory: String) -> Dictionary:
+func read_external_trade(loader: CsvLoader, directory: String, profile: String) -> Dictionary:
+    directory = directory.path_join("external_trade").path_join(profile) + "/"
     return {"markets":loader.load_csv_dicts(directory + "external_markets.csv"),
         "routes":loader.load_csv_dicts(directory + "external_trade_routes.csv"),
         "goods":loader.load_csv_dicts(directory + "external_trade_goods.csv"),

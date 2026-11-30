@@ -11,9 +11,10 @@ var finance := FinanceLedger.new()
 var final_unfinished := {}
 
 const EXTERNAL_FIELDS := ["day","market_id","route_id","city_id","mode","direction","pid","scheduled",
-    "requested","executed","unit_size","capacity_used","capacity_left","shared_limit_left","unit_price_ref","value_ref","status"]
+    "requested","executed","unit_size","capacity_used","capacity_left","shared_limit_left","unit_price_ref","value_ref","status","limit_reasons","capacity_before","market_limit","market_before","reserve_ratio","exportable_before"]
 const EXTERNAL_ROUTE_FIELDS := ["day","market_id","route_id","city_id","mode","scheduled","enabled","multiplier",
-    "capacity","effective_capacity","capacity_used","capacity_left"]
+    "capacity","effective_capacity","capacity_used","capacity_left","import_effective_capacity","import_used","import_left",
+    "export_effective_capacity","export_used","export_left"]
 const HEADERS = {
     "finance_public_spending_daily": "day,city_id,mode,rank,road_degree,port_level,kind,quoted,paid,unpaid,funds_before,funds_after,private_before,private_after,reserve_target,status",
     "finance_npc_recirculation_daily": "day,npc_id,role,city_id,kind,job_id,quoted_cost,paid,waived,cash_before,cash_after,reward,net_quote,net_paid,status,private_paid,public_paid",
@@ -93,7 +94,7 @@ func start(w, detailed: bool) -> bool:
     var industry_count := 0
     for group in w.industries_by_city.values():
         industry_count += group.size()
-    meta = {"schema_version":9,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
+    meta = {"schema_version":10,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
     meta["game_version"] = w.game_version()
     meta["finance_mode"] = w.finance_mode
     meta["public_spending"] = w._public_spending.duplicate()
@@ -104,6 +105,9 @@ func start(w, detailed: bool) -> bool:
     meta["private_funds_per_rank"] = w.private_funds_per_rank
     meta["finance_initialization"] = w.finance_initialization.duplicate()
     meta["external_trade_mode"] = w.external_trade_mode
+    meta["external_trade_profile"] = w.external_trade_profile
+    meta["external_csv_sha256"] = w._external_csv_hashes[w.external_trade_profile].duplicate()
+    meta["master_revision"] = w._master.REVISION
     meta["external_configuration_errors"] = w._external_trade.errors.duplicate()
     meta["demand_mode"] = w.demand_mode
     meta["demand_model"] = w.demand_save_model()
@@ -543,5 +547,5 @@ func external_routes(routes: Array[Dictionary]) -> void:
 func _external_columns(values: Dictionary, fields: Array) -> Array:
     var cells := []
     for field in fields:
-        cells.append(values[field])
+        cells.append(values.get(field))
     return cells

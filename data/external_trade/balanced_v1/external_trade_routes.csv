@@ -1,0 +1,5 @@
+route_id,city_id,market_id,transport_mode,enabled,period_days,phase_day,capacity,priority,note,import_capacity,export_capacity
+EX_PILTON,RE0003,XM_SEA,sea,1,10,0,28,10,主要海路,4,24
+EX_NODE20,RE0020,XM_SEA,sea,1,10,5,23,20,第二海路,3,20
+EX_WOLKESS,RE0007,XM_NW,land,1,14,2,6,30,北西限定陸路,2,4
+EX_NODE23,RE0023,XM_SOUTH,land,1,14,8,8,40,南方限定陸路,2,6
