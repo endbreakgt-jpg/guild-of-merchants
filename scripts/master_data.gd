@@ -2,7 +2,7 @@ extends RefCounted
 
 # Capture the baseline immediately after the existing CSV initialization pipeline.
 # This preserves the loader's ordering, rank adjustments, and initial prices.
-const REVISION := 1
+const REVISION := 2
 
 var stock := {}
 var price := {}
