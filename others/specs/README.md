@@ -34,3 +34,5 @@
 - [Phase 4-C-01b-E4 需要・消費再設計](gom_phase4c01be4_demand_spec_2026-11-30.txt)／[E5 MAP外交易設計方針](gom_phase4c01be5_external_trade_design_2026-11-30.txt)（未実装）
 
 - [Phase 4-C-01b-E5-1 MAP外交易共通基盤](gom_phase4c01be51_external_trade_spec_2026-11-30.txt)／[E5-2以降 財政・民間経済・受発注方針](gom_phase4c01be52_finance_orders_design_2026-11-30.txt)（未実装）
+
+- [Phase 4-C-01b-E5-2b 資金決済・仮想会計](gom_phase4c01be52b_finance_ledger_spec_2026-11-30.txt)／[将来構想：消費者・所得階層・投資](gom_future_consumer_investment_design_2026-11-30.txt)（未実装）

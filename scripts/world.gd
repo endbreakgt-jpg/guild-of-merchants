@@ -546,6 +546,36 @@ func _on_day_tick() -> void:
 
 
 
+const Finance = preload("res://scripts/finance_system.gd")
+
+func _settle(writes: Array, legs: Array, context: Array = [],
+        v2_shift: Array = [], opening_escrow: Array = []) -> bool:
+    if not Finance.apply(writes, legs, true, self, opening_escrow):
+        push_error("Invalid finance transaction")
+        return false
+    if _trace.active and not legs.is_empty():
+        _trace.finance.record(self, _trace, legs, context, v2_shift)
+    return true
+
+func _market_finance(seller: Dictionary, city: String, pid: String, qty: float, gross: float, tax: float) -> bool:
+    var market := Finance.boundary(city, "market")
+    var legs := [
+        Finance.leg(market, Finance.actor(seller, is_same(seller, player)), gross - tax, "market_sale"),
+        Finance.leg(market, Finance.public_account(city), tax, "market_tax")]
+    return _settle([Finance.write(seller, "cash", gross - tax),
+        Finance.write(cities[city], "funds", tax)], legs, [city, pid, qty])
+
+func _actor_boundary_payment(actor: Dictionary, city: String, reason: String, cost: float, context: Array = []) -> bool:
+    var legs := [Finance.leg(Finance.actor(actor, is_same(actor, player)), Finance.boundary(city, reason), cost, reason)]
+    return _settle([Finance.write(actor, "cash", -cost, true)], legs, context if not context.is_empty() else [city])
+
+# UI owns presentation and day advancement. Keep the charge inside World.
+func pay_maintenance(cost: float) -> bool:
+    return cost >= 0.0 and float(player.get("cash", 0.0)) >= cost and _actor_boundary_payment(player, player.city, "maintenance", cost)
+
+func pay_rumor(cost: float) -> bool:
+    return cost >= 0.0 and float(player.get("cash", 0.0)) >= cost and _actor_boundary_payment(player, player.city, "information", cost)
+
 const EconomyTelemetry = preload("res://scripts/economy_telemetry.gd")
 var _trace := EconomyTelemetry.new()
 var _day_in_progress := false
@@ -649,7 +679,7 @@ func _external_transfer(city: String, pid: String, direction: String, quantity: 
 func _run_external_phase(direction: String) -> void:
     var observer := Callable()
     if _trace.active:
-        observer = _trace.external_trade
+        observer = _trace.external_trade.bind(self)
     _external_trade.run_phase(day,direction,stock,_external_transfer,observer)
 
 func finalize_day() -> void:
@@ -2716,6 +2746,8 @@ func _tick_port_imports() -> void:
         var before_import: float = stock[cid][pid].qty if _trace.active else 0.0
         if _trace.active:
             _trace.ledger.at_mid(self,cid,pid,"import_value",qty)
+            _trace.finance.value_transfer(self, _trace, Finance.account("city_private", cid),
+                Finance.account("external", "legacy"), "legacy_import", get_mid_price(cid, pid), [cid, pid, qty])
         _add_stock_inflow(cid, pid, float(qty))
 
         if _trace.active:
@@ -2839,6 +2871,9 @@ func _tick_water_logistics() -> void:
             if _trace.active:
                 _trace.ledger.at_mid(self,src,pid,"water_dispatch_value",ship)
                 _trace.ledger.at_mid(self,dst,pid,"water_received_value",ship * keep_ratio)
+                _trace.finance.value_transfer(self, _trace, Finance.account("city_private", dst),
+                    Finance.account("city_private", src), "water_goods", get_mid_price(src, pid),
+                    [src, pid, ship * keep_ratio, wr.route_id])
             stock[src][pid]["qty"] = max(0.0, src_have - ship)
             var received: float = ship * keep_ratio
             stock[dst][pid]["qty"] = float(stock[dst][pid].get("qty", 0.0)) + received
@@ -3092,9 +3127,8 @@ func _arrive_and_trade(t: Dictionary) -> void:
         if _trace.active:
             _trace.sell(day,t,pid,qty,gross,tax)
         var revenue: float = gross - tax
-        t["cash"] = float(t["cash"]) + revenue
+        _market_finance(t, t.city, pid, qty, gross, tax)
         t["cargo"][pid] = 0
-        cities[t["city"]]["funds"] = float(cities[t["city"]]["funds"]) + tax
         _log("%s sold %s x%d @%.1f in %s (+%.1f, tax %.1f)" % [t["id"], pid, int(qty), get_bid_price(t["city"], pid), t["city"], revenue, tax])
 
 
@@ -3160,7 +3194,7 @@ func _plan_and_depart(t: Dictionary, plan: Dictionary) -> void:
     # 実際の取引
     stock[city][pid]["qty"] = float(stock[city][pid]["qty"]) - float(qty)
     var purchase_cost: float = float(qty) * ask_price
-    t["cash"] = cash_now - purchase_cost
+    _actor_boundary_payment(t, city, "market_purchase", purchase_cost, [city, pid, qty])
     t["cargo"][pid] = int(t["cargo"].get(pid, 0)) + qty
     _update_price_for(city, pid)
 
@@ -3171,9 +3205,13 @@ func _plan_and_depart(t: Dictionary, plan: Dictionary) -> void:
 
     # 旅費支払い＋到着都市へ反映
     if travel_total > 0.0:
-        t["cash"] = max(0.0, float(t["cash"]) - travel_total)
+        var travel_cash := maxf(0.0, float(t.cash) - travel_total)
+        var writes := [[t, "cash", travel_cash, false]]
+        var receiver := Finance.boundary(dest, "travel")
         if cities.has(dest):
-            cities[dest]["funds"] = float(cities[dest].get("funds", 0.0)) + travel_total
+            receiver = Finance.public_account(dest)
+            writes.append(Finance.write(cities[dest], "funds", travel_total, true))
+        _settle(writes, [Finance.leg(Finance.actor(t), receiver, travel_total, "npc_travel")], [city, pid, qty, dest])
 
     if _trace.active:
         _trace.depart(day,t,plan,qty,purchase_cost,edge_cost)
@@ -3282,13 +3320,24 @@ func _dispatch_commission(t: Dictionary, plan: Dictionary) -> bool:
     job.movement_kind = "commission"
     job.commissioner_type = "city"
     job.commissioner_id = src
+    job.departure_day = day
     job.reserved_reward = job.reward
     job.planned_qty = plan.quantity
     job.capacity_used = job.quantity * maxi(1, int(products[job.product_id].size))
     if _trace.active:
         _trace.ledger.at_mid(self,src,job.product_id,"commission_dispatch_value",job.quantity)
+    var escrow := Finance.escrow(t, job)
+    var shift := []
+    if _trace.active:
+        shift = Finance.leg(Finance.account("city_private", dst), Finance.public_account(src),
+            job.reward, "commission_payer_shift")
+    if not _settle([Finance.write(cities[src], "funds", -job.reward)],
+            [Finance.leg(Finance.public_account(src), escrow, job.reward, "commission_reserve")],
+            [src, job.product_id, job.quantity, escrow[1]], shift, escrow):
+        return false
+    if _trace.active:
+        _trace.finance.commission_start(self, escrow, job)
     stock[src][job.product_id].qty -= job.quantity
-    cities[src].funds -= job.reward
     t.cargo[job.product_id] = int(t.cargo.get(job.product_id, 0)) + int(job.quantity)
     _start_carrier_leg(t, job)
     _update_price_for(src, job.product_id)
@@ -3334,13 +3383,19 @@ func _finish_carrier_leg(t: Dictionary) -> bool:
         if not stock[dst].has(pid) or qty < 1 or int(t.cargo.get(pid, 0)) != qty or reserved < 0 or reserved != job.get("reward") or job.get("commissioner_id") != job.get("source_city"):
             push_error("Invalid commissioned cargo or escrow: " + str(t.id))
             return false
+        var escrow := Finance.escrow(t, job)
+        if not _settle([Finance.write(t, "cash", reserved)],
+                [Finance.leg(escrow, Finance.actor(t), reserved, "commission_pay")],
+                [dst, pid, qty, escrow[1]]):
+            return false
         var before: float = stock[dst][pid].qty
         if _trace.active:
             _trace.ledger.at_mid(self,dst,pid,"commission_delivery_value",qty)
         _add_stock_inflow(dst, pid, qty)
         net = stock[dst][pid].qty - before
         t.cargo[pid] = 0
-        t.cash += reserved
+        if _trace.active:
+            _trace.finance.commission_end(self, _trace, escrow, job)
         _update_price_for(dst, pid)
     elif job.get("movement_kind") != "empty":
         push_error("Invalid carrier leg: " + str(t.id))
@@ -4784,12 +4839,15 @@ func apply_escort_offer_selection(selected_offers: Array) -> bool:
 
     player["escort_offers"] = copied
     if hire_fee > 0.0:
-        player["cash"] = float(player.get("cash", 0.0)) - hire_fee
         var city_id: String = String(player.get("city", ""))
+        var writes := [Finance.write(player, "cash", -hire_fee, true)]
+        var receiver := Finance.boundary(city_id, "escort_hire")
         if cities.has(city_id):
-            cities[city_id]["funds"] = float(cities[city_id].get("funds", 0.0)) + hire_fee
+            receiver = Finance.public_account(city_id)
+            writes.append(Finance.write(cities[city_id], "funds", hire_fee, true))
             if _trace.active:
                 _trace.ledger.account(city_id,"escort_income",hire_fee)
+        _settle(writes, [Finance.leg(Finance.actor(player, true), receiver, hire_fee, "escort_hire")], [city_id])
 
     world_updated.emit()
     return true
@@ -5080,17 +5138,22 @@ func player_move_via(dest: String, path: Array[String], escort_level: int = 0) -
 
     clear_escort_offer_cache(String(player.get("city", "")))
 
-    # 支払い
-    player["cash"] = float(player["cash"]) - total_cost
-
-    # 各ステップの「到着側の都市」にコストを反映
-    for cid_any in per_city_cost.keys():
-        var cid := String(cid_any)
-        if not cities.has(cid):
-            continue
-        cities[cid]["funds"] = float(cities[cid].get("funds", 0.0)) + float(per_city_cost[cid])
-        if _trace.active:
-            _trace.ledger.account(cid,"travel_income",per_city_cost[cid])
+    # 各ステップの到着側へ旅費を配分し、追加護衛費は未管理相手へ支払う。
+    var src := String(player.get("city", ""))
+    var writes := [Finance.write(player, "cash", -total_cost)]
+    var legs := [Finance.leg(Finance.actor(player, true), Finance.boundary(src, "escort_travel"), escort_cost, "escort_travel")]
+    for cid in per_city_cost:
+        var receiver := Finance.boundary(cid, "travel")
+        if cities.has(cid):
+            receiver = Finance.public_account(cid)
+            writes.append(Finance.write(cities[cid], "funds", per_city_cost[cid], true))
+        legs.append(Finance.leg(Finance.actor(player, true), receiver, per_city_cost[cid], "player_travel"))
+    if not _settle(writes, legs, [src, "", 0, dest]):
+        return false
+    if _trace.active:
+        for cid in per_city_cost:
+            if cities.has(cid):
+                _trace.ledger.account(cid,"travel_income",per_city_cost[cid])
 
     # 出発
     player["escort_level"] = escort_lv
@@ -5119,8 +5182,9 @@ func player_buy(pid: String, qty: int) -> bool:
     qty = min(qty, int(floor(can_spend)))
     if qty <= 0:
         return false
+    if not _actor_boundary_payment(player, city, "market_purchase", float(qty) * price_u, [city, pid, qty]):
+        return false
     stock[city][pid]["qty"] = float(stock[city][pid]["qty"]) - float(qty)
-    player["cash"] = float(player["cash"]) - float(qty) * price_u
     player["cargo"][pid] = int(player["cargo"].get(pid, 0)) + qty
     if _trace.active:
         _trace.ledger.product(city,pid,"player_buy",qty)
@@ -5145,6 +5209,8 @@ func player_sell(pid: String, qty: int) -> bool:
     var unit_price: float = get_bid_price(city, pid)
     var gross: float = float(qty) * unit_price
     var tax: float = gross * get_trade_tax_rate(city)
+    if not _market_finance(player, city, pid, qty, gross, tax):
+        return false
 
     # 2) プレイヤーの手持ちから控除（生鮮はロット整合）
     if _is_perishable(pid):
@@ -5157,9 +5223,7 @@ func player_sell(pid: String, qty: int) -> bool:
     _ensure_stock_record(city, pid)
     _add_stock_inflow(city, pid, float(qty))
 
-    # 4) 資金/税・価格更新・通知
-    player["cash"] = float(player["cash"]) + (gross - tax)
-    cities[city]["funds"] = float(cities[city]["funds"]) + tax
+    # 4) 価格更新・通知
     if _trace.active:
         _trace.ledger.product(city,pid,"player_sell",qty)
         _trace.ledger.value(city,"player_sale_value",gross)
@@ -5295,7 +5359,8 @@ func join_fair(city: String) -> bool:
             var fee := float(e["fee"])
             var cash := float(player.get("cash", 0.0))
             if cash < fee: return false
-            player["cash"] = cash - fee
+            if not _actor_boundary_payment(player, city, "fair_fee", fee):
+                return false
             fair_active[city] = {"days_left": int(e["duration"]), "boost": float(e["boost"])}
             _log("FairJoin: %s fee=%.1f" % [city, fee])
             return true
@@ -5341,8 +5406,15 @@ func _process_auto_sales() -> void:
             var tax: float = gross * get_trade_tax_rate(city)
             var commission: float = gross * stall_commission
             var fee: float = stall_fee_per_day
-            cities[city]["treasury"] = float(cities[city].get("treasury", 0.0)) + tax
-            player["cash"] = float(player.get("cash", 0.0)) + (gross - tax - commission - fee)
+            var market := Finance.boundary(city, "stall_buyer")
+            var legs := [
+                Finance.leg(market, Finance.actor(player, true), gross - tax, "stall_sale"),
+                Finance.leg(market, Finance.public_account(city, "treasury"), tax, "stall_tax"),
+                Finance.leg(Finance.actor(player, true), Finance.boundary(city, "stall_commission"), commission, "stall_commission"),
+                Finance.leg(Finance.actor(player, true), Finance.boundary(city, "stall_fee"), fee, "stall_fee")]
+            if not _settle([Finance.write(cities[city], "treasury", tax, true),
+                    Finance.write(player, "cash", gross - tax - commission - fee, true)], legs, [city, pid, sell]):
+                continue
 
             s["qty"] = q - sell
             if _trace.active:
@@ -6992,7 +7064,8 @@ func _contracts_reputation_delta(contract: Dictionary, result: String) -> float:
         return float(contract.get("rep_failure", contracts_rep_failure_default))
     return 0.0
 
-func _contracts_apply_result(index: int, result: String, emit_result_message: bool = true) -> Dictionary:
+func _contracts_apply_result(index: int, result: String, emit_result_message: bool = true,
+        delivery_finance: Dictionary = {}) -> Dictionary:
     if index < 0 or index >= _contracts_active.size():
         return {}
     if result != "done" and result != "expired" and result != "failed":
@@ -7016,6 +7089,13 @@ func _contracts_apply_result(index: int, result: String, emit_result_message: bo
     contract["rep_province"] = province
     contract["rep_delta_requested"] = requested_delta
     _contracts_active[index] = contract
+
+    if _trace.active and not delivery_finance.is_empty():
+        var city: String = delivery_finance.city
+        var leg := Finance.leg(Finance.boundary(city, "contract_client"), Finance.actor(player, true),
+            delivery_finance.reward, "contract_reward")
+        _trace.finance.record(self, _trace, [leg],
+            [city, delivery_finance.pid, delivery_finance.qty, str(contract.get("id", ""))])
 
     var applied_delta := change_province_reputation(
         province,
@@ -7264,15 +7344,20 @@ func contracts_try_auto_deliver_at(city_id: String) -> void:
             cargo[pid] = have - need
 
         player["cargo"] = cargo
-        player["cash"] = cash_before + reward
+        if not _settle([Finance.write(player, "cash", reward, true)], []):
+            cargo = cargo_before
+            cargo_lots = cargo_lots_before
+            player["cargo"] = cargo
+            continue
 
         # 契約状態を先にdoneへ確定し、通知・診断の失敗で再納品されない順序にする。
-        var resolved := _contracts_apply_result(i, "done", false)
+        var resolved := _contracts_apply_result(i, "done", false,
+            {"city":city_id, "pid":pid, "qty":need, "reward":reward})
         if resolved.is_empty():
             cargo = cargo_before
             cargo_lots = cargo_lots_before
             player["cargo"] = cargo
-            player["cash"] = cash_before
+            _settle([[player, "cash", cash_before, true]], [])
             _contracts_debug_auto_delivery(ct, city_id, "resolve_failed_rolled_back", have, lot_total, need, deadline_i)
             continue
 
