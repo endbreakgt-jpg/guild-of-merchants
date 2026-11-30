@@ -43,3 +43,5 @@
 - [Phase 4-C-01b-E5-2c-1 都市民間資金・実決済](specs/gom_phase4c01be52c1_private_finance_spec_2026-11-30.txt)／[検証票](tests/gom_phase4c01be52c1_private_finance_test_2026-11-30.txt)／[検証・比較結果](tests/gom_c01be52c1_private_finance_results.txt)。
 
 - [E5-2c-2a NPC資金還流](specs/gom_phase4c01be52c2a_npc_recirculation_spec_2026-11-30.txt)／[検証票](tests/gom_phase4c01be52c2a_npc_recirculation_test_2026-11-30.txt)／[検証・比較結果](tests/gom_c01be52c2a_npc_recirculation_results.txt)／[存続・再建・景況可視化](specs/gom_phase4c01be52c_economic_survival_design_2026-11-30.txt)。
+
+- [経済テスト運用](tests/economy_test_policy.txt)／[E5-2c-2b 都市公共支出](specs/gom_phase4c01be52c2b_public_spending_spec_2026-11-30.txt)／[検証票](tests/gom_phase4c01be52c2b_public_spending_test_2026-11-30.txt)（公共支出未実装）。
