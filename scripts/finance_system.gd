@@ -25,7 +25,8 @@ static func write(record: Dictionary, field: String, delta: float, optional: boo
 
 # Callers retain their existing eligibility checks and net arithmetic. Validate the
 # complete batch before writing into the authoritative game dictionaries.
-static func apply(writes: Array, legs: Array, allow_overdraft: bool = false) -> bool:
+static func apply(writes: Array, legs: Array, allow_overdraft: bool = false,
+        world = null, opening_escrow: Array = []) -> bool:
     for item in legs:
         if not item is Array or item.size() != 4:
             return false
@@ -40,6 +41,8 @@ static func apply(writes: Array, legs: Array, allow_overdraft: bool = false) -> 
             return false
         if not allow_overdraft and item[2] < 0.0:
             return false
+    if world != null and not accounts_exist(world, legs, opening_escrow):
+        return false
     for item in writes:
         item[0][item[1]] = item[2]
     return true
@@ -72,3 +75,33 @@ static func _valid_account(ref) -> bool:
     if ref[0] == "unmodeled":
         return not ref[2].is_empty()
     return managed(ref) and not ref[1].is_empty()
+
+# Validate managed endpoints against live state. A reservation may open its
+# escrow in the same operation that attaches the job to an existing carrier.
+static func accounts_exist(w, legs: Array, opening_escrow: Array) -> bool:
+    for item in legs:
+        for ref in [item[0], item[1]]:
+            if not _exists(w, ref, opening_escrow):
+                return false
+    return true
+
+static func _exists(w, ref: Array, opening_escrow: Array) -> bool:
+    match ref[0]:
+        "unmodeled":
+            return true
+        "player":
+            return ref == actor(w.player, true)
+        "city_public":
+            return w.cities.has(ref[1]) and ref[2] in ["funds", "treasury"]
+        "npc":
+            for npc in w.traders:
+                if npc.id == ref[1]:
+                    return true
+        "escrow":
+            if ref == opening_escrow:
+                return true
+            for npc in w.traders:
+                var job: Dictionary = npc.get("carrier_job", {})
+                if npc.enroute and job.get("movement_kind") == "commission" and escrow(npc, job) == ref:
+                    return true
+    return false

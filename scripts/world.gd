@@ -548,8 +548,9 @@ func _on_day_tick() -> void:
 
 const Finance = preload("res://scripts/finance_system.gd")
 
-func _settle(writes: Array, legs: Array, context: Array = [], v2_shift: Array = []) -> bool:
-    if not Finance.apply(writes, legs, true):
+func _settle(writes: Array, legs: Array, context: Array = [],
+        v2_shift: Array = [], opening_escrow: Array = []) -> bool:
+    if not Finance.apply(writes, legs, true, self, opening_escrow):
         push_error("Invalid finance transaction")
         return false
     if _trace.active and not legs.is_empty():
@@ -3332,7 +3333,7 @@ func _dispatch_commission(t: Dictionary, plan: Dictionary) -> bool:
             job.reward, "commission_payer_shift")
     if not _settle([Finance.write(cities[src], "funds", -job.reward)],
             [Finance.leg(Finance.public_account(src), escrow, job.reward, "commission_reserve")],
-            [src, job.product_id, job.quantity, escrow[1]], shift):
+            [src, job.product_id, job.quantity, escrow[1]], shift, escrow):
         return false
     if _trace.active:
         _trace.finance.commission_start(self, escrow, job)
@@ -3382,16 +3383,17 @@ func _finish_carrier_leg(t: Dictionary) -> bool:
         if not stock[dst].has(pid) or qty < 1 or int(t.cargo.get(pid, 0)) != qty or reserved < 0 or reserved != job.get("reward") or job.get("commissioner_id") != job.get("source_city"):
             push_error("Invalid commissioned cargo or escrow: " + str(t.id))
             return false
+        var escrow := Finance.escrow(t, job)
+        if not _settle([Finance.write(t, "cash", reserved)],
+                [Finance.leg(escrow, Finance.actor(t), reserved, "commission_pay")],
+                [dst, pid, qty, escrow[1]]):
+            return false
         var before: float = stock[dst][pid].qty
         if _trace.active:
             _trace.ledger.at_mid(self,dst,pid,"commission_delivery_value",qty)
         _add_stock_inflow(dst, pid, qty)
         net = stock[dst][pid].qty - before
         t.cargo[pid] = 0
-        var escrow := Finance.escrow(t, job)
-        _settle([Finance.write(t, "cash", reserved)],
-            [Finance.leg(escrow, Finance.actor(t), reserved, "commission_pay")],
-            [dst, pid, qty, escrow[1]])
         if _trace.active:
             _trace.finance.commission_end(self, _trace, escrow, job)
         _update_price_for(dst, pid)
@@ -5207,6 +5209,8 @@ func player_sell(pid: String, qty: int) -> bool:
     var unit_price: float = get_bid_price(city, pid)
     var gross: float = float(qty) * unit_price
     var tax: float = gross * get_trade_tax_rate(city)
+    if not _market_finance(player, city, pid, qty, gross, tax):
+        return false
 
     # 2) プレイヤーの手持ちから控除（生鮮はロット整合）
     if _is_perishable(pid):
@@ -5219,8 +5223,7 @@ func player_sell(pid: String, qty: int) -> bool:
     _ensure_stock_record(city, pid)
     _add_stock_inflow(city, pid, float(qty))
 
-    # 4) 資金/税・価格更新・通知
-    _market_finance(player, city, pid, qty, gross, tax)
+    # 4) 価格更新・通知
     if _trace.active:
         _trace.ledger.product(city,pid,"player_sell",qty)
         _trace.ledger.value(city,"player_sale_value",gross)
