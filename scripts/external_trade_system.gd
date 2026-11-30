@@ -150,11 +150,14 @@ func _scheduled(route: Dictionary, day: int) -> bool:
 func _capacity(route: Dictionary) -> float:
     return route.capacity * multipliers.get(route.id,1.0)
 
+var _settlement_failed := false
+
 func start_day(day: int) -> bool:
     if day <= last_trade_day or day == _day:
         return false
     _day = day
     _phase = 1
+    _settlement_failed = false
     _shared_remaining = limits.duplicate()
     _route_remaining.clear()
     for route in routes.values():
@@ -162,7 +165,8 @@ func start_day(day: int) -> bool:
     return true
 
 # Reads domestic stock and delegates each actual mutation to World.
-func run_phase(day: int, direction: String, stock: Dictionary, transfer: Callable, observe: Callable = Callable()) -> void:
+func run_phase(day: int, direction: String, stock: Dictionary, transfer: Callable, observe: Callable = Callable(),
+        settle: Callable = Callable()) -> void:
     if day != _day or (direction == "import" and _phase != 1) or (direction == "export" and _phase != 2):
         return
     if direction not in DIRECTIONS:
@@ -201,19 +205,24 @@ func run_phase(day: int, direction: String, stock: Dictionary, transfer: Callabl
                     if ceiling < 1:
                         status = "protected_stock"
             quantity = floori(ceiling) if status == "executed" else 0
+        var unit_price: float = _base_prices[pid] * item.multiplier
+        if quantity > 0 and settle.is_valid():
+            if not settle.call(route.city, pid, direction, quantity, unit_price, route.market, route.id):
+                quantity = 0
+                status = "settlement_failed"
+                _settlement_failed = true
         if quantity > 0:
             transfer.call(route.city,pid,direction,quantity)
             _route_remaining[route.id] = remaining - quantity * size
             _shared_remaining[item.market_key] = shared - quantity
         if observe.is_valid():
-            var unit_price: float = _base_prices[pid] * item.multiplier
             observe.call({"day":day,"route_id":route.id,"market_id":route.market,"city_id":route.city,
                 "mode":route.transport,"direction":direction,"pid":pid,"scheduled":scheduled,
                 "requested":requested if scheduled else 0,"executed":quantity,"unit_size":size,
                 "capacity_used":quantity * size,"capacity_left":_route_remaining[route.id],
                 "shared_limit_left":_shared_remaining.get(item.market_key,0.0),"unit_price_ref":unit_price,
                 "value_ref":unit_price * quantity,"status":status})
-    if direction == "export":
+    if direction == "export" and not _settlement_failed:
         last_trade_day = day
 
 func route_daily(day: int) -> Array[Dictionary]:

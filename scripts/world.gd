@@ -744,7 +744,19 @@ func _run_external_phase(direction: String) -> void:
     var observer := Callable()
     if _trace.active:
         observer = _trace.external_trade.bind(self)
-    _external_trade.run_phase(day,direction,stock,_external_transfer,observer)
+    var settle := Callable()
+    if finance_mode == "accounting":
+        settle = _settle_external_trade
+    _external_trade.run_phase(day,direction,stock,_external_transfer,observer,settle)
+
+func _settle_external_trade(city: String, pid: String, direction: String, quantity: int,
+        unit_price: float, market: String, route: String) -> bool:
+    var local := Finance.private_account(city)
+    var outside := Finance.account("external", market)
+    var payer := local if direction == "import" else outside
+    var receiver := outside if direction == "import" else local
+    return _real_settle([Finance.leg(payer, receiver, quantity * unit_price, "external_" + direction)],
+        [city, pid, quantity, route])
 
 func finalize_day() -> void:
     # 生産/消費 → 産業 → 供給 → 価格 → 市・屋台 → NPC → プレイヤー到着 → 劣化 → 通知
@@ -2814,6 +2826,9 @@ func _tick_port_imports() -> void:
         var qty: int = randi_range(qmin, qmax)
         qty = max(1, qty)
 
+        if finance_mode == "accounting" and not _settle_external_trade(cid, pid, "import", qty,
+                get_mid_price(cid, pid), "legacy", ""):
+            continue
         _ensure_stock_record_smart(cid, pid)
         var before_import: float = stock[cid][pid].qty if _trace.active else 0.0
         if _trace.active:
@@ -2932,13 +2947,18 @@ func _tick_water_logistics() -> void:
             if ship <= 0.0:
                 continue
 
-            _ensure_stock_record_smart(src, pid)
-            _ensure_stock_record_smart(dst, pid)
-
             var src_have: float = float(stock[src][pid].get("qty", 0.0))
             ship = min(ship, src_have)
             if ship <= 0.0:
                 continue
+            var received: float = ship * keep_ratio
+            if finance_mode == "accounting":
+                var movement := Finance.leg(Finance.private_account(dst), Finance.private_account(src),
+                    received * get_mid_price(src, pid), "water_goods")
+                if not _real_settle([movement], [src, pid, received, wr.route_id]):
+                    continue
+            _ensure_stock_record_smart(src, pid)
+            _ensure_stock_record_smart(dst, pid)
 
             if _trace.active:
                 _trace.ledger.at_mid(self,src,pid,"water_dispatch_value",ship)
@@ -2947,7 +2967,6 @@ func _tick_water_logistics() -> void:
                     Finance.account("city_private", src), "water_goods", get_mid_price(src, pid),
                     [src, pid, ship * keep_ratio, wr.route_id])
             stock[src][pid]["qty"] = max(0.0, src_have - ship)
-            var received: float = ship * keep_ratio
             stock[dst][pid]["qty"] = float(stock[dst][pid].get("qty", 0.0)) + received
             if _trace.active:
                 _trace.shipment(day,wr.route_id,src,dst,pid,ship,received,keep_ratio)
@@ -3405,11 +3424,12 @@ func _commission_offer(t: Dictionary, src: String, dst: String, pid: String, inc
         return _commission_reject(t, stage, "LOT_TOO_SMALL", src)
     var days := maxi(1, _route_days(src, dst))
     var unit_reward := logistics_reward_per_cap_day * size * days
-    var available: float = cities[src].funds - logistics_reward_base
-    if available < 0 or (unit_reward > 0 and available < unit_reward):
-        return _commission_reject(t, stage, "NO_COMMISSION_FUNDS", src)
-    if unit_reward > 0 and qty * unit_reward > available:
-        qty = floori(available / unit_reward)
+    if finance_mode == "legacy":
+        var available: float = cities[src].funds - logistics_reward_base
+        if available < 0 or (unit_reward > 0 and available < unit_reward):
+            return _commission_reject(t, stage, "NO_COMMISSION_FUNDS", src)
+        if unit_reward > 0 and qty * unit_reward > available:
+            qty = floori(available / unit_reward)
     var score := clampf(need / maxf(goal, 0.000001), 0, 1) * qty / (days + empty_days)
     return {"source_city":src, "destination_city":dst, "product_id":pid, "quantity":qty,
         "days":days, "reward":logistics_reward_base + qty * unit_reward, "score":score}
@@ -3453,24 +3473,48 @@ func _dispatch_commission(t: Dictionary, plan: Dictionary) -> bool:
     job.reserved_reward = job.reward
     job.planned_qty = plan.quantity
     job.capacity_used = job.quantity * maxi(1, int(products[job.product_id].size))
+    var escrow := Finance.escrow(t, job)
+    if finance_mode == "accounting":
+        if not _reserve_commercial_delivery(t, job):
+            return false
+    else:
+        var shift := []
+        if _trace.active:
+            shift = Finance.leg(Finance.private_account(dst), Finance.public_account(src),
+                job.reward, "commission_payer_shift")
+        if not _settle([Finance.write(cities[src], "funds", -job.reward)],
+                [Finance.leg(Finance.public_account(src), escrow, job.reward, "commission_reserve")],
+                [src, job.product_id, job.quantity, escrow[1]], shift, escrow):
+            return false
     if _trace.active:
         _trace.ledger.at_mid(self,src,job.product_id,"commission_dispatch_value",job.quantity)
-    var escrow := Finance.escrow(t, job)
-    var shift := []
-    if _trace.active:
-        shift = Finance.leg(Finance.account("city_private", dst), Finance.public_account(src),
-            job.reward, "commission_payer_shift")
-    if not _settle([Finance.write(cities[src], "funds", -job.reward)],
-            [Finance.leg(Finance.public_account(src), escrow, job.reward, "commission_reserve")],
-            [src, job.product_id, job.quantity, escrow[1]], shift, escrow):
-        return false
-    if _trace.active:
-        _trace.finance.commission_start(self, escrow, job)
+        if finance_mode == "legacy":
+            _trace.finance.commission_start(self, escrow, job)
     stock[src][job.product_id].qty -= job.quantity
     t.cargo[job.product_id] = int(t.cargo.get(job.product_id, 0)) + int(job.quantity)
     _start_carrier_leg(t, job)
     _update_price_for(src, job.product_id)
     return true
+
+func _reserve_commercial_delivery(t: Dictionary, job: Dictionary) -> bool:
+    job.settlement_model = Finance.COMMERCIAL
+    job.payer_type = "city_private"
+    job.payer_id = job.destination_city
+    job.commissioner_type = job.payer_type
+    job.commissioner_id = job.payer_id
+    job.goods_unit_price = get_mid_price(job.source_city, job.product_id)
+    job.goods_amount = job.goods_unit_price * job.quantity
+    job.reserved_goods = 0.0
+    job.reserved_reward = 0.0
+    if job.goods_unit_price < 0.0 or job.reward < 0.0:
+        return false
+    var payer := Finance.private_account(job.payer_id)
+    var goods := Finance.commercial_escrow(t, job, "goods")
+    var reward := Finance.commercial_escrow(t, job, "reward")
+    var legs := [Finance.leg(payer, goods, job.goods_amount, "commission_goods_reserve"),
+        Finance.leg(payer, reward, job.reward, "commission_reward_reserve")]
+    return _real_settle(legs, [job.source_city, job.product_id, job.quantity, goods[1]],
+        {"npc_id":t.id, "job":job})
 
 func _plan_carrier_day(t: Dictionary, allow_empty: bool) -> void:
     var incoming := _incoming_cargo()
@@ -3509,21 +3553,35 @@ func _finish_carrier_leg(t: Dictionary) -> bool:
         var pid: String = job.get("product_id", "")
         var qty := int(job.get("quantity", 0))
         var reserved := float(job.get("reserved_reward", -1))
-        if not stock[dst].has(pid) or qty < 1 or int(t.cargo.get(pid, 0)) != qty or reserved < 0 or reserved != job.get("reward") or job.get("commissioner_id") != job.get("source_city"):
-            push_error("Invalid commissioned cargo or escrow: " + str(t.id))
+        var src: String = job.get("source_city", "")
+        if not stock[dst].has(pid) or not cities.has(src) or src != t.city or qty < 1 or job.get("quantity") != qty or t.cargo.get(pid, 0) != qty:
             return false
         var escrow := Finance.escrow(t, job)
-        if not _settle([Finance.write(t, "cash", reserved)],
-                [Finance.leg(escrow, Finance.actor(t), reserved, "commission_pay")],
-                [dst, pid, qty, escrow[1]]):
-            return false
+        if job.has("settlement_model"):
+            if finance_mode != "accounting" or not Finance.valid_commercial_job(job):
+                return false
+            var goods := Finance.commercial_escrow(t, job, "goods")
+            var reward := Finance.commercial_escrow(t, job, "reward")
+            var legs := [Finance.leg(goods, Finance.private_account(src), job.reserved_goods, "commission_goods_pay"),
+                Finance.leg(reward, Finance.actor(t), reserved, "commission_reward_pay")]
+            var completed := job.duplicate()
+            if not _real_settle(legs, [dst, pid, qty, goods[1]]):
+                return false
+            job = completed
+        else:
+            if not is_finite(reserved) or reserved < 0 or reserved != job.get("reward") or job.get("commissioner_id") != src or job.get("commissioner_type") != "city":
+                return false
+            if not _settle([Finance.write(t, "cash", reserved)],
+                    [Finance.leg(escrow, Finance.actor(t), reserved, "commission_pay")],
+                    [dst, pid, qty, escrow[1]]):
+                return false
         var before: float = stock[dst][pid].qty
         if _trace.active:
             _trace.ledger.at_mid(self,dst,pid,"commission_delivery_value",qty)
         _add_stock_inflow(dst, pid, qty)
         net = stock[dst][pid].qty - before
         t.cargo[pid] = 0
-        if _trace.active:
+        if _trace.active and finance_mode == "legacy":
             _trace.finance.commission_end(self, _trace, escrow, job)
         _update_price_for(dst, pid)
     elif job.get("movement_kind") != "empty":
