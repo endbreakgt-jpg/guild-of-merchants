@@ -7,6 +7,10 @@ const FlowLedger = preload("res://scripts/economic_flow_ledger.gd")
 var ledger := FlowLedger.new()
 var final_unfinished := {}
 
+const EXTERNAL_FIELDS := ["day","market_id","route_id","city_id","mode","direction","pid","scheduled",
+    "requested","executed","unit_size","capacity_used","capacity_left","shared_limit_left","unit_price_ref","value_ref","status"]
+const EXTERNAL_ROUTE_FIELDS := ["day","market_id","route_id","city_id","mode","scheduled","enabled","multiplier",
+    "capacity","effective_capacity","capacity_used","capacity_left"]
 const HEADERS = {
     "npc_deliveries": "delivery_id,phase,day,npc_id,commissioner_type,commissioner_id,src,dst,pid,planned_qty,actual_qty,capacity_used,days,reward_reserved,reward_paid,reference_travel_cost,reference_toll,reference_tax,reference_total,delivered_qty,backlog_absorbed,net_stock_delta,status",
     "npc_empty_moves": "move_id,phase,day,npc_id,src,dst,days,reference_cost,followup_delivery,status",
@@ -84,8 +88,10 @@ func start(w, detailed: bool) -> bool:
     var industry_count := 0
     for group in w.industries_by_city.values():
         industry_count += group.size()
-    meta = {"schema_version":4,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
+    meta = {"schema_version":5,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
     meta["game_version"] = w.game_version()
+    meta["external_trade_mode"] = w.external_trade_mode
+    meta["external_configuration_errors"] = w._external_trade.errors.duplicate()
     meta["demand_mode"] = w.demand_mode
     meta["demand_model"] = w.demand_save_model()
     meta["demand_migration"] = w.last_demand_migration.duplicate()
@@ -100,6 +106,8 @@ func start(w, detailed: bool) -> bool:
         scopes[r.product_id] = r.get("trade_scope","player")
     var headers := HEADERS.duplicate()
     headers.merge(ledger.headers())
+    headers["external_trade_daily"] = ",".join(EXTERNAL_FIELDS)
+    headers["external_route_daily"] = ",".join(EXTERNAL_ROUTE_FIELDS)
     for table in headers:
         if table == "product_daily" and not detail:
             continue
@@ -407,3 +415,26 @@ func finish(reason: String, w = null) -> void:
     summary()
     active = false
     files.clear()
+
+
+func external_trade(event: Dictionary) -> void:
+    row("external_trade_daily",_external_columns(event,EXTERNAL_FIELDS))
+    var field := "external_import" if event.direction == "import" else "external_export"
+    ledger.product(event.city_id,event.pid,field,event.executed)
+    ledger.value(event.city_id,field+"_value_ref",event.value_ref)
+    add("external/"+event.route_id,event.direction+"_qty",event.executed)
+    add("external/"+event.route_id,event.direction+"_value_ref",event.value_ref)
+    add("external/"+event.route_id,"status_"+event.status,1)
+
+func external_routes(routes: Array[Dictionary]) -> void:
+    for route in routes:
+        row("external_route_daily",_external_columns(route,EXTERNAL_ROUTE_FIELDS))
+        if route.scheduled and route.enabled:
+            add("external/"+route.route_id,"scheduled_capacity",route.effective_capacity)
+            add("external/"+route.route_id,"capacity_used",route.capacity_used)
+
+func _external_columns(values: Dictionary, fields: Array) -> Array:
+    var cells := []
+    for field in fields:
+        cells.append(values[field])
+    return cells

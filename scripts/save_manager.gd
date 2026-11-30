@@ -1,6 +1,7 @@
 extends RefCounted
 
 const VERSION := 3
+const ExternalTradeSystem = preload("res://scripts/external_trade_system.gd")
 const GROUPS := {
     "clock":["day","turn"],
     "player":["player","cargo_lots"],
@@ -49,6 +50,8 @@ func read(path: String) -> Dictionary:
     var model = data.meta.get("demand_model","legacy")
     if model not in ["legacy","deferred_v1"]:
         return fail("未対応の需要モデルです")
+    if data.meta.get("external_trade_mode","legacy") not in ExternalTradeSystem.MODES:
+        return fail("未対応のMAP外交易モードです")
     var version = data.meta.get("ver")
     if not number(version) or (version != 2 and version != VERSION):
         return fail("未対応のセーブバージョンです")
@@ -214,7 +217,18 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
         var tutorial: String = state.tutorial.get("state", "")
         var completed := tutorial in ["tut1","tut2","tut3"]
         state.story = {"prologue_done":completed,"prologue_step":4 if completed else 0,"ctx_place":"","current_story_id":""}
-    return {"state":state}
+    var trade = data.state.get("external_trade",{"multipliers":{},"last_trade_day":-1})
+    if not old and data.meta.master_revision >= 3 and (not data.state.has("external_trade") or not data.meta.has("external_trade_mode")):
+        return fail("MAP外交易の保存状態がありません")
+    if not trade is Dictionary or not trade.get("multipliers") is Dictionary or not integer(trade.get("last_trade_day"),-1) or trade.last_trade_day > state.day:
+        return fail("MAP外交易の保存状態が不正です")
+    for route in trade.multipliers:
+        var multiplier = trade.multipliers[route]
+        if not master.external_route_ids.has(route):
+            return fail("保存されたMAP外接続が現行マスターにありません: " + str(route))
+        if not number(multiplier) or multiplier < 0.0 or multiplier > 1.0:
+            return fail("保存されたMAP外接続の稼働率が不正です: " + str(route))
+    return {"state":state,"trade":trade}
 
 func valid_state(s: Dictionary, m, old: bool) -> bool:
     for table in ["stock","price","history","backlog","_shortage_ema","_supply_sched","_last_supply_day","_smart_stock_targets"]:

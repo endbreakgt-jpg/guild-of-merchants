@@ -1,16 +1,16 @@
 extends RefCounted
 
 const PRODUCTION := ["base_capacity","base_produced","release","industry_output","industry_input","industry_required_full"]
-const INFLOWS := ["imported","random_supply","emergency_supply","other_external_in"]
+const INFLOWS := ["imported","external_import","random_supply","emergency_supply","other_external_in"]
 const DEMAND := ["household_demand","port_demand","total_demand","market_consumed","unmet","household_consumed","unregistered_demand"]
 const BACKLOG := ["backlog_added","backlog_decay","backlog_absorbed","deferred_repaid","deferred_discarded"]
 const TRANSFERS := ["npc_out","npc_in","water_out","water_in","player_buy","player_sell"]
-const OTHER := ["water_loss","decay_loss","contract_delivered","stall_sold","stall_expired","travel_event_loss","other_external_out","debug_adjustment"]
+const OTHER := ["water_loss","decay_loss","contract_delivered","stall_sold","stall_expired","travel_event_loss","other_external_out","external_export","debug_adjustment"]
 const STOCK_FIELDS := ["market","buffer","npc","player","stall"]
 const MARKET_FIELDS := ["market","buffer","backlog"]
 const ACCOUNT_FIELDS := ["funds","treasury","escrow"]
 const ACCOUNT_FLOWS := ["npc_sale_tax","player_sale_tax","travel_income","escort_income","stall_tax","commission_reserved","other_actual_in","other_actual_out","reward_paid"]
-const ACTIVITY_FIELDS := ["local_consumption_value","industry_output_value","industry_input_value","commission_dispatch_value","commission_delivery_value","npc_purchase_value","npc_sale_value","player_purchase_value","player_sale_value","water_dispatch_value","water_received_value","import_value","port_demand_value","stall_sale_value"]
+const ACTIVITY_FIELDS := ["local_consumption_value","industry_output_value","industry_input_value","commission_dispatch_value","commission_delivery_value","npc_purchase_value","npc_sale_value","player_purchase_value","player_sale_value","water_dispatch_value","water_received_value","import_value","port_demand_value","stall_sale_value","external_import_value_ref","external_export_value_ref"]
 const CITY_FLOWS := PRODUCTION + INFLOWS + DEMAND + BACKLOG + TRANSFERS + OTHER
 const WORLD_FLOWS := PRODUCTION + INFLOWS + DEMAND + BACKLOG + OTHER
 const TABLE_PRODUCT := "product_balance_daily"
@@ -162,7 +162,7 @@ func close_day(w, telemetry) -> void:
             var flow: Dictionary = by_product.get(pid,{})
             if not a.get("registered",false) and not b.get("registered",false) and flow.is_empty() and a == b:
                 continue
-            var market_change := _sum(flow,INFLOWS + ["release","industry_output","npc_in","water_in","player_sell"]) - _sum(flow,["industry_input","market_consumed","backlog_absorbed","npc_out","water_out","player_buy"])
+            var market_change := _sum(flow,INFLOWS + ["release","industry_output","npc_in","water_in","player_sell"]) - _sum(flow,["industry_input","market_consumed","backlog_absorbed","npc_out","water_out","player_buy","external_export"])
             flow["market_residual"] = b.get("market",0) - a.get("market",0) - market_change
             flow["buffer_residual"] = b.get("buffer",0) - a.get("buffer",0) - flow.get("base_produced",0) + flow.get("release",0)
             flow["backlog_residual"] = b.get("backlog",0) - a.get("backlog",0) - flow.get("backlog_added",0) + _sum(flow,["backlog_decay","backlog_absorbed","deferred_repaid","deferred_discarded"])

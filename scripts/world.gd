@@ -630,6 +630,28 @@ func _decay_backlog_daily() -> void:
                     _trace.ledger.product(cid,pid,"backlog_decay",cur - d[pid])
         backlog[cid] = d
 
+const ExternalTradeSystem = preload("res://scripts/external_trade_system.gd")
+@export_enum("legacy", "off", "external") var external_trade_mode: String = "legacy"
+var _external_trade := ExternalTradeSystem.new()
+
+func set_external_route_multiplier(route_id: String, multiplier: float) -> bool:
+    if _day_in_progress:
+        return false
+    return _external_trade.set_multiplier(route_id,multiplier)
+
+func _external_transfer(city: String, pid: String, direction: String, quantity: int) -> void:
+    if direction == "import":
+        _ensure_stock_record_smart(city,pid)
+        _add_stock_inflow(city,pid,quantity)
+    else:
+        stock[city][pid].qty -= quantity
+
+func _run_external_phase(direction: String) -> void:
+    var observer := Callable()
+    if _trace.active:
+        observer = _trace.external_trade
+    _external_trade.run_phase(day,direction,stock,_external_transfer,observer)
+
 func finalize_day() -> void:
     # 生産/消費 → 産業 → 供給 → 価格 → 市・屋台 → NPC → プレイヤー到着 → 劣化 → 通知
     _day_in_progress = true
@@ -660,7 +682,10 @@ func finalize_day() -> void:
             stock[city_id][pid] = rec
 
     # --- Pass A2: 港への輸入（工房より前） ---
-    _tick_port_imports()
+    if external_trade_mode == "legacy":
+        _tick_port_imports()
+    elif external_trade_mode == "external" and _external_trade.start_day(day):
+        _run_external_phase("import")
 
     # --- Pass B: 産業（原料→製品） ---
     _tick_industries()
@@ -673,6 +698,11 @@ func finalize_day() -> void:
         _settle_household_day(scheduled)
     else:
         _settle_legacy_demand()
+
+    if external_trade_mode == "external":
+        _run_external_phase("export")
+        if _trace.active:
+            _trace.external_routes(_external_trade.route_daily(day))
 
     # 追加: ランダム供給（既存機能）
     if enable_auto_supply:
@@ -2404,6 +2434,11 @@ func load_data() -> void:
 
     # --- Ports / Water logistics ---
     _load_ports_and_water_routes()
+    var external_ports := city_ports
+    if not enable_ports:
+        external_ports = _master.read_external_ports(_loader,data_dir + city_ports_file,_num)
+    _external_trade.configure(_master.read_external_trade(_loader,data_dir),cities,products,external_ports)
+    _master.external_route_ids = _external_trade.routes.duplicate()
 
     load_escort_templates()
 
@@ -5646,7 +5681,14 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
     if not _save.migrate_demand(candidate,data.meta.get("demand_model","legacy"),demand_save_model()):
         save_message = _save.error
         return false
+    var saved_trade_mode: String = data.meta.get("external_trade_mode","legacy")
+    if saved_trade_mode != external_trade_mode:
+        if not _save.notice.is_empty():
+            _save.notice += "\n"
+        _save.notice += "MAP外交易モードをセーブ設定へ復元しました（%s → %s）。" % [external_trade_mode,saved_trade_mode]
     _trace.finish("load", self)
+    external_trade_mode = saved_trade_mode
+    _external_trade.restore_runtime(candidate.trade.multipliers,int(candidate.trade.last_trade_day))
     _apply_save_payload(candidate)
     last_demand_migration = _save.demand_migration.duplicate()
     pause()
@@ -5668,6 +5710,7 @@ func _make_save_payload() -> Dictionary:
         "game_version": game_version(),
         "demand_model": demand_save_model(),
         "demand_mode": demand_mode,
+        "external_trade_mode": external_trade_mode,
         "settings": {"commission":enable_commission_logistics,"empty_move":logistics_allow_empty_move,
             "same_day":logistics_depart_same_day,"turns_per_day":turns_per_day},
         "date": (format_date() if has_method("format_date") else "Day %d" % day),
@@ -5676,7 +5719,10 @@ func _make_save_payload() -> Dictionary:
         "player_cash": float(player.get("cash",0.0)),
         "saved_at": Time.get_datetime_string_from_system(),
     }
-    return _save.pack(meta, _extract_save_state())
+    var payload := _save.pack(meta,_extract_save_state())
+    payload.state["external_trade"] = {"multipliers":_external_trade.multipliers,
+        "last_trade_day":_external_trade.last_trade_day}
+    return payload
 
 func _extract_save_state() -> Dictionary:
     var city_treasury := {}
