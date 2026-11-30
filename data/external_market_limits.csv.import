@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://033wgbsxp5uy"
+
+[deps]
+
+files=["res://data/external_market_limits.product.translation", "res://data/external_market_limits.direction.translation", "res://data/external_market_limits.max.translation"]
+
+source_file="res://data/external_market_limits.csv"
+dest_files=["res://data/external_market_limits.product.translation", "res://data/external_market_limits.direction.translation", "res://data/external_market_limits.max.translation"]
+
+[params]
+
+compress=true
+delimiter=0

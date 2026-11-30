@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://c0jlpvxhsyeuq"
+
+[deps]
+
+files=["res://data/city_demand.product.translation", "res://data/city_demand.demand.translation"]
+
+source_file="res://data/city_demand.csv"
+dest_files=["res://data/city_demand.product.translation", "res://data/city_demand.demand.translation"]
+
+[params]
+
+compress=true
+delimiter=0

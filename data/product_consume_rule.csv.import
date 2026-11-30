@@ -6,10 +6,10 @@ uid="uid://bjjpkt2cbmmqt"
 
 [deps]
 
-files=["res://data/product_consume_rule.name.translation", "res://data/product_consume_rule.consume.translation", "res://data/product_consume_rule.period.translation", "res://data/product_consume_rule.base.translation", "res://data/product_consume_rule.note.translation"]
+files=["res://data/product_consume_rule.name.translation", "res://data/product_consume_rule.consume.translation", "res://data/product_consume_rule.period.translation", "res://data/product_consume_rule.base.translation", "res://data/product_consume_rule.note.translation", "res://data/product_consume_rule.household.translation", "res://data/product_consume_rule.retain.translation", "res://data/product_consume_rule.decay.translation", "res://data/product_consume_rule.cap.translation", "res://data/product_consume_rule.repay.translation"]
 
 source_file="res://data/product_consume_rule.csv"
-dest_files=["res://data/product_consume_rule.name.translation", "res://data/product_consume_rule.consume.translation", "res://data/product_consume_rule.period.translation", "res://data/product_consume_rule.base.translation", "res://data/product_consume_rule.note.translation"]
+dest_files=["res://data/product_consume_rule.name.translation", "res://data/product_consume_rule.consume.translation", "res://data/product_consume_rule.period.translation", "res://data/product_consume_rule.base.translation", "res://data/product_consume_rule.note.translation", "res://data/product_consume_rule.household.translation", "res://data/product_consume_rule.retain.translation", "res://data/product_consume_rule.decay.translation", "res://data/product_consume_rule.cap.translation", "res://data/product_consume_rule.repay.translation"]
 
 [params]
 
