@@ -3,6 +3,7 @@ extends RefCounted
 const VERSION := 3
 const Finance = preload("res://scripts/finance_system.gd")
 const NpcRecirculation = preload("res://scripts/npc_recirculation.gd")
+const PublicSpending = preload("res://scripts/public_spending_system.gd")
 const ExternalTradeSystem = preload("res://scripts/external_trade_system.gd")
 const GROUPS := {
     "clock":["day","turn"],
@@ -237,8 +238,15 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
     var last_stay_day = data.state.get("npc_last_stay_day", -1)
     if not NpcRecirculation.valid_settings(settings) or not integer(last_stay_day, -1) or last_stay_day > state.day:
         return fail("NPC還流の設定または日次処理日が不正です")
+    if data.meta.has("public_spending") != data.state.has("public_last_spending_day"):
+        return fail("公共支出の保存状態が欠落しています")
+    var spending = data.meta.get("public_spending", PublicSpending.DEFAULTS)
+    var last_spending_day = data.state.get("public_last_spending_day", -1)
+    if not PublicSpending.valid_settings(spending) or not integer(last_spending_day, -1) or last_spending_day > state.day:
+        return fail("公共支出設定または最終処理日が不正です")
     return {"state":state, "trade":trade, "finance":finance,
-        "recirculation":settings.duplicate(), "last_stay_day":int(last_stay_day)}
+        "recirculation":settings.duplicate(), "last_stay_day":int(last_stay_day),
+        "public_spending":spending.duplicate(), "last_spending_day":int(last_spending_day)}
 
 func prepare_finance(data: Dictionary, master, old: bool) -> Dictionary:
     var mode = data.meta.get("finance_mode", "legacy")

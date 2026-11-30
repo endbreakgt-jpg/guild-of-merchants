@@ -15,6 +15,7 @@ const EXTERNAL_FIELDS := ["day","market_id","route_id","city_id","mode","directi
 const EXTERNAL_ROUTE_FIELDS := ["day","market_id","route_id","city_id","mode","scheduled","enabled","multiplier",
     "capacity","effective_capacity","capacity_used","capacity_left"]
 const HEADERS = {
+    "finance_public_spending_daily": "day,city_id,mode,rank,road_degree,port_level,kind,quoted,paid,unpaid,funds_before,funds_after,private_before,private_after,reserve_target,status",
     "finance_npc_recirculation_daily": "day,npc_id,role,city_id,kind,job_id,quoted_cost,paid,waived,cash_before,cash_after,reward,net_quote,net_paid,status,private_paid,public_paid",
     "npc_deliveries": "delivery_id,phase,day,npc_id,commissioner_type,commissioner_id,src,dst,pid,planned_qty,actual_qty,capacity_used,days,reward_reserved,reward_paid,reference_travel_cost,reference_toll,reference_tax,reference_total,delivered_qty,backlog_absorbed,net_stock_delta,status,settlement_model,payer_id,goods_unit_price,goods_reserved,goods_paid",
     "npc_empty_moves": "move_id,phase,day,npc_id,src,dst,days,reference_cost,followup_delivery,status",
@@ -92,9 +93,11 @@ func start(w, detailed: bool) -> bool:
     var industry_count := 0
     for group in w.industries_by_city.values():
         industry_count += group.size()
-    meta = {"schema_version":8,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
+    meta = {"schema_version":9,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
     meta["game_version"] = w.game_version()
     meta["finance_mode"] = w.finance_mode
+    meta["public_spending"] = w._public_spending.duplicate()
+    meta["effective_public_spending"] = w.effective_public_spending_mode()
     meta["npc_recirculation"] = w._npc_recirculation.duplicate()
     meta["effective_npc_recirculation"] = w.effective_npc_recirculation_mode()
     meta["finance_shadow_applicable"] = w.finance_mode == "legacy"
@@ -298,6 +301,41 @@ func npc_recirculation_payment(day: int, npc: Dictionary, city: String, kind: St
             add(group,kind+"_shortages",1)
             if not totals[group].has("recirculation_first_shortage_day"):
                 totals[group]["recirculation_first_shortage_day"] = day
+
+func public_spending_cycle(day: int, city: String, mode: String, rank: int, roads: int, level: int,
+        reserve: float, entries: Array, funds: float, private_balance: Variant, settled: bool) -> void:
+    var group: String = "public_spending/" + city
+    var shortage := false
+    for item in entries:
+        var kind: String = item[0]
+        var quote = item[1] if is_finite(item[1]) else null
+        var paid: float = item[2] if settled else 0.0
+        var unpaid = quote - paid if settled else null
+        var status := "rejected"
+        if settled:
+            status = "shortage" if unpaid > 0.0 else "settled"
+            shortage = shortage or unpaid > 0.0
+            ledger.account(city, kind, paid)
+            add(group, kind + "_quoted", quote)
+            add(group, kind + "_paid", paid)
+            add(group, kind + "_unpaid", unpaid)
+        row("finance_public_spending_daily", [day,city,mode,rank,roads,level,kind,quote,paid,unpaid,
+            funds,funds-paid,private_balance,private_balance+paid if settled else private_balance,reserve,status])
+        if settled:
+            funds -= paid
+            private_balance += paid
+    if not settled:
+        add(group, "rejected_cycles", 1)
+        return
+    add(group, "cycles", 1)
+    var info: Dictionary = totals[group]
+    var streak: int = info.get("shortage_streak", 0) + 1 if shortage else 0
+    info["shortage_streak"] = streak
+    info["max_shortage_streak"] = maxi(info.get("max_shortage_streak", 0), streak)
+    if shortage:
+        add(group, "shortage_cycles", 1)
+        if not info.has("first_shortage_day"):
+            info["first_shortage_day"] = day
 
 func carrier_depart(t: Dictionary, job: Dictionary, cost: Dictionary) -> void:
     carrier_legs[t.id] = job.duplicate()

@@ -548,6 +548,51 @@ func _on_day_tick() -> void:
 
 const Finance = preload("res://scripts/finance_system.gd")
 const NpcRecirculation = preload("res://scripts/npc_recirculation.gd")
+const PublicSpending = preload("res://scripts/public_spending_system.gd")
+@export_enum("off", "basic", "maintenance", "extended") var public_spending_mode: String = "off"
+@export var public_spending_period := 7
+@export var public_admin_per_rank := 1.0
+@export var public_road_per_neighbor := 0.25
+@export var public_port_per_level := 0.5
+@export var public_extra_rate := 0.05
+@export var public_extra_cap := 20.0
+@export var public_reserve_per_rank := 50.0
+var _public_spending := PublicSpending.DEFAULTS.duplicate()
+var _public_last_spending_day := -1
+var _public_ports := {}
+
+func effective_public_spending_mode() -> String:
+    return _public_spending.mode if finance_mode == "accounting" else "off"
+
+func _initialize_public_spending() -> void:
+    var settings := {"mode":public_spending_mode, "period":public_spending_period,
+        "admin_per_rank":public_admin_per_rank, "road_per_neighbor":public_road_per_neighbor,
+        "port_per_level":public_port_per_level, "extra_rate":public_extra_rate,
+        "extra_cap":public_extra_cap, "reserve_per_rank":public_reserve_per_rank}
+    if not PublicSpending.valid_settings(settings):
+        push_warning("公共支出の設定が不正です。既定値（off）を使用します。")
+        settings = PublicSpending.DEFAULTS.duplicate()
+    _restore_public_spending(settings, -1)
+
+func _restore_public_spending(settings: Dictionary, last_day: int) -> void:
+    _public_spending = settings
+    _public_last_spending_day = last_day
+    public_spending_mode = settings.mode
+    public_spending_period = int(settings.period)
+    public_admin_per_rank = settings.admin_per_rank
+    public_road_per_neighbor = settings.road_per_neighbor
+    public_port_per_level = settings.port_per_level
+    public_extra_rate = settings.extra_rate
+    public_extra_cap = settings.extra_cap
+    public_reserve_per_rank = settings.reserve_per_rank
+
+func _pay_public_spending() -> void:
+    if effective_public_spending_mode() == "off" or day <= _public_last_spending_day:
+        return
+    if day % int(_public_spending.period) != 0:
+        return
+    _public_last_spending_day = day
+    PublicSpending.run_cycle(self, _public_spending, _public_ports)
 @export_enum("off", "travel", "basic", "extended") var npc_recirculation_mode: String = "off"
 @export var npc_stay_cost := 1.0
 @export var npc_extra_period := 7
@@ -908,6 +953,8 @@ func finalize_day() -> void:
 
     # 当日すべての価格再計算が終わった時点の確定スナップショットを保存
     _snapshot_price_reason_day_end()
+
+    _pay_public_spending()
 
     if _trace.active:
         _trace.close_day(self)
@@ -2425,6 +2472,7 @@ func load_escort_templates() -> void:
 func load_data() -> void:
     _trace.finish("new_game", self)
     _initialize_npc_recirculation()
+    _initialize_public_spending()
     _day_in_progress = false
     # products
     var prod_rows: Array[Dictionary] = _loader.load_csv_dicts(data_dir + "products.csv")
@@ -2596,6 +2644,7 @@ func load_data() -> void:
     var external_ports := city_ports
     if not enable_ports:
         external_ports = _master.read_external_ports(_loader,data_dir + city_ports_file,_num)
+    _public_ports = external_ports.duplicate(true)
     _external_trade.configure(_master.read_external_trade(_loader,data_dir),cities,products,external_ports)
     _master.external_route_ids = _external_trade.routes.duplicate()
 
@@ -6071,6 +6120,7 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
     city_private = candidate.finance.positions
     finance_initialization = candidate.finance.initialization
     _restore_npc_recirculation(candidate.recirculation, candidate.last_stay_day)
+    _restore_public_spending(candidate.public_spending, candidate.last_spending_day)
     external_trade_mode = saved_trade_mode
     _external_trade.restore_runtime(candidate.trade.multipliers,int(candidate.trade.last_trade_day))
     _apply_save_payload(candidate)
@@ -6106,6 +6156,8 @@ func _make_save_payload() -> Dictionary:
     var payload := _save.pack(meta,_extract_save_state())
     meta["finance_mode"] = finance_mode
     meta["npc_recirculation"] = _npc_recirculation.duplicate()
+    meta["public_spending"] = _public_spending.duplicate()
+    payload.state["public_last_spending_day"] = _public_last_spending_day
     payload.state["npc_last_stay_day"] = _npc_last_stay_day
     if finance_mode == "accounting":
         meta["finance_model"] = Finance.PRIVATE_MODEL

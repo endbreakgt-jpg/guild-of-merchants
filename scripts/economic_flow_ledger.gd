@@ -10,6 +10,7 @@ const STOCK_FIELDS := ["market","buffer","npc","player","stall"]
 const MARKET_FIELDS := ["market","buffer","backlog"]
 const ACCOUNT_FIELDS := ["funds","treasury","escrow"]
 const ACCOUNT_FLOWS := ["npc_sale_tax","player_sale_tax","travel_income","escort_income","stall_tax","commission_reserved","other_actual_in","other_actual_out","reward_paid"]
+const PUBLIC_SPENDING_FLOWS := ["public_admin", "public_maintenance", "public_discretionary"]
 const ACTIVITY_FIELDS := ["local_consumption_value","industry_output_value","industry_input_value","commission_dispatch_value","commission_delivery_value","npc_purchase_value","npc_sale_value","player_purchase_value","player_sale_value","water_dispatch_value","water_received_value","import_value","port_demand_value","stall_sale_value","external_import_value_ref","external_export_value_ref"]
 const CITY_FLOWS := PRODUCTION + INFLOWS + DEMAND + BACKLOG + TRANSFERS + OTHER
 const WORLD_FLOWS := PRODUCTION + INFLOWS + DEMAND + BACKLOG + OTHER
@@ -38,7 +39,7 @@ func headers() -> Dictionary:
     return {
         TABLE_PRODUCT:",".join(["day","pid"] + _columns(STOCK_FIELDS) + WORLD_FLOWS + ["residual"]),
         TABLE_CITY:",".join(["day","city_id","province","pid","opening_registered","registered"] + _columns(MARKET_FIELDS) + CITY_FLOWS + ["market_residual","buffer_residual","backlog_residual","closing_mid"]),
-        TABLE_ACCOUNTS:",".join(["day","city_id"] + _columns(ACCOUNT_FIELDS) + ACCOUNT_FLOWS + ["funds_residual","treasury_residual","escrow_residual"]),
+        TABLE_ACCOUNTS:",".join(["day","city_id"] + _columns(ACCOUNT_FIELDS) + ACCOUNT_FLOWS + ["funds_residual","treasury_residual","escrow_residual"] + PUBLIC_SPENDING_FLOWS),
         TABLE_ACTIVITY:",".join(["day","city_id"] + ACTIVITY_FIELDS + ["industry_value_added_proxy"])
     }
 
@@ -206,7 +207,7 @@ func close_day(w, telemetry) -> void:
 func _close_account(telemetry, day: int, city: String, before: Dictionary, after: Dictionary) -> void:
     var flow: Dictionary = accounts.get(city,{})
     var vals: Array = [day,city] + _pair(before,after,ACCOUNT_FIELDS) + _values(flow,ACCOUNT_FLOWS)
-    var funds_net := _sum(flow,["npc_sale_tax","player_sale_tax","travel_income","escort_income","other_actual_in"]) - _sum(flow,["commission_reserved","other_actual_out"])
+    var funds_net := _sum(flow,["npc_sale_tax","player_sale_tax","travel_income","escort_income","other_actual_in"]) - _sum(flow,["commission_reserved","other_actual_out"] + PUBLIC_SPENDING_FLOWS)
     var residuals := [after.funds - before.funds - funds_net,
         after.treasury - before.treasury - flow.get("stall_tax",0),
         after.get("escrow",0) - before.get("escrow",0) - flow.get("commission_reserved",0) + flow.get("reward_paid",0)]
@@ -214,12 +215,12 @@ func _close_account(telemetry, day: int, city: String, before: Dictionary, after
     for i in names.size():
         _track_residual(names[i],residuals[i])
         flow[names[i]] = residuals[i]
-    telemetry.row(TABLE_ACCOUNTS,vals + residuals)
+    telemetry.row(TABLE_ACCOUNTS,vals + residuals + _values(flow,PUBLIC_SPENDING_FLOWS))
     var values: Dictionary = activity.get(city,{})
     values["industry_value_added_proxy"] = values.get("industry_output_value",0) - values.get("industry_input_value",0)
     telemetry.row(TABLE_ACTIVITY,[day,city] + _values(values,ACTIVITY_FIELDS + ["industry_value_added_proxy"]))
     flow.merge(values)
-    _accumulate(account_totals,city,flow,ACCOUNT_FLOWS + names + ACTIVITY_FIELDS + ["industry_value_added_proxy"],before,after,ACCOUNT_FIELDS)
+    _accumulate(account_totals,city,flow,ACCOUNT_FLOWS + PUBLIC_SPENDING_FLOWS + names + ACTIVITY_FIELDS + ["industry_value_added_proxy"],before,after,ACCOUNT_FIELDS)
     var total: Dictionary = account_totals[city]
     total["minimum_funds"] = minf(total.get("minimum_funds",before.funds),after.funds)
     if after.funds <= 0 and not total.has("first_zero_funds_day"):
