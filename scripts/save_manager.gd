@@ -2,6 +2,7 @@ extends RefCounted
 
 const VERSION := 3
 const Finance = preload("res://scripts/finance_system.gd")
+const NpcRecirculation = preload("res://scripts/npc_recirculation.gd")
 const ExternalTradeSystem = preload("res://scripts/external_trade_system.gd")
 const GROUPS := {
     "clock":["day","turn"],
@@ -230,7 +231,12 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
             return fail("保存されたMAP外接続が現行マスターにありません: " + str(route))
         if not number(multiplier) or multiplier < 0.0 or multiplier > 1.0:
             return fail("保存されたMAP外接続の稼働率が不正です: " + str(route))
-    return {"state":state,"trade":trade,"finance":finance}
+    var settings = data.meta.get("npc_recirculation", NpcRecirculation.DEFAULTS)
+    var last_stay_day = data.state.get("npc_last_stay_day", -1)
+    if not NpcRecirculation.valid_settings(settings) or not integer(last_stay_day, -1) or last_stay_day > state.day:
+        return fail("NPC還流の設定または日次処理日が不正です")
+    return {"state":state, "trade":trade, "finance":finance,
+        "recirculation":settings.duplicate(), "last_stay_day":int(last_stay_day)}
 
 func prepare_finance(data: Dictionary, master, old: bool) -> Dictionary:
     var mode = data.meta.get("finance_mode", "legacy")
@@ -385,6 +391,8 @@ func valid_job(npc: Dictionary, stock: Dictionary, finance_mode: String = "legac
     if not job is Dictionary or not npc.enroute or job.get("source_city") != npc.city or job.get("destination_city") != npc.dest:
         return false
     if not integer(job.get("departure_day"),0) or not integer(job.get("days"),1) or job.get("arrival_day") != npc.arrival_day or job.departure_day + job.days != npc.arrival_day:
+        return false
+    if job.has("recirculation_travel") and (finance_mode != "accounting" or not NpcRecirculation.valid_cost(job.recirculation_travel)):
         return false
     if job.get("movement_kind") == "empty":
         return not job.has("settlement_model") and npc.cargo.values().all(func(q): return q == 0)
