@@ -4,7 +4,8 @@ const Finance = preload("res://scripts/finance_system.gd")
 const HEADERS := {
     "finance_transactions": "session,seq,day,turn,phase,transaction_id,leg,reason,from_type,from_id,from_subaccount,to_type,to_id,to_subaccount,amount,city_id,pid,qty,related_id,kind,status,unit_price_ref",
     "finance_accounts_daily": "day,type,id,subaccount,opening,in,out,adjustment,closing,residual,min_intraday",
-    "finance_world_daily": "day,opening,closing,player,npc,funds,treasury,escrow,boundary_in,boundary_out,adjustment,residual",
+    "finance_world_daily": "day,opening,closing,player,npc,funds,treasury,escrow,boundary_in,boundary_out,adjustment,residual,private_position,cash_equivalent,private_debt,other_negative,goods_escrow,reward_escrow,external_in,external_out",
+    "finance_private_daily": "day,city_id,opening_position,in,out,closing_position,cash_equivalent,diagnostic_debt,min_intraday,first_debt_day,max_debt,residual",
     "finance_shadow_daily": "day,scenario,type,id,subaccount,opening,in,out,net,closing,min_intraday,required_initial,required_initial_day_end,partial",
     "finance_shadow_transactions": "session,seq,day,turn,phase,transaction_id,leg,scenario,reason,from_type,from_id,from_subaccount,to_type,to_id,to_subaccount,amount,city_id,pid,qty,related_id,kind,status,unit_price_ref"
 }
@@ -31,10 +32,17 @@ var finalized_seq := 0
 var max_residual := 0.0
 var max_world_residual := 0.0
 var final_pending := {}
+var private_stats := {}
+var external_in := 0.0
+var external_out := 0.0
+var accounting := false
 
 func start(w) -> void:
     opening = Finance.snapshot(w)
     start_balances = opening.duplicate()
+    accounting = w.finance_mode == "accounting"
+    if accounting:
+        shadow.clear()
     for city in w.cities:
         var ref := Finance.account("city_private", city)
         for scenario in shadow:
@@ -81,16 +89,17 @@ func _shadow_account(ref: Array) -> Array:
         return Finance.account("city_private", ref[1])
     return ref
 
-func record(w, trace, legs: Array, context: Array, v2_shift: Array = []) -> void:
+func record(w, trace, legs: Array, context: Array, v2_shift: Array = [],
+        per_leg_context: Array = []) -> void:
     transaction_id += 1
     var actual_change := {}
     var shadow_legs := []
     var index := 0
     for leg in legs:
+        index += 1
         var amount: float = leg[2]
         if amount == 0:
             continue
-        index += 1
         var source: Array = leg[0]
         var destination: Array = leg[1]
         var booked_source := Finance.managed(source)
@@ -103,18 +112,26 @@ func record(w, trace, legs: Array, context: Array, v2_shift: Array = []) -> void
             _add(actual, opening, actual_change, source, amount, false)
         elif booked_destination:
             boundary_in += amount
+            if source[0] == "external":
+                external_in += amount
             totals[1] += amount
         if booked_destination:
             _add(actual, opening, actual_change, destination, amount, true)
         elif booked_source:
             boundary_out += amount
+            if destination[0] == "external":
+                external_out += amount
             totals[2] += amount
         current_reasons[reason] = totals
         var kind := "actual" if booked_source and booked_destination else "boundary"
+        var info := context if per_leg_context.is_empty() else per_leg_context[index - 1] as Array
         trace.row("finance_transactions", _columns(w, trace, index, reason, source,
-            destination, amount, context, kind, "committed", null))
-        shadow_legs.append([_shadow_account(source), _shadow_account(destination), amount, reason])
+            destination, amount, info, kind, "committed", null))
+        if not accounting:
+            shadow_legs.append([_shadow_account(source), _shadow_account(destination), amount, reason])
     _commit_window(actual, actual_change)
+    if accounting:
+        return
     _record_shadow(w, trace, "V1", shadow_legs, context, "mapped")
     var v2_legs := shadow_legs.duplicate()
     if not v2_shift.is_empty():
@@ -152,8 +169,9 @@ func value_transfer(w, trace, source: Array, destination: Array, reason: String,
     transaction_id += 1
     trace.row("finance_transactions", _columns(w, trace, 1, reason, source, destination,
         amount, context, "reference", "valued", unit_price))
-    _record_shadow(w, trace, "V2", [Finance.leg(source, destination, amount, reason)],
-        context, "virtual", unit_price)
+    if not accounting:
+        _record_shadow(w, trace, "V2", [Finance.leg(source, destination, amount, reason)],
+            context, "virtual", unit_price)
 
 func commission_start(w, escrow: Array, job: Dictionary) -> void:
     pending_quotes[escrow] = w.get_mid_price(job.source_city, job.product_id)
@@ -184,7 +202,11 @@ func close_day(w, trace) -> void:
     var accounts := opening.duplicate()
     accounts.merge(closing)
     accounts.merge(actual)
-    var groups := {"player":0.0, "npc":0.0, "funds":0.0, "treasury":0.0, "escrow":0.0}
+    var groups := {"player":0.0, "npc":0.0, "funds":0.0, "treasury":0.0, "escrow":0.0, "city_private":0.0}
+    var cash_equivalent := 0.0
+    var private_debt := 0.0
+    var other_negative := 0.0
+    var goods_escrow := 0.0
     for ref in accounts:
         var old: float = opening.get(ref, 0.0)
         var next: float = closing.get(ref, 0.0)
@@ -194,12 +216,22 @@ func close_day(w, trace) -> void:
         trace.row("finance_accounts_daily", [w.day, ref[0], ref[1], ref[2], old,
             flow.get("in", 0.0), flow.get("out", 0.0), 0, next, residual, minf(next, flow.get("min", old))])
         groups[ref[2] if ref[0] == "city_public" else ref[0]] += next
+        cash_equivalent += maxf(0.0, next)
+        if ref[0] == "city_private":
+            private_debt += maxf(0.0, -next)
+            _private_day(w.day, trace, ref[1], old, next, flow, residual)
+        else:
+            other_negative += maxf(0.0, -next)
+        if ref[0] == "escrow" and ref[2] == "goods":
+            goods_escrow += next
     var start_total := _sum(opening)
     var end_total := _sum(closing)
     var residual := end_total - start_total - boundary_in + boundary_out
     max_world_residual = maxf(max_world_residual, absf(residual))
     trace.row("finance_world_daily", [w.day, start_total, end_total, groups.player, groups.npc,
-        groups.funds, groups.treasury, groups.escrow, boundary_in, boundary_out, 0, residual])
+        groups.funds, groups.treasury, groups.escrow, boundary_in, boundary_out, 0, residual,
+        groups.city_private, cash_equivalent, private_debt, other_negative,
+        goods_escrow, groups.escrow - goods_escrow, external_in, external_out])
     for scenario in shadow:
         for ref in shadow[scenario]:
             var old: float = shadow_open[scenario].get(ref, 0.0)
@@ -223,6 +255,19 @@ func close_day(w, trace) -> void:
     actual.clear()
     boundary_in = 0.0
     boundary_out = 0.0
+    external_in = 0.0
+    external_out = 0.0
+
+func _private_day(day: int, trace, city: String, old: float, next: float, flow: Dictionary, residual: float) -> void:
+    var low := minf(next, flow.get("min", old))
+    var stats: Dictionary = private_stats.get(city, {"min_position":old, "first_debt_day":null})
+    stats.min_position = minf(stats.min_position, low)
+    if low < 0.0 and stats.first_debt_day == null:
+        stats.first_debt_day = day
+    stats.max_debt = maxf(0.0, -stats.min_position)
+    private_stats[city] = stats
+    trace.row("finance_private_daily", [day, city, old, flow.get("in",0.0), flow.get("out",0.0), next,
+        maxf(0.0,next), maxf(0.0,-next), low, stats.first_debt_day, stats.max_debt, residual])
 
 func _rows(state: Dictionary) -> Array:
     var rows := []
@@ -234,13 +279,14 @@ func unfinished(w) -> Dictionary:
     var closing := Finance.snapshot(w)
     var residual := _sum(closing) - _sum(opening) - boundary_in + boundary_out
     return {"day":w.day, "after_finalized_seq":finalized_seq, "transactions_through_seq":sequence,
-        "reasons":current_reasons.duplicate(true), "last_finalized_opening":_rows(opening),
+        "reasons":current_reasons.duplicate(true), "external_in":external_in, "external_out":external_out, "last_finalized_opening":_rows(opening),
         "actual_closing":_rows(closing), "actual_flows":_rows(actual), "boundary_in":boundary_in,
         "boundary_out":boundary_out, "residual":residual, "V1":_rows(shadow_window.V1),
         "V2":_rows(shadow_window.V2)}
 
 func report(pending: Dictionary) -> Dictionary:
-    return {"baseline":_rows(start_balances), "last_finalized":_rows(opening),
+    return {"shadow_applicable":not accounting, "private_stats":private_stats,
+        "baseline":_rows(start_balances), "last_finalized":_rows(opening),
         "reason_totals_fields":["total","boundary_in","boundary_out","count"], "reasons":reason_totals,
         "max_daily_account_residual":max_residual, "max_daily_world_residual":max_world_residual,
         "V1_min_intraday":_rows(shadow_min.V1), "V2_min_intraday":_rows(shadow_min.V2),

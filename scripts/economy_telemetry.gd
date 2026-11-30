@@ -15,7 +15,7 @@ const EXTERNAL_FIELDS := ["day","market_id","route_id","city_id","mode","directi
 const EXTERNAL_ROUTE_FIELDS := ["day","market_id","route_id","city_id","mode","scheduled","enabled","multiplier",
     "capacity","effective_capacity","capacity_used","capacity_left"]
 const HEADERS = {
-    "npc_deliveries": "delivery_id,phase,day,npc_id,commissioner_type,commissioner_id,src,dst,pid,planned_qty,actual_qty,capacity_used,days,reward_reserved,reward_paid,reference_travel_cost,reference_toll,reference_tax,reference_total,delivered_qty,backlog_absorbed,net_stock_delta,status",
+    "npc_deliveries": "delivery_id,phase,day,npc_id,commissioner_type,commissioner_id,src,dst,pid,planned_qty,actual_qty,capacity_used,days,reward_reserved,reward_paid,reference_travel_cost,reference_toll,reference_tax,reference_total,delivered_qty,backlog_absorbed,net_stock_delta,status,settlement_model,payer_id,goods_unit_price,goods_reserved,goods_paid",
     "npc_empty_moves": "move_id,phase,day,npc_id,src,dst,days,reference_cost,followup_delivery,status",
     "city_funds_daily": "day,city_id,funds,reward_spent,reserved_balance,rejected_candidates,unassigned_funds_days",
     "npc_daily": "day,npc_id,role,city_id,dest_id,enroute,departed,arrived,cash,cargo_used,capacity,decision_result,executed_result,movement_kind,depart_kind,arrive_kind",
@@ -91,8 +91,12 @@ func start(w, detailed: bool) -> bool:
     var industry_count := 0
     for group in w.industries_by_city.values():
         industry_count += group.size()
-    meta = {"schema_version":6,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
+    meta = {"schema_version":7,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
     meta["game_version"] = w.game_version()
+    meta["finance_mode"] = w.finance_mode
+    meta["finance_shadow_applicable"] = w.finance_mode == "legacy"
+    meta["private_funds_per_rank"] = w.private_funds_per_rank
+    meta["finance_initialization"] = w.finance_initialization.duplicate()
     meta["external_trade_mode"] = w.external_trade_mode
     meta["external_configuration_errors"] = w._external_trade.errors.duplicate()
     meta["demand_mode"] = w.demand_mode
@@ -127,7 +131,7 @@ func start(w, detailed: bool) -> bool:
             var job: Dictionary = t.carrier_job
             carrier_legs[t.id] = job.duplicate()
             partial_legs[t.id] = true
-            if job.movement_kind == "commission":
+            if job.movement_kind == "commission" and not job.has("settlement_model"):
                 add("funds/"+job.source_city,"initial_reserved",job.reserved_reward)
         elif t.enroute:
             for pid in t.cargo:
@@ -180,7 +184,7 @@ func trade_row(j, phase, day, qty, gross, tax, profit, status) -> void:
 func depart(day, t, plan, qty, purchase, cost) -> void:
     ledger.product(t.city,plan.pid,"npc_out",qty)
     ledger.value(t.city,"npc_purchase_value",purchase)
-    ledger.account(t.dest,"travel_income",cost.total)
+    ledger.account(t.dest,"travel_income",cost.get("public_total",cost.total))
     var j := journey(t,t.city,t.dest,plan.pid)
     j.merge({"planned":plan.qty,"estimate":plan.profit,"purchase":purchase,"travel":cost.travel,"toll":cost.toll,"tax":cost.tax,"total":cost.total})
     journeys[t.id + "/" + plan.pid] = j
@@ -267,7 +271,9 @@ func _carrier_row(tid, job, phase, day, status, cost = {}, net = null, success =
         job.source_city,job.destination_city,job.product_id,job.planned_qty,job.quantity,
         job.capacity_used,job.days,job.reserved_reward if departing else null,
         job.reserved_reward if arriving else null,cost.get("travel"),cost.get("toll"),
-        cost.get("tax"),cost.get("total"),job.quantity if arriving else null,absorbed,net,status])
+        cost.get("tax"),cost.get("total"),job.quantity if arriving else null,absorbed,net,status,
+        job.get("settlement_model","legacy"), job.commissioner_id, job.get("goods_unit_price"),
+        job.get("reserved_goods") if departing else null, job.get("reserved_goods") if arriving else null])
 
 func carrier_depart(t: Dictionary, job: Dictionary, cost: Dictionary) -> void:
     carrier_legs[t.id] = job.duplicate()
@@ -278,11 +284,12 @@ func carrier_depart(t: Dictionary, job: Dictionary, cost: Dictionary) -> void:
     add("carrier/"+t.id,job.movement_kind+"_departures",1)
     if job.movement_kind == "commission":
         ledger.product(job.source_city,job.product_id,"npc_out",job.quantity)
-        ledger.account(job.source_city,"commission_reserved",job.reward)
+        if not job.has("settlement_model"):
+            ledger.account(job.source_city,"commission_reserved",job.reward)
+            flow(job.source_city,"reward_spent",job.reward)
+            add("funds/"+job.source_city,"spent",job.reward)
         flow(job.source_city,"npc_out",job.quantity)
-        flow(job.source_city,"reward_spent",job.reward)
         add("carrier_out/"+job.source_city+"/"+job.destination_city,job.product_id,job.quantity)
-        add("funds/"+job.source_city,"spent",job.reward)
 
 func carrier_arrive(t: Dictionary, job: Dictionary, day: int, net: float) -> void:
     var status := "partial" if partial_legs.has(t.id) else "complete"
@@ -294,10 +301,11 @@ func carrier_arrive(t: Dictionary, job: Dictionary, day: int, net: float) -> voi
         waiting_followup[t.id] = job.duplicate()
     else:
         ledger.product(job.destination_city,job.product_id,"npc_in",job.quantity)
-        ledger.account(job.source_city,"reward_paid",job.reward)
+        if not job.has("settlement_model"):
+            ledger.account(job.source_city,"reward_paid",job.reward)
+            add("funds/"+job.source_city,"paid",job.reward)
         flow(job.destination_city,"npc_in",job.quantity)
         add("carrier/"+t.id,"reward_paid",job.reward)
-        add("funds/"+job.source_city,"paid",job.reward)
         add("carrier_in/"+job.source_city+"/"+job.destination_city,job.product_id,job.quantity)
 
 func carrier_decision(t: Dictionary, day: int, loaded: bool) -> void:
@@ -342,7 +350,8 @@ func close_day(w) -> void:
         var kind: String = t.get("carrier_job",{}).get("movement_kind","trade" if t.enroute else "stay")
         if kind == "commission":
             var job: Dictionary = t.carrier_job
-            reserved[job.source_city] = reserved.get(job.source_city,0.0) + job.reserved_reward
+            if not job.has("settlement_model"):
+                reserved[job.source_city] = reserved.get(job.source_city,0.0) + job.reserved_reward
         row("npc_daily",[w.day,t.id,t.role,t.city,t.dest,t.enroute,departed,arrived,t.cash,w._cargo_used(t.duplicate()),t.cap,f.get("decision","enroute"),f.get("execution","none"),kind,f.get("depart_kind","trade" if departed else ""),f.get("arrive_kind","trade" if arrived else "")])
         var key: String = "npc/"+t.id
         totals[key].cash = t.cash
