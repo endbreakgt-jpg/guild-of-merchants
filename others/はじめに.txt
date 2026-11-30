@@ -1,6 +1,6 @@
 【文書情報】
 文書名: Guild of Merchants 開発開始・引継運用ルール
-最終更新: 2026-11-22
+最終更新: 2026-11-30
 文字コード: UTF-8（BOMなしを推奨）
 対象: Godot 4.3 / GDScript / GitHub
 リポジトリ: https://github.com/endbreakgt-jpg/guild-of-merchants
@@ -79,6 +79,8 @@
 - エラー時はDebug全文・直前操作・スクリーンショット・可能なら行動ログを共有する。
 - 行動ログはHUDのEXPからTXT出力できる。個人情報を含むパスは必要に応じて伏せる。
 - テスト資料名は gom_<テーマ>_test_YYYY-MM-DD.txt を基本とする。
+
+- 経済関連の検証は others/tests/economy_test_policy.txt を参照。T1～T4の段階別試験、要約と詳細の分離、再現情報・実行負荷の記録を行う。
 
 【資料配置と保守】
 - others直下は入口（はじめに、引継、憲法、索引）とGodotが参照し得る素材に限定する。
