@@ -231,6 +231,8 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
             return fail("保存されたMAP外接続が現行マスターにありません: " + str(route))
         if not number(multiplier) or multiplier < 0.0 or multiplier > 1.0:
             return fail("保存されたMAP外接続の稼働率が不正です: " + str(route))
+    if data.meta.has("npc_recirculation") != data.state.has("npc_last_stay_day"):
+        return fail("NPC還流の保存状態が欠落しています")
     var settings = data.meta.get("npc_recirculation", NpcRecirculation.DEFAULTS)
     var last_stay_day = data.state.get("npc_last_stay_day", -1)
     if not NpcRecirculation.valid_settings(settings) or not integer(last_stay_day, -1) or last_stay_day > state.day:
