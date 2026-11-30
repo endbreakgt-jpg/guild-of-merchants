@@ -1,0 +1,4 @@
+market_id,name,border_kind,enabled,note
+XM_SEA,海上試験市場,unknown,1,E5-1実験用
+XM_NW,北西陸路試験市場,unknown,1,E5-1実験用
+XM_SOUTH,南方陸路試験市場,unknown,1,E5-1実験用
