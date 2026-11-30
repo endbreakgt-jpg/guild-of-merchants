@@ -1,0 +1,77 @@
+Phase 4-C-01b-E5-2c-2b 都市公共支出 検証要約
+判定: 必須ヘッドレス検証合格。Windows実画面と一部障害注入は未実施。
+基準main: 24531add63f98f98dab183f4a9034f336e20f0fb
+実装ソース: 50b953f75b16dcb3218b337429bc418751e3e354（実決済・計測の最終コード）
+環境: Linux / Godot 4.3.stable.official.77dcf97d8 / PythonのDecimalによる独立検算。
+Game 0.4.0-dev.6 / save ver.3 / master rev.3 / schema 9。
+標準条件: Day120開始、需要B、資金accounting・初期民間ランク×1,000G、NPC還流extended、seed40401、無介入。
+120/360/720日後はそれぞれDay240/480/840。既定は資金legacy・外部legacy・NPC還流off・公共支出off。
+
+主要結果（seed40401、NPC extended、360日、G）
+外部	公共モード	公共→民間	期末公共funds	期末民間債務	未払い
+legacy	off	0.00	14534.77	8621.77	0
+legacy	basic	4284.00	10250.77	7958.77	0
+legacy	maintenance	5355.00	9179.77	7703.77	0
+legacy	extended	9601.46	4933.32	6921.61	0
+external	off	0.00	13526.45	15580.47	0
+external	basic	4284.00	9242.45	14764.47	0
+external	maintenance	5355.00	8171.45	14458.47	0
+external	extended	9187.34	4339.12	13458.60	0
+
+経済的な考察
+- 360日では8条件とNPC offの追加2条件で未払い・期末fundsゼロの都市は0。外部legacyとexternalのどちらも、公共extendedで民間債務が減った。
+- 外部external・NPC offの360日では公共extendedで9,037.41Gを払い、民間債務は14,586.44→12,169.65G。NPC extended時は15,580.47→13,458.60G。公共支出の効果とNPC還流の効果を分離して比較できる。
+- 同一外部モード・NPCモードの比較では、価格・商品・品揃え・工房・水運・NPCの取引と委託の測定明細は一致した（終了時のpending行を除外）。360日の利益型NPC資金割合は、NPC extendedで外部legacy 99.61%、external 99.40%。公共支出による変化はなかった。
+- 720日external・NPC extendedの公共extendedで、公共→民間16,472.63G、未払い1,045.14G（行政費732.50G、維持費312.64G）。行政費支払率91.53%、維持費85.55%。Day840でNode13〜20の8都市がfundsゼロ。Node20はDay483から52周期連続不足。
+- 上記720日の民間債務は公共off 63,072.68G→extended 54,806.86G。両方の外部純流出は44,241G。公共支出は資金の所在を変えるので、外部流出を埋める通貨供給にはならない。Node20等の経常費を賄えるかは、都市ごとの期間収支で判断する必要がある。
+- 追加seed40402の外部external・両extendedでは360日で公共支出9,187.34G、民間債務13,457.64G、未払い0G。
+
+測定・検算の最大値
+- 独立照合: 個別口座9.607e-11 G、世界純資金2.119e-10 G、商品1.082e-11（数量）。
+- 代表120日（外部external、NPC/公共extended）の計測OFF／商品明細OFF／フルの順で、総実行71.67／108.17／113.91秒、ピークRSS 198,004／206,596／207,184 KiB。出力0／20,824,044／26,629,376バイト、集計は対象外／1.518／1.484秒。
+- 720日の商品明細OFF出力はoff 114.85MB、extended 116.89MB。各値は並行実行環境での観測値。比較・都市・NPC・負荷の集計CSVで詳細を確認できる。
+
+
+実装
+- public_spending_system.gd の run_cycle/_spend。都市ID順、絶対日で7日周期。基礎行政費→道路・港湾維持費→任意追加支出を都市単位で一括決済。
+- World._pay_public_spending はNPC・プレイヤー到着と劣化後、trace.close_dayの前。道路の有効施設は存在する接続先のユニーク数。港は輸送フラグがOFFでもマスター港レベルを使用。
+- 支払元city_public/funds、受取先同都市city_private。行政・維持は残高まで。任意支出は予備資金を超える部分だけ。未払いは診断として分離し、商品・施設・サービス性能の停止条件には使わない。
+- SaveManager.prepare と World._restore_public_spending は設定と最終処理日を一緒に検証・復元。旧保存はoff/-1。
+- EconomyTelemetry.public_spending_cycle と EconomicFlowLedger によって費目別の見積・支払・不足を記録。拒否と資金不足を区別。city_accounts_dailyは旧列を維持して費目別の実支払列を追加。
+
+テスト区分（economy_test_policy.txt）
+T1 合格 — 隔離フィクスチャで4モード、道路重複/未知/自己ループ、追加都市と港、週境界、優先順、reserve/cap、0/少額/旧負/非有限・欠落口座、負の民間、複数脚の決済失敗、乱数・経済データと確保金の不変を確認。旧ver.2とver.3 rev1〜3/PR19の保存データを別プロセスでロード。ver.3/master rev.3、周期直前直後の保存、バックアップ、モードと最終日、不正・未来・片側欠落の拒否、ロード失敗時の計測継続と元ファイル保全を確認。
+T2 合格 — 旧mainと公共offは外部legacy/externalとも120日・121時点の状態と次乱数一致。資金legacyではextendedを選んでも実効offで、基準mainの資金legacyと一致。代表の外部external・NPC/公共extendedで、計測OFF/フル/商品明細OFFの全121状態と次乱数が一致。全口座・世界・商品・既存公共台帳、公共支出各脚の独立検算を実施。出力先を作れない状態でも決済継続、途中終了時は既存finance summaryの区間を保持。
+T3 合格 — 外部2条件×公共4条件を360日、120日も途中集計。外部externalのNPC off×公共off/extendedを追加。市場・工房・NPC・輸送の指標を比較。テスト時間、集計時間、計測出力サイズ、GodotプロセスピークRSSを別CSVに記録。
+T4 合格（選定条件） — 外部external・NPC extended・公共off/extendedを720日、追加seed40402を外部external・両extendedで360日。公共0での訪問・売買・基礎生産と税収後の次周期支払い再開を隔離試験で確認。
+
+列と単位
+- 比較CSV: G、*_fraction / workshop_utilizationは0..1。external_netは流入−流出。羊毛の中値差はPilton−Highmoorで、取引の税・移動費控除前。
+- 都市CSV: 公共funds・treasury・民間positionを別記し、各期末時点のnet7/net30は直近7日/30日の期首からの純増減。max_shortage_streak_cyclesは予定支出の不足が連続した周期数。周期外の日は数えない。拒否周期は別列。
+- NPC CSV: 各所持金と期間収支、委託見積/実支払控除後の純収益、既存還流支出と免除を別記。公共支出はNPCに直接支払わない。
+- 負の民間positionは診断債務。現金相当と符号付き世界純資金を別集計。
+- 負荷CSV: wall_sはプロセス開始から終了、cpu_sはユーザー＋システム時間、godot_loop_sは保存対象ハッシュ出力を含む日次ループ、aggregate_sは独立検算と集計の実測、trace_bytesは終了時点の計測フォルダの実ファイルサイズ、peak_rss_kibはLinux wait4の子プロセスru_maxrss。実行は並行したため、wall_s/aggregate_sの差を方式固有の速度差とはみなさない。集計プロセスのピークRSSは未取得。
+
+再現方法
+1. 空のXDG_DATA_HOMEを各走行に割当て、基準mainとPR版を別worktreeへ。
+2. PR版: Godot --headless --path <worktree> --script res://others/tests/gom_c01be52c2b_public_run.gd -- <legacy|external> <日数> <off|full|reduced> <seed> <結果パス> <legacy|accounting> 1000 full_state <NPC設定> <公共設定>
+   基準mainは gom_c01be52c2a_npc_run.gd を使い、末尾の公共設定を省略。seed設定後、NPC・天気を同じ順に再初期化する。版・報告時刻等は比較外、旧mainの比較では公共メタ/最終日を含めない。
+3. python3 others/tests/gom_c01be52c2b_public_check.py "<計測フォルダ>" "<出力先>" --seed <seed>
+   生CSV全行を検算する。許容絶対1e-6。計測ログの実保存は一時環境に分離し、要約と比較・都市・NPC・負荷の集計CSVを登録。
+4. 新しい隔離XDG_DATA_HOMEで --script res://others/tests/gom_c01be52c2b_public_cases.gd。旧版互換は gom_c01be52b_finance_compat.gd の write/read を使用。旧版の作成プロセスと新版の復元プロセスを分離。
+
+Windows確認手順
+1. Godot 4.3でPRブランチを起動。0.4.0-dev.6と既定off、EXP 3回開閉、既存の売買・移動・保存を確認。
+2. 隔離シーンのWorldで finance_mode=accounting、public_spending_mode=extended に設定し新規開始。EXPで計測を開始し次の7の倍数日をまたぐ。finance_public_spending_daily.csv・finance_transactions.csv・city_accounts_daily.csvを確認。
+3. 周期直前と直後をテストスロットへ保存し、再起動して読み込む。次の周期だけ支出が発生し、元の周期が遡及・重複しないことを確認。旧セーブも読み込みoffで復元されることを確認。
+
+未実施・制約
+- Windows実画面、ディスク障害による途中書込失敗、他の720日組合せ・他seedは未実施。Linuxでは基準と新版の両方に地図ファイル名・終了時リソースの既存警告が出た。
+- 次工程では公共支出を道路・治安等の性能へ接続する前に、財政難の判定と復帰条件を設計する。
+
+120日状態・乱数一致の照合
+legacy-extended-off-off-120-40401-accounting-base = legacy-extended-off-final-120-40401-accounting (rng=1430250789)
+external-extended-off-off-120-40401-accounting-base = external-extended-off-final-120-40401-accounting (rng=1046784844)
+legacy-off-off-off-120-40401-legacy-base = legacy-off-extended-off-120-40401-legacy (rng=1430250789)
+external-extended-extended-off-120-40401-accounting = external-extended-extended-reduced-120-40401-accounting (rng=1046784844)
+external-extended-extended-off-120-40401-accounting = external-extended-extended-full-120-40401-accounting (rng=1046784844)

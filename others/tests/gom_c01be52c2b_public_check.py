@@ -76,7 +76,10 @@ def verify_spending(folder, settings):
 
     for row in read(folder, "city_accounts_daily"):
         day = int(row["day"])
-        by_kind = {r["kind"]: num(r, "paid") for r in cycles.get((day, row["city_id"]), [])}
+        key = (day, row["city_id"])
+        expected_cycle = settings["mode"] != "off" and day % int(settings["period"]) == 0
+        assert (key in cycles) == expected_cycle
+        by_kind = {r["kind"]: num(r, "paid") for r in cycles.get(key, [])}
         for kind in CATEGORIES:
             equal(num(row, kind), by_kind.get(kind, ZERO))
         income = sum(num(row, x) for x in ("npc_sale_tax", "player_sale_tax", "travel_income", "escort_income",
@@ -111,7 +114,7 @@ def summarize(folder):
     meta = json.loads((folder / "session.txt").read_text())
     assert meta["schema_version"] == 9 and meta["end_reason"] == "stopped"
     world, private, _, _, _, *errors = reconcile(folder)
-    cycles = verify_spending(folder, meta["public_spending"])
+    cycles = verify_spending(folder, {**meta["public_spending"], "mode":meta["effective_public_spending"]})
     dates = sorted(world)
     horizons = sorted({120, 360, 720, len(dates)})
     horizon_dates = {dates[h - 1] for h in horizons if h <= len(dates)}

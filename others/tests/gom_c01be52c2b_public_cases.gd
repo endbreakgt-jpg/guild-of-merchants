@@ -152,6 +152,24 @@ func _check_zero_city(w) -> void:
         w.step_one_day()
     assert(w.player.city == dest)
 
+func _check_zero_production(w) -> void:
+    var city: String = w.player.city
+    w.cities[city].funds = 0.0
+    w.traders.clear()
+    assert(w.start_economy_trace(false))
+    w.step_one_day()
+    assert(w.cities[city].funds == 0.0)
+    var path: String = w._trace.path + "/city_product_flows_daily.csv"
+    var csv := FileAccess.open(path, FileAccess.READ)
+    var header := csv.get_csv_line()
+    var produced := 0.0
+    while csv.get_position() < csv.get_length():
+        var row := csv.get_csv_line()
+        if row[header.find("city_id")] == city:
+            produced += float(row[header.find("base_produced")])
+    assert(produced > 0.0)
+    assert(w.stop_economy_trace())
+
 func _check_trace_failure_and_escrow(w) -> void:
     var path := ProjectSettings.globalize_path("user://exports")
     var backup := path + ".fixture"
@@ -190,6 +208,9 @@ func run() -> void:
     w.free()
     w = _world("extended")
     _check_zero_city(w)
+    w.free()
+    w = _world("extended")
+    _check_zero_production(w)
     w.free()
     w = _world("extended")
     _check_trace_failure_and_escrow(w)
