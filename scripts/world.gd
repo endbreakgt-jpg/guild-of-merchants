@@ -733,21 +733,26 @@ func set_external_route_multiplier(route_id: String, multiplier: float) -> bool:
         return false
     return _external_trade.set_multiplier(route_id,multiplier)
 
-func _external_transfer(city: String, pid: String, direction: String, quantity: int) -> void:
+func _external_transfer(city: String, pid: String, direction: String, quantity: int,
+        unit_price: float, market: String, route: String) -> bool:
+    if not cities.has(city) or not products.has(pid) or quantity <= 0 or direction not in ["import", "export"]:
+        return false
+    if direction == "export" and float(stock.get(city, {}).get(pid, {}).get("qty", 0.0)) < quantity:
+        return false
+    if finance_mode == "accounting" and not _settle_external_trade(city, pid, direction, quantity, unit_price, market, route):
+        return false
     if direction == "import":
         _ensure_stock_record_smart(city,pid)
         _add_stock_inflow(city,pid,quantity)
     else:
         stock[city][pid].qty -= quantity
+    return true
 
 func _run_external_phase(direction: String) -> void:
     var observer := Callable()
     if _trace.active:
         observer = _trace.external_trade.bind(self)
-    var settle := Callable()
-    if finance_mode == "accounting":
-        settle = _settle_external_trade
-    _external_trade.run_phase(day,direction,stock,_external_transfer,observer,settle)
+    _external_trade.run_phase(day,direction,stock,_external_transfer,observer)
 
 func _settle_external_trade(city: String, pid: String, direction: String, quantity: int,
         unit_price: float, market: String, route: String) -> bool:

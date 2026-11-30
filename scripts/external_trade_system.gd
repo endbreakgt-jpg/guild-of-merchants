@@ -164,9 +164,8 @@ func start_day(day: int) -> bool:
         _route_remaining[route.id] = _capacity(route)
     return true
 
-# Reads domestic stock and delegates each actual mutation to World.
-func run_phase(day: int, direction: String, stock: Dictionary, transfer: Callable, observe: Callable = Callable(),
-        settle: Callable = Callable()) -> void:
+# The World callback commits goods and money together and acknowledges success.
+func run_phase(day: int, direction: String, stock: Dictionary, transfer: Callable, observe: Callable = Callable()) -> void:
     if day != _day or (direction == "import" and _phase != 1) or (direction == "export" and _phase != 2):
         return
     if direction not in DIRECTIONS:
@@ -206,15 +205,14 @@ func run_phase(day: int, direction: String, stock: Dictionary, transfer: Callabl
                         status = "protected_stock"
             quantity = floori(ceiling) if status == "executed" else 0
         var unit_price: float = _base_prices[pid] * item.multiplier
-        if quantity > 0 and settle.is_valid():
-            if not settle.call(route.city, pid, direction, quantity, unit_price, route.market, route.id):
+        if quantity > 0:
+            if transfer.call(route.city, pid, direction, quantity, unit_price, route.market, route.id):
+                _route_remaining[route.id] = remaining - quantity * size
+                _shared_remaining[item.market_key] = shared - quantity
+            else:
                 quantity = 0
                 status = "settlement_failed"
                 _settlement_failed = true
-        if quantity > 0:
-            transfer.call(route.city,pid,direction,quantity)
-            _route_remaining[route.id] = remaining - quantity * size
-            _shared_remaining[item.market_key] = shared - quantity
         if observe.is_valid():
             observe.call({"day":day,"route_id":route.id,"market_id":route.market,"city_id":route.city,
                 "mode":route.transport,"direction":direction,"pid":pid,"scheduled":scheduled,
