@@ -2,8 +2,9 @@ extends RefCounted
 
 # Capture the baseline immediately after the existing CSV initialization pipeline.
 # This preserves the loader's ordering, rank adjustments, and initial prices.
-const REVISION := 2
+const REVISION := 3
 
+var external_route_ids := {}
 var stock := {}
 var price := {}
 var history := {}
@@ -145,3 +146,20 @@ func read_industries(loader: CsvLoader, path: String, cities: Dictionary, numeri
         }
         entries.append({"city":cid4,"industry":ind})
     return {"entries":entries,"rows_read":rows.size()}
+
+func read_external_trade(loader: CsvLoader, directory: String) -> Dictionary:
+    return {"markets":loader.load_csv_dicts(directory + "external_markets.csv"),
+        "routes":loader.load_csv_dicts(directory + "external_trade_routes.csv"),
+        "goods":loader.load_csv_dicts(directory + "external_trade_goods.csv"),
+        "limits":loader.load_csv_dicts(directory + "external_market_limits.csv")}
+
+# Validate external sea connections against port declarations even if domestic ports are off.
+func read_external_ports(loader: CsvLoader, path: String, numeric: Callable) -> Dictionary:
+    var ports := {}
+    if not FileAccess.file_exists(path):
+        return ports
+    for row in loader.load_csv_dicts(path):
+        var city := str(row.get("city_id","")).strip_edges()
+        if not city.is_empty():
+            ports[city] = {"port_level":clampi(int(numeric.call(row.get("port_level",1))),0,5)}
+    return ports

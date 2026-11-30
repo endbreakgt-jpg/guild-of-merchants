@@ -1,0 +1,14 @@
+route_id,product_id,direction,max_qty,price_mult,reserve_ratio,priority,enabled,note
+EX_PILTON,PR032,import,1,1,1,10,1,E5-1実験用
+EX_PILTON,PR033,import,1,1,1,20,1,E5-1実験用
+EX_PILTON,PR034,import,1,1,1,30,1,E5-1実験用
+EX_PILTON,PR035,import,1,1,1,40,1,E5-1実験用
+EX_PILTON,PR013,export,2,1,1,10,1,E5-1実験用
+EX_NODE20,PR032,import,1,1,1,10,1,E5-1実験用
+EX_NODE20,PR033,import,1,1,1,20,1,E5-1実験用
+EX_NODE20,PR034,import,1,1,1,30,1,E5-1実験用
+EX_NODE20,PR035,import,1,1,1,40,1,E5-1実験用
+EX_WOLKESS,PR027,import,1,1,1,10,1,E5-1実験用
+EX_WOLKESS,PR004,export,1,1,1,10,1,E5-1実験用
+EX_NODE23,PR006,import,1,1,1,10,1,E5-1実験用
+EX_NODE23,PR002,export,1,1,1,10,1,E5-1実験用
