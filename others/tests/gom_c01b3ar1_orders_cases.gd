@@ -92,14 +92,33 @@ func run() -> void:
     w.step_one_day()
     assert(w.load_from_slot(1), w.save_message)
     assert(w.get_order_state() == original)
+    var exposed: Dictionary = w.get_order_state()
+    exposed.orders.clear()
+    assert(w.get_order_state() == original)
+    var nonfinite: Dictionary = w._make_save_payload()
+    nonfinite.state.order_book.orders.values()[0].reference_price = INF
+    assert(w._save.prepare(nonfinite, w._save_defaults, w._master, w.turns_per_day).is_empty())
     var path: String = w._slot_path(1)
     var good: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
     var state: Dictionary = w._extract_save_state().duplicate(true)
-    for field in ["order_id", "desired_qty", "reference_price", "created_day", "city_id", "product_id", "duplicate", "next_id", "mode"]:
+    for field in ["order_id", "desired_qty", "reference_price", "created_day", "city_id", "product_id", "duplicate", "next_id", "mode", "fraction", "future", "pair", "bad_key"]:
         var bad := good.duplicate(true)
         var orders: Dictionary = bad.state.order_book.orders
         var first: Dictionary = orders.values()[0]
         match field:
+            "fraction":
+                first.desired_qty = 1.5
+                first.open_qty = 1.5
+            "future":
+                bad.state.order_book.last_day = w.day + 1
+            "pair":
+                var other: Dictionary = first.duplicate(true)
+                other.order_type = "buy" if first.order_type == "sell" else "sell"
+                other.order_id = bad.state.order_book.next_id
+                bad.state.order_book.next_id += 1
+                orders["%s/%s/%s" % [other.city_id, other.product_id, other.order_type]] = other
+            "bad_key":
+                orders["bad"] = first
             "duplicate":
                 orders.values()[1].order_id = first.order_id
             "next_id":

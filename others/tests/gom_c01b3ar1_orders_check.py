@@ -26,6 +26,12 @@ def summarize(folder, master, start, days):
     unique = set()
     live = {}
     daily = defaultdict(Counter)
+    pairs = defaultdict(set)
+    neighbors = defaultdict(set)
+    for route in file_rows(master / "routes.csv"):
+        src, dst = route["from"], route["to"]
+        neighbors[src].add(dst)
+        neighbors[dst].add(src)
     for r in file_rows(folder / "orders_daily.csv"):
         day = int(r["day"])
         if day > start + days:
@@ -42,6 +48,10 @@ def summarize(folder, master, start, days):
         live[identity] = (r["side"], int(r["created"]))
         side = r["side"]
         city[side] += 1
+        if event == "issued":
+            city["issued_" + side] += 1
+        if int(r["registered"]):
+            pairs[day, r["product"], side].add(r["city"])
         qty = int(r["desired"])
         city["unregistered"] += int(r["registered"] == "0")
         no_partner = int(r["partners"] == "0" and r["registered"] == "1")
@@ -63,18 +73,28 @@ def summarize(folder, master, start, days):
             city[label + "_" + side] += feasible
     for side, created in live.values():
         lifetimes[side, "right_censored", created <= start, start + days - created + 1] += 1
+    for (day, pid, side), locations in pairs.items():
+        opposite = pairs.get((day, pid, "buy" if side == "sell" else "sell"), set())
+        for cid in locations:
+            cities[cid]["no_adjacent_partner_" + side] += neighbors[cid].isdisjoint(opposite)
+    zero_periods = []
     for cid, city in cities.items():
         run = 0
         for day in range(start + 1, start + days + 1):
             sample = daily[cid, day]
             empty = sample["open"] == 0
+            if run and not empty:
+                zero_periods.append(dict(days=days, city=cid, first=day-run, last=day-1, length=run))
             run = run + 1 if empty else 0
             city["zero_days"] += empty
             city["longest_zero_run"] = max(city["longest_zero_run"], run)
             city["no_adjacent_days"] += sample["adjacent"] == 0
             city["no_candidate_days"] += sample["adjacent"] + sample["remote"] == 0
+        if run:
+            zero_periods.append(dict(days=days, city=cid, first=start+days-run+1, last=start+days, length=run))
         city["mean_open"] = round((city["buy"] + city["sell"]) / days, 3)
     return {
+        "zero_periods": zero_periods,
         "city": [dict(days=days, city=cid, **values) for cid, values in cities.items()],
         "product": [dict(days=days, product=pid, **values) for pid, values in sorted(products.items())],
         "lifetime": [dict(days=days, side=side, status=status, predates_window=int(earlier), duration=age, count=count)

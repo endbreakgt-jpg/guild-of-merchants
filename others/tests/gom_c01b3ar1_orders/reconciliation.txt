@@ -1,0 +1,11 @@
+{
+  "account_error": "1.02E-11",
+  "world_error": "4.020E-11",
+  "product_error": "9.99E-12",
+  "seconds": 5.797,
+  "trace_bytes": 111842096,
+  "market_error": "1E-12",
+  "buffer_error": "4E-13",
+  "backlog_error": "1E-14",
+  "analysis_seconds": 13.63
+}
