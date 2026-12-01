@@ -15,7 +15,19 @@ const EXTERNAL_FIELDS := ["day","market_id","route_id","city_id","mode","directi
 const EXTERNAL_ROUTE_FIELDS := ["day","market_id","route_id","city_id","mode","scheduled","enabled","multiplier",
     "capacity","effective_capacity","capacity_used","capacity_left","import_effective_capacity","import_used","import_left",
     "export_effective_capacity","export_used","export_left"]
+const LOGISTICS_FIELDS := [
+    "registered", "household_daily_average", "household_today",
+    "household_consumed", "household_observed", "deferred_balance",
+    "industry_max_input", "industry_actual_input", "industry_unmet",
+    "workshop_max_output", "workshop_actual_output", "base_production_today",
+    "base_supply_forecast", "workshop_supply_forecast", "household_requirement",
+    "industry_requirement", "supply_forecast", "net_requirement",
+    "market_target", "replenishment_target", "source_protection_target",
+    "stock", "incoming_confirmed", "incoming_provisional",
+    "additional_need", "exportable_surplus",
+]
 const HEADERS = {
+    "commission_candidates_daily": "day,npc_id,stage,pid,count,quantity_sum,capacity_sum",
     "finance_finite_limits": "day,activity,stage,payer_type,payer_id,city_id,pid,requested,affordable,executed,unit_price,fixed_cost,context,reason",
     "finance_npc_unsold_daily": "day,npc_id,city_id,stage,cargo_capacity,days_unsold",
     "finance_public_spending_daily": "day,city_id,mode,rank,road_degree,port_level,kind,quoted,paid,unpaid,funds_before,funds_after,private_before,private_after,reserve_target,status",
@@ -30,7 +42,7 @@ const HEADERS = {
     "water_shipments": "day,route_id,src,dst,pid,shipped,received,lost,keep_ratio",
     "port_imports": "day,city_id,pid,gross_qty,absorbed_qty,net_stock_delta",
     "industry_daily": "day,city_id,industry_id,out_pid,desired_out,actual_out,utilization",
-    "industry_inputs": "day,city_id,industry_id,pid,required_at_full,available_before,consumed,shortage_at_full",
+    "industry_inputs": "day,city_id,industry_id,pid,required_at_full,available_before,consumed,shortage_at_full,available_ratio,actual_fill_ratio,limiting_input",
     "city_daily": "day,city_id,buyable_count,player_qty,background_qty,stockout_count,backlog,npc_in,npc_out,water_in,water_out",
     "product_daily": "day,city_id,pid,qty,target,target_eff,mid,bid,ask,backlog,trade_scope"
 }
@@ -45,6 +57,7 @@ var totals := {}
 var journeys := {}
 var flags := {}
 var rejects := {}
+var commission_candidates := {}
 var flows := {}
 var sequence := 0
 
@@ -96,7 +109,7 @@ func start(w, detailed: bool) -> bool:
     var industry_count := 0
     for group in w.industries_by_city.values():
         industry_count += group.size()
-    meta = {"schema_version":11,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
+    meta = {"schema_version":12,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
     meta["game_version"] = w.game_version()
     meta["finance_mode"] = w.finance_mode
     meta["public_spending"] = w._public_spending.duplicate()
@@ -111,6 +124,8 @@ func start(w, detailed: bool) -> bool:
     meta["external_csv_sha256"] = w._external_csv_hashes[w.external_trade_profile].duplicate()
     meta["master_revision"] = w._master.REVISION
     meta["external_configuration_errors"] = w._external_trade.errors.duplicate()
+    meta["logistics_demand_mode"] = w.logistics_demand_mode
+    meta["logistics_demand_days"] = w.logistics_demand_days
     meta["demand_mode"] = w.demand_mode
     meta["demand_model"] = w.demand_save_model()
     meta["demand_migration"] = w.last_demand_migration.duplicate()
@@ -128,6 +143,9 @@ func start(w, detailed: bool) -> bool:
     headers.merge(FinanceLedger.HEADERS)
     headers["external_trade_daily"] = ",".join(EXTERNAL_FIELDS)
     headers["external_route_daily"] = ",".join(EXTERNAL_ROUTE_FIELDS)
+    if detail:
+        headers["logistics_demand_daily"] = ",".join(
+            ["day", "city_id", "pid"] + LOGISTICS_FIELDS + ["base_released_today"])
     for table in headers:
         if table == "product_daily" and not detail:
             continue
@@ -265,7 +283,11 @@ func input_used(day,c,ind,p,required,available,used) -> void:
     ledger.product(c,p,"industry_required_full",required)
     ledger.product(c,p,"industry_input",minf(available,used))
     var shortage := maxf(0,required-available)
-    row("industry_inputs",[day,c,ind.industry_id,p,required,available,used,shortage])
+    var available_ratio := clampf(available / required, 0.0, 1.0) if required > 0.0 else 1.0
+    var used_ratio := clampf(used / required, 0.0, 1.0) if required > 0.0 else 1.0
+    var limiting := available_ratio < 1.0 and is_equal_approx(available_ratio, ind.last_util)
+    row("industry_inputs",[day,c,ind.industry_id,p,required,available,used,shortage,
+        available_ratio,used_ratio,limiting])
     if shortage > 0:
         add("input/"+c+"/"+ind.industry_id+"/"+p,"short_days",1)
         add("input/"+c+"/"+ind.industry_id+"/"+p,"short_qty",shortage)
@@ -427,7 +449,46 @@ func _record_city_funds(w, c, reserved: float) -> void:
     add("funds/"+c,"unassigned_funds_days",unassigned)
     row("city_funds_daily",[w.day,c,funds,flows.get(c+"/reward_spent",0),reserved,rejects_today,unassigned])
 
+func commission_candidate(npc_id: String, stage: String, pid: String, quantity: int, capacity: int) -> void:
+    var key := "%s/%s/%s" % [npc_id, stage, pid]
+    if not commission_candidates.has(key):
+        commission_candidates[key] = [0, 0, 0]
+    var totals_for_key: Array = commission_candidates[key]
+    totals_for_key[0] += 1
+    totals_for_key[1] += quantity
+    totals_for_key[2] += capacity
+
+func _logistics_day(w) -> void:
+    var incoming: Dictionary = w._classified_incoming_cargo()
+    var month: int = w.get_calendar().month
+    for city in w.cities:
+        var industry: Dictionary = w._city_industry_demand(city)
+        var arrivals: Dictionary = incoming.get(city, {})
+        var keys: Dictionary = w.stock[city].duplicate()
+        keys.merge(industry)
+        keys.merge(arrivals)
+        keys.merge(w._demand.city_overrides.get(city, {}))
+        keys.merge(w.backlog.get(city, {}))
+        for pid in keys:
+            if not w.products.has(pid):
+                continue
+            var snapshot: Dictionary = w._logistics_demand_snapshot(city, pid,
+                industry.get(pid, {}), arrivals.get(pid, {}), month)
+            var values := [w.day, city, pid]
+            for field in LOGISTICS_FIELDS:
+                values.append(snapshot[field])
+            values.append(ledger.products.get(city, {}).get(pid, {}).get("release", 0.0))
+            row("logistics_demand_daily", values)
+
 func close_day(w) -> void:
+    if detail:
+        _logistics_day(w)
+    for key in commission_candidates:
+        var values: Array = [w.day]
+        values.append_array(key.split("/"))
+        values.append_array(commission_candidates[key])
+        row("commission_candidates_daily", values)
+    commission_candidates.clear()
     ledger.close_day(w,self)
     finance.close_day(w,self)
     for k in rejects:

@@ -3854,6 +3854,8 @@ func _commission_offer(t: Dictionary, src: String, dst: String, pid: String, inc
                 unit_price + unit_reward, logistics_reward_base, t.id)
         if qty == 0:
             return _commission_reject(t, stage, "NO_COMMISSION_FUNDS", src)
+    if _trace.active:
+        _trace.commission_candidate(t.id, stage, pid, qty, qty * size)
     var score := clampf(need / maxf(goal, 0.000001), 0, 1) * qty / (days + empty_days)
     var result := {"source_city":src, "destination_city":dst, "product_id":pid, "quantity":qty,
         "days":days, "reward":logistics_reward_base + qty * unit_reward, "score":score}
@@ -6546,6 +6548,8 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
     _external_profile = candidate.external_trade_profile
     _external_trade = _external_profiles[_external_profile]
     _external_trade.restore_runtime(candidate.trade.multipliers,int(candidate.trade.last_trade_day))
+    logistics_demand_mode = candidate.logistics_demand_mode
+    logistics_demand_days = candidate.logistics_demand_days
     _apply_save_payload(candidate)
     last_demand_migration = _save.demand_migration.duplicate()
     pause()
@@ -6567,6 +6571,8 @@ func _make_save_payload() -> Dictionary:
         "game_version": game_version(),
         "demand_model": demand_save_model(),
         "demand_mode": demand_mode,
+        "logistics_demand_mode": logistics_demand_mode,
+        "logistics_demand_days": logistics_demand_days,
         "external_trade_mode": external_trade_mode,
         "external_trade_profile": external_trade_profile,
         "settings": {"commission":enable_commission_logistics,"empty_move":logistics_allow_empty_move,
