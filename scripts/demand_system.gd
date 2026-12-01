@@ -79,3 +79,56 @@ func settle_deferral(opening: Dictionary, stock_after_normal: float, unmet: floa
     var before_cap: float = opening.available - repaid + accrued
     var balance := minf(opening.cap,before_cap)
     return {"repaid":repaid,"accrued":accrued,"balance":balance,"discarded":maxf(0.0,before_cap-balance)}
+
+const LOGISTICS_MODES := ["legacy", "demand_v1"]
+const DEFAULT_LOGISTICS_DAYS := 5.0
+
+static func valid_logistics_days(value: Variant) -> bool:
+    return (value is float or value is int) and is_finite(float(value)) and value > 0.0
+
+static func workshop_capacity(workshop: Dictionary, level_bonus: float) -> float:
+    if int(workshop.get("enabled", 1)) != 1 or String(workshop.get("out_pid", "")) == "":
+        return 0.0
+    var base: float = float(workshop.get("out_per_day", 0.0))
+    if base <= 0.0:
+        return 0.0
+    var level: int = max(1, int(workshop.get("level", 1)))
+    return base * (1.0 + level_bonus * float(level - 1))
+
+func industry_totals(workshops: Array, enabled: bool, level_bonus: float) -> Dictionary:
+    var totals := {}
+    if not enabled:
+        return totals
+    for workshop in workshops:
+        var capacity := workshop_capacity(workshop, level_bonus)
+        if capacity <= 0.0:
+            continue
+        var last_out := maxf(0.0, float(workshop.get("last_out", 0.0)))
+        var output := _industry_product(totals, workshop.out_pid)
+        output.max_output += capacity
+        output.actual_output += last_out
+        output.output_forecast += minf(capacity, last_out)
+        var inputs: Dictionary = workshop.get("inputs", {})
+        for pid in inputs:
+            var ratio: float = inputs[pid]
+            if ratio <= 0.0:
+                continue
+            var input := _industry_product(totals, pid)
+            input.max_input += capacity * ratio
+            input.actual_input += last_out * ratio
+    return totals
+
+func _industry_product(totals: Dictionary, pid: String) -> Dictionary:
+    if not totals.has(pid):
+        totals[pid] = {"max_input":0.0, "actual_input":0.0, "max_output":0.0,
+            "actual_output":0.0, "output_forecast":0.0}
+    return totals[pid]
+
+func logistics_targets(living: float, industry: float, supply: float, horizon: float,
+        market_target: float, fill_ratio: float, keep_ratio: float) -> Dictionary:
+    var net := horizon_quantity(maxf(0.0, living + industry - supply), horizon)
+    return {"net_requirement":net, "replenishment_target":maxf(market_target * fill_ratio, net),
+        "source_protection_target":maxf(market_target * keep_ratio, net)}
+
+func horizon_quantity(daily: float, horizon: float) -> float:
+    return minf(daily * horizon, 1.7976931348623157e308)

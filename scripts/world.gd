@@ -2099,20 +2099,8 @@ func _tick_industries() -> void:
 
         for i in range(arr.size()):
             var ind: Dictionary = arr[i] as Dictionary
-            var enabled: bool = int(ind.get("enabled", 1)) == 1
-            if not enabled:
-                continue
-
             var out_pid: String = String(ind.get("out_pid", ""))
-            if out_pid == "":
-                continue
-
-            var base_out: float = float(ind.get("out_per_day", 0.0))
-            if base_out <= 0.0:
-                continue
-
-            var lvl: int = max(1, int(ind.get("level", 1)))
-            var desire_out: float = base_out * (1.0 + industry_level_bonus * float(lvl - 1))
+            var desire_out := DemandSystem.workshop_capacity(ind, industry_level_bonus)
             if desire_out <= 0.0:
                 continue
 
