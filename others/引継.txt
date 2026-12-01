@@ -21,8 +21,8 @@
 
 2) 実装状態（コードと実画面の確認は区別）
 A. 世界経済・売買
-- 物流6人・利益型3人。需要B、MAP外交易、決済共通基盤、都市民間資金のaccounting実験、NPC還流4modeまでPR19でマージ済み。Windows一般動作ユーザー確認済み（各実験条件の実画面個別検証とは区別）。
-- 現行版0.4.0-dev.5、save ver3/master rev3、計測schema8。既定finance legacy・外部legacy・NPC還流off。accountingの負positionは診断債務、有限資金/救済未実装。
+- 物流6人・利益型3人。需要B、MAP外交易、決済共通基盤、都市民間資金のaccounting実験、NPC還流4mode・公共支出4modeまでPR20でマージ済み。Windows一般動作ユーザー確認済み（各実験条件の実画面個別検証とは区別）。
+- E5-3作業ブランチは0.4.0-dev.7、save ver3/master rev4、計測schema10。外部の旧共有枠はtest_v1、独立方向枠は試験用balanced_v1。既存externalセーブはtest_v1。既定finance legacy・外部legacy・NPC還流off・公共支出off。accountingの負positionは診断債務、有限資金/救済未実装。
 - 経済検証の運用は others/tests/economy_test_policy.txt。PR19の結果は gom_c01be52c2a_npc_recirculation_results.txt（同tests内）。物流不採算・NPC資金偏在・外部純流出が残課題。
 - 24都市、CSV駆動、生産・消費、加工、水運、NPC交易、在庫・価格・日次処理。
 - 市場の購入・売却、委託、定期市、積載、生鮮ロット、価格理由デバッグ。
@@ -54,7 +54,7 @@ E. UI・デバッグ
 - 契約達成／失敗、信用、受注上限、セーブ・ロードの回帰確認。
 - 週報の地域平均比較の実画面表示／地域選択／フォーカスを確認。
 次工程
-- 経済: E5-2c-2b公共支出（仕様PR、未実装）→E5-3外部交易品目/貿易収支→有限資金・存続再建→産業需要/受発注/混載/広域物流。詳細はspecsのeconomic_survival_design等。物流報酬/採算は混載・広域後に再評価。
+- 経済: E5-2c-2b公共支出（完了）→E5-3外部交易品目/貿易収支（PR #21で実装・Linux検証済み、Windowsとmainマージ待ち）→有限資金・存続再建→産業需要/受発注/混載/広域物流。詳細はspecsのeconomic_survival_design等。物流報酬/採算は混載・広域後に再評価。
 - TUT1前半: Pilton受付、仮免状、固定研修契約、羊毛3個の購入までの段階進行。
 - TUT1縦スライス: 契約→購入→移動→納品→信用→次段階解放。
 保留

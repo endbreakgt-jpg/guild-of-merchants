@@ -55,6 +55,8 @@ func read(path: String) -> Dictionary:
         return fail("未対応の需要モデルです")
     if data.meta.get("external_trade_mode","legacy") not in ExternalTradeSystem.MODES:
         return fail("未対応のMAP外交易モードです")
+    if data.meta.get("external_trade_profile",ExternalTradeSystem.DEFAULT_PROFILE) not in ExternalTradeSystem.PROFILES:
+        return fail("未対応のMAP外交易プロファイルです")
     var version = data.meta.get("ver")
     if not number(version) or (version != 2 and version != VERSION):
         return fail("未対応のセーブバージョンです")
@@ -226,9 +228,14 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
         return fail("MAP外交易の保存状態がありません")
     if not trade is Dictionary or not trade.get("multipliers") is Dictionary or not integer(trade.get("last_trade_day"),-1) or trade.last_trade_day > state.day:
         return fail("MAP外交易の保存状態が不正です")
+    var profile = data.meta.get("external_trade_profile",ExternalTradeSystem.DEFAULT_PROFILE)
+    if profile not in ExternalTradeSystem.PROFILES or not master.external_route_ids.has(profile):
+        return fail("未対応のMAP外交易プロファイルです")
+    if not old and data.meta.master_revision >= 4 and not data.meta.has("external_trade_profile"):
+        return fail("MAP外交易プロファイルが保存されていません")
     for route in trade.multipliers:
         var multiplier = trade.multipliers[route]
-        if not master.external_route_ids.has(route):
+        if not master.external_route_ids[profile].has(route):
             return fail("保存されたMAP外接続が現行マスターにありません: " + str(route))
         if not number(multiplier) or multiplier < 0.0 or multiplier > 1.0:
             return fail("保存されたMAP外接続の稼働率が不正です: " + str(route))
@@ -244,7 +251,7 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
     var last_spending_day = data.state.get("public_last_spending_day", -1)
     if not PublicSpending.valid_settings(spending) or not integer(last_spending_day, -1) or last_spending_day > state.day:
         return fail("公共支出設定または最終処理日が不正です")
-    return {"state":state, "trade":trade, "finance":finance,
+    return {"state":state, "trade":trade, "finance":finance, "external_trade_profile":profile,
         "recirculation":settings.duplicate(), "last_stay_day":int(last_stay_day),
         "public_spending":spending.duplicate(), "last_spending_day":int(last_spending_day)}
 

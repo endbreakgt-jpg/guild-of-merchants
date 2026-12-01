@@ -808,7 +808,16 @@ func _decay_backlog_daily() -> void:
 
 const ExternalTradeSystem = preload("res://scripts/external_trade_system.gd")
 @export_enum("legacy", "off", "external") var external_trade_mode: String = "legacy"
+var _external_profile := ExternalTradeSystem.DEFAULT_PROFILE
+@export_enum("test_v1", "balanced_v1") var external_trade_profile: String:
+    get:
+        return _external_profile
+    set(value):
+        if not is_node_ready() and value in ExternalTradeSystem.PROFILES:
+            _external_profile = value
 var _external_trade := ExternalTradeSystem.new()
+var _external_profiles := {}
+var _external_csv_hashes := {}
 
 func set_external_route_multiplier(route_id: String, multiplier: float) -> bool:
     if _day_in_progress:
@@ -2645,10 +2654,27 @@ func load_data() -> void:
     if not enable_ports:
         external_ports = _master.read_external_ports(_loader,data_dir + city_ports_file,_num)
     _public_ports = external_ports.duplicate(true)
-    _external_trade.configure(_master.read_external_trade(_loader,data_dir),cities,products,external_ports)
-    _master.external_route_ids = _external_trade.routes.duplicate()
+    _configure_external_profiles(external_ports)
 
     load_escort_templates()
+
+func _configure_external_profiles(ports: Dictionary) -> void:
+    _external_profiles.clear()
+    _master.external_route_ids.clear()
+    _external_csv_hashes.clear()
+    for profile in ExternalTradeSystem.PROFILES:
+        var system := ExternalTradeSystem.new()
+        system.configure(_master.read_external_trade(_loader,data_dir,profile),cities,products,ports,profile)
+        _external_profiles[profile] = system
+        _master.external_route_ids[profile] = system.routes.duplicate()
+        var folder := data_dir.path_join("external_trade").path_join(profile)
+        var hashes := {}
+        for name in ["external_markets.csv","external_trade_routes.csv","external_trade_goods.csv","external_market_limits.csv"]:
+            var path := folder.path_join(name)
+            if FileAccess.file_exists(path):
+                hashes[name] = FileAccess.get_sha256(path)
+        _external_csv_hashes[profile] = hashes
+    _external_trade = _external_profiles[external_trade_profile]
 
 func _load_ports_and_water_routes() -> void:
     port_category_by_pid.clear()
@@ -6122,6 +6148,8 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
     _restore_npc_recirculation(candidate.recirculation, candidate.last_stay_day)
     _restore_public_spending(candidate.public_spending, candidate.last_spending_day)
     external_trade_mode = saved_trade_mode
+    _external_profile = candidate.external_trade_profile
+    _external_trade = _external_profiles[_external_profile]
     _external_trade.restore_runtime(candidate.trade.multipliers,int(candidate.trade.last_trade_day))
     _apply_save_payload(candidate)
     last_demand_migration = _save.demand_migration.duplicate()
@@ -6145,6 +6173,7 @@ func _make_save_payload() -> Dictionary:
         "demand_model": demand_save_model(),
         "demand_mode": demand_mode,
         "external_trade_mode": external_trade_mode,
+        "external_trade_profile": external_trade_profile,
         "settings": {"commission":enable_commission_logistics,"empty_move":logistics_allow_empty_move,
             "same_day":logistics_depart_same_day,"turns_per_day":turns_per_day},
         "date": (format_date() if has_method("format_date") else "Day %d" % day),
