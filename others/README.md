@@ -49,3 +49,5 @@
 - [E5-3 外部交易調整](specs/gom_phase4c01be53_external_balance_spec_2026-11-30.txt)／[商品追加方針](specs/gom_product_expansion_economy_policy_2026-11-30.txt)／[検証票](tests/gom_phase4c01be53_external_balance_test_2026-11-30.txt)／[実測結果・再現手順](tests/gom_c01be53_external_balance_summary.txt)（Windows確認待ち）。
 
 - [E5-2c-3a 有限資金共通基盤](specs/gom_phase4c01be52c3a_finite_finance_spec_2026-12-01.txt)／[検証票](tests/gom_phase4c01be52c3a_finite_finance_test_2026-12-01.txt)／[結果・再現手順](tests/gom_c01be52c3a_finite_summary.txt)（Windows確認待ち）。
+
+- [3a 産業需要・NPC物流判断分離](specs/gom_phase4c01b3a_industry_demand_spec_2026-12-01.txt)／[検証票](tests/gom_phase4c01b3a_industry_demand_test_2026-12-01.txt)（設計承認済み・実装待ち）。
