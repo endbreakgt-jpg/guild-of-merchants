@@ -25,7 +25,7 @@ A. 世界経済・売買
 - PR #22/23はmainマージ済み。0.4.0-dev.8、save ver3/master rev4、計測schema11。外部の旧共有枠はtest_v1、独立方向枠は試験用balanced_v1。既存externalセーブはtest_v1。既定finance legacy・外部legacy・NPC還流off・公共支出off。accountingの負positionは診断債務。実験用finiteは開始時資金で支払上限を算出、救済・再建は後続。
 - PR #24はmainマージ済み。3a産業需要・NPC物流判断分離を実装。0.4.0-dev.9、save ver3/master rev4、計測schema12。物流需要は既定legacy。demand_v1は委託物流にのみ適用し、確保期間の既定は5日。
 - Windows通常動作はユーザーから不具合報告がなければ進行可。個別操作の実施結果とは区別する。
-- 経済検証の運用は tests/economy_test_policy.txt。直近は tests/gom_c01b3a_industry_demand_summary.txt。120日同一、360日はNode12の小麦・パン工房に効果が出た一方、全体の生活充足・工房平均は小幅低下。物流不採算・資金偏在が残る。Linuxヘッドレスで検証済み。Godot4.3とWindows通常動作は未確認。
+- 経済検証の運用は tests/economy_test_policy.txt。PR #24の物流方式比較は tests/gom_c01b3a_industry_demand_summary.txt。PR #25ではPR #24マージ後のmainと新off・observe_v1をGodot 4.3で比較し、120日・360日の既存経済状態と次乱数が一致。計測切替時は注文台帳も一致。Windows通常動作は未実施。直近の結果は tests/gom_c01b3ar1_orders_summary.txt。
 - 24都市、CSV駆動、生産・消費、加工、水運、NPC交易、在庫・価格・日次処理。
 - 市場の購入・売却、委託、定期市、積載、生鮮ロット、価格理由デバッグ。
 - 地域週報の受信済み平均中値と現在地の中値の比較、観測日／受信日の表示、保存復元を実装。
