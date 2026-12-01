@@ -52,4 +52,4 @@
 
 - [3a 産業需要・NPC物流判断分離](specs/gom_phase4c01b3a_industry_demand_spec_2026-12-01.txt)／[検証票](tests/gom_phase4c01b3a_industry_demand_test_2026-12-01.txt)／[検証要約](tests/gom_c01b3a_industry_demand_summary.txt)（PR #24で実装済み、Windows確認待ち）。
 
-- [3a-R-1 注文管理基盤](specs/gom_phase4c01b3ar1_orders_spec_2026-12-01.txt)／[検証票](tests/gom_phase4c01b3ar1_orders_test_2026-12-01.txt)（設計承認済み・実装待ち）。
+- [3a-R-1 注文管理基盤](specs/gom_phase4c01b3ar1_orders_spec_2026-12-01.txt)／[検証票](tests/gom_phase4c01b3ar1_orders_test_2026-12-01.txt)／[実装・検証結果](tests/gom_c01b3ar1_orders_summary.txt)。

@@ -38,4 +38,4 @@
 
 - [3a 産業需要・NPC物流判断分離 検証票](gom_phase4c01b3a_industry_demand_test_2026-12-01.txt)（[検証要約](gom_c01b3a_industry_demand_summary.txt)・[比較](gom_c01b3a_industry_demand/comparison.csv)・[都市](gom_c01b3a_industry_demand/city.csv)・[商品](gom_c01b3a_industry_demand/product.csv)・[工房](gom_c01b3a_industry_demand/industry.csv)・[原料](gom_c01b3a_industry_demand/industry_input.csv)・[NPC](gom_c01b3a_industry_demand/npc.csv)・[負荷](gom_c01b3a_industry_demand/load.csv)、Windows確認待ち）
 
-- [3a-R-1 注文管理基盤 検証票](gom_phase4c01b3ar1_orders_test_2026-12-01.txt)（未実施）
+- [3a-R-1 注文管理基盤 検証票](gom_phase4c01b3ar1_orders_test_2026-12-01.txt)／[結果・再現手順](gom_c01b3ar1_orders_summary.txt)／[詳細集計](gom_c01b3ar1_orders/)
