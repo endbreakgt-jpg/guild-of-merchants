@@ -837,6 +837,8 @@ func _external_transfer(city: String, pid: String, direction: String, quantity: 
         unit_price: float, market: String, route: String) -> bool:
     if not cities.has(city) or not products.has(pid) or quantity <= 0 or direction not in ["import", "export"]:
         return false
+    if finance_mode == "finite" and (not is_finite(unit_price) or unit_price < 0.0):
+        return false
     if direction == "export" and float(stock.get(city, {}).get(pid, {}).get("qty", 0.0)) < quantity:
         return false
     if Finance.uses_private_finance(finance_mode) and not _settle_external_trade(city, pid, direction, quantity, unit_price, market, route):
@@ -3483,7 +3485,7 @@ func _finite_npc_sale(t: Dictionary, stage: String) -> void:
         var qty := Finance.affordable_quantity(remaining, 0.0, bid, requested)
         var gross := qty * bid
         var tax := gross * get_trade_tax_rate(city)
-        observed.append([pid, requested, qty, bid, qty])
+        observed.append([pid, requested, qty, bid])
         if qty <= 0:
             continue
         remaining = maxf(0.0, remaining - gross)
@@ -3502,7 +3504,7 @@ func _finite_npc_sale(t: Dictionary, stage: String) -> void:
             _add_stock_inflow(city, pid, float(sale[1]))
             _update_price_for(city, pid)
             if _trace.active:
-                _trace.sell(day, t, pid, sale[1], sale[2], sale[3])
+                _trace.sell(day, t, pid, sale[1], sale[2], sale[3], t.cargo[pid], stage)
             _log("%s sold %s x%d in %s (+%.1f, tax %.1f)" % [
                 t.id, pid, sale[1], city, sale[2] - sale[3], sale[3]])
     var cargo_left := _cargo_used(t)
@@ -5700,7 +5702,50 @@ func player_move_via(dest: String, path: Array[String], escort_level: int = 0) -
     return true
 
 
-func player_buy(pid: String, qty: int) -> bool:
+func quote_player_trade(direction: String, pid: String) -> Dictionary:
+    var city: String = player.get("city", "")
+    if player.get("enroute", false) or not cities.has(city) or not products.has(pid) or direction not in ["buy", "sell"]:
+        return {}
+    var market_qty: float = stock.get(city, {}).get(pid, {}).get("qty", 0.0)
+    var carry: int = player.cargo.get(pid, 0)
+    var sell := direction == "sell"
+    var unit_price := get_bid_price(city,pid) if sell else get_ask_price(city,pid)
+    if not is_finite(unit_price) or unit_price < 0.0 or not is_finite(get_mid_price(city,pid)):
+        return {}
+    var free := maxi(0, int(player.cap) - _cargo_used(player))
+    var size := maxi(1, int(products[pid].size))
+    var physical := mini(maxi(0, floori(market_qty)), floori(float(free) / size))
+    if sell:
+        physical = carry
+    if carry > 0 and _is_perishable(pid) and (not cargo_lots.has(pid) or _lots_total(pid) != carry):
+        return {}
+    var payer := Finance.private_account(city) if sell else Finance.actor(player, true)
+    var funds := Finance.available(self, payer)
+    var limit := Finance.affordable_quantity(funds, 0.0, unit_price, physical)
+    return {"direction":direction,"city":city,"pid":pid,"day":day,"turn":turn,
+        "limit":limit,"physical":physical,"qty_market":market_qty,"carry":carry,
+        "unit_price":unit_price,"tax_rate":get_trade_tax_rate(city),"funds":funds,
+        "reason":"insufficient_funds" if limit < physical else ""}
+
+func _check_finite_player_trade(direction: String, pid: String, qty: int, quoted: Dictionary) -> bool:
+    var current := quote_player_trade(direction, pid)
+    if current.is_empty() or qty <= 0:
+        return false
+    var payer := Finance.private_account(current.city) if direction == "sell" else Finance.actor(player, true)
+    var reason := ""
+    if not quoted.is_empty() and quoted != current:
+        reason = "stale_quote"
+    elif qty > current.limit:
+        reason = "insufficient_funds" if qty <= current.physical else "insufficient_goods_or_capacity"
+    if not reason.is_empty():
+        _finite_diagnostic("player_" + direction, "execution", payer, current.city, pid,
+            qty, current.limit, 0, current.unit_price, 0.0, "", reason)
+        return false
+    return true
+
+func player_buy(pid: String, qty: int, quoted: Dictionary = {}) -> bool:
+    if finance_mode == "finite" and not _check_finite_player_trade("buy",pid,qty,quoted):
+        return false
     if bool(player.get("enroute", false)):
         return false
     var city: String = String(player.get("city", ""))
@@ -5708,13 +5753,14 @@ func player_buy(pid: String, qty: int) -> bool:
         return false
     var price_u: float = get_ask_price(city, pid)
     var avail: float = float(stock[city][pid]["qty"])
-    qty = clamp(qty, 1, int(avail))
-    var unit_size: int = int(products[pid].get("size", 1))
-    var free_cap: int = max(0, int(player["cap"]) - _cargo_used(player))
-    var max_by_cap: int = free_cap / max(1, unit_size)
-    qty = min(qty, max_by_cap)
-    var can_spend: float = float(player["cash"]) / price_u
-    qty = min(qty, int(floor(can_spend)))
+    if finance_mode != "finite":
+        qty = clamp(qty, 1, int(avail))
+        var unit_size: int = int(products[pid].get("size", 1))
+        var free_cap: int = max(0, int(player["cap"]) - _cargo_used(player))
+        var max_by_cap: int = free_cap / max(1, unit_size)
+        qty = min(qty, max_by_cap)
+        var can_spend: float = float(player["cash"]) / price_u
+        qty = min(qty, int(floor(can_spend)))
     if qty <= 0:
         return false
     if not _actor_boundary_payment(player, city, "market_purchase", float(qty) * price_u, [city, pid, qty]):
@@ -5730,7 +5776,9 @@ func player_buy(pid: String, qty: int) -> bool:
     world_updated.emit()
     return true
 
-func player_sell(pid: String, qty: int) -> bool:
+func player_sell(pid: String, qty: int, quoted: Dictionary = {}) -> bool:
+    if finance_mode == "finite" and not _check_finite_player_trade("sell",pid,qty,quoted):
+        return false
     if bool(player.get("enroute", false)):
         return false
     var have: int = int(player["cargo"].get(pid, 0))

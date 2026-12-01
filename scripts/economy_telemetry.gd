@@ -206,7 +206,7 @@ func depart(day, t, plan, qty, purchase, cost) -> void:
     flow(t.city,"npc_out",qty)
     add("npc_out/" + j.src + "/" + j.dst,j.pid,qty)
 
-func sell(day, t, pid, qty, gross, tax) -> void:
+func sell(day, t, pid, qty, gross, tax, unsold: int = 0, stage: String = "arrive") -> void:
     ledger.product(t.city,pid,"npc_in",qty)
     ledger.value(t.city,"npc_sale_value",gross)
     ledger.account(t.city,"npc_sale_tax",tax)
@@ -217,15 +217,20 @@ func sell(day, t, pid, qty, gross, tax) -> void:
     var profit = null
     var status := "partial"
     if j.has("purchase"):
-        profit = gross - tax - j.purchase - j.total
-        status = "complete"
-        add("trade","planned_profit",j.estimate)
-        add("trade","net_profit",profit)
-    trade_row(j,"arrive",day,qty,gross,tax,profit,status)
+        var net: float = float(j.get("net_sales",0.0)) + gross - tax
+        if unsold > 0:
+            j.net_sales = net
+        else:
+            profit = net - j.purchase - j.total
+            status = "complete"
+            add("trade","planned_profit",j.estimate)
+            add("trade","net_profit",profit)
+    trade_row(j,"retry" if stage == "retry" else "arrive",day,qty,gross,tax,profit,status)
     add("trade",status,1)
     add("npc_in/" + j.src + "/" + j.dst,pid,qty)
     flow(t.city,"npc_in",qty)
-    journeys.erase(key)
+    if unsold == 0:
+        journeys.erase(key)
 
 func shipment(day, route, src, dst, pid, q, received, keep) -> void:
     ledger.product(src,pid,"water_out",q)

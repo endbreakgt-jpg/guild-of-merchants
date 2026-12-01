@@ -351,6 +351,10 @@ func valid_state(s: Dictionary, m, old: bool, finance_mode: String = "legacy") -
         if npc.enroute and not npc.dest in m.routes.get(npc.city, []):
             fail("輸送経路が現行マスターにありません: " + npc.id)
             return false
+        if finance_mode == "finite" and npc.has("unsold_since"):
+            if npc.enroute or not integer(npc.unsold_since,0) or npc.unsold_since > s.day or not npc.cargo.values().any(func(q): return q > 0):
+                fail("NPC残貨の滞留日が不正です: " + npc.id)
+                return false
         if npc.has("carrier_job") and not valid_job(npc, s.stock, finance_mode):
             fail("輸送中の業務・積荷・確保報酬が不正です: " + npc.id)
             return false
