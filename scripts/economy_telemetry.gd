@@ -125,6 +125,9 @@ func start(w, detailed: bool) -> bool:
     meta["master_revision"] = w._master.REVISION
     meta["external_configuration_errors"] = w._external_trade.errors.duplicate()
     meta["order_mode"] = w.order_mode
+    meta["order_observation"] = "after_stalls_before_npc_services"
+    meta["order_quote_scope"] = "registered pairs; max single quote; adjacent eligible fleet nominal capacity; remote shortest days only; NPC location, cargo, availability and pickup not tested"
+    meta["order_budget_scope"] = "opening private balance; finite only guarantees a bounded money model; missing private account quotes zero"
     meta["logistics_demand_mode"] = w.logistics_demand_mode
     meta["logistics_demand_days"] = w.logistics_demand_days
     meta["demand_mode"] = w.demand_mode

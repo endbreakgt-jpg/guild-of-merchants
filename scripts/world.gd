@@ -190,7 +190,9 @@ var _orders := OrderSystem.new()
         if value in OrderSystem.MODES:
             if value == "off" and order_mode != value:
                 var empty := OrderSystem.EMPTY.duplicate(true)
-                empty.next_id = _orders.snapshot().next_id
+                var previous := _orders.snapshot()
+                empty.next_id = previous.next_id
+                empty.last_day = previous.last_day
                 _orders.restore(empty)
             order_mode = value
 

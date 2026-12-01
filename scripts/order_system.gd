@@ -34,7 +34,8 @@ func evaluate(w) -> void:
                 arrivals.get(pid, {}), month)
             var buy := floori(basis.additional_need)
             var sell := floori(basis.exportable_surplus)
-            if not basis.registered and maxf(basis.household_daily_average, basis.industry_max_input) <= 0:
+            var explicit_living: bool = w._demand.city_overrides.get(city, {}).has(pid) and basis.household_daily_average > 0
+            if not basis.registered and not explicit_living and basis.industry_max_input <= 0:
                 continue
             if buy < 1 and (sell < 1 or not basis.registered):
                 continue
@@ -101,7 +102,9 @@ func _quote(w, buyer: Dictionary, seller: Dictionary, budgets: Dictionary, lanes
                 if trader.role == "logistics" and w._carrier_route_allowed(trader, src, dst):
                     capacity = maxi(capacity, trader.cap)
         else:
-            days = w.compute_path(src, dst).get("days", 0)
+            if not lanes.has(src):
+                lanes[src] = _travel_days(w, src)
+            days = lanes[src].get(dst, 0)
         lanes[key] = [adjacent, days, capacity]
     var lane: Array = lanes[key]
     var size := maxi(1, w.products[buyer.product_id].size)
@@ -135,6 +138,24 @@ func _quote(w, buyer: Dictionary, seller: Dictionary, budgets: Dictionary, lanes
     buyer[field] = maxi(buyer[field], buy_qty)
     seller[field] = maxi(seller[field], sell_qty)
 
+# Positive route durations. Compute one distance map per origin per evaluation.
+func _travel_days(w, src: String) -> Dictionary:
+    var distances := {src: 0}
+    var pending := [src]
+    while not pending.is_empty():
+        var nearest := 0
+        for i in range(1, pending.size()):
+            if distances[pending[i]] < distances[pending[nearest]]:
+                nearest = i
+        var city: String = pending.pop_at(nearest)
+        for neighbor in w.adj.get(city, []):
+            var days: int = distances[city] + w._route_days(city, neighbor)
+            if not distances.has(neighbor) or days < distances[neighbor]:
+                distances[neighbor] = days
+                if neighbor not in pending:
+                    pending.append(neighbor)
+    return distances
+
 func _event(w, event: String, o: Dictionary) -> void:
     w._trace.row("orders_daily", [w.day, event, o.order_id, o.city_id, o.product_id, o.order_type,
         o.desired_qty, o.created_day, int(o.basis.registered), "+".join(o.reasons), o.local_power,
@@ -149,7 +170,7 @@ static func valid(mode: Variant, book: Variant, day: int, master, reader) -> boo
     if not reader.integer(book.get("next_id"), 1):
         return false
     if mode == "off" or book.last_day == -1:
-        return book.orders.is_empty() and book.last_day == -1 and (mode == "off" or book.next_id == 1)
+        return book.orders.is_empty()
     var ids := {}
     var pairs := {}
     for key in book.orders:
@@ -176,6 +197,13 @@ static func valid(mode: Variant, book: Variant, day: int, master, reader) -> boo
         if not o.get("reasons") is Array or o.reasons.is_empty() or not o.get("basis") is Dictionary:
             return false
         if not o.basis.get("registered") is bool or not o.get("conflict") is bool:
+            return false
+        for field in ["stock", "replenishment_target", "source_protection_target", "incoming_confirmed",
+                "incoming_provisional", "additional_need", "exportable_surplus", "household_daily_average", "industry_max_input"]:
+            if not reader.number(o.basis.get(field)) or o.basis[field] < 0:
+                return false
+        var expected: float = o.basis.additional_need if o.order_type == "buy" else o.basis.exportable_surplus
+        if floor(expected) != o.desired_qty or (o.order_type == "sell" and not o.basis.registered):
             return false
         for reason in o.reasons:
             if reason not in ["household", "industry", "commercial", "surplus"]:
