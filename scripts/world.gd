@@ -3539,6 +3539,9 @@ func _plan_and_depart(t: Dictionary, plan: Dictionary) -> void:
             _trace.reject(t,"execution","NO_ROUTE")
         return
 
+    if finance_mode == "finite" and (t.enroute or not products.has(pid)
+            or not stock.get(city, {}).has(pid) or not t.has("cargo") or _cargo_used(t) > 0):
+        return
     if not t.has("cargo"):
         t["cargo"] = {}
 
@@ -3560,8 +3563,6 @@ func _plan_and_depart(t: Dictionary, plan: Dictionary) -> void:
     var requested := qty
     var destination_bid := 0.0
     if finance_mode == "finite":
-        if _cargo_used(t) > 0:
-            return
         destination_bid = get_bid_price(dest, pid)
         qty = Finance.affordable_quantity(Finance.available(self, Finance.private_account(dest)), 0.0, destination_bid, qty)
         if qty == 0:
@@ -5913,6 +5914,11 @@ signal player_decay_event(pid: String, lost_qty: int, flavor: String)
 func consign(city: String, pid: String, qty: int, price_mult := 1.0, days := 10, boost := 1.0) -> bool:
     if not enable_stalls or qty <= 0:
         return false
+    if finance_mode == "finite":
+        if not cities.has(city) or not products.has(pid) or days <= 0 or not is_finite(price_mult) or price_mult < 0.0 or not is_finite(boost) or boost < 0.0:
+            return false
+        if _is_perishable(pid) and (not cargo_lots.has(pid) or _lots_total(pid) != player.cargo.get(pid,0)):
+            return false
     var cargo := player.get("cargo", {}) as Dictionary
     var have := int(cargo.get(pid, 0))
     qty = min(qty, have)
@@ -5986,6 +5992,11 @@ func _process_auto_sales() -> void:
             var city_limit := sell
             if finance_mode == "finite" and sell > 0:
                 var market := Finance.private_account(city)
+                if not is_finite(unit_price) or unit_price < 0.0 or not is_finite(stall_fee_per_day) or stall_fee_per_day < 0.0 or not is_finite(stall_commission) or stall_commission < 0.0:
+                    s["days_left"] = int(s["days_left"]) - 1
+                    _finite_diagnostic("stall", "execution", market, city, pid, sell, 0, 0,
+                        unit_price, stall_fee_per_day, "", "invalid_cost")
+                    continue
                 city_limit = Finance.affordable_quantity(Finance.available(self, market), 0.0, unit_price, sell)
                 sell = city_limit
                 var net_unit := unit_price * (1.0 - get_trade_tax_rate(city) - stall_commission)
