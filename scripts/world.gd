@@ -679,6 +679,15 @@ func _real_settle(legs: Array, context: Array, staged: Dictionary = {}, stall_lo
         _trace.finance.record(self, _trace, legs, context)
     return true
 
+func _finite_diagnostic(activity: String, stage: String, payer: Array, city: String, pid: String,
+        requested: float, affordable: float, executed: float, unit_price: float, fixed: float,
+        context: String = "", reason: String = "") -> void:
+    if not _trace.active or (reason.is_empty() and affordable >= requested):
+        return
+    _trace.row("finance_finite_limits", [day,activity,stage,payer[0],payer[1],city,pid,
+        requested,affordable,executed,unit_price,fixed,context,
+        reason if not reason.is_empty() else "insufficient_funds"])
+
 func _trade_payment(city: String, reason: String) -> Array:
     return Finance.market_account(city, reason, finance_mode)
 
@@ -842,8 +851,22 @@ func _external_transfer(city: String, pid: String, direction: String, quantity: 
 func _run_external_phase(direction: String) -> void:
     var observer := Callable()
     if _trace.active:
-        observer = _trace.external_trade.bind(self)
-    _external_trade.run_phase(day,direction,stock,_external_transfer,observer)
+        observer = _observe_external_trade
+    var limiter := Callable()
+    if finance_mode == "finite":
+        limiter = _limit_external_import
+    _external_trade.run_phase(day,direction,stock,_external_transfer,observer,limiter)
+
+func _limit_external_import(city: String, quantity: int, unit_price: float) -> int:
+    return Finance.affordable_quantity(Finance.available(self, Finance.private_account(city)), 0.0, unit_price, quantity)
+
+func _observe_external_trade(trade: Dictionary) -> void:
+    _trace.external_trade(trade, self)
+    if finance_mode == "finite" and trade.has("finance_requested"):
+        _finite_diagnostic("external_import", "execution", Finance.private_account(trade.city_id),
+            trade.city_id, trade.pid, trade.finance_requested, trade.affordable, trade.executed,
+            trade.unit_price_ref, 0.0, trade.route_id,
+            "settlement_failed" if trade.status == "settlement_failed" else "")
 
 func _settle_external_trade(city: String, pid: String, direction: String, quantity: int,
         unit_price: float, market: String, route: String) -> bool:
@@ -942,6 +965,11 @@ func finalize_day() -> void:
             else:
                 _arrive_and_trade(t)
 
+        if finance_mode == "finite" and not t.enroute and not carrier and _cargo_used(t) > 0:
+            if not just_arrived:
+                _finite_npc_sale(t, "retry")
+            if _cargo_used(t) > 0:
+                continue
         if not bool(t.get("enroute", false)) and (can_redepart or not just_arrived):
             if carrier:
                 _plan_carrier_day(t, not just_arrived or previous_kind != "empty")
@@ -2946,8 +2974,20 @@ func _tick_port_imports() -> void:
         var qty: int = randi_range(qmin, qmax)
         qty = max(1, qty)
 
-        if Finance.uses_private_finance(finance_mode) and not _settle_external_trade(cid, pid, "import", qty,
-                get_mid_price(cid, pid), "legacy", ""):
+        var requested := qty
+        var unit_price := 0.0
+        if finance_mode == "finite":
+            unit_price = get_mid_price(cid, pid)
+            qty = _limit_external_import(cid, qty, unit_price)
+        var settled := qty > 0
+        if settled and Finance.uses_private_finance(finance_mode):
+            settled = _settle_external_trade(cid, pid, "import", qty,
+                unit_price if finance_mode == "finite" else get_mid_price(cid, pid), "legacy", "")
+        if finance_mode == "finite":
+            _finite_diagnostic("legacy_import", "execution", Finance.private_account(cid),
+                cid, pid, requested, qty, qty if settled else 0, unit_price, 0.0, "",
+                "settlement_failed" if qty > 0 and not settled else "")
+        if not settled:
             continue
         _ensure_stock_record_smart(cid, pid)
         var before_import: float = stock[cid][pid].qty if _trace.active else 0.0
@@ -3071,12 +3111,29 @@ func _tick_water_logistics() -> void:
             ship = min(ship, src_have)
             if ship <= 0.0:
                 continue
-            var received: float = ship * keep_ratio
+            var requested := ship
+            var unit_price := 0.0
             if Finance.uses_private_finance(finance_mode):
-                var movement := Finance.leg(Finance.private_account(dst), Finance.private_account(src),
-                    received * get_mid_price(src, pid), "water_goods")
-                if not _real_settle([movement], [src, pid, received, wr.route_id]):
+                unit_price = get_mid_price(src, pid)
+            if finance_mode == "finite":
+                if not is_finite(unit_price) or unit_price < 0.0 or not is_finite(keep_ratio) or keep_ratio < 0.0:
+                    _finite_diagnostic("water", "execution", Finance.private_account(dst),
+                        dst, pid, requested, 0, 0, unit_price, 0.0, wr.route_id, "invalid_price_or_loss")
                     continue
+                ship = Finance.affordable_amount(Finance.available(self, Finance.private_account(dst)),
+                    0.0, unit_price * keep_ratio, ship)
+            var received: float = ship * keep_ratio
+            var settled := ship > 0.0
+            if settled and Finance.uses_private_finance(finance_mode):
+                var movement := Finance.leg(Finance.private_account(dst), Finance.private_account(src),
+                    received * unit_price, "water_goods")
+                settled = _real_settle([movement], [src, pid, received, wr.route_id])
+            if finance_mode == "finite":
+                _finite_diagnostic("water", "execution", Finance.private_account(dst),
+                    dst, pid, requested, ship, ship if settled else 0.0, unit_price * keep_ratio,
+                    0.0, wr.route_id, "settlement_failed" if ship > 0.0 and not settled else "")
+            if not settled:
+                continue
             _ensure_stock_record_smart(src, pid)
             _ensure_stock_record_smart(dst, pid)
 
@@ -3322,6 +3379,11 @@ func init_traders() -> void:
 
 # -------- trading / travel --------
 func _arrive_and_trade(t: Dictionary) -> void:
+    if finance_mode == "finite":
+        t.city = t.dest
+        t.enroute = false
+        _finite_npc_sale(t, "arrival")
+        return
     if finance_mode == "accounting":
         _accounting_npc_arrival(t)
         return
@@ -3402,6 +3464,61 @@ func _accounting_npc_arrival(t: Dictionary) -> void:
         _log("%s sold %s x%d @%.1f in %s (+%.1f, tax %.1f)" % [
             t.id, pid, int(sale[1]), sale[2] / sale[1], dst, sale[2] - sale[3], sale[3]])
 
+# Finite sales use pre-inflow bids and share the buyer's opening funds across cargo.
+func _finite_npc_sale(t: Dictionary, stage: String) -> void:
+    var city: String = t.city
+    var market := Finance.private_account(city)
+    var remaining := Finance.available(self, market)
+    var sales := []
+    var observed := []
+    var legs := []
+    var contexts := []
+    var ids: Array = t.cargo.keys()
+    ids.sort()
+    for pid in ids:
+        var requested := int(t.cargo[pid])
+        if requested <= 0 or not products.has(pid) or not price.has(city):
+            continue
+        var bid := get_bid_price(city, pid)
+        var qty := Finance.affordable_quantity(remaining, 0.0, bid, requested)
+        var gross := qty * bid
+        var tax := gross * get_trade_tax_rate(city)
+        observed.append([pid, requested, qty, bid, qty])
+        if qty <= 0:
+            continue
+        remaining = maxf(0.0, remaining - gross)
+        legs.append_array(_market_sale_legs(t, city, gross, tax))
+        contexts.append_array([[city, pid, qty], [city, pid, qty]])
+        sales.append([pid, qty, gross, tax])
+    var matched := Finance.quote(self, legs)
+    var settled: bool = matched.ok and _real_settle(legs, [], {}, false, false)
+    if settled:
+        if _trace.active:
+            _trace.finance.record(self, _trace, legs, [], [], contexts)
+        for sale in sales:
+            var pid: String = sale[0]
+            t.cargo[pid] -= sale[1]
+            _ensure_stock_record(city, pid)
+            _add_stock_inflow(city, pid, float(sale[1]))
+            _update_price_for(city, pid)
+            if _trace.active:
+                _trace.sell(day, t, pid, sale[1], sale[2], sale[3])
+            _log("%s sold %s x%d in %s (+%.1f, tax %.1f)" % [
+                t.id, pid, sale[1], city, sale[2] - sale[3], sale[3]])
+    var cargo_left := _cargo_used(t)
+    if cargo_left > 0 and not t.has("unsold_since"):
+        t.unsold_since = day
+    if cargo_left == 0:
+        t.erase("unsold_since")
+    if _trace.active:
+        for row in observed:
+            _finite_diagnostic("npc_sale", stage, market, city, row[0], row[1], row[2],
+                row[2] if settled else 0, row[3], 0.0, t.id,
+                "" if settled else matched.get("reason", "settlement_failed"))
+        if cargo_left > 0:
+            _trace.row("finance_npc_unsold_daily", [day,t.id,city,stage,cargo_left,
+                day - int(t.get("unsold_since",day))])
+
 func _plan_and_depart(t: Dictionary, plan: Dictionary) -> void:
     if plan.is_empty():
         return
@@ -3438,6 +3555,18 @@ func _plan_and_depart(t: Dictionary, plan: Dictionary) -> void:
         return
 
     var ask_price: float = get_ask_price(city, pid)
+    var requested := qty
+    var destination_bid := 0.0
+    if finance_mode == "finite":
+        if _cargo_used(t) > 0:
+            return
+        destination_bid = get_bid_price(dest, pid)
+        qty = Finance.affordable_quantity(Finance.available(self, Finance.private_account(dest)), 0.0, destination_bid, qty)
+        if qty == 0:
+            _finite_diagnostic("npc_departure", "execution", Finance.private_account(dest),
+                dest, pid, requested, 0, 0, destination_bid, 0.0, t.id)
+            return
+    var destination_limit := qty
 
     # 候補数量で「購入＋移動コスト」を払えるか確認して調整
     var cap_used_after: int = _cargo_used(t) + qty * unit_size
@@ -3469,6 +3598,9 @@ func _plan_and_depart(t: Dictionary, plan: Dictionary) -> void:
         legs.append_array(_travel_legs(payer, dest, edge_cost, "npc_travel"))
         if not _real_settle(legs, [city, pid, qty, dest]):
             return
+    if finance_mode == "finite":
+        _finite_diagnostic("npc_departure", "execution", Finance.private_account(dest),
+            dest, pid, requested, destination_limit, qty, destination_bid, 0.0, t.id)
     stock[city][pid]["qty"] = float(stock[city][pid]["qty"]) - float(qty)
     if finance_mode == "legacy":
         _actor_boundary_payment(t, city, "market_purchase", purchase_cost, [city, pid, qty])
@@ -3561,9 +3693,24 @@ func _commission_offer(t: Dictionary, src: String, dst: String, pid: String, inc
             return _commission_reject(t, stage, "NO_COMMISSION_FUNDS", src)
         if unit_reward > 0 and qty * unit_reward > available:
             qty = floori(available / unit_reward)
+    var requested := qty
+    var unit_price := 0.0
+    if finance_mode == "finite":
+        var payer := Finance.private_account(dst)
+        unit_price = get_mid_price(src, pid)
+        qty = Finance.affordable_quantity(Finance.available(self, payer), logistics_reward_base, unit_price + unit_reward, qty)
+        if stage != "commission_execution" or qty == 0:
+            _finite_diagnostic("commission", stage, payer, dst, pid, requested, qty, 0,
+                unit_price + unit_reward, logistics_reward_base, t.id)
+        if qty == 0:
+            return _commission_reject(t, stage, "NO_COMMISSION_FUNDS", src)
     var score := clampf(need / maxf(goal, 0.000001), 0, 1) * qty / (days + empty_days)
-    return {"source_city":src, "destination_city":dst, "product_id":pid, "quantity":qty,
+    var result := {"source_city":src, "destination_city":dst, "product_id":pid, "quantity":qty,
         "days":days, "reward":logistics_reward_base + qty * unit_reward, "score":score}
+    if finance_mode == "finite":
+        result.merge({"requested_qty":requested, "quoted_goods_price":unit_price,
+            "unit_reward":unit_reward})
+    return result
 
 func _best_commission(t: Dictionary, src: String, incoming: Dictionary, empty_days: int) -> Dictionary:
     var best := {}
@@ -3607,7 +3754,15 @@ func _dispatch_commission(t: Dictionary, plan: Dictionary) -> bool:
     var cash_before: float = t.cash
     var escrow := Finance.escrow(t, job)
     if Finance.uses_private_finance(finance_mode):
-        if not _reserve_commercial_delivery(t, job):
+        var reserved_ok := _reserve_commercial_delivery(t, job)
+        if finance_mode == "finite":
+            _finite_diagnostic("commission", "commission_execution", Finance.private_account(dst),
+                dst, job.product_id, job.requested_qty, job.quantity, job.quantity if reserved_ok else 0,
+                job.quoted_goods_price + job.unit_reward, logistics_reward_base, t.id,
+                "" if reserved_ok else "settlement_failed")
+            for field in ["requested_qty", "quoted_goods_price", "unit_reward"]:
+                job.erase(field)
+        if not reserved_ok:
             return false
     else:
         var shift := []
@@ -3635,7 +3790,7 @@ func _reserve_commercial_delivery(t: Dictionary, job: Dictionary) -> bool:
     job.payer_id = job.destination_city
     job.commissioner_type = job.payer_type
     job.commissioner_id = job.payer_id
-    job.goods_unit_price = get_mid_price(job.source_city, job.product_id)
+    job.goods_unit_price = job.quoted_goods_price if finance_mode == "finite" else get_mid_price(job.source_city, job.product_id)
     job.goods_amount = job.goods_unit_price * job.quantity
     job.reserved_goods = 0.0
     job.reserved_reward = 0.0
@@ -3821,6 +3976,13 @@ func _best_trade_profit_from(city: String, t: Dictionary) -> Dictionary:
                     _trace.reject(t,"candidate","NO_SURPLUS" if avail <= 0 else ("NO_CAPACITY" if max_by_cap <= 0 else "NO_CASH"))
                 continue
 
+            if finance_mode == "finite":
+                var market := Finance.private_account(nb)
+                var payable := Finance.affordable_quantity(Finance.available(self, market), 0.0, bid, q)
+                _finite_diagnostic("npc_departure", "candidate", market, nb, pid, q, payable, 0, bid, 0.0, t.id)
+                q = payable
+                if q == 0:
+                    continue
             var profit: float = unit_gain * float(q) - (travel + toll)
 
             # 強欲度に応じた最低相対利幅（2%～10%）を要求
@@ -5772,7 +5934,20 @@ func _process_auto_sales() -> void:
             var sell: int = clampi(roundi(base_rate * (0.7 + randf() * 0.6)), 0, q)
             var unit_price: float = min(get_ask_price(city, pid), get_bid_price(city, pid) * float(s["price_mult"]))
 
-            if sell <= 0 or finance_mode == "legacy":
+            var requested := sell
+            var city_limit := sell
+            if finance_mode == "finite" and sell > 0:
+                var market := Finance.private_account(city)
+                city_limit = Finance.affordable_quantity(Finance.available(self, market), 0.0, unit_price, sell)
+                sell = city_limit
+                var net_unit := unit_price * (1.0 - get_trade_tax_rate(city) - stall_commission)
+                if net_unit < 0.0:
+                    sell = Finance.affordable_quantity(float(player.cash), stall_fee_per_day, -net_unit, sell)
+                elif float(player.cash) + sell * net_unit + Finance.ROUNDING_TOLERANCE < stall_fee_per_day:
+                    sell = 0
+                if sell == 0:
+                    _finite_stall_diagnostics(city, pid, requested, city_limit, sell, 0, unit_price)
+            if sell <= 0 or finance_mode == "legacy" or finance_mode == "finite":
                 s["days_left"] = int(s["days_left"]) - 1
             if sell <= 0: continue
 
@@ -5787,9 +5962,14 @@ func _process_auto_sales() -> void:
                 Finance.leg(Finance.actor(player, true), _trade_payment(city, "stall_commission"), commission, "stall_commission"),
                 Finance.leg(Finance.actor(player, true), _trade_payment(city, "stall_fee"), fee, "stall_fee")]
             if Finance.uses_private_finance(finance_mode):
-                if not _real_settle(legs, [city, pid, sell], {}, true):
+                var settled := _real_settle(legs, [city, pid, sell], {}, true)
+                if finance_mode == "finite":
+                    _finite_stall_diagnostics(city, pid, requested, city_limit, sell,
+                        sell if settled else 0, unit_price, "" if settled else "settlement_failed")
+                if not settled:
                     continue
-                s["days_left"] = int(s["days_left"]) - 1
+                if finance_mode != "finite":
+                    s["days_left"] = int(s["days_left"]) - 1
             elif not _settle([Finance.write(cities[city], "treasury", tax, true),
                     Finance.write(player, "cash", gross - tax - commission - fee, true)], legs, [city, pid, sell]):
                 continue
@@ -5812,6 +5992,15 @@ func _process_auto_sales() -> void:
         if (stalls[c] as Dictionary).is_empty():
             stalls.erase(c)
 
+
+func _finite_stall_diagnostics(city: String, pid: String, requested: int, city_limit: int,
+        payable: int, executed: int, unit_price: float, reason: String = "") -> void:
+    if city_limit < requested:
+        _finite_diagnostic("stall", "execution", Finance.private_account(city), city, pid,
+            requested, city_limit, executed, unit_price, 0.0)
+    if payable < city_limit or not reason.is_empty():
+        _finite_diagnostic("stall", "execution", Finance.actor(player, true), city, pid,
+            city_limit, payable, executed, unit_price, stall_fee_per_day, "", reason)
 
 # step_one_day() の末尾あたりに呼び出し
 # _apply_supply_events(day) の後あたりが分かりやすいです
