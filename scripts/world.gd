@@ -207,6 +207,19 @@ var _consume_period_cache: Dictionary = {}         # pid→period（最適化）
 var industries_by_city: Dictionary = {}
 
 @export var pay_toll_on_depart: bool = true      # 出発時に通行料を支払う（両端都市に折半）
+@export_enum("legacy", "demand_v1") var logistics_demand_mode: String = "legacy":
+    set(value):
+        logistics_demand_mode = value if value in DemandSystem.LOGISTICS_MODES else "legacy"
+@export var logistics_demand_days: float = DemandSystem.DEFAULT_LOGISTICS_DAYS:
+    set(value):
+        logistics_demand_days = value if DemandSystem.valid_logistics_days(value) else DemandSystem.DEFAULT_LOGISTICS_DAYS
+
+var _household_observations := {}
+var _household_observation_day := -1
+# Populated lazily during the NPC phase. Physical stock and incoming cargo are always live.
+var _logistics_industry_by_city := {}
+var _reuse_logistics_industry := false
+
 @export var enable_commission_logistics := true
 @export_range(0.0, 2.0) var commission_source_keep_ratio := 1.0
 @export_range(0.0, 1.0) var logistics_target_fill_ratio := 0.8
@@ -890,6 +903,9 @@ func finalize_day() -> void:
     if _uses_household_model():
         scheduled = _prepare_household_day()
 
+    _household_observations.clear()
+    _household_observation_day = day
+
     # --- Pass A: 需要計算 & 基礎供給（バッチ放出） ---
     for city_id_any in stock.keys():
         var city_id: String = String(city_id_any)
@@ -947,6 +963,7 @@ func finalize_day() -> void:
 
     # 日初に滞在中のNPCのみ。今日到着するNPCはまだ移動中。
     _pay_npc_daily_services()
+    _reuse_logistics_industry = enable_commission_logistics and logistics_demand_mode == "demand_v1"
     # NPC商人の到着＆出発
     for t in traders:
         var just_arrived: bool = bool(t.get("enroute", false)) and int(t.get("arrival_day", 0)) <= day
@@ -983,6 +1000,9 @@ func finalize_day() -> void:
                     _trace.flag(t,"decision","selected" if plan.get("qty",0) > 0 else "no_candidate")
                 _plan_and_depart(t, plan)
 
+    _reuse_logistics_industry = false
+    _logistics_industry_by_city.clear()
+
     _tick_player_convoy_condition_on_travel_day()
     if bool(player.get("enroute", false)) and int(player.get("arrival_day", 0)) <= day:
         _player_arrive()
@@ -1017,6 +1037,10 @@ func _settle_legacy_demand() -> void:
             have -= sold
             stock[city_id2][pid2]["qty"] = have
 
+            var household: float = _household_observations.get(city_id2, {}).get(pid2, {}).get("today", 0.0)
+            # L combines household and port use in one removal. Attribute proportionally for diagnosis.
+            var consumed := sold * clampf(household / demand2, 0.0, 1.0) if demand2 > 0.0 else 0.0
+            _observe_household(city_id2, pid2, household, consumed)
             var unmet: float = max(0.0, demand2 - sold)
             if _trace.active:
                 _trace.ledger.product(city_id2,pid2,"total_demand",demand2)
@@ -1979,6 +2003,8 @@ func _household_today(cid: String, pid: String, average: float) -> float:
 
 func _consumption_for_today(cid: String, pid: String) -> float:
     var household := _household_today(cid,pid,_average_household(cid,pid))
+    if _household_observation_day == day:
+        _observe_household(cid, pid, household, 0.0)
     var port_demand := _port_consume_bonus(cid,pid)
     if _trace.active:
         _trace.ledger.product(cid,pid,"household_demand",household)
@@ -2015,6 +2041,11 @@ func _prepare_household_day() -> Dictionary:
         scheduled[cid] = demands
     return scheduled
 
+func _observe_household(cid: String, pid: String, amount: float, consumed: float) -> void:
+    if not _household_observations.has(cid):
+        _household_observations[cid] = {}
+    _household_observations[cid][pid] = {"today":amount, "consumed":consumed}
+
 func _set_deferred_balance(cid: String, pid: String, balance: float) -> void:
     if balance > 0.0 or backlog.get(cid,{}).has(pid):
         _ensure_backlog_record(cid,pid)
@@ -2028,6 +2059,7 @@ func _settle_household_day(scheduled: Dictionary) -> void:
             var record: Dictionary = markets.get(pid,{})
             var have: float = record.get("qty",0.0)
             var sold := minf(have,entry.today)
+            _observe_household(cid, pid, entry.today, sold)
             var unmet: float = entry.today - sold
             var repaid := 0.0
             if demand_mode == DemandSystem.DEFERRED:
@@ -3646,6 +3678,119 @@ func _incoming_cargo() -> Dictionary:
             scheduled[pid] = scheduled.get(pid, 0) + int(other.cargo[pid])
     return incoming
 
+func _classified_incoming_cargo() -> Dictionary:
+    var incoming := {}
+    for actor in traders:
+        if not actor.enroute:
+            continue
+        var job: Dictionary = actor.get("carrier_job", {})
+        if not incoming.has(actor.dest):
+            incoming[actor.dest] = {}
+        var scheduled: Dictionary = incoming[actor.dest]
+        for pid in actor.cargo:
+            var qty := int(actor.cargo[pid])
+            if qty <= 0:
+                continue
+            var confirmed := 0
+            if job.get("movement_kind") == "commission" and job.get("destination_city") == actor.dest and job.get("product_id") == pid:
+                confirmed = clampi(int(job.get("quantity", 0)), 0, qty)
+            if not scheduled.has(pid):
+                scheduled[pid] = {"confirmed":0, "provisional":0}
+            scheduled[pid].confirmed += confirmed
+            scheduled[pid].provisional += qty - confirmed
+    return incoming
+
+func _commission_incoming() -> Dictionary:
+    if logistics_demand_mode == "demand_v1":
+        return _classified_incoming_cargo()
+    return _incoming_cargo()
+
+func _city_industry_demand(cid: String) -> Dictionary:
+    return _demand.industry_totals(industries_by_city.get(cid, []), enable_industries, industry_level_bonus)
+
+func _planning_industry_demand(cid: String) -> Dictionary:
+    if not _reuse_logistics_industry:
+        return _city_industry_demand(cid)
+    if not _logistics_industry_by_city.has(cid):
+        _logistics_industry_by_city[cid] = _city_industry_demand(cid)
+    return _logistics_industry_by_city[cid]
+
+func _logistics_living_average(cid: String, pid: String, registered: bool) -> float:
+    if not registered and not _uses_household_model():
+        return 0.0
+    return _average_household(cid, pid)
+
+func _logistics_base_supply(cid: String, pid: String, base_production: float, month: int) -> float:
+    if base_production <= 0.0:
+        return 0.0
+    var daily := maxf(0.0, base_production * _prod_month_multiplier(pid, month))
+    var schedule: Dictionary = _supply_sched.get(cid, {}).get(pid, {})
+    var gap := maxi(1, int(schedule.get("cool", supply_cooldown_days)))
+    if supply_use_poisson:
+        gap *= 2
+    # Estimate ongoing market supply from production, limited by batch throughput.
+    return minf(daily, maxf(0.0, supply_max_batch) / float(gap))
+
+func _logistics_projection(cid: String, pid: String, industry: Dictionary, month: int) -> Dictionary:
+    var market: Dictionary = stock.get(cid, {}).get(pid, {})
+    var living := _logistics_living_average(cid, pid, not market.is_empty())
+    var raw_input: float = industry.get("max_input", 0.0)
+    var base_supply := _logistics_base_supply(cid, pid, market.get("prod", 0.0), month)
+    var workshop_supply: float = industry.get("output_forecast", 0.0)
+    var market_target := 0.0
+    if not market.is_empty():
+        market_target = _target_eff(cid, pid, market.target)
+    var result := _demand.logistics_targets(living, raw_input, base_supply + workshop_supply,
+        logistics_demand_days, market_target, logistics_target_fill_ratio, commission_source_keep_ratio)
+    result.merge({"registered":not market.is_empty(), "household_daily_average":living,
+        "industry_max_input":raw_input, "base_supply_forecast":base_supply,
+        "workshop_supply_forecast":workshop_supply, "market_target":market_target})
+    return result
+
+# Prospective demand is available for any known city/product pair, including unregistered markets.
+# Today's actual household use becomes available after consumption, until the next simulated day/load.
+func get_logistics_demand(cid: String, pid: String) -> Dictionary:
+    if not cities.has(cid) or not products.has(pid):
+        return {}
+    var by_product := _city_industry_demand(cid)
+    var incoming := _classified_incoming_cargo()
+    return _logistics_demand_snapshot(cid, pid, by_product.get(pid, {}),
+        incoming.get(cid, {}).get(pid, {}), int(get_calendar().month))
+
+func _logistics_demand_snapshot(cid: String, pid: String, industry: Dictionary,
+        arrivals: Dictionary, month: int) -> Dictionary:
+    var result := _logistics_projection(cid, pid, industry, month)
+    var market: Dictionary = stock.get(cid, {}).get(pid, {})
+    var stock_qty: float = market.get("qty", 0.0)
+    var confirmed: int = arrivals.get("confirmed", 0)
+    var provisional: int = arrivals.get("provisional", 0)
+    var observed: Dictionary = {}
+    if _household_observation_day == day:
+        observed = _household_observations.get(cid, {}).get(pid, {})
+    var actual_input: float = industry.get("actual_input", 0.0)
+    var today: float = observed.get("today", 0.0)
+    if observed.is_empty():
+        today = _household_today(cid, pid, result.household_daily_average)
+    result.merge({
+        "household_today":today,
+        "household_consumed":observed.get("consumed", 0.0),
+        "household_observed":not observed.is_empty(),
+        "deferred_balance":backlog.get(cid, {}).get(pid, 0.0),
+        "industry_actual_input":actual_input,
+        "industry_unmet":maxf(0.0, result.industry_max_input - actual_input),
+        "workshop_max_output":industry.get("max_output", 0.0),
+        "workshop_actual_output":industry.get("actual_output", 0.0),
+        "base_production_today":maxf(0.0, float(market.get("prod", 0.0)) * _prod_month_multiplier(pid, month)),
+        "household_requirement":_demand.horizon_quantity(result.household_daily_average, logistics_demand_days),
+        "industry_requirement":_demand.horizon_quantity(result.industry_max_input, logistics_demand_days),
+        "supply_forecast":_demand.horizon_quantity(result.base_supply_forecast + result.workshop_supply_forecast, logistics_demand_days),
+        "stock":stock_qty, "incoming_confirmed":confirmed, "incoming_provisional":provisional,
+        "incoming_total":confirmed + provisional,
+        "additional_need":maxf(0.0, result.replenishment_target - stock_qty - confirmed - provisional),
+        "exportable_surplus":maxf(0.0, stock_qty - result.source_protection_target)
+    })
+    return result
+
 func _commission_reject(t: Dictionary, stage: String, reason: String, src: String) -> Dictionary:
     if _trace.active:
         _trace.reject(t, stage, reason)
@@ -3662,11 +3807,25 @@ func _commission_offer(t: Dictionary, src: String, dst: String, pid: String, inc
         return _commission_reject(t, stage, "NO_DEST_RECORD", src)
     var origin: Dictionary = stock[src][pid]
     var market: Dictionary = stock[dst][pid]
-    var surplus: float = origin.qty - _target_eff(src, pid, origin.target) * commission_source_keep_ratio
-    if surplus <= 0:
-        return _commission_reject(t, stage, "NO_SURPLUS", src)
-    var goal: float = _target_eff(dst, pid, market.target) * logistics_target_fill_ratio
-    var need: float = goal - market.qty - incoming.get(dst, {}).get(pid, 0)
+    var surplus: float
+    var goal: float
+    var need: float
+    if logistics_demand_mode == "demand_v1":
+        var month: int = get_calendar().month
+        var source := _logistics_projection(src, pid, _planning_industry_demand(src).get(pid, {}), month)
+        surplus = origin.qty - source.source_protection_target
+        if surplus <= 0:
+            return _commission_reject(t, stage, "NO_SURPLUS", src)
+        var destination := _logistics_projection(dst, pid, _planning_industry_demand(dst).get(pid, {}), month)
+        var arrivals: Dictionary = incoming.get(dst, {}).get(pid, {})
+        goal = destination.replenishment_target
+        need = goal - market.qty - arrivals.get("confirmed", 0) - arrivals.get("provisional", 0)
+    else:
+        surplus = origin.qty - _target_eff(src, pid, origin.target) * commission_source_keep_ratio
+        if surplus <= 0:
+            return _commission_reject(t, stage, "NO_SURPLUS", src)
+        goal = _target_eff(dst, pid, market.target) * logistics_target_fill_ratio
+        need = goal - market.qty - incoming.get(dst, {}).get(pid, 0)
     if need <= 0:
         return _commission_reject(t, stage, "NO_DEMAND", src)
     var size := maxi(1, int(products[pid].size))
@@ -3732,7 +3891,7 @@ func _dispatch_commission(t: Dictionary, plan: Dictionary) -> bool:
     var dst: String = plan.destination_city
     if t.enroute or t.has("carrier_job") or src != plan.source_city or not _carrier_route_allowed(t, src, dst):
         return false
-    var job := _commission_offer(t, src, dst, plan.product_id, _incoming_cargo(), int(t.cap) - _cargo_used(t), 0, "commission_execution", plan.quantity)
+    var job := _commission_offer(t, src, dst, plan.product_id, _commission_incoming(), int(t.cap) - _cargo_used(t), 0, "commission_execution", plan.quantity)
     if job.is_empty():
         return false
     job.movement_kind = "commission"
@@ -3832,7 +3991,7 @@ func _depart_empty_carrier(t: Dictionary, job: Dictionary) -> bool:
     return true
 
 func _plan_carrier_day(t: Dictionary, allow_empty: bool) -> void:
-    var incoming := _incoming_cargo()
+    var incoming := _commission_incoming()
     var offer := _best_commission(t, t.city, incoming, 0)
     var loaded := not offer.is_empty() and _dispatch_commission(t, offer)
     if _trace.active:
@@ -6533,6 +6692,9 @@ func _apply_save_payload(data: Dictionary) -> void:
             cities[cid].treasury = float(state.city_treasury[cid])
     traders.assign(state.traders)
     day = state.day
+    _household_observations.clear()
+    _household_observation_day = -1
+    _logistics_industry_by_city.clear()
     industries_by_city = state.industries
     escort_offers_by_city.clear()
     _last_roll_kind = ""
