@@ -1,5 +1,6 @@
 extends RefCounted
 
+const OrderSystem = preload("res://scripts/order_system.gd")
 const VERSION := 3
 const DemandSystem = preload("res://scripts/demand_system.gd")
 const Finance = preload("res://scripts/finance_system.gd")
@@ -258,7 +259,11 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
     var last_spending_day = data.state.get("public_last_spending_day", -1)
     if not PublicSpending.valid_settings(spending) or not integer(last_spending_day, -1) or last_spending_day > state.day:
         return fail("公共支出設定または最終処理日が不正です")
-    return {"state":state, "trade":trade, "finance":finance, "external_trade_profile":profile,
+    var order_mode: Variant = data.meta.get("order_mode", "off")
+    var book: Variant = data.state.get("order_book", OrderSystem.EMPTY)
+    if data.meta.has("order_mode") != data.state.has("order_book") or not OrderSystem.valid(order_mode, book, state.day, master, self):
+        return fail("注文管理モードまたは注文台帳が不正です")
+    return {"order_mode":order_mode, "order_book":book, "state":state, "trade":trade, "finance":finance, "external_trade_profile":profile,
         "logistics_demand_mode":logistics_mode, "logistics_demand_days":float(logistics_days),
         "recirculation":settings.duplicate(), "last_stay_day":int(last_stay_day),
         "public_spending":spending.duplicate(), "last_spending_day":int(last_spending_day)}

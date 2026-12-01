@@ -1,0 +1,9 @@
+comparison,days,include_order_book,next_rng,result
+旧main／新off 120,120,False,1046784844,OK
+旧main／新off 360,360,False,3775117007,OK
+新off／observe 120,120,False,1046784844,OK
+新off／observe 360,360,False,3775117007,OK
+observe 計測なし／full 120,120,True,1046784844,OK
+observe 計測なし／reduced 120,120,True,1046784844,OK
+observe 計測なし／full 360,360,True,3775117007,OK
+旧main／observe 物流・資金legacy 120,120,False,1046784844,OK

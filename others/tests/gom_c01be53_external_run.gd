@@ -24,6 +24,11 @@ func run() -> void:
         w.logistics_demand_mode = args[13]
     if args.size() > 14:
         w.logistics_demand_days = float(args[14])
+    var orders: FileAccess
+    if args.size() > 16:
+        if w.has_method("get_order_state"):
+            w.order_mode = args[16]
+            orders = FileAccess.open(args[4] + ".orders", FileAccess.WRITE)
     root.add_child(w)
     await process_frame
     seed(trial)
@@ -50,7 +55,16 @@ func run() -> void:
             state["npc_last_stay_day"] = w._npc_last_stay_day
         if w.effective_public_spending_mode() != "off":
             state["public_last_spending_day"] = w._public_last_spending_day
+        if args.size() > 16:
+            var payload: Dictionary = w._make_save_payload()
+            payload.meta.erase("saved_at")
+            payload.meta.erase("game_version")
+            payload.meta.erase("order_mode")
+            payload.state.erase("order_book")
+            state = payload
         output.store_line(JSON.stringify(state, "", true, true).sha256_text())
+        if orders:
+            orders.store_line(JSON.stringify(w.get_order_state(), "", true, true).sha256_text())
         if i < days:
             w.step_one_day()
     output.store_line("rng=%s" % randi())

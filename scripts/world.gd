@@ -183,6 +183,22 @@ func _rank_travel_mult(rank: int) -> float:
     "general":0.20    # その他
 }
 @export var consume_base_override: Dictionary = {} # pid→ベース値の上書き（あれば最優先）
+const OrderSystem = preload("res://scripts/order_system.gd")
+var _orders := OrderSystem.new()
+@export_enum("off", "observe_v1") var order_mode := "off":
+    set(value):
+        if value in OrderSystem.MODES:
+            if value == "off" and order_mode != value:
+                var empty := OrderSystem.EMPTY.duplicate(true)
+                var previous := _orders.snapshot()
+                empty.next_id = previous.next_id
+                empty.last_day = previous.last_day
+                _orders.restore(empty)
+            order_mode = value
+
+func get_order_state() -> Dictionary:
+    return _orders.snapshot()
+
 const DemandSystem = preload("res://scripts/demand_system.gd")
 @export_enum("L", "P", "D", "B") var demand_mode: String = "B"
 var _demand := DemandSystem.new()
@@ -960,6 +976,9 @@ func finalize_day() -> void:
         _tick_fairs()
     if enable_stalls:
         _process_auto_sales()
+
+    if order_mode == "observe_v1":
+        _orders.evaluate(self)
 
     # 日初に滞在中のNPCのみ。今日到着するNPCはまだ移動中。
     _pay_npc_daily_services()
@@ -6548,6 +6567,8 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
     _external_profile = candidate.external_trade_profile
     _external_trade = _external_profiles[_external_profile]
     _external_trade.restore_runtime(candidate.trade.multipliers,int(candidate.trade.last_trade_day))
+    order_mode = candidate.order_mode
+    _orders.restore(candidate.order_book)
     logistics_demand_mode = candidate.logistics_demand_mode
     logistics_demand_days = candidate.logistics_demand_days
     _apply_save_payload(candidate)
@@ -6584,6 +6605,8 @@ func _make_save_payload() -> Dictionary:
         "saved_at": Time.get_datetime_string_from_system(),
     }
     var payload := _save.pack(meta,_extract_save_state())
+    meta["order_mode"] = order_mode
+    payload.state["order_book"] = get_order_state()
     meta["finance_mode"] = finance_mode
     meta["npc_recirculation"] = _npc_recirculation.duplicate()
     meta["public_spending"] = _public_spending.duplicate()
