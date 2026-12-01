@@ -23,7 +23,7 @@
 A. 世界経済・売買
 - 物流6人・利益型3人。需要B、MAP外交易、決済共通基盤、都市民間資金のaccounting実験、NPC還流4mode・公共支出4mode・外部交易調整までPR21でマージ済み。Windows一般動作ユーザー確認済み（各実験条件の実画面個別検証とは区別）。
 - PR #22/23はmainマージ済み。0.4.0-dev.8、save ver3/master rev4、計測schema11。外部の旧共有枠はtest_v1、独立方向枠は試験用balanced_v1。既存externalセーブはtest_v1。既定finance legacy・外部legacy・NPC還流off・公共支出off。accountingの負positionは診断債務。実験用finiteは開始時資金で支払上限を算出、救済・再建は後続。
-- PR #24で3a産業需要・NPC物流判断分離を実装。0.4.0-dev.9、save ver3/master rev4、計測schema12。物流需要は既定legacy。demand_v1は委託物流にのみ適用し、確保期間の既定は5日。
+- PR #24はmainマージ済み。3a産業需要・NPC物流判断分離を実装。0.4.0-dev.9、save ver3/master rev4、計測schema12。物流需要は既定legacy。demand_v1は委託物流にのみ適用し、確保期間の既定は5日。
 - Windows通常動作はユーザーから不具合報告がなければ進行可。個別操作の実施結果とは区別する。
 - 経済検証の運用は tests/economy_test_policy.txt。直近は tests/gom_c01b3a_industry_demand_summary.txt。120日同一、360日はNode12の小麦・パン工房に効果が出た一方、全体の生活充足・工房平均は小幅低下。物流不採算・資金偏在が残る。Linuxヘッドレスで検証済み。Godot4.3とWindows通常動作は未確認。
 - 24都市、CSV駆動、生産・消費、加工、水運、NPC交易、在庫・価格・日次処理。
@@ -56,7 +56,8 @@ E. UI・デバッグ
 - 契約達成／失敗、信用、受注上限、セーブ・ロードの回帰確認。
 - 週報の地域平均比較の実画面表示／地域選択／フォーカスを確認。
 次工程
-- 経済: E5-2c-2b公共支出（完了）→E5-3外部交易調整（完了、Windows起動/版確認済み）→E5-2c-3a有限資金共通基盤（PR #22/23、マージ・Linux検証済み）→3a産業需要/NPC物流判断分離（PR #24実装済み・レビュー待ち）→3a-R受発注→3b混載→3c広域物流→採算調整→E5-2c-3b有限経済・存続再建の総合検証。詳細はspecsのeconomic_survival_design等。物流報酬/採算は混載・広域後に再評価。
+- 経済: E5-2c-2b公共支出（完了）→E5-3外部交易調整（完了、Windows起動/版確認済み）→E5-2c-3a有限資金共通基盤（PR #22/23、マージ・Linux検証済み）→3a産業需要/NPC物流判断分離（PR #24実装・マージ済み）→3a-R-1注文管理基盤（設計承認済み・実装待ち）→3a-R-2購入注文/NPC接続→3a-R-3売却注文/NPC接続→3b混載→3c広域物流→採算調整→E5-2c-3b有限経済・存続再建の総合検証。詳細はspecsのeconomic_survival_design等。物流報酬/採算は混載・広域後に再評価。
+- 3a-R-1仕様 specs/gom_phase4c01b3ar1_orders_spec_2026-12-01.txt、検証票 tests/gom_phase4c01b3ar1_orders_test_2026-12-01.txt。観測のみで経済・NPC・契約を変更しない。購入/売却両起点を別評価するD案を採用、契約共有は未確定。Godot4.3検証はPR22の環境記録を確認し、別版で代替した場合は明記。
 - TUT1前半: Pilton受付、仮免状、固定研修契約、羊毛3個の購入までの段階進行。
 - TUT1縦スライス: 契約→購入→移動→納品→信用→次段階解放。
 保留
