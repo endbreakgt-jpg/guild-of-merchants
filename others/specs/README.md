@@ -45,4 +45,6 @@
 
 - [E5-3 外部交易品目・貿易収支調整](gom_phase4c01be53_external_balance_spec_2026-11-30.txt)／[商品追加時の経済調整方針](gom_product_expansion_economy_policy_2026-11-30.txt)（未実装）
 
-- [E5-2c-3a 有限資金共通基盤](gom_phase4c01be52c3a_finite_finance_spec_2026-12-01.txt)（未実装）
+- [E5-2c-3a 有限資金共通基盤](gom_phase4c01be52c3a_finite_finance_spec_2026-12-01.txt)（PR #22/23実装済み）
+
+- [3a 産業需要・NPC物流判断分離](gom_phase4c01b3a_industry_demand_spec_2026-12-01.txt)／[検証要約](../tests/gom_c01b3a_industry_demand_summary.txt)（PR #24で実装済み）。

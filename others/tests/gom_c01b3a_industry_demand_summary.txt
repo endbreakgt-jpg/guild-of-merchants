@@ -1,0 +1,119 @@
+Guild of Merchants / Phase 4-C-01b-3a 産業需要・NPC物流判断分離 / 2026-12-01
+PR #24 / 基準 main c755858dd11c5c3694043f86a4a59d4c8a820877
+実装 03d3c3131df6e983e6dd370d8511826b327ff80e / 0.4.0-dev.9 / save ver.3 / master rev.4 / trace schema 12
+
+結果
+- Day120開始の120日間は両物流モードで日次状態・次乱数が一致。360日間の最初の状態差はDay270。
+- Day270のRE0012・小麦は生活0.2867個/日、工房1.5個/日、基礎供給見込0.1082個/日、工房供給見込0。
+  5日分8.3925個が旧補充目標6.4個を上回り、NPC07のRE0010→RE0012の同日の委託が6→8個。
+  この走行で既存補充目標を上回った登録市場はこの組だけで、360日中210日。旧価格用有効目標8個は同じ。
+- RE0012のパン工房稼働率は52.61→55.13%。原料制約日は197→186日、小麦投入・パン産出は284.11→297.68個。
+  一方、RE0002の桶樽工房は板材の制約が16→32日、稼働率95.84→91.43%。全工房平均は59.40→59.32%。
+- 生活需要充足は78.40→78.20%。下げ幅最大はRE0010で77.33→73.71%。全体の小麦生活実消費は約15.06個減。
+  RE0010の小麦出荷が増えた事例を確認。360日累計は他品目の輸送・価格・資金変化も含む。
+- 360日の委託が625→604件、納品量1,424→1,380個。小麦全域468→451個、チーズ87→69個、Bベリー94→102個。
+  RE0012で小麦の必要量を捉えても、出荷元・配送先の在庫と資金が日々変化するため、全域の輸送量は同じ方向には動かなかった。
+- NPC09の納品140→110件、空荷出発74→61回。NPC01は納品153→157件、空荷出発82→90回。
+  全物流NPCの「納品報酬－積荷・空荷の実払旅費」は−695.01→−691.37G。納品済み区間だけの純益は635.11→647.86G。
+  空荷を含めた採算難と旅費免除は継続。利益型NPCの期末所持金構成比は両方式で99.98%超。
+- Piltonは日中に残高が1e-9G以下になった日が2→1日、初回はDay470→439、期末残高50.88→25.74G。
+  RE0024の民間期末残高1,156.20→2,472.65G、RE0011は2,738.40→1,520.17G。都市別の資金偏在が残る。
+- 外部純資金流出9,740→9,483G。外部輸入額15,328→15,020G、輸出額5,588→5,537G。外部交易のルールは従来どおり。
+- 期末の全都市の購入可能品目数合計は170→168。現地の商機例はRE0004で羊毛を買いRE0003で売る粗価格差5.03→5.01G。
+  旅費・税を引く前の単価差。finiteでの売却可能数は現地資金にも依存する。
+- 需要APIの分離と既存機能の互換を確認。残課題は生活充足、空荷を含む採算、都市間・NPC間の資金偏在。
+  今回の5日比較を踏まえた受発注の設計は次工程。配分、初期資金、価格、報酬、マスター、NPC構成は前工程の条件で比較。
+
+同条件の比較（seed40401 / Day120開始 / B / finite / rank×1,000G / external・balanced_v1 / 還流・公共支出 extended）
+ 指標                             120日（両方式共通）       360日（legacy → demand_v1）
+ 生活需要充足（実消費÷当日量）    84.74%                     78.40% → 78.20%
+ 工房日次平均稼働率                63.74%                     59.40% → 59.32%
+ 委託納品／納品量                  175件／379個               625→604件／1,424→1,380個
+ 委託便の積載率                    11.07%                     10.83% → 10.97%
+ 空荷出発                          123                        408 → 407
+ 見積赤字の納品割合                28.00%                     31.20% → 30.13%
+ 納品報酬－全実払旅費              −308.62G                   −695.01 → −691.37G
+ 外部純資金流出                    4,106G                     9,740 → 9,483G
+ 期末の購入可能品目数合計          141                        170 → 168
+ 地域平均中値の最大差（日・品平均）6.525G                     7.612 → 7.600G
+ Highmoor→Pilton羊毛 粗価格差       4.326G                     5.033 → 5.009G
+ 民間資金ゼロ近傍の都市・日        0                          2 → 1
+
+資金制約は360日の通常候補の拒否287→235、部分縮小33→26。空荷探索の候補は拒否469→389、縮小17→26。
+本走行の出発再見積での資金縮小は0件。単体試験で、見積済み候補が実行時に0件または2個へ縮小されるケースを確認。
+候補数は見積段階ごとの延べ件数。納品実量は商品用途にかかわらず輸送1件に1回だけ集計。
+
+実装と計算
+- DemandSystem.workshop_capacity / industry_totals / logistics_targetsを追加。World._tick_industriesと同じ定格式
+  out_per_day × (1 + industry_level_bonus × (level−1)) を参照。原材料比率との積を都市・商品ごとに合算。
+  無効工房と産業OFFは集計対象外。原料切れで実投入・実産出がゼロでも定格必要量を保持。
+- World.get_logistics_demand(city_id, pid)は非変異。初期市場と都市倍率の解釈は既存生活需要を使用。
+  当日の実消費は日次終了後に参照可能。ロード直後は当日観測フラグfalseで、今日量は既存算式の参考値。
+  Lの生活と港湾需要の一括消費は診断上比例配賦し、従来の計測列と物理処理は従来どおり。
+- 季節補正した基礎日量は市場へのバッチ放出上限÷間隔で頭打ち。Poissonの設定時は最大間隔を使う。
+  バッファ残高や当日放出の加算は行わず、工房供給は直近のlast_outを現在定格で上限。延期残は観測欄で記録。
+- N=max(0,生活日平均＋定格投入−基礎供給見込−工房供給見込)×確保期間。
+  補充=max(N,有効市場目標×fill_ratio)、保護=max(N,有効市場目標×keep_ratio)。
+  不足=max(0,補充−現物−確定入荷−未確定入荷)、余剰=max(0,現物−保護)。未登録市場の有効市場目標は0。
+- _classified_incoming_cargoは委託jobと一致する現貨を確定、残りを未確定とする。利益型の売却予定と旧自営輸送は未確定。
+  _commission_offer / _best_commission / _plan_carrier_dayでは候補数・スコア判定に接続。
+  _dispatch_commissionで現物・入荷・資金・経路を再見積。容量、報酬、Financeによる代金と報酬の原子的確保、
+  旧式・商業委託の到着時払出しを使用。資金・貨物・価格等の従来の保存処理と共存。
+- 設定はWorldのlogistics_demand_mode（既定legacy）とlogistics_demand_days（既定5、有限正値）。
+  SaveManager.prepareで保存設定を事前検証し、欠落時にlegacy・5日を補完。日次集計は派生値で、保存対象外。
+  候補時の工房集計は都市ごとに当日のNPC段階で再利用し、終了時・ロード時に破棄。在庫・確定貨物・資金は最新値。
+- 利益型NPC・委託OFF時の自営型、価格、市場取引、水運・外部交易、契約、屋台の呼び出し経路は従来どおり。
+
+Schema 12 の列
+- session.txtにlogistics_demand_mode、logistics_demand_days。既定ログは旧方式の実績と新方式の診断目標を併記。
+- logistics_demand_daily.csv（詳細ONのみ）は日末の都市×商品。市場登録、生活平均/当日量/実消費/観測有無/延期残、
+  定格投入/実投入/差、定格/実産出、季節補正済み基礎生産、翌日以降の基礎/工房供給の日率、
+  確保期間中の生活/産業/供給/純必要量、市場/補充/保護目標、現物、確定/未確定貨物、不足、余剰、基礎放出実量。
+  数量は商品個数。現物・入荷は日末スナップショット。目標・予測を商品収支の入出庫に含めない。
+- industry_inputs.csv末尾にavailable_ratio（工程開始前の定格比、上限1）、actual_fill_ratio（実投入の定格比）、
+  limiting_input（定格未満で実稼働率を制約した原料、同率なら全件）。既存shortage_at_fullは開始前在庫との差。
+  新しいindustry_unmetは定格投入と実投入の差なので、他原料がボトルネックの日も含む。
+- commission_candidates_daily.csvは日×NPC×段階×商品で、資金・容量制約後の有効見積件数・個数合計・容量合計。
+  通常選定、空荷探索、出発再見積を区別。拒否はnpc_rejections、資金制約はfinance_finite_limits、成立はnpc_deliveries。
+- 集計CSVは同名のサブフォルダ。日量や日末在庫を累計した列は日×観測の和。samplesはその分母。
+  raised_fill_samples/raised_keep_samplesは登録市場でNが旧目標を上回った都市・商品・日の件数。
+  supply_forecast_mean_abs_errorは前日見込と翌日の基礎放出＋工房実産出の差の平均絶対値（個/観測）。
+  360日の両方式で約0.127個/観測。集計には産業のない商品や供給ゼロの観測も含む。
+  load_fractionは委託便の積載容量÷同便NPC全容量の合計比。空荷は別列。件数集計の空欄は発生0。
+
+検証・負荷
+- A-02～A-06、B-01～B-03、C-01～C-03はLinuxヘッドレスで実測。A-01/A-07の部分確認と残りは検証票を参照。
+- 旧main対新legacyはfiniteの360日、finance legacy/accountingの120日で日次状態と次乱数が完全一致。
+  新方式の120日 full/reduced/offと、出力作成失敗を起こした1日を状態・乱数比較。すべて一致。
+  accountingでの120日参考比較も一致。D-01の720日・追加seedの本走行は後続の長期採算・再建評価に持ち越し。
+- 管理口座の期首・期末・日中最低は全行非負。全取引脚、確保金、世界、商品、市場・バッファ・延期を再計算。
+  最大残差は個別口座1.02e-11G、世界4.02e-11G、商品1.016e-11個。独立照合許容差1e-6。
+- 360日詳細ONのwallはlegacy 161.32秒 / demand_v1 164.50秒、RSS 164,428 / 164,952 KiB。
+  生出力114.93 / 114.85 MB、独立検算＋集計21.11 / 18.04秒。同一コードの120日計測OFFを順番に計った
+  日次ループは19.07 / 19.53秒。360日と計測ON/OFF一致検証は並行実行のため単純な性能差の評価には使わない。
+  load.csvのwall_sは起動込み秒、cpu_sは子プロセスCPU秒、loop_msは状態ハッシュを含む日次ループ、
+  peak_rss_kibはLinuxピークRSS、trace_bytesは生出力バイト。追試の未集計欄は空欄。
+- 実行環境はLinux x86_64 / Godot 4.7.2.stable.ed1daf0bf。Godot 4.3本体は取得できなかったため同版実行は未実施。
+  Linuxでは基準コードにもMAPパスの大文字小文字による読込エラー、終了時の既存リソース警告がある。
+  CSVの自動翻訳インポートによる4.7.2エディターの失敗を避けるため検証用コピーのdata/とothers/に.gdignoreを一時配置。
+  FileAccessが読む経済CSVとGDScriptは対象コミットと同じ。Windowsの表示・操作・入力は未実施。
+
+再現手順（Linux / bash）
+  godot --headless --editor --path . --import
+  XDG_DATA_HOME=$(mktemp -d) godot --headless --path . --script res://others/tests/gom_c01b3a_industry_demand_cases.gd
+  XDG_DATA_HOME=$(mktemp -d) godot --headless --path . --script res://others/tests/gom_c01be53_external_run.gd -- external 360 full 40401 /tmp/gom-demand-legacy.out finite 1000 full_state extended extended balanced_v1 none res://data legacy 5 03d3c3131df6e983e6dd370d8511826b327ff80e
+  XDG_DATA_HOME=$(mktemp -d) godot --headless --path . --script res://others/tests/gom_c01be53_external_run.gd -- external 360 full 40401 /tmp/gom-demand-v1.out finite 1000 full_state extended extended balanced_v1 none res://data demand_v1 5 03d3c3131df6e983e6dd370d8511826b327ff80e
+  python3 others/tests/gom_c01b3a_industry_demand_check.py "$(tail -1 /tmp/gom-demand-legacy.out)" "$(tail -1 /tmp/gom-demand-v1.out)" data /tmp/gom-demand-summary
+  出力先はXDG_DATA_HOMEごとのuser://exportsと/tmp/gom-demand-summary。CSVの列定義は上記、単体ケースはSCRIPT ERRORの有無も確認。
+  旧mainでは末尾のnone res://data legacy 5 SHAを外す。120日比較はdays=120とし、full/reduced/offごとに別ディレクトリ。
+  演算・乱数比較に使うのは先頭days+2行（初期＋日次の完全精度JSONハッシュ＋終了時の次乱数）。
+  既存の_extract_save_stateに民間残高と還流・公共支出の最終処理日を加える。版・保存meta・実時間・Trace出力は比較外。
+  原データのSHAを記録できる引数は従来ランナーへ追加。本走行時のsession.shaはworking-treeまたはunknown。
+  実装コミットの検証対象ゲームファイルは実行時と同じGit blobであることを照合済み。
+
+Windows通常動作（E-01、未実施）
+1. PR #24ブランチをGodot 4.3で起動し、画面上とEXPの版が0.4.0-dev.9であることを確認。
+2. 従来設定で都市→市場→戻る、MAP→移動→到着を操作。別スロットに保存しロードして、現在地・所持金・貨物を照合。
+3. 新方式を試す場合はテスト用コピーのWorldでLogistics Demand Modeをdemand_v1、Daysを5にして新規ゲーム。
+   数日進め別スロットで保存・ロードし、EXPの計測を開始。session.txtの物流モードと確保日数を確認。
+   旧セーブをロードした場合はlegacyに戻る。GodotのDebuggerでエラーがあれば操作と併せて共有。

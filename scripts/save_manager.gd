@@ -1,6 +1,7 @@
 extends RefCounted
 
 const VERSION := 3
+const DemandSystem = preload("res://scripts/demand_system.gd")
 const Finance = preload("res://scripts/finance_system.gd")
 const NpcRecirculation = preload("res://scripts/npc_recirculation.gd")
 const PublicSpending = preload("res://scripts/public_spending_system.gd")
@@ -164,6 +165,12 @@ func finite_tree(value: Variant) -> bool:
 func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dictionary:
     notice = ""
     error = ""
+    var logistics_mode: Variant = data.meta.get("logistics_demand_mode", "legacy")
+    var logistics_days: Variant = data.meta.get("logistics_demand_days", DemandSystem.DEFAULT_LOGISTICS_DAYS)
+    if logistics_mode not in DemandSystem.LOGISTICS_MODES:
+        return fail("未対応の物流需要モードです")
+    if not DemandSystem.valid_logistics_days(logistics_days):
+        return fail("物流需要の確保期間が不正です")
     var old: bool = data.meta.ver == 2
     var state := defaults.duplicate(true)
     if old:
@@ -252,6 +259,7 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
     if not PublicSpending.valid_settings(spending) or not integer(last_spending_day, -1) or last_spending_day > state.day:
         return fail("公共支出設定または最終処理日が不正です")
     return {"state":state, "trade":trade, "finance":finance, "external_trade_profile":profile,
+        "logistics_demand_mode":logistics_mode, "logistics_demand_days":float(logistics_days),
         "recirculation":settings.duplicate(), "last_stay_day":int(last_stay_day),
         "public_spending":spending.duplicate(), "last_spending_day":int(last_spending_day)}
 
