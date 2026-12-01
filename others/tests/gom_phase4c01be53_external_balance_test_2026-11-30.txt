@@ -1,4 +1,5 @@
-E5-3 検証票 / 全項目未実施 / 2026-11-30
+E5-3 検証票 / 2026-11-30
+2026-12-01 検証結果と再現手順は gom_c01be53_external_balance_summary.txt。Windows操作確認は未実施。
 基準 90d4593f7f5704af53aa3422b3001d59babdf582、仕様 gom_phase4c01be53_external_balance_spec_2026-11-30.txt、economy_test_policy.txt。
 T1 A01 版ProjectSettings/HUD/EXP dev.7一致、起動。A02 profile/CSV有効性、方向別容量合計、size、優先順、market_limit明示、欠落/不正/未知ID、停止倍率・周期。A03 仮商品追加未設定で外部処理不変、設定後既存枠を奪う場合の診断、複数商品/大サイズ/保護在庫/市場共有制限、未使用方向枠を転用しない。A04 実決済/物量/容量の整合、拒否・再実行・同日ガード。A05 save3/master4旧ver2/rev1-3、旧external→test_v1、profile保存/復元、未知拒否、route multiplier・日付維持、失敗load不変。
 T2 B01 最新main vs legacy/旧test_v1 120日状態・次乱数一致（新meta除外）。B02 balanced代表計測OFF/ON/detail OFF一致、独立口座・世界・商品残差、出力障害。B03 診断集計全商品ID・未使用・欠落区別、数量/容量・金額単位、追加仮商品の自動列挙。
