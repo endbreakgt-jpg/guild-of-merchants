@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Finance = preload("res://scripts/finance_system.gd")
+const TradeWindow = preload("res://ui/trade_window.gd")
 const Pilton := "RE0003"
 const Wool := "PR002"
 const Berry := "PR004"
@@ -245,6 +246,44 @@ func _external_limits(w) -> void:
     assert(is_equal_approx(w.stock[Pilton][soap].qty-before,2.0))
     assert(is_zero_approx(w.city_private[Pilton]))
 
+func _market_window(w) -> void:
+    var window = TradeWindow.new()
+    window.world = w
+    w.add_child(window)
+    w.player.city = Pilton
+    w.player.cargo[Wool] = 4
+    var bid: float = w.get_bid_price(Pilton,Wool)
+    w.city_private[Pilton] = bid * 2.0
+    window._show_page(window.MODE_MARKET)
+    for i in window.m_product_list.item_count:
+        if window.m_product_list.get_item_metadata(i) == Wool:
+            window.m_product_list.select(i)
+            window._on_product_selected(i)
+            break
+    assert(window.m_info.text.contains("最大売却可能: 2"))
+    assert(window.m_info.text.contains("市場の買取余力不足"))
+    window.m_qty_spin.value = 2
+    w.city_private[Pilton] = bid
+    window.m_sell_btn.pressed.emit()
+    assert(w.player.cargo[Wool] == 4)
+    assert(window.m_info.text.contains("最大売却可能: 1"))
+    var dialog := false
+    for child in window.get_children():
+        if child is AcceptDialog and child.title == "取引条件が変わりました":
+            dialog = true
+            child.free()
+    assert(dialog)
+    window.m_qty_spin.value = 1
+    window.m_sell_btn.pressed.emit()
+    assert(w.player.cargo[Wool] == 3)
+    for i in range(3):
+        window.close_requested.emit()
+        window.show()
+        assert(window.page_menu.visible)
+        window._show_page(window.MODE_MARKET)
+        assert(window.page_market.visible)
+    window.free()
+
 func _trace_failure(w) -> void:
     var file := FileAccess.open("user://exports",FileAccess.WRITE)
     assert(file != null)
@@ -260,6 +299,9 @@ func run() -> void:
         quit(1)
         return
     var w = _world()
+    _market_window(w)
+    w.free()
+    w = _world()
     assert(w.game_version() == "0.4.0-dev.8" and w.day == 120)
     _quotes(w)
     _market(w)
