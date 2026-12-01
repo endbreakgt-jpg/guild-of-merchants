@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://c7apoctrfv44a"
+
+[deps]
+
+files=["res://others/tests/gom_c01be52c3a_finite_npc.profile.translation", "res://others/tests/gom_c01be52c3a_finite_npc.days.translation", "res://others/tests/gom_c01be52c3a_finite_npc.finance.translation", "res://others/tests/gom_c01be52c3a_finite_npc.seed.translation", "res://others/tests/gom_c01be52c3a_finite_npc.npc.translation", "res://others/tests/gom_c01be52c3a_finite_npc.role.translation", "res://others/tests/gom_c01be52c3a_finite_npc.arrival.translation", "res://others/tests/gom_c01be52c3a_finite_npc.departures.translation", "res://others/tests/gom_c01be52c3a_finite_npc.travel.translation", "res://others/tests/gom_c01be52c3a_finite_npc.closing.translation", "res://others/tests/gom_c01be52c3a_finite_npc.unsold.translation", "res://others/tests/gom_c01be52c3a_finite_npc.max.translation", "res://others/tests/gom_c01be52c3a_finite_npc.ending.translation"]
+
+source_file="res://others/tests/gom_c01be52c3a_finite_npc.csv"
+dest_files=["res://others/tests/gom_c01be52c3a_finite_npc.profile.translation", "res://others/tests/gom_c01be52c3a_finite_npc.days.translation", "res://others/tests/gom_c01be52c3a_finite_npc.finance.translation", "res://others/tests/gom_c01be52c3a_finite_npc.seed.translation", "res://others/tests/gom_c01be52c3a_finite_npc.npc.translation", "res://others/tests/gom_c01be52c3a_finite_npc.role.translation", "res://others/tests/gom_c01be52c3a_finite_npc.arrival.translation", "res://others/tests/gom_c01be52c3a_finite_npc.departures.translation", "res://others/tests/gom_c01be52c3a_finite_npc.travel.translation", "res://others/tests/gom_c01be52c3a_finite_npc.closing.translation", "res://others/tests/gom_c01be52c3a_finite_npc.unsold.translation", "res://others/tests/gom_c01be52c3a_finite_npc.max.translation", "res://others/tests/gom_c01be52c3a_finite_npc.ending.translation"]
+
+[params]
+
+compress=true
+delimiter=0

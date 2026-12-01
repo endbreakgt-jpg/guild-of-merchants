@@ -767,23 +767,23 @@ func _refresh_map_mode_layout() -> void:
     if embedded_map_layer.has_method("set_viewport_override_size"):
         embedded_map_layer.call("set_viewport_override_size", Vector2i(_map_host.size))
 
-func _set_map_mode_visible(map_visible: bool) -> void:
+func _set_map_mode_visible(visible: bool) -> void:
     _ensure_map_mode_root()
 
-    if not map_visible and embedded_map_layer != null and is_instance_valid(embedded_map_layer):
+    if not visible and embedded_map_layer != null and is_instance_valid(embedded_map_layer):
         if embedded_map_layer.has_method("set_map_input_enabled"):
             embedded_map_layer.call("set_map_input_enabled", false)
 
     if city_mode_ui != null and is_instance_valid(city_mode_ui):
-        city_mode_ui.visible = show_city_mode_ui and not map_visible
+        city_mode_ui.visible = show_city_mode_ui and not visible
 
     if city_action_bar != null and is_instance_valid(city_action_bar):
-        city_action_bar.visible = not map_visible
+        city_action_bar.visible = not visible
 
     if map_mode_root != null and is_instance_valid(map_mode_root):
-        map_mode_root.visible = map_visible
+        map_mode_root.visible = visible
 
-    if map_visible:
+    if visible:
         _refresh_map_mode_layout()
         if embedded_map_layer != null and is_instance_valid(embedded_map_layer):
             if embedded_map_layer.has_method("set_map_input_enabled"):
@@ -1734,11 +1734,11 @@ func _compare_city_list_entry(a: Dictionary, b: Dictionary) -> bool:
 
     return pa < pb
 
-func _map_add_text(parent: Control, text: String, enable_wrap: bool = true) -> Label:
+func _map_add_text(parent: Control, text: String, wrap: bool = true) -> Label:
     var label := Label.new()
     label.text = text
     label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    if enable_wrap:
+    if wrap:
         label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     parent.add_child(label)
     return label
@@ -2732,7 +2732,7 @@ func _refresh_event_log() -> void:
         out = "都市で行う行動を選択してください。"
     _event_text.text = out
 
-func _on_supply_event(_cid: String, _pid: String, _qty: int, mode: String, flavor: String) -> void:
+func _on_supply_event(cid: String, pid: String, qty: int, mode: String, flavor: String) -> void:
     # World 側の humanize_ids は既に掛かっている想定だが、念のため二重保険
     var txt := flavor
     if world and world.has_method("humanize_ids"):
@@ -2847,7 +2847,7 @@ func _ensure_debug_toggle() -> void:
         ev.physical_keycode = KEY_F3
         InputMap.action_add_event("toggle_debug", ev)
 
-func _on_player_decay_event(_pid: String, _lost_qty: int, flavor: String) -> void:
+func _on_player_decay_event(pid: String, lost_qty: int, flavor: String) -> void:
     if not show_decay_dialog:
         return
     var dlg := AcceptDialog.new()
@@ -3946,6 +3946,7 @@ func _wr_make_basis_radar(province: String, payload: Dictionary) -> String:
         if rows.size() == 0:
             return ""
 
+    var scope_is_world := province.find("World") != -1 or province.find("(ALL)") != -1
 
     var sum_by_pid: Dictionary = {}
     var cnt_by_pid: Dictionary = {}
@@ -4240,11 +4241,11 @@ func _ensure_city_action_bar() -> void:
     city_action_trade_btn = null
     city_action_map_btn = null
 
-func _ensure_city_action_button(parent: HBoxContainer, button_name: String, text: String) -> Button:
-    var btn := parent.get_node_or_null(button_name) as Button
+func _ensure_city_action_button(parent: HBoxContainer, name: String, text: String) -> Button:
+    var btn := parent.get_node_or_null(name) as Button
     if btn == null:
         btn = Button.new()
-        btn.name = button_name
+        btn.name = name
         btn.text = text
         btn.custom_minimum_size = Vector2(92, 32)
         btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
