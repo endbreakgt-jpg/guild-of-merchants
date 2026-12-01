@@ -47,3 +47,5 @@
 - [経済テスト運用](tests/economy_test_policy.txt)／[E5-2c-2b 都市公共支出](specs/gom_phase4c01be52c2b_public_spending_spec_2026-11-30.txt)／[検証票](tests/gom_phase4c01be52c2b_public_spending_test_2026-11-30.txt)／[検証要約](tests/gom_c01be52c2b_public_spending_summary.txt)。
 
 - [E5-3 外部交易調整](specs/gom_phase4c01be53_external_balance_spec_2026-11-30.txt)／[商品追加方針](specs/gom_product_expansion_economy_policy_2026-11-30.txt)／[検証票](tests/gom_phase4c01be53_external_balance_test_2026-11-30.txt)／[実測結果・再現手順](tests/gom_c01be53_external_balance_summary.txt)（Windows確認待ち）。
+
+- [E5-2c-3a 有限資金共通基盤](specs/gom_phase4c01be52c3a_finite_finance_spec_2026-12-01.txt)／[検証票](tests/gom_phase4c01be52c3a_finite_finance_test_2026-12-01.txt)（未実装）。
