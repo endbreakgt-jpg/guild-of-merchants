@@ -38,6 +38,9 @@ var c_info: RichTextLabel
 var f_info: RichTextLabel
 var f_join_btn: Button
 
+var _market_buy_quote := {}
+var _market_sell_quote := {}
+
 func _has_prop(o: Object, prop: String) -> bool:
     for p in o.get_property_list():
         if String(p.get("name", "")) == prop:
@@ -437,6 +440,8 @@ func _market_refresh() -> void:
     var cid: String = String(world.player.get("city", ""))
     var pid: String = _cur_pid_market()
     var txt: String = ""
+    _market_buy_quote.clear()
+    _market_sell_quote.clear()
     if pid != "":
         var pname: String = String(world.products[pid].get("name", pid))
         var ask: float = world.get_ask_price(cid, pid)
@@ -451,9 +456,19 @@ func _market_refresh() -> void:
         var max_by_cash: int = (int(floor(float(world.player.get("cash", 0.0)) / ask)) if ask > 0.0 else 0)
         var max_buy: int = max(0, min(avail, max_by_cap, max_by_cash))
         var carry: int = int(world.player.get("cargo", {}).get(pid, 0))
+        if world.finance_mode == "finite":
+            _market_buy_quote = world.quote_player_trade("buy",pid)
+            _market_sell_quote = world.quote_player_trade("sell",pid)
+            max_buy = int(_market_buy_quote.get("limit",0))
         txt += "[b]%s[/b]" % pname
         txt += "買: [b]%.1f[/b]  売: [b]%.1f[/b]" % [ask, bid]
         txt += "在庫: %d  / 最大購入可能: %d  / 手持ち: %d" % [avail, max_buy, carry]
+        if world.finance_mode == "finite":
+            txt += "\n最大売却可能: %d" % int(_market_sell_quote.get("limit",0))
+            if _market_sell_quote.get("reason") == "insufficient_funds":
+                txt += "（市場の買取余力不足）"
+            if _market_buy_quote.get("reason") == "insufficient_funds":
+                txt += "  購入: 所持金不足"
         if qty > 0:
             var tax: float = float(bid) * float(qty) * float(world.trade_tax_rate)
             var est: float = float(qty) * (bid - ask) - tax
@@ -554,6 +569,8 @@ func _on_max() -> void:
     var max_by_cash: int = (int(floor(float(world.player.get("cash", 0.0)) / ask)) if ask > 0.0 else 0)
     var carry: int = int(world.player.get("cargo", {}).get(pid, 0))
     var target: int = (carry if carry > 0 else max(0, min(avail, max_by_cap, max_by_cash)))
+    if world.finance_mode == "finite":
+        target = int((_market_sell_quote if carry > 0 else _market_buy_quote).get("limit",0))
     m_qty_spin.value = int(target)
     _market_refresh()
 
@@ -562,6 +579,9 @@ func _on_buy() -> void:
     var pid: String = _cur_pid_market()
     if pid == "": return
     var qty := int(m_qty_spin.value)
+    if world.finance_mode == "finite":
+        _confirm_finite_market_trade("buy",pid,qty,_market_buy_quote)
+        return
     if qty <= 0:
         _show_info_dialog("購入できません", "数量が 0 です。")
         return
@@ -600,10 +620,31 @@ func _on_sell() -> void:
     if world == null: return
     var pid: String = _cur_pid_market()
     if pid == "": return
+    if world.finance_mode == "finite":
+        _confirm_finite_market_trade("sell",pid,int(m_qty_spin.value),_market_sell_quote)
+        return
     var ok: bool = world.player_sell(pid, int(m_qty_spin.value))
     _on_world_updated()
     if not ok:
         m_info.text += "\n[color=orange]売却できません[/color]"
+
+func _confirm_finite_market_trade(direction: String, pid: String, qty: int, quoted: Dictionary) -> void:
+    var current: Dictionary = world.quote_player_trade(direction,pid)
+    if quoted.is_empty() or quoted != current:
+        _on_world_updated()
+        _show_info_dialog("取引条件が変わりました", "更新後の価格と取引可能数を確認して、再度操作してください。")
+        return
+    var accepted: bool
+    if direction == "buy":
+        accepted = world.player_buy(pid,qty,quoted)
+    else:
+        accepted = world.player_sell(pid,qty,quoted)
+    _on_world_updated()
+    if not accepted:
+        var reason := "数量・在庫・積載容量を確認してください。"
+        if current.get("reason") == "insufficient_funds":
+            reason = "市場の買取余力が不足しています。" if direction == "sell" else "所持金が不足しています。"
+        _show_info_dialog("取引できません", reason + "表示された取引可能数を確認して再度操作してください。")
 
 func _on_product_selected(_i: int) -> void:
     # 商品リストを選んだ時の既定数量は 1。
