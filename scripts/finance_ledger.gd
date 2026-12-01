@@ -213,13 +213,18 @@ func close_day(w, trace) -> void:
         var flow: Dictionary = actual.get(ref, {})
         var residual: float = next - old - flow.get("in", 0.0) + flow.get("out", 0.0)
         max_residual = maxf(max_residual, absf(residual))
+        var low := minf(next, flow.get("min", old))
+        # The leg replay may differ from the actual zero-clamped balance by one
+        # rounding unit. Keep the residual, but avoid reporting spurious debt.
+        if w.finance_mode == "finite" and old >= 0.0 and next >= 0.0 and low < 0.0 and low >= -Finance.ROUNDING_TOLERANCE:
+            low = 0.0
         trace.row("finance_accounts_daily", [w.day, ref[0], ref[1], ref[2], old,
-            flow.get("in", 0.0), flow.get("out", 0.0), 0, next, residual, minf(next, flow.get("min", old))])
+            flow.get("in", 0.0), flow.get("out", 0.0), 0, next, residual, low])
         groups[ref[2] if ref[0] == "city_public" else ref[0]] += next
         cash_equivalent += maxf(0.0, next)
         if ref[0] == "city_private":
             private_debt += maxf(0.0, -next)
-            _private_day(w.day, trace, ref[1], old, next, flow, residual)
+            _private_day(w.day, trace, ref[1], old, next, flow, residual, low)
         else:
             other_negative += maxf(0.0, -next)
         if ref[0] == "escrow" and ref[2] == "goods":
@@ -258,8 +263,8 @@ func close_day(w, trace) -> void:
     external_in = 0.0
     external_out = 0.0
 
-func _private_day(day: int, trace, city: String, old: float, next: float, flow: Dictionary, residual: float) -> void:
-    var low := minf(next, flow.get("min", old))
+func _private_day(day: int, trace, city: String, old: float, next: float, flow: Dictionary,
+        residual: float, low: float) -> void:
     var stats: Dictionary = private_stats.get(city, {"min_position":old, "first_debt_day":null})
     stats.min_position = minf(stats.min_position, low)
     if low < 0.0 and stats.first_debt_day == null:

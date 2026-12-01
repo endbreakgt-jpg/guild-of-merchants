@@ -76,6 +76,7 @@ def cutoffs(folder, master, seed_value, market_pair=None):
         assert 0 <= executed <= feasible + EPSILON, row
         if row["reason"] == "insufficient_funds":
             assert feasible <= wanted, row
+    assert len(unsold) == len({(row["day"], row["npc_id"]) for row in unsold})
     for row in unsold:
         assert int(row["cargo_capacity"]) > 0 and int(row["days_unsold"]) >= 0, row
 
