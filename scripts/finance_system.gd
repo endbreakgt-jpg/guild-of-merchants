@@ -115,7 +115,8 @@ static func _exists(w, ref: Array, opening_escrow: Array) -> bool:
                     return true
     return false
 
-const MODES := ["legacy", "accounting"]
+const MODES := ["legacy", "accounting", "finite"]
+const ROUNDING_TOLERANCE := 0.0000000001
 const COMMERCIAL := "commercial_v1"
 const PRIVATE_MODEL := "position_v1"
 const PRIVATE_PURPOSES := ["market", "market_purchase", "maintenance", "information",
@@ -127,8 +128,37 @@ static func private_account(city: String) -> Array:
 static func commercial_escrow(npc: Dictionary, job: Dictionary, pocket: String) -> Array:
     return account("escrow", "%s@%d" % [npc.id, job.departure_day], pocket)
 
+static func uses_private_finance(mode: String) -> bool:
+    return mode in ["accounting", "finite"]
+
+static func available(w, ref: Array) -> float:
+    if not _valid_account(ref):
+        return -1.0
+    var binding := _resolve(w, ref, {})
+    if binding.is_empty():
+        return -1.0
+    var balance = binding[0].get(binding[1])
+    return float(balance) if _finite_number(balance) and balance >= 0.0 else -1.0
+
+# The ceiling is the quantity available after non-financial constraints.
+static func affordable_amount(balance: float, fixed: float, unit: float, ceiling: float) -> float:
+    if not is_finite(balance) or not is_finite(fixed) or not is_finite(unit) or not is_finite(ceiling):
+        return 0.0
+    if balance < 0.0 or fixed < 0.0 or unit < 0.0 or ceiling < 0.0 or balance + ROUNDING_TOLERANCE < fixed:
+        return 0.0
+    if unit == 0.0 or fixed + ceiling * unit <= balance + ROUNDING_TOLERANCE:
+        return ceiling
+    return minf(ceiling, maxf(0.0, (balance - fixed) / unit))
+
+static func affordable_quantity(balance: float, fixed: float, unit: float, ceiling: int) -> int:
+    var quantity := floori(affordable_amount(balance, fixed, unit, ceiling))
+    if quantity < ceiling:
+        if affordable_amount(balance, fixed, unit, quantity + 1) >= quantity + 1:
+            quantity += 1
+    return quantity
+
 static func market_account(city: String, purpose: String, mode: String) -> Array:
-    if mode == "accounting" and purpose in PRIVATE_PURPOSES:
+    if uses_private_finance(mode) and purpose in PRIVATE_PURPOSES:
         return private_account(city)
     return boundary(city, purpose)
 
@@ -151,13 +181,32 @@ static func valid_commercial_job(job: Dictionary) -> bool:
 # job whose fields are zero until this reservation succeeds.
 static func settle(w, legs: Array, staged: Dictionary = {}, allow_private_debt: bool = true,
         allow_stall_loss: bool = false) -> bool:
+    var result := _prepare_settlement(w, legs, staged, allow_private_debt, allow_stall_loss, w.finance_mode == "finite")
+    if not result.ok:
+        return false
+    for entry in result.writes:
+        entry[0][entry[1]] = entry[2]
+    return true
+
+static func quote(w, legs: Array, staged: Dictionary = {}, stall_proceeds: bool = false) -> Dictionary:
+    var result := _prepare_settlement(w, legs, staged, w.finance_mode == "accounting",
+        stall_proceeds, w.finance_mode == "finite")
+    result.erase("writes")
+    return result
+
+static func _prepare_settlement(w, legs: Array, staged: Dictionary, allow_private_debt: bool,
+        allow_stall_loss: bool, strict: bool) -> Dictionary:
     var deltas := {}
     var bindings := {}
+    var debits := {}
+    var sale_proceeds := 0.0
     for item in legs:
         if not item is Array or item.size() != 4 or not _valid_account(item[0]) or not _valid_account(item[1]):
-            return false
+            return {"ok":false, "reason":"invalid_transaction"}
         if not _finite_number(item[2]) or item[2] < 0.0 or not item[3] is String or item[3].is_empty():
-            return false
+            return {"ok":false, "reason":"invalid_transaction"}
+        if strict and item[0] != item[1]:
+            debits[item[0]] = debits.get(item[0], 0.0) + item[2]
         for side in [0, 1]:
             var ref: Array = item[side]
             if not managed(ref):
@@ -165,27 +214,39 @@ static func settle(w, legs: Array, staged: Dictionary = {}, allow_private_debt: 
             if not bindings.has(ref):
                 var binding := _resolve(w, ref, staged)
                 if binding.is_empty():
-                    return false
+                    return {"ok":false, "reason":"invalid_account"}
                 bindings[ref] = binding
             deltas[ref] = deltas.get(ref, 0.0) + (item[2] if side == 1 else -item[2])
+    if strict:
+        # The buyer must fund the entire gross from its opening balance before
+        # its genuine sale proceeds may cover the player's stall expenses.
+        for item in legs:
+            if item[3] == "stall_sale" and item[0][0] == "city_private" and item[1][0] == "player":
+                var payer: Array = bindings[item[0]]
+                if debits[item[0]] <= float(payer[0].get(payer[1], -1.0)) + ROUNDING_TOLERANCE:
+                    sale_proceeds += item[2]
     var writes := []
     for ref in deltas:
         var binding: Array = bindings[ref]
         var before = binding[0].get(binding[1], 0.0)
         if not _finite_number(before):
-            return false
+            return {"ok":false, "reason":"invalid_transaction"}
+        if strict:
+            if before < 0.0:
+                return {"ok":false, "reason":"invalid_balance", "payer":ref}
+            var funding: float = before + (sale_proceeds if ref[0] == "player" and allow_stall_loss else 0.0)
+            if not is_finite(funding) or debits.get(ref, 0.0) > funding + ROUNDING_TOLERANCE:
+                return {"ok":false, "reason":"insufficient_funds", "payer":ref}
         var after: float = before + deltas[ref]
         var permits_debt: bool = allow_private_debt and ref[0] == "city_private"
         var permits_loss: bool = allow_stall_loss and ref[0] == "player"
-        if not is_finite(after) or (after < minf(0.0, before) and not permits_debt and not permits_loss):
+        if not is_finite(after) or (after < minf(0.0, before) and (strict or (not permits_debt and not permits_loss))):
             # One rounding unit may arise when adding debits computed as separate legs.
             if not is_finite(after) or before < 0.0 or after < -0.0000000001:
-                return false
+                return {"ok":false, "reason":"invalid_transaction"}
             after = 0.0
         writes.append([binding[0], binding[1], after])
-    for entry in writes:
-        entry[0][entry[1]] = entry[2]
-    return true
+    return {"ok":true, "writes":writes}
 
 static func _resolve(w, ref: Array, staged: Dictionary) -> Array:
     match ref[0]:

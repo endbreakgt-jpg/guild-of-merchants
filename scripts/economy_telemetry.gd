@@ -16,6 +16,8 @@ const EXTERNAL_ROUTE_FIELDS := ["day","market_id","route_id","city_id","mode","s
     "capacity","effective_capacity","capacity_used","capacity_left","import_effective_capacity","import_used","import_left",
     "export_effective_capacity","export_used","export_left"]
 const HEADERS = {
+    "finance_finite_limits": "day,activity,stage,payer_type,payer_id,city_id,pid,requested,affordable,executed,unit_price,fixed_cost,context,reason",
+    "finance_npc_unsold_daily": "day,npc_id,city_id,stage,cargo_capacity,days_unsold",
     "finance_public_spending_daily": "day,city_id,mode,rank,road_degree,port_level,kind,quoted,paid,unpaid,funds_before,funds_after,private_before,private_after,reserve_target,status",
     "finance_npc_recirculation_daily": "day,npc_id,role,city_id,kind,job_id,quoted_cost,paid,waived,cash_before,cash_after,reward,net_quote,net_paid,status,private_paid,public_paid",
     "npc_deliveries": "delivery_id,phase,day,npc_id,commissioner_type,commissioner_id,src,dst,pid,planned_qty,actual_qty,capacity_used,days,reward_reserved,reward_paid,reference_travel_cost,reference_toll,reference_tax,reference_total,delivered_qty,backlog_absorbed,net_stock_delta,status,settlement_model,payer_id,goods_unit_price,goods_reserved,goods_paid",
@@ -94,7 +96,7 @@ func start(w, detailed: bool) -> bool:
     var industry_count := 0
     for group in w.industries_by_city.values():
         industry_count += group.size()
-    meta = {"schema_version":10,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
+    meta = {"schema_version":11,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
     meta["game_version"] = w.game_version()
     meta["finance_mode"] = w.finance_mode
     meta["public_spending"] = w._public_spending.duplicate()
@@ -204,7 +206,7 @@ func depart(day, t, plan, qty, purchase, cost) -> void:
     flow(t.city,"npc_out",qty)
     add("npc_out/" + j.src + "/" + j.dst,j.pid,qty)
 
-func sell(day, t, pid, qty, gross, tax) -> void:
+func sell(day, t, pid, qty, gross, tax, unsold: int = 0, stage: String = "arrive") -> void:
     ledger.product(t.city,pid,"npc_in",qty)
     ledger.value(t.city,"npc_sale_value",gross)
     ledger.account(t.city,"npc_sale_tax",tax)
@@ -215,15 +217,20 @@ func sell(day, t, pid, qty, gross, tax) -> void:
     var profit = null
     var status := "partial"
     if j.has("purchase"):
-        profit = gross - tax - j.purchase - j.total
-        status = "complete"
-        add("trade","planned_profit",j.estimate)
-        add("trade","net_profit",profit)
-    trade_row(j,"arrive",day,qty,gross,tax,profit,status)
+        var net: float = float(j.get("net_sales",0.0)) + gross - tax
+        if unsold > 0:
+            j.net_sales = net
+        else:
+            profit = net - j.purchase - j.total
+            status = "complete"
+            add("trade","planned_profit",j.estimate)
+            add("trade","net_profit",profit)
+    trade_row(j,"retry" if stage == "retry" else "arrive",day,qty,gross,tax,profit,status)
     add("trade",status,1)
     add("npc_in/" + j.src + "/" + j.dst,pid,qty)
     flow(t.city,"npc_in",qty)
-    journeys.erase(key)
+    if unsold == 0:
+        journeys.erase(key)
 
 func shipment(day, route, src, dst, pid, q, received, keep) -> void:
     ledger.product(src,pid,"water_out",q)

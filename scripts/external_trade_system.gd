@@ -194,7 +194,8 @@ func _direction_capacity(route: Dictionary, direction: String) -> float:
     return route.direction_capacity[direction] * multipliers.get(route.id,1.0)
 
 # The World callback commits goods and money together and acknowledges success.
-func run_phase(day: int, direction: String, stock: Dictionary, transfer: Callable, observe: Callable = Callable()) -> void:
+func run_phase(day: int, direction: String, stock: Dictionary, transfer: Callable, observe: Callable = Callable(),
+        import_limit: Callable = Callable()) -> void:
     if day != _day or (direction == "import" and _phase != 1) or (direction == "export" and _phase != 2):
         return
     if direction not in DIRECTIONS:
@@ -237,6 +238,13 @@ func run_phase(day: int, direction: String, stock: Dictionary, transfer: Callabl
                         status = "protected_stock"
             quantity = floori(ceiling) if status == "executed" else 0
         var unit_price: float = _base_prices[pid] * item.multiplier
+        var finance_requested := quantity
+        var affordable := quantity
+        if quantity > 0 and direction == "import" and import_limit.is_valid():
+            affordable = clampi(import_limit.call(route.city, quantity, unit_price),0,quantity)
+            quantity = affordable
+            if quantity == 0:
+                status = "insufficient_funds"
         if quantity > 0:
             if transfer.call(route.city, pid, direction, quantity, unit_price, route.market, route.id):
                 _route_remaining[capacity_key] = remaining - quantity * size
@@ -256,14 +264,19 @@ func run_phase(day: int, direction: String, stock: Dictionary, transfer: Callabl
                     constraints.append("protected_stock")
             elif status not in ["executed","not_scheduled","disabled"]:
                 constraints.append(status)
-            observe.call({"day":day,"route_id":route.id,"market_id":route.market,"city_id":route.city,
+            if affordable > 0 and affordable < finance_requested:
+                constraints.append("insufficient_funds")
+            var event := {"day":day,"route_id":route.id,"market_id":route.market,"city_id":route.city,
                 "mode":route.transport,"direction":direction,"pid":pid,"scheduled":scheduled,
                 "requested":requested if scheduled else 0,"executed":quantity,"unit_size":size,
                 "capacity_used":quantity * size,"capacity_left":_route_remaining[capacity_key],
                 "shared_limit_left":_shared_remaining.get(item.market_key,0.0),"unit_price_ref":unit_price,
                 "value_ref":unit_price * quantity,"status":status,"limit_reasons":"|".join(constraints),
                 "capacity_before":remaining,"market_limit":limits.get(item.market_key,0.0),
-                "market_before":shared,"reserve_ratio":item.reserve,"exportable_before":exportable})
+                "market_before":shared,"reserve_ratio":item.reserve,"exportable_before":exportable}
+            if direction == "import" and import_limit.is_valid() and finance_requested > 0:
+                event.merge({"finance_requested":finance_requested,"affordable":affordable})
+            observe.call(event)
     if direction == "export" and not _settlement_failed:
         last_trade_day = day
 
