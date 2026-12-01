@@ -22,8 +22,8 @@
 2) 実装状態（コードと実画面の確認は区別）
 A. 世界経済・売買
 - 物流6人・利益型3人。需要B、MAP外交易、決済共通基盤、都市民間資金のaccounting実験、NPC還流4mode・公共支出4mode・外部交易調整までPR21でマージ済み。Windows一般動作ユーザー確認済み（各実験条件の実画面個別検証とは区別）。
-- 現行版0.4.0-dev.7、save ver3/master rev4、計測schema10。外部の旧共有枠はtest_v1、独立方向枠は試験用balanced_v1。既存externalセーブはtest_v1。既定finance legacy・外部legacy・NPC還流off・公共支出off。accountingの負positionは診断債務、有限資金/救済未実装。
-- 経済検証の運用は others/tests/economy_test_policy.txt。直近の結果は gom_c01be53_external_balance_summary.txt（同tests内）。物流不採算・NPC資金偏在・外部純流出が残課題。
+- PR #22作業ブランチは0.4.0-dev.8、save ver3/master rev4、計測schema11。外部の旧共有枠はtest_v1、独立方向枠は試験用balanced_v1。既存externalセーブはtest_v1。既定finance legacy・外部legacy・NPC還流off・公共支出off。accountingの負positionは診断債務。実験用finiteは開始時資金で支払上限を算出、救済・再建は後続。
+- 経済検証の運用は others/tests/economy_test_policy.txt。直近の結果は gom_c01be52c3a_finite_summary.txt（同tests内）。物流不採算・NPC資金偏在・外部純流出が残課題。
 - 24都市、CSV駆動、生産・消費、加工、水運、NPC交易、在庫・価格・日次処理。
 - 市場の購入・売却、委託、定期市、積載、生鮮ロット、価格理由デバッグ。
 - 地域週報の受信済み平均中値と現在地の中値の比較、観測日／受信日の表示、保存復元を実装。
@@ -54,7 +54,7 @@ E. UI・デバッグ
 - 契約達成／失敗、信用、受注上限、セーブ・ロードの回帰確認。
 - 週報の地域平均比較の実画面表示／地域選択／フォーカスを確認。
 次工程
-- 経済: E5-2c-2b公共支出（完了）→E5-3外部交易調整（完了、Windows起動/版確認済み）→E5-2c-3a有限資金共通基盤（仕様PR、未実装）→産業需要/NPC分離・受発注・混載・広域物流・採算調整→E5-2c-3b有限経済・存続再建の総合検証。詳細はspecsのeconomic_survival_design等。物流報酬/採算は混載・広域後に再評価。
+- 経済: E5-2c-2b公共支出（完了）→E5-3外部交易調整（完了、Windows起動/版確認済み）→E5-2c-3a有限資金共通基盤（PR #22、Linux検証済み、Windowsとmainマージ待ち）→産業需要/NPC分離・受発注・混載・広域物流・採算調整→E5-2c-3b有限経済・存続再建の総合検証。詳細はspecsのeconomic_survival_design等。物流報酬/採算は混載・広域後に再評価。
 - TUT1前半: Pilton受付、仮免状、固定研修契約、羊毛3個の購入までの段階進行。
 - TUT1縦スライス: 契約→購入→移動→納品→信用→次段階解放。
 保留
