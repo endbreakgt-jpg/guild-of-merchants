@@ -36,7 +36,7 @@ def summarize(folder, master, start, days):
         city[event] += 1
         unique.add(identity)
         if event == "CANCELLED":
-            lifetimes[r["side"], "cancelled", day - int(r["created"])] += 1
+            lifetimes[r["side"], "cancelled", int(r["created"]) <= start, day - int(r["created"])] += 1
             live.pop(identity, None)
             continue
         live[identity] = (r["side"], int(r["created"]))
@@ -44,7 +44,9 @@ def summarize(folder, master, start, days):
         city[side] += 1
         qty = int(r["desired"])
         city["unregistered"] += int(r["registered"] == "0")
-        city["no_partner"] += int(r["partners"] == "0" and r["registered"] == "1")
+        no_partner = int(r["partners"] == "0" and r["registered"] == "1")
+        city["no_partner"] += no_partner
+        city["no_supplier" if side == "buy" else "no_buyer"] += no_partner
         for field in ("route_blocks", "capacity_blocks", "funds_blocks", "margin_blocks", "conflict"):
             city[field] += int(r[field])
         for reason in r["reasons"].split("+"):
@@ -60,7 +62,7 @@ def summarize(folder, master, start, days):
             sample[label] += feasible
             city[label + "_" + side] += feasible
     for side, created in live.values():
-        lifetimes[side, "right_censored", start + days - created + 1] += 1
+        lifetimes[side, "right_censored", created <= start, start + days - created + 1] += 1
     for cid, city in cities.items():
         run = 0
         for day in range(start + 1, start + days + 1):
@@ -75,8 +77,8 @@ def summarize(folder, master, start, days):
     return {
         "city": [dict(days=days, city=cid, **values) for cid, values in cities.items()],
         "product": [dict(days=days, product=pid, **values) for pid, values in sorted(products.items())],
-        "lifetime": [dict(days=days, side=side, status=status, duration=age, count=count)
-                     for (side, status, age), count in sorted(lifetimes.items())],
+        "lifetime": [dict(days=days, side=side, status=status, predates_window=int(earlier), duration=age, count=count)
+                     for (side, status, earlier, age), count in sorted(lifetimes.items())],
         "comparison": [dict(days=days, unique=len(unique), open_end=len(live),
                             **sum((Counter({k: v for k, v in c.items() if k in
                             ("issued", "updated", "shrunk", "CANCELLED", "buy", "sell")})

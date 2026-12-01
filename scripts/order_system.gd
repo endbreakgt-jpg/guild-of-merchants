@@ -17,6 +17,7 @@ func evaluate(w) -> void:
         return
     var incoming: Dictionary = w._classified_incoming_cargo()
     var month: int = w.get_calendar().month
+    var next_id: int = _book.next_id
     var fresh := {}
     var sells := {}
     var budgets := {}
@@ -32,6 +33,9 @@ func evaluate(w) -> void:
         for pid in products:
             var basis: Dictionary = w._logistics_demand_snapshot(city, pid, industry.get(pid, {}),
                 arrivals.get(pid, {}), month)
+            if not _representable(basis.additional_need) or not _representable(basis.exportable_surplus):
+                push_error("Order quantity outside exact save range: %s/%s" % [city, pid])
+                return
             var buy := floori(basis.additional_need)
             var sell := floori(basis.exportable_surplus)
             var explicit_living: bool = w._demand.city_overrides.get(city, {}).has(pid) and basis.household_daily_average > 0
@@ -43,6 +47,9 @@ func evaluate(w) -> void:
             var qty := buy if buy > 0 else sell
             var key := "%s/%s/%s" % [city, pid, side]
             var previous: Dictionary = _book.orders.get(key, {})
+            if previous.is_empty() and next_id >= 9007199254740991:
+                push_error("Order ID space exhausted")
+                return
             var reasons := []
             if side == "sell":
                 reasons.append("surplus")
@@ -51,10 +58,10 @@ func evaluate(w) -> void:
                     reasons.append("household")
                 if basis.industry_max_input > 0:
                     reasons.append("industry")
-                if reasons.is_empty():
+                if basis.replenishment_target > basis.net_requirement or reasons.is_empty():
                     reasons.append("commercial")
             var price: float = w.get_mid_price(city, pid)
-            var order := {"order_id": previous.get("order_id", _book.next_id), "order_type": side,
+            var order := {"order_id": previous.get("order_id", next_id), "order_type": side,
                 "issuer_type": "city_commerce", "issuer_id": city, "city_id": city,
                 "payer_account": Finance.private_account(city), "product_id": pid,
                 "desired_qty": qty, "open_qty": qty, "confirmed_qty": 0, "reasons": reasons,
@@ -65,7 +72,7 @@ func evaluate(w) -> void:
                 "adjacent_qty": 0, "remote_qty": 0, "partners": 0, "route_blocks": 0,
                 "capacity_blocks": 0, "funds_blocks": 0, "margin_blocks": 0}
             if previous.is_empty():
-                _book.next_id += 1
+                next_id += 1
             fresh[key] = order
             if side == "sell":
                 if not sells.has(pid):
@@ -85,8 +92,12 @@ func evaluate(w) -> void:
             if _book.orders.has(key):
                 event = "shrunk" if fresh[key].desired_qty < _book.orders[key].desired_qty else "updated"
             _event(w, event, fresh[key])
+    _book.next_id = next_id
     _book.orders = fresh
     _book.last_day = w.day
+
+static func _representable(amount: float) -> bool:
+    return is_finite(amount) and amount >= 0 and amount < 9007199254740992.0
 
 func _quote(w, buyer: Dictionary, seller: Dictionary, budgets: Dictionary, lanes: Dictionary) -> void:
     var src: String = seller.city_id
