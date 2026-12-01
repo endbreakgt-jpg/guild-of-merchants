@@ -1,5 +1,5 @@
 Guild of Merchants Phase 4-C-01b-3a 産業需要・NPC物流判断分離 検証票 / 2026-12-01
-基準main c755858dd11c5c3694043f86a4a59d4c8a820877。実装SHA: 未確定。全項目未実施。Godot4.3。対象: demand_system/World/SaveManager/計測/runner等（実装時確定）。
+基準main c755858dd11c5c3694043f86a4a59d4c8a820877。実装SHA: 03d3c3131df6e983e6dd370d8511826b327ff80e。対象: demand_system/World/SaveManager/計測/runner。想定環境Godot4.3。
 設定・実行環境・実行コマンド・seed・開始日・期間・比較除外項目・許容誤差・負荷・出力先を記録。economy_test_policy.txt準拠。旧モードの保存や個人データを上書きしない。
 A-01 起動・構文解析・警告・版表示: CITY/MAP/EXPでdev.9、公開API整合、新規警告なし。期待: 正常起動。
 A-02 需要計算: 複数工房が同じ原料を使う、level補正、無効工房/産業OFF、稼働0、複数原料、生活明示0/未登録。期待: 最大需要は実投入と独立、正しく合算、無関係市場の生成なし。
@@ -17,3 +17,18 @@ C-03 負荷: 壁時計、可能ならCPU/RSS、計測出力容量、集計時間
 D-01 必要に応じ720日・追加seed・accounting対照・低資金・供給途絶等。未実施なら理由記載。経済悪化は観測結果、無断マスター調整禁止。
 E-01 Windows通常動作: ユーザー運用。起動・版・市場/移動・保存ロード等の簡潔な確認手順を報告。ユーザーから不具合報告がない場合は工程進行可。個別操作の実施結果は未報告と区別。
 成果物: gom_c01b3a_industry_demand_summary.txt、comparison/city/product/industry/npc/load等の必要集計、再現runner/checker。巨大生CSVは登録しない。固定テスト番号維持、OK/NG/未実施/対象外を記録。
+
+実測結果（2026-12-01、Linux x86_64 / Godot 4.7.2）
+A-01 部分OK。ヘッドレスの構文解析・起動・版、通常シーンの読み込みを確認。Godot 4.3実行、CITY/MAP/EXPの画面版確認は未実施。
+A-02 OK。共有原料、level、無効工房、OFF、稼働ゼロ、複数原料、明示0と明示正値・未登録を検証。
+A-03 OK。仕様例の目標・端数、季節供給、自給時の既存目標、異常期間を検証。
+A-04 OK。確定/未確定入荷、出発時に増加した入荷、受入記録、出荷余剰、容量、地域、空荷日数、委託OFFの自営判断を検証。
+A-05 OK。再見積で0個拒否/2個成立、二重履行拒否、finance finiteと旧public escrowを保存後に履行。
+A-06 OK。新/旧ver.3とver.2試験データ、未知・無効設定・失敗時の状態保持。
+A-07 部分OK。従来の有限資金ケースで売買、水運、外部交易、屋台、利益型NPCを検証。契約・MAP開閉の実機操作は未実施。
+B-01 OK。新旧legacyはfinite 360日、accounting/legacy 120日の日次状態と次乱数が完全一致。
+B-02 OK。demand_v1のfull/reduced/off 120日、および出力作成失敗1日で状態と次乱数が一致。
+B-03 OK。360日の両方式で独立検算、管理口座の全行非負。
+C-01/C-02/C-03 OK。Day120・seed40401・5日設定で120/360日の比較、各主体の明細と負荷を登録。
+D-01 部分OK。accounting対照120日は一致。720日・追加seed・供給途絶は次工程の長期評価へ持ち越し。
+E-01 未実施。Windows手順、検証条件、要約と詳細の参照先は gom_c01b3a_industry_demand_summary.txt。

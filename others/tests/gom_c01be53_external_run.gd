@@ -19,6 +19,11 @@ func run() -> void:
     w.private_funds_per_rank = float(args[6])
     if args.size() > 12:
         w.data_dir = args[12].trim_suffix("/") + "/"
+    if args.size() > 13:
+        assert(args[13] in ["legacy", "demand_v1"])
+        w.logistics_demand_mode = args[13]
+    if args.size() > 14:
+        w.logistics_demand_days = float(args[14])
     root.add_child(w)
     await process_frame
     seed(trial)
@@ -26,6 +31,9 @@ func run() -> void:
     w._weather_init_forecast()
     if tracking != "off":
         assert(w.start_economy_trace(tracking == "full"))
+        w._trace.meta.seed = trial
+        if args.size() > 15:
+            w._trace.meta.sha = args[15]
     var begin := Time.get_ticks_msec()
     for i in range(days + 1):
         if args.size() > 11 and args[11] == "sea_outage":
