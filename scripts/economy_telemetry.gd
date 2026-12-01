@@ -109,7 +109,7 @@ func start(w, detailed: bool) -> bool:
     var industry_count := 0
     for group in w.industries_by_city.values():
         industry_count += group.size()
-    meta = {"schema_version":12,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
+    meta = {"schema_version":13,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
     meta["game_version"] = w.game_version()
     meta["finance_mode"] = w.finance_mode
     meta["public_spending"] = w._public_spending.duplicate()
@@ -124,6 +124,7 @@ func start(w, detailed: bool) -> bool:
     meta["external_csv_sha256"] = w._external_csv_hashes[w.external_trade_profile].duplicate()
     meta["master_revision"] = w._master.REVISION
     meta["external_configuration_errors"] = w._external_trade.errors.duplicate()
+    meta["order_mode"] = w.order_mode
     meta["logistics_demand_mode"] = w.logistics_demand_mode
     meta["logistics_demand_days"] = w.logistics_demand_days
     meta["demand_mode"] = w.demand_mode
@@ -139,6 +140,7 @@ func start(w, detailed: bool) -> bool:
     for r in w._loader.load_csv_dicts(w.data_dir + "products.csv"):
         scopes[r.product_id] = r.get("trade_scope","player")
     var headers := HEADERS.duplicate()
+    headers["orders_daily"] = preload("res://scripts/order_system.gd").HEADER
     headers.merge(ledger.headers())
     headers.merge(FinanceLedger.HEADERS)
     headers["external_trade_daily"] = ",".join(EXTERNAL_FIELDS)
