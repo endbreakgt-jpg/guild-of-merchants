@@ -278,7 +278,7 @@ func prepare_finance(data: Dictionary, master, old: bool) -> Dictionary:
     if not saved_funds is Dictionary or positions.size() != saved_funds.size():
         return fail("民間資金と保存済み都市の一覧が一致しません")
     for city in positions:
-        if not saved_funds.has(city) or not master.city_ranks.has(city) or not number(positions[city]):
+        if not saved_funds.has(city) or not master.city_ranks.has(city) or not number(positions[city]) or (mode == "finite" and positions[city] < 0.0):
             return fail("民間資金の保存値が不正です: " + str(city))
     for city in master.city_ranks:
         if positions.has(city):
@@ -292,6 +292,19 @@ func prepare_finance(data: Dictionary, master, old: bool) -> Dictionary:
         "positions":positions, "initialization":book.initialization}
 
 func valid_state(s: Dictionary, m, old: bool, finance_mode: String = "legacy") -> bool:
+    if finance_mode == "finite":
+        var balances: Array = [s.player.get("cash")]
+        for field in ["city_funds", "city_treasury"]:
+            if not s.get(field) is Dictionary:
+                return false
+            balances.append_array(s[field].values())
+        for npc in s.traders:
+            if not npc is Dictionary:
+                return false
+            balances.append(npc.get("cash"))
+        if not balances.all(func(value): return number(value) and value >= 0.0):
+            fail("有限資金の保存残高が不正です")
+            return false
     for table in ["stock","price","history","backlog","_shortage_ema","_supply_sched","_last_supply_day","_smart_stock_targets"]:
         for city in s[table]:
             if not m.funds.has(city) or not s[table][city] is Dictionary:
@@ -409,14 +422,14 @@ func valid_job(npc: Dictionary, stock: Dictionary, finance_mode: String = "legac
         return false
     if not integer(job.get("departure_day"),0) or not integer(job.get("days"),1) or job.get("arrival_day") != npc.arrival_day or job.departure_day + job.days != npc.arrival_day:
         return false
-    if job.has("recirculation_travel") and (finance_mode != "accounting" or not NpcRecirculation.valid_cost(job.recirculation_travel)):
+    if job.has("recirculation_travel") and (not Finance.uses_private_finance(finance_mode) or not NpcRecirculation.valid_cost(job.recirculation_travel)):
         return false
     if job.get("movement_kind") == "empty":
         return not job.has("settlement_model") and npc.cargo.values().all(func(q): return q == 0)
     if job.get("movement_kind") != "commission":
         return false
     if job.has("settlement_model"):
-        if finance_mode != "accounting" or not Finance.valid_commercial_job(job):
+        if not Finance.uses_private_finance(finance_mode) or not Finance.valid_commercial_job(job):
             return false
     else:
         if job.get("commissioner_id") != npc.city or job.get("commissioner_type") != "city":

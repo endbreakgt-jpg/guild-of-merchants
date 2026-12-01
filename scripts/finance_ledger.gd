@@ -40,7 +40,7 @@ var accounting := false
 func start(w) -> void:
     opening = Finance.snapshot(w)
     start_balances = opening.duplicate()
-    accounting = w.finance_mode == "accounting"
+    accounting = Finance.uses_private_finance(w.finance_mode)
     if accounting:
         shadow.clear()
     for city in w.cities:

@@ -562,7 +562,7 @@ var _public_last_spending_day := -1
 var _public_ports := {}
 
 func effective_public_spending_mode() -> String:
-    return _public_spending.mode if finance_mode == "accounting" else "off"
+    return _public_spending.mode if Finance.uses_private_finance(finance_mode) else "off"
 
 func _initialize_public_spending() -> void:
     var settings := {"mode":public_spending_mode, "period":public_spending_period,
@@ -603,7 +603,7 @@ var _npc_recirculation := NpcRecirculation.DEFAULTS.duplicate()
 var _npc_last_stay_day := -1
 
 func effective_npc_recirculation_mode() -> String:
-    return _npc_recirculation.mode if finance_mode == "accounting" else "off"
+    return _npc_recirculation.mode if Finance.uses_private_finance(finance_mode) else "off"
 
 func _initialize_npc_recirculation() -> void:
     var settings := {"mode":npc_recirculation_mode, "stay_cost":npc_stay_cost,
@@ -630,7 +630,7 @@ func _pay_npc_daily_services() -> void:
     _npc_last_stay_day = day
     NpcRecirculation.stay(self, _npc_recirculation)
 var _finance_mode := "legacy"
-@export_enum("legacy", "accounting") var finance_mode: String:
+@export_enum("legacy", "accounting", "finite") var finance_mode: String:
     get:
         return _finance_mode
     set(value):
@@ -673,7 +673,7 @@ var finance_initialization := {}
 
 func _real_settle(legs: Array, context: Array, staged: Dictionary = {}, stall_loss: bool = false,
         record: bool = true) -> bool:
-    if not Finance.settle(self, legs, staged, true, stall_loss):
+    if not Finance.settle(self, legs, staged, finance_mode == "accounting", stall_loss):
         return false
     if record and _trace.active:
         _trace.finance.record(self, _trace, legs, context)
@@ -689,7 +689,7 @@ func _travel_legs(payer: Array, dst: String, edge: Dictionary, reason: String) -
 
 func _settle(writes: Array, legs: Array, context: Array = [],
         v2_shift: Array = [], opening_escrow: Array = []) -> bool:
-    if not Finance.apply(writes, legs, true, self, opening_escrow):
+    if not Finance.apply(writes, legs, finance_mode != "finite", self, opening_escrow):
         push_error("Invalid finance transaction")
         return false
     if _trace.active and not legs.is_empty():
@@ -698,7 +698,7 @@ func _settle(writes: Array, legs: Array, context: Array = [],
 
 func _market_finance(seller: Dictionary, city: String, pid: String, qty: float, gross: float, tax: float) -> bool:
     var legs := _market_sale_legs(seller, city, gross, tax)
-    if finance_mode == "accounting":
+    if Finance.uses_private_finance(finance_mode):
         return _real_settle(legs, [city, pid, qty])
     return _settle([Finance.write(seller, "cash", gross - tax),
         Finance.write(cities[city], "funds", tax)], legs, [city, pid, qty])
@@ -711,7 +711,7 @@ func _market_sale_legs(seller: Dictionary, city: String, gross: float, tax: floa
 func _actor_boundary_payment(actor: Dictionary, city: String, reason: String, cost: float, context: Array = []) -> bool:
     var metadata := context if not context.is_empty() else [city]
     var legs := [Finance.leg(Finance.actor(actor, is_same(actor, player)), _trade_payment(city, reason), cost, reason)]
-    if finance_mode == "accounting":
+    if Finance.uses_private_finance(finance_mode):
         return _real_settle(legs, metadata)
     return _settle([Finance.write(actor, "cash", -cost, true)], legs, metadata)
 
@@ -830,7 +830,7 @@ func _external_transfer(city: String, pid: String, direction: String, quantity: 
         return false
     if direction == "export" and float(stock.get(city, {}).get(pid, {}).get("qty", 0.0)) < quantity:
         return false
-    if finance_mode == "accounting" and not _settle_external_trade(city, pid, direction, quantity, unit_price, market, route):
+    if Finance.uses_private_finance(finance_mode) and not _settle_external_trade(city, pid, direction, quantity, unit_price, market, route):
         return false
     if direction == "import":
         _ensure_stock_record_smart(city,pid)
@@ -2526,7 +2526,7 @@ func load_data() -> void:
 
     city_private.clear()
     finance_initialization.clear()
-    if finance_mode == "accounting":
+    if Finance.uses_private_finance(finance_mode):
         if not _initialize_private_finance(private_funds_per_rank):
             push_warning("民間資金の初期係数が不正です。比較用既定値1000を使用します。")
             _initialize_private_finance(1000.0)
@@ -2946,7 +2946,7 @@ func _tick_port_imports() -> void:
         var qty: int = randi_range(qmin, qmax)
         qty = max(1, qty)
 
-        if finance_mode == "accounting" and not _settle_external_trade(cid, pid, "import", qty,
+        if Finance.uses_private_finance(finance_mode) and not _settle_external_trade(cid, pid, "import", qty,
                 get_mid_price(cid, pid), "legacy", ""):
             continue
         _ensure_stock_record_smart(cid, pid)
@@ -3072,7 +3072,7 @@ func _tick_water_logistics() -> void:
             if ship <= 0.0:
                 continue
             var received: float = ship * keep_ratio
-            if finance_mode == "accounting":
+            if Finance.uses_private_finance(finance_mode):
                 var movement := Finance.leg(Finance.private_account(dst), Finance.private_account(src),
                     received * get_mid_price(src, pid), "water_goods")
                 if not _real_settle([movement], [src, pid, received, wr.route_id]):
@@ -3463,7 +3463,7 @@ func _plan_and_depart(t: Dictionary, plan: Dictionary) -> void:
 
     # 実際の取引
     var purchase_cost: float = float(qty) * ask_price
-    if finance_mode == "accounting":
+    if Finance.uses_private_finance(finance_mode):
         var payer := Finance.actor(t)
         var legs := [Finance.leg(payer, Finance.private_account(city), purchase_cost, "market_purchase")]
         legs.append_array(_travel_legs(payer, dest, edge_cost, "npc_travel"))
@@ -3491,7 +3491,7 @@ func _plan_and_depart(t: Dictionary, plan: Dictionary) -> void:
         _settle(writes, [Finance.leg(Finance.actor(t), receiver, travel_total, "npc_travel")], [city, pid, qty, dest])
 
     if _trace.active:
-        if finance_mode == "accounting":
+        if Finance.uses_private_finance(finance_mode):
             edge_cost["public_total"] = edge_cost.tax + edge_cost.toll
         _trace.depart(day,t,plan,qty,purchase_cost,edge_cost)
     _log("%s depart %s -> %s carrying %s x%d (profit≈%.1f)" % [
@@ -3606,7 +3606,7 @@ func _dispatch_commission(t: Dictionary, plan: Dictionary) -> bool:
     job.capacity_used = job.quantity * maxi(1, int(products[job.product_id].size))
     var cash_before: float = t.cash
     var escrow := Finance.escrow(t, job)
-    if finance_mode == "accounting":
+    if Finance.uses_private_finance(finance_mode):
         if not _reserve_commercial_delivery(t, job):
             return false
     else:
@@ -3727,7 +3727,7 @@ func _finish_carrier_leg(t: Dictionary) -> bool:
             return false
         var escrow := Finance.escrow(t, job)
         if job.has("settlement_model"):
-            if finance_mode != "accounting" or not Finance.valid_commercial_job(job):
+            if not Finance.uses_private_finance(finance_mode) or not Finance.valid_commercial_job(job):
                 return false
             var goods := Finance.commercial_escrow(t, job, "goods")
             var reward := Finance.commercial_escrow(t, job, "reward")
@@ -5193,7 +5193,7 @@ func apply_escort_offer_selection(selected_offers: Array) -> bool:
     if float(player.get("cash", 0.0)) < hire_fee:
         return false
 
-    if finance_mode == "accounting" and hire_fee > 0.0:
+    if Finance.uses_private_finance(finance_mode) and hire_fee > 0.0:
         if not _actor_boundary_payment(player, player.city, "escort_hire", hire_fee):
             return false
     player["escort_offers"] = copied
@@ -5487,7 +5487,7 @@ func player_move_via(dest: String, path: Array[String], escort_level: int = 0) -
         days_total += d_edge
         total_cost += c_edge
         per_city_cost[v] = float(per_city_cost.get(v, 0.0)) + c_edge
-        if finance_mode == "accounting":
+        if Finance.uses_private_finance(finance_mode):
             travel_legs.append_array(_travel_legs(Finance.actor(player, true), v, edge_cost, "player_travel"))
             public_travel[v] = public_travel.get(v, 0.0) + edge_cost.tax + edge_cost.toll
 
@@ -5501,7 +5501,7 @@ func player_move_via(dest: String, path: Array[String], escort_level: int = 0) -
         return false
 
     var src := String(player.get("city", ""))
-    if finance_mode == "accounting":
+    if Finance.uses_private_finance(finance_mode):
         travel_legs.append(Finance.leg(Finance.actor(player, true), Finance.private_account(src),
             escort_cost, "escort_travel"))
         if not _real_settle(travel_legs, [src, "", 0, dest]):
@@ -5786,7 +5786,7 @@ func _process_auto_sales() -> void:
                 Finance.leg(market, Finance.public_account(city, "treasury"), tax, "stall_tax"),
                 Finance.leg(Finance.actor(player, true), _trade_payment(city, "stall_commission"), commission, "stall_commission"),
                 Finance.leg(Finance.actor(player, true), _trade_payment(city, "stall_fee"), fee, "stall_fee")]
-            if finance_mode == "accounting":
+            if Finance.uses_private_finance(finance_mode):
                 if not _real_settle(legs, [city, pid, sell], {}, true):
                     continue
                 s["days_left"] = int(s["days_left"]) - 1
@@ -6188,7 +6188,7 @@ func _make_save_payload() -> Dictionary:
     meta["public_spending"] = _public_spending.duplicate()
     payload.state["public_last_spending_day"] = _public_last_spending_day
     payload.state["npc_last_stay_day"] = _npc_last_stay_day
-    if finance_mode == "accounting":
+    if Finance.uses_private_finance(finance_mode):
         meta["finance_model"] = Finance.PRIVATE_MODEL
         payload.state["private_finance"] = {"positions":city_private,
             "coefficient":private_funds_per_rank, "initialization":finance_initialization}
@@ -7745,7 +7745,7 @@ func contracts_try_auto_deliver_at(city_id: String) -> void:
 
         player["cargo"] = cargo
         var paid: bool
-        if finance_mode == "accounting":
+        if Finance.uses_private_finance(finance_mode):
             var reward_leg := Finance.leg(Finance.boundary(city_id, "contract_client"),
                 Finance.actor(player, true), reward, "contract_reward")
             paid = _real_settle([reward_leg], [], {}, false, false)
