@@ -644,10 +644,10 @@ func _initialize_private_finance(coefficient: float) -> bool:
         return false
     var positions := {}
     for city in cities:
-        var position := Finance.initial_position(cities[city].rank, coefficient)
-        if not is_finite(position):
+        var initial_balance := Finance.initial_position(cities[city].rank, coefficient)
+        if not is_finite(initial_balance):
             return false
-        positions[city] = position
+        positions[city] = initial_balance
     city_private = positions
     private_funds_per_rank = coefficient
     return true
@@ -1677,7 +1677,7 @@ func resolve_daily_with_roll(roll: int) -> void:
         return
     _apply_daily_event(ev)
 
-func resolve_travel_with_roll(roll: int, q: float = -1.0) -> void:
+func resolve_travel_with_roll(roll: int, _q: float = -1.0) -> void:
     if not enable_travel_events:
         return
     if not bool(player.get("enroute", false)):
@@ -2669,10 +2669,10 @@ func _configure_external_profiles(ports: Dictionary) -> void:
         _master.external_route_ids[profile] = system.routes.duplicate()
         var folder := data_dir.path_join("external_trade").path_join(profile)
         var hashes := {}
-        for name in ["external_markets.csv","external_trade_routes.csv","external_trade_goods.csv","external_market_limits.csv"]:
-            var path := folder.path_join(name)
+        for file_name in ["external_markets.csv","external_trade_routes.csv","external_trade_goods.csv","external_market_limits.csv"]:
+            var path := folder.path_join(file_name)
             if FileAccess.file_exists(path):
-                hashes[name] = FileAccess.get_sha256(path)
+                hashes[file_name] = FileAccess.get_sha256(path)
         _external_csv_hashes[profile] = hashes
     _external_trade = _external_profiles[external_trade_profile]
 
