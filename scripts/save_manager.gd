@@ -264,7 +264,7 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
     if data.meta.has("order_mode") != data.state.has("order_book") or not OrderSystem.valid(order_mode, book, state.day, master, self):
         return fail("注文管理モードまたは注文台帳が不正です")
     var order_settings: Variant = data.meta.get("settings")
-    if order_mode == "purchase_v1" and (not Finance.uses_private_finance(finance.mode)
+    if order_mode in OrderSystem.DISPATCH_MODES and (not Finance.uses_private_finance(finance.mode)
             or not order_settings is Dictionary or order_settings.get("commission") != true):
         return fail("購入注文モードには委託物流と民間会計が必要です")
     var next_job: Variant = data.state.get("next_order_job_id", 1)
@@ -452,33 +452,39 @@ func valid_order_jobs(state: Dictionary, book: Dictionary, next_job: int, master
             linked = linked or job.has(field)
         if not linked:
             continue
-        if job.get("order_origin") != "purchase" or job.get("movement_kind") != "commission" or not Finance.valid_commercial_job(job):
+        var origin: Variant = job.get("order_origin")
+        if origin not in ["purchase", "sale"] or job.get("movement_kind") != "commission" or not Finance.valid_commercial_job(job):
             return false
         var id: Variant = job.get("job_id")
-        var buy: Variant = job.get("buy_order_id")
         if not integer(id, 1) or id >= next_job or ids.has(int(id)):
             return false
         ids[int(id)] = true
-        if not integer(buy, 1) or buy >= book.next_id or not integer(job.get("order_created_day"), 0):
+        if not integer(job.get("order_created_day"), 0):
             return false
         if not integer(job.get("accepted_day"), 0) or job.accepted_day != job.departure_day or job.accepted_day > state.day or job.order_created_day > job.accepted_day:
             return false
         var pid: String = job.product_id
         var payer := Finance.private_account(npc.dest)
-        if job.get("goods_payer") != payer or job.get("reward_payer") != payer or not state.stock.get(npc.city, {}).has(pid):
+        var reward_payer := Finance.private_account(npc.city) if origin == "sale" else payer
+        if job.get("goods_payer") != payer or job.get("reward_payer") != reward_payer or not state.stock.get(npc.city, {}).has(pid):
             return false
         if job.quantity > job.planned_qty or job.capacity_used != job.quantity * maxi(1, master.products[pid].size) or job.capacity_used > npc.cap:
             return false
-        var current: Dictionary = live_orders.get(int(buy), {})
-        if not current.is_empty() and (current.order_type != "buy" or current.city_id != npc.dest
-                or current.product_id != pid or current.created_day != job.order_created_day):
+        if job.get("buy_order_id") == job.get("sell_order_id"):
             return false
-        if job.has("sell_order_id"):
-            var sell: Variant = job.sell_order_id
-            if not integer(sell, 1) or sell >= book.next_id or sell == buy:
+        for side in ["buy", "sell"]:
+            var field: String = side + "_order_id"
+            var primary: bool = (side == "buy" and origin == "purchase") or (side == "sell" and origin == "sale")
+            if not job.has(field) and not primary:
+                continue
+            var order_id: Variant = job.get(field)
+            if not integer(order_id, 1) or order_id >= book.next_id:
                 return false
-            current = live_orders.get(int(sell), {})
-            if not current.is_empty() and (current.order_type != "sell" or current.city_id != npc.city or current.product_id != pid):
+            var current: Dictionary = live_orders.get(int(order_id), {})
+            var order_city: String = npc.dest if side == "buy" else npc.city
+            if not current.is_empty() and (current.order_type != side or current.city_id != order_city
+                    or current.product_id != pid or (primary and current.created_day != job.order_created_day)
+                    or current.created_day > job.accepted_day):
                 return false
     return true
 

@@ -168,10 +168,17 @@ static func initial_position(rank: int, coefficient: float) -> float:
 static func valid_commercial_job(job: Dictionary) -> bool:
     if job.get("settlement_model") != COMMERCIAL or job.get("payer_type") != "city_private":
         return false
-    if job.get("payer_id") != job.get("destination_city") or job.get("commissioner_id") != job.get("payer_id") or job.get("commissioner_type") != "city_private":
+    var goods_city: Variant = job.get("destination_city")
+    var reward_city: Variant = job.get("source_city") if job.get("order_origin") == "sale" else goods_city
+    if job.get("payer_id") != goods_city or job.get("commissioner_id") != reward_city or job.get("commissioner_type") != "city_private":
         return false
     for field in ["quantity", "goods_unit_price", "goods_amount", "reserved_goods", "reward", "reserved_reward"]:
         if not _finite_number(job.get(field)) or job[field] < 0.0:
+            return false
+    if job.get("order_origin") == "sale":
+        if not goods_city is String or not reward_city is String or job.goods_amount <= job.reward:
+            return false
+        if job.get("goods_payer") != private_account(goods_city) or job.get("reward_payer") != private_account(reward_city):
             return false
     return (job.goods_amount == job.goods_unit_price * job.quantity
         and job.goods_amount == job.reserved_goods and job.reward == job.reserved_reward)

@@ -112,7 +112,7 @@ func start(w, detailed: bool) -> bool:
     var industry_count := 0
     for group in w.industries_by_city.values():
         industry_count += group.size()
-    meta = {"schema_version":14,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
+    meta = {"schema_version":15,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
     meta["game_version"] = w.game_version()
     meta["finance_mode"] = w.finance_mode
     meta["public_spending"] = w._public_spending.duplicate()
@@ -128,7 +128,7 @@ func start(w, detailed: bool) -> bool:
     meta["master_revision"] = w._master.REVISION
     meta["external_configuration_errors"] = w._external_trade.errors.duplicate()
     meta["order_mode"] = w.order_mode
-    meta["effective_purchase_demand"] = "demand_v1" if w.order_mode == "purchase_v1" else ""
+    meta["effective_purchase_demand"] = "demand_v1" if w.order_mode in ["purchase_v1", "dual_v1"] else ""
     purchase_gaps.clear()
     purchase_morning.clear()
     purchase_morning_day = -1
@@ -152,6 +152,8 @@ func start(w, detailed: bool) -> bool:
     var headers := HEADERS.duplicate()
     headers["orders_daily"] = preload("res://scripts/order_system.gd").HEADER
     headers["purchase_jobs"] = "day,event,job_id,buy_id,sell_id,npc,source,destination,pid,quantity,created,accepted,arrival,goods,goods_unit_price,reward,goods_city,reward_city,escrow,open_before,open_after,sell_assigned,net_market,need_without_job"
+    headers["dual_jobs"] = headers["purchase_jobs"] + ",origin,sell_open_before,sell_open_after"
+    headers["dual_candidates"] = "day,npc,source,destination,pid,stage,buy_qty,sale_qty,chosen,decision,buy_total_limited,buyer_goods_limited,seller_reward_limited,sale_margin_rejected"
     headers["purchase_gaps"] = "day,source,destination,pid,kind,latest_need,morning_qty,open_qty,latest_physical_qty"
     headers.merge(ledger.headers())
     headers.merge(FinanceLedger.HEADERS)
@@ -192,12 +194,23 @@ func start(w, detailed: bool) -> bool:
     return active
 
 func purchase_event(w, t: Dictionary, job: Dictionary, event: String, before: int = 0,
-        after: int = 0, sell_assigned: int = 0, net: float = 0.0, need: Variant = null) -> void:
-    row("purchase_jobs", [w.day, event, job.job_id, job.buy_order_id, job.get("sell_order_id", ""),
+        after: int = 0, sell_assigned: int = 0, net: float = 0.0, need: Variant = null,
+        sell_before: int = 0) -> void:
+    var columns := [w.day, event, job.job_id, job.get("buy_order_id", ""), job.get("sell_order_id", ""),
         t.id, job.source_city, job.destination_city, job.product_id, job.quantity,
         job.order_created_day, job.accepted_day, job.get("arrival_day", job.departure_day + job.days),
         job.goods_amount, job.goods_unit_price, job.reward, job.goods_payer[1], job.reward_payer[1],
-        Finance.commercial_escrow(t, job, "goods")[1], before, after, sell_assigned, net, need])
+        Finance.commercial_escrow(t, job, "goods")[1], before, after, sell_assigned, net, need]
+    if job.order_origin == "purchase":
+        row("purchase_jobs", columns)
+    columns.append_array([job.order_origin, sell_before, sell_before - sell_assigned])
+    row("dual_jobs", columns)
+
+func dual_candidate(on_day: int, npc: String, src: String, dst: String, pid: String,
+        stage: String, result: Array) -> void:
+    var columns := [on_day, npc, src, dst, pid, stage]
+    columns.append_array(result)
+    row("dual_candidates", columns)
 
 func observe_purchase_open(on_day: int, city: String, pid: String, desired: int) -> void:
     if purchase_morning_day != on_day:
