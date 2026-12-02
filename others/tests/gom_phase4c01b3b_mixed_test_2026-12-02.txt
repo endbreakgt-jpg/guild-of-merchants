@@ -1,5 +1,5 @@
 Guild of Merchants / 3b 混載輸送 検証票 / 2026-12-02
-基準 3a32f4dd0cb130fc2e4b699c18ca565eabb0725b。実装SHA未確定、全項目未実施。economy_test_policyと3b仕様準拠。共通検証はR-3/R-2再利用。
+基準 3a32f4dd0cb130fc2e4b699c18ca565eabb0725b。実装SHA・結果・未実施項目は gom_c01b3b_mixed_summary.txt を参照。economy_test_policyと3b仕様準拠。共通検証はR-3/R-2再利用。
 A-01 Godot4.3 import/check-only/headless起動、dev.13、既存警告との区別。
 A-02 新旧モード/不正設定、旧単一/空荷履行、mixedの1業務移動、異なる商品混載、購入/売却混在、既存自由貨物あり拒否、未登録/経路/需給/起点注文制約。
 A-03 貪欲計画: 初期score順・同点順、仮残高/容量共有、部分受注、資金不足商品のスキップ、D案の仮余力比較、納品先別独立予算、合計scoreで経路選択、同点既存順、空荷探索非拘束、乱数追加なし。

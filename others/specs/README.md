@@ -56,4 +56,4 @@
 
 - [3a-R-3 売却注文と物流NPCの接続](gom_phase4c01b3ar3_dual_spec_2026-12-02.txt)／[実装・検証結果](../tests/gom_c01b3ar3_dual_summary.txt)
 
-- [3b 混載輸送](gom_phase4c01b3b_mixed_spec_2026-12-02.txt)（設計承認済み・実装待ち）
+- [3b 混載輸送](gom_phase4c01b3b_mixed_spec_2026-12-02.txt)／[実装・検証結果](../tests/gom_c01b3b_mixed_summary.txt)

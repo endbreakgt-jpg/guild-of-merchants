@@ -45,6 +45,14 @@ func run() -> void:
         origins[job.order_origin] = true
     assert(origins.has("purchase") and origins.has("sale"))
     var first: String = plan.jobs[0].product_id
+    var normal_cap: int = npc.cap
+    npc.cap = 5
+    var short: Dictionary = w._best_commission(npc,src,w._commission_incoming(),0)
+    var used := 0
+    for quote in short.jobs:
+        used += quote.quantity * maxi(1,w.products[quote.product_id].size)
+    assert(used <= 5 and short.jobs.size() < plan.jobs.size())
+    npc.cap = normal_cap
     w.city_private[dst] = 65
     var small: Dictionary = w._best_commission(npc,src,w._commission_incoming(),0)
     var total := 0.0
