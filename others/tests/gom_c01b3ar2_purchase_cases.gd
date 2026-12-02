@@ -120,11 +120,11 @@ func run() -> void:
     print("PURCHASE CASES OK")
     quit()
 
-func _purchase_trace_failure() -> void:
+func _purchase_trace_failure(mode: String = "purchase_v1") -> void:
     var off = _world()
     var failed = _world()
     for w in [off, failed]:
-        w.order_mode = "purchase_v1"
+        w.order_mode = mode
         seed(40401)
         w.init_traders()
         w._weather_init_forecast()

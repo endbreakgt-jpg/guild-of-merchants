@@ -44,10 +44,15 @@ def rows(folder, table):
     return file_rows(folder / (table + ".csv"))
 
 
-def reconcile_jobs(folder, stop):
+def reconcile_jobs(folder, stop, table="purchase_jobs", final=False):
     jobs = defaultdict(dict)
     orders = { (int(r["day"]), int(r["id"])): int(r["desired"])
                for r in rows(folder, "orders_daily") if r["event"] != "CANCELLED" }
+    detailed_orders = table == "dual_jobs"
+    city_costs = defaultdict(Counter)
+    by_origin = defaultdict(Counter)
+    orders_morning = {(int(r["day"]), int(r["id"])): r for r in rows(folder, "orders_daily")
+                      if r["event"] != "CANCELLED"} if detailed_orders else {}
     previous = dict(orders)
     deliveries = {(r["delivery_id"], r["phase"]): r for r in rows(folder, "npc_deliveries")}
     legs = defaultdict(list)
@@ -58,7 +63,7 @@ def reconcile_jobs(folder, stop):
     first_by_order = {}
     groups = {label: defaultdict(Counter) for label in ("source", "destination", "pid", "npc")}
     freight = Counter()
-    for r in rows(folder, "purchase_jobs"):
+    for r in rows(folder, table):
         job = int(r["job_id"])
         event = r["event"]
         day = int(r["day"])
@@ -74,22 +79,60 @@ def reconcile_jobs(folder, stop):
         for key, group in groups.items():
             group[r[key]].update({event: 1, event + "_qty": qty})
         totals[event + "_qty"] += qty
-        assert r["destination"] == r["goods_city"] == r["reward_city"]
+        origin = r.get("origin", "purchase")
+        assert origin in ("purchase", "sale")
+        assert r["goods_city"] == r["destination"]
+        assert r["reward_city"] == (r["source"] if origin == "sale" else r["destination"])
+        by_origin[origin].update({event: 1, event+"_qty": qty})
+        if origin == "sale":
+            assert Decimal(r["goods"]) > Decimal(r["reward"])
         equal(Decimal(r["goods"]), qty * Decimal(r["goods_unit_price"]))
         if event == "accepted":
-            key = (day, int(r["buy_id"]))
-            assert previous[key] == int(r["open_before"])
-            assert int(r["open_before"]) - qty == int(r["open_after"]) >= 0
-            previous[key] -= qty
-            if r["sell_id"]:
-                sell = (day, int(r["sell_id"]))
-                adjustment = min(qty, previous[sell])
-                assert int(r["sell_assigned"]) == adjustment
-                previous[sell] -= adjustment
+            primary = "sell" if origin == "sale" else "buy"
+            for side, city, prefix in (("buy", r["destination"], ""), ("sell", r["source"], "sell_")):
+                order_id = r[side + "_id"]
+                if not order_id:
+                    assert side != primary
+                    if side == "sell":
+                        assert int(r["sell_assigned"]) == 0
+                    if detailed_orders:
+                        assert int(r[prefix+"open_before"]) == int(r[prefix+"open_after"]) == 0
+                    by_origin[origin]["without_opposite_order"] += 1
+                    continue
+                key = (day, int(order_id))
+                adjustment = min(qty, previous[key])
+                if side == "sell":
+                    assert int(r["sell_assigned"]) == adjustment
+                if side == "buy" or detailed_orders:
+                    assert int(r[prefix+"open_before"]) == previous[key]
+                    assert int(r[prefix+"open_after"]) == previous[key] - adjustment
+                previous[key] -= adjustment
+                if detailed_orders:
+                    observed = orders_morning[key]
+                    assert (observed["side"], observed["city"], observed["product"]) == (side, city, r["pid"])
+                    if side == primary:
+                        assert r["created"] == observed["created"]
+                if side == primary:
+                    assert adjustment == qty
+                    label = "full_allocation" if previous[key] == 0 else "partial_accept"
+                    totals[label] += 1
+                    by_origin[origin][label] += 1
+                    wait = day - int(r["created"])
+                    if order_id not in first_by_order:
+                        first_by_order[order_id] = wait
+                        by_origin[origin].update(first_wait_days=wait, accepted_origin_orders=1)
+                    by_origin[origin]["all_accept_wait_days"] += wait
             totals["sell_assigned"] += int(r["sell_assigned"])
-            totals["full_allocation" if previous[key] == 0 else "partial_accept"] += 1
-            first_by_order.setdefault(r["buy_id"], day - int(r["created"]))
+            city_costs[r["reward_city"]].update({origin+"_reward_reserved": float(r["reward"]),
+                                                   origin+"_jobs_as_payer": 1})
+            city_costs[r["goods_city"]]["goods_reserved"] += float(r["goods"])
         if event == "delivered":
+            by_origin[origin]["travel_days"] += day - int(r["accepted"])
+            city_costs[r["source"]]["goods_received"] += float(r["goods"])
+            city_costs[r["goods_city"]]["delivered_goods_paid"] += float(r["goods"])
+            city_costs[r["reward_city"]][origin+"_reward_paid"] += float(r["reward"])
+            if origin == "sale":
+                city_costs[r["source"]]["sale_net_inflow"] += float(Decimal(r["goods"]) - Decimal(r["reward"]))
             totals["market_net"] += float(r["net_market"])
             totals["delivery_wait_days"] += day - int(r["created"])
             totals["need_disappeared"] += float(r["need_without_job"]) < 1.0
@@ -104,6 +147,7 @@ def reconcile_jobs(folder, stop):
             if event == "delivered":
                 equal(Decimal(d["net_stock_delta"]), Decimal(r["net_market"]))
                 assert int(d["delivered_qty"]) == qty
+            transaction_ids = set()
             for pocket in ("goods", "reward"):
                 operation = "reserve" if event == "accepted" else "pay"
                 matches = legs[r["escrow"], f"commission_{pocket}_{operation}"]
@@ -111,15 +155,18 @@ def reconcile_jobs(folder, stop):
                     continue
                 assert len(matches) == 1
                 leg = matches[0]
+                transaction_ids.add(leg["transaction_id"])
                 assert int(float(leg["qty"])) == qty and leg["pid"] == r["pid"] and leg["day"] == r["day"]
                 equal(Decimal(leg["amount"]), Decimal(r[pocket]))
                 escrow_side, other = ("to", "from") if operation == "reserve" else ("from", "to")
                 assert (leg[escrow_side+"_type"], leg[escrow_side+"_id"], leg[escrow_side+"_subaccount"]) == ("escrow", r["escrow"], pocket)
                 actual_other = (leg[other+"_type"], leg[other+"_id"])
-                expected_other = ("city_private", r["destination"] if operation == "reserve" else r["source"])
+                expected_city = r["goods_city"] if pocket == "goods" else r["reward_city"]
+                expected_other = ("city_private", expected_city if operation == "reserve" else r["source"])
                 if operation == "pay" and pocket == "reward":
                     expected_other = ("npc", r["npc"])
                 assert actual_other == expected_other
+            assert len(transaction_ids) <= 1
     for r in rows(folder, "city_product_flows_daily"):
         day = int(r["day"])
         if day > stop:
@@ -132,6 +179,8 @@ def reconcile_jobs(folder, stop):
         start = lifecycle.get("accepted") or lifecycle["opening"]
         end = lifecycle.get("delivered") or lifecycle.get("pending")
         assert not ("delivered" in lifecycle and "pending" in lifecycle)
+        if final:
+            assert end is not None
         if end:
             assert all(start[field] == end[field] for field in ("buy_id", "sell_id", "npc", "source", "destination", "pid", "quantity", "goods", "reward"))
         if "delivered" not in lifecycle:
@@ -155,6 +204,9 @@ def reconcile_jobs(folder, stop):
     for r in rows(folder, "purchase_gaps"):
         if int(r["day"]) <= stop:
             totals["gap_" + r["kind"]] += 1
+    if detailed_orders:
+        assert sum(totals[name] for name in ("accepted", "opening", "delivered", "pending")) > 0
+        groups.update(origin=by_origin, city_cost=city_costs)
     return dict(totals), groups
 
 
@@ -187,7 +239,10 @@ def analyze(run, master, out):
             record.pop("open_end", None)
         for name in ("city", "product", "comparison"):
             write(out / f"orders_{name}_{window}.csv", obs[name])
-        orders, groups = reconcile_jobs(folder, stop) if run["order_mode"] == "purchase_v1" else ({}, {})
+        orders, groups = {}, {}
+        if run["order_mode"] in ("purchase_v1", "dual_v1"):
+            table = "dual_jobs" if (folder / "dual_jobs.csv").exists() else "purchase_jobs"
+            orders, groups = reconcile_jobs(folder, stop, table, final=window == run["days"])
         for name, grouping in groups.items():
             write(out / f"jobs_{name}_{window}.csv", [dict(id=key, **v) for key, v in sorted(grouping.items())])
         comparisons.append({**gathered, **freight, **orders,

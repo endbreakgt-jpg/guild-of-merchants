@@ -267,7 +267,7 @@ func run() -> void:
         push_error("Use a fresh, isolated XDG_DATA_HOME for generated save fixtures.")
         quit(1)
         return
-    assert(ProjectSettings.get_setting("application/config/version") in ["0.4.0-dev.9", "0.4.0-dev.10", "0.4.0-dev.11"])
+    assert(ProjectSettings.get_setting("application/config/version") in ["0.4.0-dev.9", "0.4.0-dev.10", "0.4.0-dev.11", "0.4.0-dev.12"])
     _targets()
     var world = _world()
     _demand(world)
