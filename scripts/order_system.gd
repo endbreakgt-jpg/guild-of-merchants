@@ -1,7 +1,8 @@
 extends RefCounted
 
 const Finance = preload("res://scripts/finance_system.gd")
-const MODES := ["off", "observe_v1", "purchase_v1"]
+const MODES := ["off", "observe_v1", "purchase_v1", "dual_v1"]
+const DISPATCH_MODES := ["purchase_v1", "dual_v1"]
 const EMPTY := {"orders": {}, "next_id": 1, "last_day": -1}
 const HEADER := "day,event,id,city,product,side,desired,created,registered,reasons,local_power,adjacent_qty,remote_qty,partners,route_blocks,capacity_blocks,funds_blocks,margin_blocks,conflict"
 var _book := EMPTY.duplicate(true)
@@ -108,7 +109,7 @@ func evaluate(w) -> void:
             if _book.orders.has(key):
                 event = "shrunk" if fresh[key].desired_qty < _book.orders[key].desired_qty else "updated"
             _event(w, event, fresh[key])
-            if w.order_mode == "purchase_v1" and fresh[key].order_type == "buy":
+            if w.order_mode in DISPATCH_MODES and fresh[key].order_type == "buy":
                 var order: Dictionary = fresh[key]
                 w._trace.observe_purchase_open(w.day, order.city_id, order.product_id, order.desired_qty)
     _book.next_id = next_id

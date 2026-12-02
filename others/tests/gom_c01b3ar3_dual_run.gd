@@ -1,0 +1,68 @@
+extends SceneTree
+
+func _initialize() -> void:
+    call_deferred("run")
+
+func run() -> void:
+    var args := OS.get_cmdline_user_args()
+    assert(args.size() >= 4 and OS.has_environment("XDG_DATA_HOME"))
+    var mode := args[0]
+    var days := args[1].to_int()
+    var trace_mode := args[2]
+    var path := args[3]
+    assert(mode in ["off", "observe_v1", "purchase_v1", "dual_v1"] and days > 0)
+    assert(trace_mode in ["off", "full", "reduced"])
+    var world = load("res://scenes/world.tscn").instantiate()
+    world.order_mode = mode
+    world.finance_mode = args[4] if args.size() > 4 else "finite"
+    world.logistics_demand_mode = args[5] if args.size() > 5 else "demand_v1"
+    world.logistics_demand_days = 5.0
+    world.private_funds_per_rank = 1000
+    world.external_trade_mode = "external"
+    world.external_trade_profile = "balanced_v1"
+    world.npc_recirculation_mode = "extended"
+    world.public_spending_mode = "extended"
+    root.add_child(world)
+    await process_frame
+    assert(world.day == 120 and world.order_mode == mode and world.demand_mode == "B")
+    seed(40401)
+    world.init_traders()
+    world._weather_init_forecast()
+    if trace_mode != "off":
+        assert(world.start_economy_trace(trace_mode == "full"))
+        world._trace.meta.seed = 40401
+        world._trace.meta.sha = args[6] if args.size() > 6 else "working-tree"
+    var started := Time.get_ticks_usec()
+    var step_usec := 0
+    var rows: Array[Dictionary] = []
+    for offset in range(days + 1):
+        assert(world.day == 120 + offset)
+        var payload: Dictionary = world._make_save_payload()
+        payload.meta.erase("game_version")
+        payload.meta.erase("saved_at")
+        payload.meta.erase("order_mode")
+        var book: Dictionary = payload.state.order_book
+        payload.state.erase("order_book")
+        rows.append({"day":world.day, "state":digest(payload), "orders":digest(book)})
+        if offset < days:
+            var step_start := Time.get_ticks_usec()
+            world.step_one_day()
+            step_usec += Time.get_ticks_usec() - step_start
+    var next_rng := randi()
+    var trace_path := ""
+    if trace_mode != "off":
+        assert(world.stop_economy_trace())
+        trace_path = ProjectSettings.globalize_path(world._trace.path)
+    var out := FileAccess.open(path, FileAccess.WRITE)
+    assert(out != null)
+    out.store_string(JSON.stringify({"complete":true, "seed":40401, "start_day":120,
+        "days":days, "end_day":world.day, "rng":next_rng, "rows":rows, "trace":trace_path,
+        "order_mode":mode, "tracking":trace_mode, "finance_mode":world.finance_mode,
+        "logistics_demand_mode":world.logistics_demand_mode,
+        "step_usec":step_usec, "elapsed_usec":Time.get_ticks_usec()-started}, "", true, true))
+    out.close()
+    world.free()
+    quit()
+
+func digest(value: Variant) -> String:
+    return JSON.stringify(value, "", true, true).sha256_text()

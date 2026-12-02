@@ -1,0 +1,7 @@
+order_mode,finance_mode,days,stage,both,qty_sale_larger,qty_buy_larger,absolute_quantity_gap,chosen_sale,headroom,buy_total_limited,buyer_goods_limited,seller_reward_limited,sale_margin_rejected,accepted_both,chosen_purchase,buy_only,quantity,sale_only,accepted_sale_only,accepted_buy_only,neither,chosen_none
+dual_v1,finite,120,commission,384,0,0,0,253,384,0,0,0,0,175,135,1,4,3,2,0,0,0
+dual_v1,finite,120,empty_search,366,0,0,0,276,366,0,0,0,0,0,100,6,10,4,0,0,0,0
+dual_v1,finite,360,commission,1901,14,0,14,1643,1887,387,358,4,0,603,344,16,377,70,18,12,277,277
+dual_v1,finite,360,empty_search,1882,6,0,6,1706,1876,502,479,0,0,0,244,10,495,58,0,0,421,421
+dual_v1,accounting,120,commission,385,0,0,0,243,385,0,0,0,0,158,146,3,4,1,1,2,0,0
+dual_v1,accounting,120,empty_search,387,0,0,0,299,387,0,0,0,0,0,96,4,8,4,0,0,0,0
