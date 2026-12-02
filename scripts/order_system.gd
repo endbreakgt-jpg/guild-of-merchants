@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Finance = preload("res://scripts/finance_system.gd")
-const MODES := ["off", "observe_v1"]
+const MODES := ["off", "observe_v1", "purchase_v1"]
 const EMPTY := {"orders": {}, "next_id": 1, "last_day": -1}
 const HEADER := "day,event,id,city,product,side,desired,created,registered,reasons,local_power,adjacent_qty,remote_qty,partners,route_blocks,capacity_blocks,funds_blocks,margin_blocks,conflict"
 var _book := EMPTY.duplicate(true)
@@ -11,6 +11,22 @@ func snapshot() -> Dictionary:
 
 func restore(book: Dictionary) -> void:
     _book = book.duplicate(true)
+
+func open_order(city: String, pid: String, side: String) -> Dictionary:
+    return _book.orders.get("%s/%s/%s" % [city, pid, side], {}).duplicate(true)
+
+# Called only after successful escrow reservation; no validation or IO here.
+func allocate(city: String, pid: String, side: String, quantity: int) -> int:
+    var key := "%s/%s/%s" % [city, pid, side]
+    var order: Dictionary = _book.orders.get(key, {})
+    if order.is_empty():
+        return 0
+    var assigned := mini(order.open_qty, quantity)
+    order.open_qty -= assigned
+    order["allocated_today"] = order.get("allocated_today", 0) + assigned
+    if order.open_qty == 0:
+        _book.orders.erase(key)
+    return assigned
 
 func evaluate(w) -> void:
     if _book.last_day == w.day:
@@ -92,6 +108,9 @@ func evaluate(w) -> void:
             if _book.orders.has(key):
                 event = "shrunk" if fresh[key].desired_qty < _book.orders[key].desired_qty else "updated"
             _event(w, event, fresh[key])
+            if w.order_mode == "purchase_v1" and fresh[key].order_type == "buy":
+                var order: Dictionary = fresh[key]
+                w._trace.observe_purchase_open(w.day, order.city_id, order.product_id, order.desired_qty)
     _book.next_id = next_id
     _book.orders = fresh
     _book.last_day = w.day
@@ -197,7 +216,10 @@ static func valid(mode: Variant, book: Variant, day: int, master, reader) -> boo
             return false
         ids[o.order_id] = true
         pairs[pair] = true
-        if not reader.integer(o.get("desired_qty"), 1) or o.get("open_qty") != o.desired_qty or o.get("confirmed_qty") != 0:
+        var allocated: Variant = o.get("allocated_today", 0)
+        if not reader.integer(o.get("desired_qty"), 1) or not reader.integer(o.get("open_qty"), 1) or o.get("confirmed_qty") != 0:
+            return false
+        if not reader.integer(allocated, 0) or o.open_qty + allocated != o.desired_qty:
             return false
         if not reader.number(o.get("reference_price")) or o.reference_price < 0:
             return false
@@ -222,4 +244,6 @@ static func valid(mode: Variant, book: Variant, day: int, master, reader) -> boo
         for field in ["local_power", "adjacent_qty", "remote_qty", "partners", "route_blocks", "capacity_blocks", "funds_blocks", "margin_blocks"]:
             if not reader.integer(o.get(field), 0):
                 return false
+        if max(o.local_power, o.adjacent_qty, o.remote_qty) > o.desired_qty:
+            return false
     return true
