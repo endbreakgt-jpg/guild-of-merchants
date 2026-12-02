@@ -54,4 +54,4 @@
 
 - [3a-R-1 注文管理基盤](specs/gom_phase4c01b3ar1_orders_spec_2026-12-01.txt)／[検証票](tests/gom_phase4c01b3ar1_orders_test_2026-12-01.txt)／[実装・検証結果](tests/gom_c01b3ar1_orders_summary.txt)。
 
-- [3a-R-2 購入注文/NPC接続](specs/gom_phase4c01b3ar2_purchase_spec_2026-12-02.txt)／[検証票](tests/gom_phase4c01b3ar2_purchase_test_2026-12-02.txt)、[営業倉庫・中継貿易構想](specs/gom_warehouse_relay_trade_design_2026-12-02.txt)。
+- [3a-R-2 購入注文/NPC接続](specs/gom_phase4c01b3ar2_purchase_spec_2026-12-02.txt)／[検証票](tests/gom_phase4c01b3ar2_purchase_test_2026-12-02.txt)／[検証結果](tests/gom_c01b3ar2_purchase_summary.txt)、[営業倉庫・中継貿易構想](specs/gom_warehouse_relay_trade_design_2026-12-02.txt)。

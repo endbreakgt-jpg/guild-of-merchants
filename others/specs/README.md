@@ -51,5 +51,5 @@
 
 - [3a-R-1 注文管理基盤](gom_phase4c01b3ar1_orders_spec_2026-12-01.txt)／[実装・検証結果](../tests/gom_c01b3ar1_orders_summary.txt)
 
-- [3a-R-2 購入注文と物流NPCの接続](gom_phase4c01b3ar2_purchase_spec_2026-12-02.txt)（設計承認済み・実装待ち）
+- [3a-R-2 購入注文と物流NPCの接続](gom_phase4c01b3ar2_purchase_spec_2026-12-02.txt)／[実装・検証結果](../tests/gom_c01b3ar2_purchase_summary.txt)
 - [営業倉庫・中継物流・中継貿易の構想](gom_warehouse_relay_trade_design_2026-12-02.txt)（方向性合意、詳細未確定）

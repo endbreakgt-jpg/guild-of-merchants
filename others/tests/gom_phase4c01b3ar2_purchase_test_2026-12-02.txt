@@ -1,5 +1,5 @@
 Guild of Merchants / Phase 4-C-01b-3a-R-2 検証票 / 2026-12-02
-基準 e9256d8bc61c3c07406c37d927681124a4799170。実装SHA未確定、全項目未実施。economy_test_policy準拠。
+基準 e9256d8bc61c3c07406c37d927681124a4799170。実装SHA・結果・未実施項目は gom_c01b3ar2_purchase_summary.txt を参照。economy_test_policy準拠。
 A-01 Godot4.3 import/check-only/起動、dev.11、既存警告と新規警告を区別。PR25の取得記録を参照。
 A-02 モード: off/observe互換、purchase+finite/accounting、legacy/委託無効の拒否、未知モード、暗黙変更なし、既存job履行。
 A-03 候補: OPENなし/未登録/地域制限/余剰なし/容量不足/資金不足、部分受注、売却OPENなしでも最新余剰あり、古い診断値に依存しない、同点決定性。
