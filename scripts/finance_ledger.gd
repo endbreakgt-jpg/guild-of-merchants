@@ -4,7 +4,7 @@ const Finance = preload("res://scripts/finance_system.gd")
 const HEADERS := {
     "finance_transactions": "session,seq,day,turn,phase,transaction_id,leg,reason,from_type,from_id,from_subaccount,to_type,to_id,to_subaccount,amount,city_id,pid,qty,related_id,kind,status,unit_price_ref",
     "finance_accounts_daily": "day,type,id,subaccount,opening,in,out,adjustment,closing,residual,min_intraday",
-    "finance_world_daily": "day,opening,closing,player,npc,funds,treasury,escrow,boundary_in,boundary_out,adjustment,residual,private_position,cash_equivalent,private_debt,other_negative,goods_escrow,reward_escrow,external_in,external_out",
+    "finance_world_daily": "day,opening,closing,player,npc,funds,treasury,escrow,boundary_in,boundary_out,adjustment,residual,private_position,cash_equivalent,private_debt,other_negative,goods_escrow,reward_escrow,external_in,external_out,storage_escrow",
     "finance_private_daily": "day,city_id,opening_position,in,out,closing_position,cash_equivalent,diagnostic_debt,min_intraday,first_debt_day,max_debt,residual",
     "finance_shadow_daily": "day,scenario,type,id,subaccount,opening,in,out,net,closing,min_intraday,required_initial,required_initial_day_end,partial",
     "finance_shadow_transactions": "session,seq,day,turn,phase,transaction_id,leg,scenario,reason,from_type,from_id,from_subaccount,to_type,to_id,to_subaccount,amount,city_id,pid,qty,related_id,kind,status,unit_price_ref"
@@ -207,6 +207,7 @@ func close_day(w, trace) -> void:
     var private_debt := 0.0
     var other_negative := 0.0
     var goods_escrow := 0.0
+    var storage_escrow := 0.0
     for ref in accounts:
         var old: float = opening.get(ref, 0.0)
         var next: float = closing.get(ref, 0.0)
@@ -229,6 +230,8 @@ func close_day(w, trace) -> void:
             other_negative += maxf(0.0, -next)
         if ref[0] == "escrow" and ref[2] == "goods":
             goods_escrow += next
+        if ref[0] == "escrow" and ref[2] == "storage":
+            storage_escrow += next
     var start_total := _sum(opening)
     var end_total := _sum(closing)
     var residual := end_total - start_total - boundary_in + boundary_out
@@ -236,7 +239,7 @@ func close_day(w, trace) -> void:
     trace.row("finance_world_daily", [w.day, start_total, end_total, groups.player, groups.npc,
         groups.funds, groups.treasury, groups.escrow, boundary_in, boundary_out, 0, residual,
         groups.city_private, cash_equivalent, private_debt, other_negative,
-        goods_escrow, groups.escrow - goods_escrow, external_in, external_out])
+        goods_escrow, groups.escrow - goods_escrow - storage_escrow, external_in, external_out, storage_escrow])
     for scenario in shadow:
         for ref in shadow[scenario]:
             var old: float = shadow_open[scenario].get(ref, 0.0)
