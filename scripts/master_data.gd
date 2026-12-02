@@ -14,6 +14,7 @@ var city_ranks := {}
 var products := {}
 var key_items := {}
 var routes := {}
+var route_days := {}
 var route_keys := {}
 var industry_ids := {}
 var smart_targets := {}

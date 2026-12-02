@@ -1,0 +1,38 @@
+{
+  "dual": {
+    "account_error": "1.04E-11",
+    "world_error": "3.504E-11",
+    "product_error": "1.037E-11",
+    "seconds": 5.595,
+    "trace_bytes": 112437012,
+    "market_error": "1.01E-12",
+    "buffer_error": "4E-13",
+    "backlog_error": "1E-14",
+    "analysis_seconds": 18.648,
+    "analysis_with_jobs_s": 18.652
+  },
+  "mixed": {
+    "account_error": "1.002E-11",
+    "world_error": "4.340E-11",
+    "product_error": "1.001E-11",
+    "seconds": 5.699,
+    "trace_bytes": 111237606,
+    "market_error": "1.01E-12",
+    "buffer_error": "4E-13",
+    "backlog_error": "1E-14",
+    "analysis_seconds": 14.482,
+    "analysis_with_jobs_s": 17.124
+  },
+  "account": {
+    "account_error": "1.0E-11",
+    "world_error": "3.87E-11",
+    "product_error": "6.18E-12",
+    "seconds": 1.854,
+    "trace_bytes": 37259662,
+    "market_error": "9.6E-13",
+    "buffer_error": "1E-13",
+    "backlog_error": "1E-14",
+    "analysis_seconds": 4.369,
+    "analysis_with_jobs_s": 5.047
+  }
+}

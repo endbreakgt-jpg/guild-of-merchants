@@ -112,7 +112,7 @@ func start(w, detailed: bool) -> bool:
     var industry_count := 0
     for group in w.industries_by_city.values():
         industry_count += group.size()
-    meta = {"schema_version":15,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
+    meta = {"schema_version":16,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
     meta["game_version"] = w.game_version()
     meta["finance_mode"] = w.finance_mode
     meta["public_spending"] = w._public_spending.duplicate()
@@ -128,7 +128,7 @@ func start(w, detailed: bool) -> bool:
     meta["master_revision"] = w._master.REVISION
     meta["external_configuration_errors"] = w._external_trade.errors.duplicate()
     meta["order_mode"] = w.order_mode
-    meta["effective_purchase_demand"] = "demand_v1" if w.order_mode in ["purchase_v1", "dual_v1"] else ""
+    meta["effective_purchase_demand"] = "demand_v1" if w.order_mode in ["purchase_v1", "dual_v1", "mixed_v1"] else ""
     purchase_gaps.clear()
     purchase_morning.clear()
     purchase_morning_day = -1
@@ -155,6 +155,10 @@ func start(w, detailed: bool) -> bool:
     headers["dual_jobs"] = headers["purchase_jobs"] + ",origin,sell_open_before,sell_open_after"
     headers["dual_candidates"] = "day,npc,source,destination,pid,stage,buy_qty,sale_qty,chosen,decision,buy_total_limited,buyer_goods_limited,seller_reward_limited,sale_margin_rejected"
     headers["purchase_gaps"] = "day,source,destination,pid,kind,latest_need,morning_qty,open_qty,latest_physical_qty"
+    headers["mixed_plans"] = "day,npc,source,destination,empty_days,initial,retained,capacity_limited,budget_limited,score"
+    headers["mixed_rechecks"] = "day,npc,source,destination,planned_jobs,retained_jobs"
+    headers["mixed_movements"] = "day,phase,movement_id,npc,source,destination,departure,arrival,jobs,capacity_used,npc_capacity,travel_quote,travel_paid"
+    headers["mixed_jobs"] = "day,phase,movement_id,job_id,npc,source,destination,pid,origin,buy_id,sell_id,created,accepted,arrival,planned_qty,qty,capacity_used,goods,reward,goods_city,reward_city,escrow,buy_before,sell_before,market_net,basic_reward"
     headers.merge(ledger.headers())
     headers.merge(FinanceLedger.HEADERS)
     headers["external_trade_daily"] = ",".join(EXTERNAL_FIELDS)
@@ -175,6 +179,11 @@ func start(w, detailed: bool) -> bool:
         totals["npc/" + t.id] = {"start_cash":t.cash,"min_cash":t.cash,"cash":t.cash}
         if t.enroute and t.has("carrier_job"):
             var job: Dictionary = t.carrier_job
+            if job.get("movement_kind") == "mixed":
+                mixed_movement(w,t,job,"opening")
+                for item in job.jobs:
+                    mixed_freight(w,t,item,"opening")
+                continue
             if job.has("job_id"):
                 purchase_event(w, t, job, "opening")
             carrier_legs[t.id] = job.duplicate()
@@ -205,6 +214,31 @@ func purchase_event(w, t: Dictionary, job: Dictionary, event: String, before: in
         row("purchase_jobs", columns)
     columns.append_array([job.order_origin, sell_before, sell_before - sell_assigned])
     row("dual_jobs", columns)
+
+func mixed_movement(w, npc: Dictionary, movement: Dictionary, phase: String) -> void:
+    row("mixed_movements",[w.day,phase,movement.movement_id,npc.id,movement.source_city,movement.destination_city,
+        movement.departure_day,movement.arrival_day,movement.jobs.size(),movement.capacity_used,npc.cap,
+        movement.travel_cost.total,movement.get("recirculation_travel",{}).get("paid",0.0)])
+    if phase == "depart":
+        flag(npc,"departed",true)
+        flag(npc,"depart_kind","mixed")
+        flag(npc,"execution","mixed")
+    elif phase == "arrive":
+        flag(npc,"arrived",true)
+        flag(npc,"arrive_kind","mixed")
+
+func mixed_freight(w, npc: Dictionary, job: Dictionary, phase: String, before: Array = [], net: Variant = null) -> void:
+    row("mixed_jobs",[w.day,phase,job.movement_id,job.job_id,npc.id,job.source_city,job.destination_city,
+        job.product_id,job.order_origin,job.get("buy_order_id"),job.get("sell_order_id"),job.order_created_day,
+        job.accepted_day,job.arrival_day,job.planned_qty,job.quantity,job.capacity_used,job.goods_amount,job.reward,
+        job.goods_payer[1],job.reward_payer[1],Finance.commercial_escrow(npc,job,"goods")[1],
+        before[0] if not before.is_empty() else null,before[1] if not before.is_empty() else null,
+        net,job.basic_reward])
+    if phase in ["accepted","delivered"]:
+        var city: String = job.source_city if phase == "accepted" else job.destination_city
+        var key := "npc_out" if phase == "accepted" else "npc_in"
+        ledger.product(city,job.product_id,key,job.quantity)
+        flow(city,key,job.quantity)
 
 func dual_candidate(on_day: int, npc: String, src: String, dst: String, pid: String,
         stage: String, result: Array) -> void:
@@ -380,7 +414,7 @@ func npc_recirculation_payment(day: int, npc: Dictionary, city: String, kind: St
         cost.paid,waived,cash_before,cash_after,null,null,null,status,cost.private_paid,cost.public_paid])
     if status != "settled":
         return
-    if kind in ["commission", "empty"]:
+    if kind in ["commission", "empty", "mixed"]:
         ledger.account(city, "travel_income", cost.public_paid)
     for group in ["npc/"+npc.id, "role/"+npc.role, "recirculation/city/"+city]:
         add(group,kind+"_quoted",cost.quoted)
@@ -629,6 +663,10 @@ func finish(reason: String, w = null) -> void:
     if w != null:
         for t in w.traders:
             var job: Dictionary = t.get("carrier_job", {})
+            if job.get("movement_kind") == "mixed":
+                mixed_movement(w,t,job,"pending")
+                for item in job.jobs:
+                    mixed_freight(w,t,item,"pending")
             if job.has("job_id"):
                 purchase_event(w, t, job, "pending")
     for tid in carrier_legs:
