@@ -185,8 +185,12 @@ func _rank_travel_mult(rank: int) -> float:
 @export var consume_base_override: Dictionary = {} # pid→ベース値の上書き（あれば最優先）
 const OrderSystem = preload("res://scripts/order_system.gd")
 var _orders := OrderSystem.new()
-@export_enum("off", "observe_v1") var order_mode := "off":
+var _next_order_job_id := 1
+@export_enum("off", "observe_v1", "purchase_v1") var order_mode := "off":
     set(value):
+        if value == "purchase_v1" and is_node_ready() and not _purchase_config_valid():
+            push_error("purchase_v1 requires commissioned logistics and accounting or finite finance.")
+            return
         if value in OrderSystem.MODES:
             if value == "off" and order_mode != value:
                 var empty := OrderSystem.EMPTY.duplicate(true)
@@ -195,6 +199,9 @@ var _orders := OrderSystem.new()
                 empty.last_day = previous.last_day
                 _orders.restore(empty)
             order_mode = value
+
+func _purchase_config_valid() -> bool:
+    return enable_commission_logistics and Finance.uses_private_finance(finance_mode)
 
 func get_order_state() -> Dictionary:
     return _orders.snapshot()
@@ -236,7 +243,12 @@ var _household_observation_day := -1
 var _logistics_industry_by_city := {}
 var _reuse_logistics_industry := false
 
-@export var enable_commission_logistics := true
+@export var enable_commission_logistics := true:
+    set(value):
+        if not value and is_node_ready() and order_mode == "purchase_v1":
+            push_error("Switch order_mode before disabling commissioned logistics.")
+            return
+        enable_commission_logistics = value
 @export_range(0.0, 2.0) var commission_source_keep_ratio := 1.0
 @export_range(0.0, 1.0) var logistics_target_fill_ratio := 0.8
 @export_range(0.0, 100.0) var logistics_reward_base := 3.0
@@ -532,6 +544,9 @@ func _num(x) -> float:
 
 # -------- lifecycle --------
 func _ready() -> void:
+    if order_mode == "purchase_v1" and not _purchase_config_valid():
+        push_error("purchase_v1 requires commissioned logistics and accounting or finite finance.")
+        order_mode = "off"
     randomize()
     _loader = CsvLoader.new()
     add_child(_loader)
@@ -977,12 +992,12 @@ func finalize_day() -> void:
     if enable_stalls:
         _process_auto_sales()
 
-    if order_mode == "observe_v1":
+    if order_mode != "off":
         _orders.evaluate(self)
 
     # 日初に滞在中のNPCのみ。今日到着するNPCはまだ移動中。
     _pay_npc_daily_services()
-    _reuse_logistics_industry = enable_commission_logistics and logistics_demand_mode == "demand_v1"
+    _reuse_logistics_industry = enable_commission_logistics and (order_mode == "purchase_v1" or logistics_demand_mode == "demand_v1")
     # NPC商人の到着＆出発
     for t in traders:
         var just_arrived: bool = bool(t.get("enroute", false)) and int(t.get("arrival_day", 0)) <= day
@@ -3720,7 +3735,7 @@ func _classified_incoming_cargo() -> Dictionary:
     return incoming
 
 func _commission_incoming() -> Dictionary:
-    if logistics_demand_mode == "demand_v1":
+    if order_mode == "purchase_v1" or logistics_demand_mode == "demand_v1":
         return _classified_incoming_cargo()
     return _incoming_cargo()
 
@@ -3824,12 +3839,20 @@ func _commission_offer(t: Dictionary, src: String, dst: String, pid: String, inc
         return _commission_reject(t, stage, "NO_SOURCE_RECORD", src)
     if not stock[dst].has(pid):
         return _commission_reject(t, stage, "NO_DEST_RECORD", src)
+    var purchase := order_mode == "purchase_v1"
+    var order := {}
+    if purchase:
+        order = _orders.open_order(dst, pid, "buy")
+        if t.cargo.get(pid, 0) != 0:
+            return _commission_reject(t, stage, "ORDER_CARGO_CONFLICT", src)
+        if order.is_empty() and not _trace.active:
+            return {}
     var origin: Dictionary = stock[src][pid]
     var market: Dictionary = stock[dst][pid]
     var surplus: float
     var goal: float
     var need: float
-    if logistics_demand_mode == "demand_v1":
+    if purchase or logistics_demand_mode == "demand_v1":
         var month: int = get_calendar().month
         var source := _logistics_projection(src, pid, _planning_industry_demand(src).get(pid, {}), month)
         surplus = origin.qty - source.source_protection_target
@@ -3854,6 +3877,13 @@ func _commission_offer(t: Dictionary, src: String, dst: String, pid: String, inc
     var qty := mini(limit, mini(capacity, floori(minf(surplus, need))))
     if qty < 1:
         return _commission_reject(t, stage, "LOT_TOO_SMALL", src)
+    if purchase:
+        var open_qty: int = order.get("open_qty", 0)
+        if _trace.active and stage != "commission_execution" and qty > open_qty:
+            _trace.purchase_gap(day, src, dst, pid, floori(need), order, qty)
+        if open_qty == 0:
+            return _commission_reject(t, stage, "NO_OPEN_PURCHASE_ORDER", src)
+        qty = mini(qty, open_qty)
     var days := maxi(1, _route_days(src, dst))
     var unit_reward := logistics_reward_per_cap_day * size * days
     if finance_mode == "legacy":
@@ -3881,6 +3911,9 @@ func _commission_offer(t: Dictionary, src: String, dst: String, pid: String, inc
     if finance_mode == "finite":
         result.merge({"requested_qty":requested, "quoted_goods_price":unit_price,
             "unit_reward":unit_reward})
+    if purchase:
+        result.buy_order_id = order.order_id
+        result.order_created_day = order.created_day
     return result
 
 func _best_commission(t: Dictionary, src: String, incoming: Dictionary, empty_days: int) -> Dictionary:
@@ -3915,6 +3948,20 @@ func _dispatch_commission(t: Dictionary, plan: Dictionary) -> bool:
     var job := _commission_offer(t, src, dst, plan.product_id, _commission_incoming(), int(t.cap) - _cargo_used(t), 0, "commission_execution", plan.quantity)
     if job.is_empty():
         return false
+    var buy := {}
+    var sell := {}
+    if order_mode == "purchase_v1":
+        if job.buy_order_id != plan.get("buy_order_id") or _next_order_job_id >= 9007199254740991:
+            return false
+        buy = _orders.open_order(dst, job.product_id, "buy")
+        sell = _orders.open_order(src, job.product_id, "sell")
+        job.job_id = _next_order_job_id
+        job.order_origin = "purchase"
+        job.accepted_day = day
+        job.goods_payer = Finance.private_account(dst)
+        job.reward_payer = Finance.private_account(dst)
+        if not sell.is_empty():
+            job.sell_order_id = sell.order_id
     job.movement_kind = "commission"
     job.commissioner_type = "city"
     job.commissioner_id = src
@@ -3934,6 +3981,8 @@ func _dispatch_commission(t: Dictionary, plan: Dictionary) -> bool:
             for field in ["requested_qty", "quoted_goods_price", "unit_reward"]:
                 job.erase(field)
         if not reserved_ok:
+            if job.has("job_id") and _trace.active:
+                _trace.purchase_event(self, t, job, "reserve_failed", buy.open_qty, buy.open_qty)
             return false
     else:
         var shift := []
@@ -3950,9 +3999,16 @@ func _dispatch_commission(t: Dictionary, plan: Dictionary) -> bool:
             _trace.finance.commission_start(self, escrow, job)
     stock[src][job.product_id].qty -= job.quantity
     t.cargo[job.product_id] = int(t.cargo.get(job.product_id, 0)) + int(job.quantity)
+    var sell_assigned := 0
+    if job.has("job_id"):
+        _orders.allocate(dst, job.product_id, "buy", job.quantity)
+        sell_assigned = _orders.allocate(src, job.product_id, "sell", job.quantity)
+        _next_order_job_id += 1
     _start_carrier_leg(t, job)
     _record_carrier_travel(t, job, cash_before)
     _update_price_for(src, job.product_id)
+    if job.has("job_id") and _trace.active:
+        _trace.purchase_event(self, t, job, "accepted", buy.open_qty, buy.open_qty - job.quantity, sell_assigned)
     return true
 
 func _reserve_commercial_delivery(t: Dictionary, job: Dictionary) -> bool:
@@ -4044,6 +4100,7 @@ func _finish_carrier_leg(t: Dictionary) -> bool:
         push_error("Invalid carrier destination: " + str(t.id))
         return false
     var net := 0.0
+    var need_at_delivery: Variant = null
     if job.get("movement_kind") == "commission":
         var pid: String = job.get("product_id", "")
         var qty := int(job.get("quantity", 0))
@@ -4061,6 +4118,8 @@ func _finish_carrier_leg(t: Dictionary) -> bool:
                 Finance.leg(reward, Finance.actor(t), reserved, "commission_reward_pay")]
             var completed := job.duplicate()
             if not _real_settle(legs, [dst, pid, qty, goods[1]]):
+                if _trace.active and job.has("job_id"):
+                    _trace.purchase_event(self, t, job, "delivery_failed")
                 return false
             job = completed
         else:
@@ -4071,6 +4130,9 @@ func _finish_carrier_leg(t: Dictionary) -> bool:
                     [dst, pid, qty, escrow[1]]):
                 return false
         var before: float = stock[dst][pid].qty
+        if _trace.active and job.has("job_id"):
+            var demand := get_logistics_demand(dst, pid)
+            need_at_delivery = maxf(0.0, demand.replenishment_target - before - demand.incoming_total + qty)
         if _trace.active:
             _trace.ledger.at_mid(self,dst,pid,"commission_delivery_value",qty)
         _add_stock_inflow(dst, pid, qty)
@@ -4087,6 +4149,8 @@ func _finish_carrier_leg(t: Dictionary) -> bool:
     t.erase("carrier_job")
     if _trace.active:
         _trace.carrier_arrive(t, job, day, net)
+        if job.has("job_id"):
+            _trace.purchase_event(self, t, job, "delivered", 0, 0, 0, net, need_at_delivery)
     return true
 
 func _best_trade_from(city: String, t: Dictionary) -> Dictionary:
@@ -6539,6 +6603,9 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
     var candidate := {}
     if not data.is_empty():
         candidate = _save.prepare(data, _save_defaults, _master, maxi(1,turns_per_day))
+    if not candidate.is_empty() and candidate.order_mode == "purchase_v1" and not enable_commission_logistics:
+        _save.error = "購入注文モードには委託物流が必要です"
+        candidate = {}
     if candidate.is_empty():
         save_message = _save.error
         if not backup and FileAccess.file_exists(_slot_path(slot) + ".bak"):
@@ -6569,6 +6636,7 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
     _external_trade.restore_runtime(candidate.trade.multipliers,int(candidate.trade.last_trade_day))
     order_mode = candidate.order_mode
     _orders.restore(candidate.order_book)
+    _next_order_job_id = candidate.next_order_job_id
     logistics_demand_mode = candidate.logistics_demand_mode
     logistics_demand_days = candidate.logistics_demand_days
     _apply_save_payload(candidate)
@@ -6607,6 +6675,8 @@ func _make_save_payload() -> Dictionary:
     var payload := _save.pack(meta,_extract_save_state())
     meta["order_mode"] = order_mode
     payload.state["order_book"] = get_order_state()
+    if _next_order_job_id != 1:
+        payload.state["next_order_job_id"] = _next_order_job_id
     meta["finance_mode"] = finance_mode
     meta["npc_recirculation"] = _npc_recirculation.duplicate()
     meta["public_spending"] = _public_spending.duplicate()

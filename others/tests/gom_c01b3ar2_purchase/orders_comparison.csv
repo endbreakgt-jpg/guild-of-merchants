@@ -1,0 +1,6 @@
+order_mode,finance_mode,days,unique,issued,sell,buy,updated,shrunk,CANCELLED
+observe_v1,finite,120,776,776,17181,10057,25208,1254,472
+observe_v1,finite,360,1555,1555,69094,37595,100320,4814,1202
+purchase_v1,finite,120,793,793,17238,10194,25429,1210,323
+purchase_v1,finite,360,1655,1655,66586,38139,98575,4495,734
+purchase_v1,accounting,120,832,832,17313,9709,24980,1210,328

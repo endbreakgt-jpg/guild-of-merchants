@@ -263,7 +263,14 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
     var book: Variant = data.state.get("order_book", OrderSystem.EMPTY)
     if data.meta.has("order_mode") != data.state.has("order_book") or not OrderSystem.valid(order_mode, book, state.day, master, self):
         return fail("注文管理モードまたは注文台帳が不正です")
-    return {"order_mode":order_mode, "order_book":book, "state":state, "trade":trade, "finance":finance, "external_trade_profile":profile,
+    var order_settings: Variant = data.meta.get("settings")
+    if order_mode == "purchase_v1" and (not Finance.uses_private_finance(finance.mode)
+            or not order_settings is Dictionary or order_settings.get("commission") != true):
+        return fail("購入注文モードには委託物流と民間会計が必要です")
+    var next_job: Variant = data.state.get("next_order_job_id", 1)
+    if not integer(next_job, 1) or not valid_order_jobs(state, book, int(next_job), master):
+        return fail("購入注文の輸送業務または業務ID連番が不正です")
+    return {"next_order_job_id":int(next_job), "order_mode":order_mode, "order_book":book, "state":state, "trade":trade, "finance":finance, "external_trade_profile":profile,
         "logistics_demand_mode":logistics_mode, "logistics_demand_days":float(logistics_days),
         "recirculation":settings.duplicate(), "last_stay_day":int(last_stay_day),
         "public_spending":spending.duplicate(), "last_spending_day":int(last_spending_day)}
@@ -431,6 +438,48 @@ func valid_quantities(values: Variant, definitions: Dictionary) -> bool:
     for key in values:
         if not definitions.has(key) or not integer(values[key],0):
             return false
+    return true
+
+func valid_order_jobs(state: Dictionary, book: Dictionary, next_job: int, master) -> bool:
+    var ids := {}
+    var live_orders := {}
+    for o in book.orders.values():
+        live_orders[int(o.order_id)] = o
+    for npc in state.traders:
+        var job: Dictionary = npc.get("carrier_job", {})
+        var linked := false
+        for field in ["job_id", "order_origin", "buy_order_id", "sell_order_id", "accepted_day", "order_created_day", "goods_payer", "reward_payer"]:
+            linked = linked or job.has(field)
+        if not linked:
+            continue
+        if job.get("order_origin") != "purchase" or job.get("movement_kind") != "commission" or not Finance.valid_commercial_job(job):
+            return false
+        var id: Variant = job.get("job_id")
+        var buy: Variant = job.get("buy_order_id")
+        if not integer(id, 1) or id >= next_job or ids.has(int(id)):
+            return false
+        ids[int(id)] = true
+        if not integer(buy, 1) or buy >= book.next_id or not integer(job.get("order_created_day"), 0):
+            return false
+        if not integer(job.get("accepted_day"), 0) or job.accepted_day != job.departure_day or job.accepted_day > state.day or job.order_created_day > job.accepted_day:
+            return false
+        var pid: String = job.product_id
+        var payer := Finance.private_account(npc.dest)
+        if job.get("goods_payer") != payer or job.get("reward_payer") != payer or not state.stock.get(npc.city, {}).has(pid):
+            return false
+        if job.quantity > job.planned_qty or job.capacity_used != job.quantity * maxi(1, master.products[pid].size) or job.capacity_used > npc.cap:
+            return false
+        var current: Dictionary = live_orders.get(int(buy), {})
+        if not current.is_empty() and (current.order_type != "buy" or current.city_id != npc.dest
+                or current.product_id != pid or current.created_day != job.order_created_day):
+            return false
+        if job.has("sell_order_id"):
+            var sell: Variant = job.sell_order_id
+            if not integer(sell, 1) or sell >= book.next_id or sell == buy:
+                return false
+            current = live_orders.get(int(sell), {})
+            if not current.is_empty() and (current.order_type != "sell" or current.city_id != npc.city or current.product_id != pid):
+                return false
     return true
 
 func valid_job(npc: Dictionary, stock: Dictionary, finance_mode: String = "legacy") -> bool:

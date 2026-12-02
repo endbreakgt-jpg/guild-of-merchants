@@ -58,6 +58,9 @@ var journeys := {}
 var flags := {}
 var rejects := {}
 var commission_candidates := {}
+var purchase_gaps := {}
+var purchase_morning := {}
+var purchase_morning_day := -1
 var flows := {}
 var sequence := 0
 
@@ -109,7 +112,7 @@ func start(w, detailed: bool) -> bool:
     var industry_count := 0
     for group in w.industries_by_city.values():
         industry_count += group.size()
-    meta = {"schema_version":13,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
+    meta = {"schema_version":14,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
     meta["game_version"] = w.game_version()
     meta["finance_mode"] = w.finance_mode
     meta["public_spending"] = w._public_spending.duplicate()
@@ -125,6 +128,10 @@ func start(w, detailed: bool) -> bool:
     meta["master_revision"] = w._master.REVISION
     meta["external_configuration_errors"] = w._external_trade.errors.duplicate()
     meta["order_mode"] = w.order_mode
+    meta["effective_purchase_demand"] = "demand_v1" if w.order_mode == "purchase_v1" else ""
+    purchase_gaps.clear()
+    purchase_morning.clear()
+    purchase_morning_day = -1
     meta["order_observation"] = "after_stalls_before_npc_services"
     meta["order_quote_scope"] = "registered pairs; max single quote; adjacent eligible fleet nominal capacity; remote shortest days only; NPC location, cargo, availability and pickup not tested"
     meta["order_budget_scope"] = "opening private balance; finite only guarantees a bounded money model; missing private account quotes zero"
@@ -144,6 +151,8 @@ func start(w, detailed: bool) -> bool:
         scopes[r.product_id] = r.get("trade_scope","player")
     var headers := HEADERS.duplicate()
     headers["orders_daily"] = preload("res://scripts/order_system.gd").HEADER
+    headers["purchase_jobs"] = "day,event,job_id,buy_id,sell_id,npc,source,destination,pid,quantity,created,accepted,arrival,goods,goods_unit_price,reward,goods_city,reward_city,escrow,open_before,open_after,sell_assigned,net_market,need_without_job"
+    headers["purchase_gaps"] = "day,source,destination,pid,kind,latest_need,morning_qty,open_qty,latest_physical_qty"
     headers.merge(ledger.headers())
     headers.merge(FinanceLedger.HEADERS)
     headers["external_trade_daily"] = ",".join(EXTERNAL_FIELDS)
@@ -164,6 +173,8 @@ func start(w, detailed: bool) -> bool:
         totals["npc/" + t.id] = {"start_cash":t.cash,"min_cash":t.cash,"cash":t.cash}
         if t.enroute and t.has("carrier_job"):
             var job: Dictionary = t.carrier_job
+            if job.has("job_id"):
+                purchase_event(w, t, job, "opening")
             carrier_legs[t.id] = job.duplicate()
             partial_legs[t.id] = true
             if job.movement_kind == "commission" and not job.has("settlement_model"):
@@ -179,6 +190,35 @@ func start(w, detailed: bool) -> bool:
     if active:
         report_file("session",meta)
     return active
+
+func purchase_event(w, t: Dictionary, job: Dictionary, event: String, before: int = 0,
+        after: int = 0, sell_assigned: int = 0, net: float = 0.0, need: Variant = null) -> void:
+    row("purchase_jobs", [w.day, event, job.job_id, job.buy_order_id, job.get("sell_order_id", ""),
+        t.id, job.source_city, job.destination_city, job.product_id, job.quantity,
+        job.order_created_day, job.accepted_day, job.get("arrival_day", job.departure_day + job.days),
+        job.goods_amount, job.goods_unit_price, job.reward, job.goods_payer[1], job.reward_payer[1],
+        Finance.commercial_escrow(t, job, "goods")[1], before, after, sell_assigned, net, need])
+
+func observe_purchase_open(on_day: int, city: String, pid: String, desired: int) -> void:
+    if purchase_morning_day != on_day:
+        purchase_morning_day = on_day
+        purchase_morning.clear()
+    purchase_morning[city + "/" + pid] = desired
+
+func purchase_gap(on_day: int, src: String, dst: String, pid: String, need: int,
+        order: Dictionary, qty: int) -> void:
+    var key := "%s/%s/%s" % [src, dst, pid]
+    if purchase_gaps.get(key) == on_day:
+        return
+    purchase_gaps[key] = on_day
+    var desired: int = order.get("desired_qty", 0)
+    if purchase_morning_day == on_day:
+        desired = purchase_morning.get(dst + "/" + pid, desired)
+    var kind := "unissued" if desired == 0 else "open_cap"
+    if desired > 0 and order.is_empty():
+        kind = "fully_allocated"
+    row("purchase_gaps", [on_day, src, dst, pid, kind,
+        need, desired, order.get("open_qty", 0), qty])
 
 func row(table: String, values: Array) -> void:
     if not active:
@@ -573,6 +613,11 @@ func summary(w = null) -> String:
 func finish(reason: String, w = null) -> void:
     if not active:
         return
+    if w != null:
+        for t in w.traders:
+            var job: Dictionary = t.get("carrier_job", {})
+            if job.has("job_id"):
+                purchase_event(w, t, job, "pending")
     for tid in carrier_legs:
         _carrier_row(tid,carrier_legs[tid],"end",meta.last_day,"pending")
     for tid in waiting_followup:
