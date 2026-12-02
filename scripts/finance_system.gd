@@ -57,6 +57,10 @@ static func snapshot(w) -> Dictionary:
     for npc in w.traders:
         balances[actor(npc)] = float(npc.cash)
         var job: Dictionary = npc.get("carrier_job", {})
+        if npc.enroute and job.get("movement_kind") == "mixed":
+            for item in job.jobs:
+                balances[commercial_escrow(npc, item, "goods")] = float(item.reserved_goods)
+                balances[commercial_escrow(npc, item, "reward")] = float(item.reserved_reward)
         if npc.enroute and job.get("movement_kind") == "commission":
             if job.get("settlement_model") == COMMERCIAL:
                 balances[commercial_escrow(npc, job, "goods")] = float(job.reserved_goods)
@@ -111,6 +115,10 @@ static func _exists(w, ref: Array, opening_escrow: Array) -> bool:
                 return true
             for npc in w.traders:
                 var job: Dictionary = npc.get("carrier_job", {})
+                if npc.enroute and job.get("movement_kind") == "mixed" and ref[2] in ["goods", "reward"]:
+                    for item in job.jobs:
+                        if commercial_escrow(npc,item,ref[2]) == ref:
+                            return true
                 if npc.enroute and job.get("movement_kind") == "commission" and escrow(npc, job) == ref:
                     return true
     return false
@@ -126,7 +134,13 @@ static func private_account(city: String) -> Array:
     return account("city_private", city)
 
 static func commercial_escrow(npc: Dictionary, job: Dictionary, pocket: String) -> Array:
-    return account("escrow", "%s@%d" % [npc.id, job.departure_day], pocket)
+    var id := "job:%d" % int(job.job_id) if job.has("movement_id") else "%s@%d" % [npc.id, job.departure_day]
+    return account("escrow", id, pocket)
+
+static func commercial_jobs(movement: Dictionary) -> Array:
+    if movement.get("movement_kind") == "mixed":
+        return movement.get("jobs", [])
+    return [movement]
 
 static func uses_private_finance(mode: String) -> bool:
     return mode in ["accounting", "finite"]
@@ -275,6 +289,7 @@ static func _resolve(w, ref: Array, staged: Dictionary) -> Array:
                 var job: Dictionary = npc.get("carrier_job", {})
                 if not staged.is_empty() and staged.get("npc_id") == npc.id and not npc.enroute and job.is_empty():
                     job = staged.job
-                if job.get("settlement_model") == COMMERCIAL and ref[2] in ["goods", "reward"] and commercial_escrow(npc, job, ref[2]) == ref:
-                    return [job, "reserved_goods" if ref[2] == "goods" else "reserved_reward"]
+                for item in commercial_jobs(job):
+                    if item.get("settlement_model") == COMMERCIAL and ref[2] in ["goods", "reward"] and commercial_escrow(npc, item, ref[2]) == ref:
+                        return [item, "reserved_goods" if ref[2] == "goods" else "reserved_reward"]
     return []

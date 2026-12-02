@@ -3,6 +3,7 @@ extends RefCounted
 const OrderSystem = preload("res://scripts/order_system.gd")
 const VERSION := 3
 const DemandSystem = preload("res://scripts/demand_system.gd")
+const MixedTransport = preload("res://scripts/mixed_transport.gd")
 const Finance = preload("res://scripts/finance_system.gd")
 const NpcRecirculation = preload("res://scripts/npc_recirculation.gd")
 const PublicSpending = preload("res://scripts/public_spending_system.gd")
@@ -375,7 +376,7 @@ func valid_state(s: Dictionary, m, old: bool, finance_mode: String = "legacy") -
             if npc.enroute or not integer(npc.unsold_since,0) or npc.unsold_since > s.day or not npc.cargo.values().any(func(q): return q > 0):
                 fail("NPC残貨の滞留日が不正です: " + npc.id)
                 return false
-        if npc.has("carrier_job") and not valid_job(npc, s.stock, finance_mode):
+        if npc.has("carrier_job") and not valid_job(npc, s.stock, finance_mode, m.products):
             fail("輸送中の業務・積荷・確保報酬が不正です: " + npc.id)
             return false
     for pid in s.cargo_lots:
@@ -446,55 +447,62 @@ func valid_order_jobs(state: Dictionary, book: Dictionary, next_job: int, master
     for o in book.orders.values():
         live_orders[int(o.order_id)] = o
     for npc in state.traders:
-        var job: Dictionary = npc.get("carrier_job", {})
-        var linked := false
-        for field in ["job_id", "order_origin", "buy_order_id", "sell_order_id", "accepted_day", "order_created_day", "goods_payer", "reward_payer"]:
-            linked = linked or job.has(field)
-        if not linked:
-            continue
-        var origin: Variant = job.get("order_origin")
-        if origin not in ["purchase", "sale"] or job.get("movement_kind") != "commission" or not Finance.valid_commercial_job(job):
+        var movement: Dictionary = npc.get("carrier_job", {})
+        if movement.get("movement_kind") == "mixed" and movement.days != master.route_days.get(npc.city,{}).get(npc.dest):
             return false
-        var id: Variant = job.get("job_id")
-        if not integer(id, 1) or id >= next_job or ids.has(int(id)):
-            return false
-        ids[int(id)] = true
-        if not integer(job.get("order_created_day"), 0):
-            return false
-        if not integer(job.get("accepted_day"), 0) or job.accepted_day != job.departure_day or job.accepted_day > state.day or job.order_created_day > job.accepted_day:
-            return false
-        var pid: String = job.product_id
-        var payer := Finance.private_account(npc.dest)
-        var reward_payer := Finance.private_account(npc.city) if origin == "sale" else payer
-        if job.get("goods_payer") != payer or job.get("reward_payer") != reward_payer or not state.stock.get(npc.city, {}).has(pid):
-            return false
-        if job.quantity > job.planned_qty or job.capacity_used != job.quantity * maxi(1, master.products[pid].size) or job.capacity_used > npc.cap:
-            return false
-        if job.get("buy_order_id") == job.get("sell_order_id"):
-            return false
-        for side in ["buy", "sell"]:
-            var field: String = side + "_order_id"
-            var primary: bool = (side == "buy" and origin == "purchase") or (side == "sell" and origin == "sale")
-            if not job.has(field) and not primary:
+        for job in Finance.commercial_jobs(movement):
+            var linked := false
+            for field in ["job_id", "order_origin", "buy_order_id", "sell_order_id", "accepted_day", "order_created_day", "goods_payer", "reward_payer"]:
+                linked = linked or job.has(field)
+            if not linked:
                 continue
-            var order_id: Variant = job.get(field)
-            if not integer(order_id, 1) or order_id >= book.next_id:
+            var origin: Variant = job.get("order_origin")
+            if origin not in ["purchase", "sale"] or job.get("movement_kind") != "commission" or not Finance.valid_commercial_job(job):
                 return false
-            var current: Dictionary = live_orders.get(int(order_id), {})
-            var order_city: String = npc.dest if side == "buy" else npc.city
-            if not current.is_empty() and (current.order_type != side or current.city_id != order_city
-                    or current.product_id != pid or (primary and current.created_day != job.order_created_day)
-                    or current.created_day > job.accepted_day):
+            var id: Variant = job.get("job_id")
+            if not integer(id, 1) or id >= next_job or ids.has(int(id)):
                 return false
+            ids[int(id)] = true
+            if not integer(job.get("order_created_day"), 0):
+                return false
+            if not integer(job.get("accepted_day"), 0) or job.accepted_day != job.departure_day or job.accepted_day > state.day or job.order_created_day > job.accepted_day:
+                return false
+            var pid: String = job.product_id
+            var payer := Finance.private_account(npc.dest)
+            var reward_payer := Finance.private_account(npc.city) if origin == "sale" else payer
+            if job.get("goods_payer") != payer or job.get("reward_payer") != reward_payer or not state.stock.get(npc.city, {}).has(pid):
+                return false
+            if job.quantity > job.planned_qty or job.capacity_used != job.quantity * maxi(1, master.products[pid].size) or job.capacity_used > npc.cap:
+                return false
+            if job.get("buy_order_id") == job.get("sell_order_id"):
+                return false
+            for side in ["buy", "sell"]:
+                var field: String = side + "_order_id"
+                var primary: bool = (side == "buy" and origin == "purchase") or (side == "sell" and origin == "sale")
+                if not job.has(field) and not primary:
+                    continue
+                var order_id: Variant = job.get(field)
+                if not integer(order_id, 1) or order_id >= book.next_id:
+                    return false
+                var current: Dictionary = live_orders.get(int(order_id), {})
+                var order_city: String = npc.dest if side == "buy" else npc.city
+                if not current.is_empty() and (current.order_type != side or current.city_id != order_city
+                        or current.product_id != pid or (primary and current.created_day != job.order_created_day)
+                        or current.created_day > job.accepted_day):
+                    return false
     return true
 
-func valid_job(npc: Dictionary, stock: Dictionary, finance_mode: String = "legacy") -> bool:
+func valid_job(npc: Dictionary, stock: Dictionary, finance_mode: String = "legacy", products: Dictionary = {}) -> bool:
     var job = npc.carrier_job
     if not job is Dictionary or not npc.enroute or job.get("source_city") != npc.city or job.get("destination_city") != npc.dest:
         return false
     if not integer(job.get("departure_day"),0) or not integer(job.get("days"),1) or job.get("arrival_day") != npc.arrival_day or job.departure_day + job.days != npc.arrival_day:
         return false
     if job.has("recirculation_travel") and (not Finance.uses_private_finance(finance_mode) or not NpcRecirculation.valid_cost(job.recirculation_travel)):
+        return false
+    if job.get("movement_kind") == "mixed":
+        return Finance.uses_private_finance(finance_mode) and MixedTransport.valid_movement(npc,job,stock,products,self)
+    if job.has("movement_id") or job.has("jobs"):
         return false
     if job.get("movement_kind") == "empty":
         return not job.has("settlement_model") and npc.cargo.values().all(func(q): return q == 0)

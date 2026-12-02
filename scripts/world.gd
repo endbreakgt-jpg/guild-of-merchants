@@ -186,7 +186,8 @@ func _rank_travel_mult(rank: int) -> float:
 const OrderSystem = preload("res://scripts/order_system.gd")
 var _orders := OrderSystem.new()
 var _next_order_job_id := 1
-@export_enum("off", "observe_v1", "purchase_v1", "dual_v1") var order_mode := "off":
+const MixedTransport = preload("res://scripts/mixed_transport.gd")
+@export_enum("off", "observe_v1", "purchase_v1", "dual_v1", "mixed_v1") var order_mode := "off":
     set(value):
         if value in OrderSystem.DISPATCH_MODES and is_node_ready() and not _purchase_config_valid():
             push_error("Order-driven dispatch requires commissioned logistics and accounting or finite finance.")
@@ -1008,7 +1009,8 @@ func finalize_day() -> void:
             can_redepart = logistics_depart_same_day
         if just_arrived:
             if _trace.active:
-                _trace.flag(t,"arrived",true)
+                if previous_kind != "mixed":
+                    _trace.flag(t,"arrived",true)
                 if not can_redepart:
                     _trace.flag(t,"decision","arrival_cooldown")
                     _trace.reject(t,"day","ARRIVAL_COOLDOWN")
@@ -3721,11 +3723,15 @@ func _classified_incoming_cargo() -> Dictionary:
         if not incoming.has(actor.dest):
             incoming[actor.dest] = {}
         var scheduled: Dictionary = incoming[actor.dest]
+        var mixed_confirmed := {}
+        if job.get("movement_kind") == "mixed":
+            for item in job.jobs:
+                mixed_confirmed[item.product_id] = item.quantity
         for pid in actor.cargo:
             var qty := int(actor.cargo[pid])
             if qty <= 0:
                 continue
-            var confirmed := 0
+            var confirmed := mini(qty, mixed_confirmed.get(pid, 0))
             if job.get("movement_kind") == "commission" and job.get("destination_city") == actor.dest and job.get("product_id") == pid:
                 confirmed = clampi(int(job.get("quantity", 0)), 0, qty)
             if not scheduled.has(pid):
@@ -3840,7 +3846,7 @@ func _commission_offer(t: Dictionary, src: String, dst: String, pid: String, inc
     if not stock[dst].has(pid):
         return _commission_reject(t, stage, "NO_DEST_RECORD", src)
     var purchase := order_mode == "purchase_v1"
-    var dual := order_mode == "dual_v1"
+    var dual := order_mode in ["dual_v1", "mixed_v1"]
     var order := {}
     if purchase:
         order = _orders.open_order(dst, pid, "buy")
@@ -3883,6 +3889,8 @@ func _commission_offer(t: Dictionary, src: String, dst: String, pid: String, inc
     if dual:
         var route_days := maxi(1, _route_days(src, dst))
         var urgency := clampf(need / maxf(goal, 0.000001), 0, 1)
+        if stage == "mixed_physical":
+            return {"quantity":qty, "days":route_days, "size":size, "urgency":urgency}
         return _dual_offer(t, src, dst, pid, qty, route_days, size, urgency, empty_days, stage, selected_origin)
     if purchase:
         var open_qty: int = order.get("open_qty", 0)
@@ -3924,7 +3932,7 @@ func _commission_offer(t: Dictionary, src: String, dst: String, pid: String, inc
     return result
 
 func _dual_offer(t: Dictionary, src: String, dst: String, pid: String, physical: int,
-        days: int, size: int, urgency: float, empty_days: int, stage: String, selected_origin: String) -> Dictionary:
+        days: int, size: int, urgency: float, empty_days: int, stage: String, selected_origin: String, budget: Dictionary = {}) -> Dictionary:
     var buy := _orders.open_order(dst, pid, "buy")
     var sell := _orders.open_order(src, pid, "sell")
     var price_per_unit := get_mid_price(src, pid)
@@ -3947,10 +3955,11 @@ func _dual_offer(t: Dictionary, src: String, dst: String, pid: String, physical:
     var buyer_goods_limited := false
     var seller_reward_limited := false
     if finance_mode == "finite":
-        var buyer_cash := Finance.available(self, buyer)
+        var buyer_cash: float = Finance.available(self, buyer) if budget.is_empty() else budget[dst]
         purchase_qty = Finance.affordable_quantity(buyer_cash, fixed, price_per_unit + reward_per_unit, buy_limit)
         var goods_qty := Finance.affordable_quantity(buyer_cash, 0.0, price_per_unit, sale_limit)
-        var reward_qty := Finance.affordable_quantity(Finance.available(self, seller), fixed, reward_per_unit, sale_limit)
+        var seller_cash: float = Finance.available(self, seller) if budget.is_empty() else budget[src]
+        var reward_qty := Finance.affordable_quantity(seller_cash, fixed, reward_per_unit, sale_limit)
         sale_qty = mini(goods_qty, reward_qty)
         buy_total_limited = purchase_qty < buy_limit
         buyer_goods_limited = goods_qty < sale_limit
@@ -3965,20 +3974,20 @@ func _dual_offer(t: Dictionary, src: String, dst: String, pid: String, physical:
     var decision := "quantity"
     if purchase_qty == sale_qty and purchase_qty > 0:
         var reward := fixed + reward_per_unit * sale_qty
-        var buy_room := (float(city_private[dst]) - price_per_unit * purchase_qty - reward) / maxi(1, cities[dst].rank)
-        var sell_room := (float(city_private[src]) - reward) / maxi(1, cities[src].rank)
+        var buy_room := (float(budget.get(dst, city_private[dst])) - price_per_unit * purchase_qty - reward) / maxi(1, cities[dst].rank)
+        var sell_room := (float(budget.get(src, city_private[src])) - reward) / maxi(1, cities[src].rank)
         use_sale = sell_room > buy_room
         decision = "purchase_tie" if sell_room == buy_room else "headroom"
 
     var qty := sale_qty if use_sale else purchase_qty
     var order_origin := "sale" if use_sale else "purchase"
-    if _trace.active and stage != "commission_execution":
+    if _trace.active and stage in ["commission", "empty_search"]:
         _trace.dual_candidate(day, t.id, src, dst, pid, stage, [purchase_qty, sale_qty,
             order_origin if qty > 0 else "", decision, int(buy_total_limited), int(buyer_goods_limited),
             int(seller_reward_limited), int(sale_margin_rejected)])
     if qty == 0:
         return _commission_reject(t, stage, "NO_OPEN_ORDER_OFFER", src)
-    if _trace.active:
+    if _trace.active and not stage.begins_with("mixed"):
         _trace.commission_candidate(t.id, stage, pid, qty, qty * size)
     var order := sell if use_sale else buy
     return {"source_city":src, "destination_city":dst, "product_id":pid, "quantity":qty,
@@ -3987,6 +3996,8 @@ func _dual_offer(t: Dictionary, src: String, dst: String, pid: String, physical:
         "origin_order_id":order.order_id, "quoted_goods_price":price_per_unit}
 
 func _best_commission(t: Dictionary, src: String, incoming: Dictionary, empty_days: int) -> Dictionary:
+    if order_mode == "mixed_v1":
+        return MixedTransport.best(self, t, src, incoming, empty_days)
     var best := {}
     var stage := "commission" if empty_days == 0 else "empty_search"
     var free := int(t.cap) - _cargo_used(t)
@@ -4007,10 +4018,12 @@ func _start_carrier_leg(t: Dictionary, job: Dictionary) -> void:
     t.dest = job.destination_city
     t.arrival_day = job.arrival_day
     t.enroute = true
-    if _trace.active:
+    if _trace.active and job.movement_kind != "mixed":
         _trace.carrier_depart(t, job, _calc_edge_travel_cost(job.source_city, t.dest, _cargo_used(t)))
 
 func _dispatch_commission(t: Dictionary, plan: Dictionary) -> bool:
+    if order_mode == "mixed_v1":
+        return MixedTransport.dispatch(self, t, plan)
     var src: String = t.city
     var dst: String = plan.destination_city
     if t.enroute or t.has("carrier_job") or src != plan.source_city or not _carrier_route_allowed(t, src, dst):
@@ -4126,7 +4139,7 @@ func _prepare_carrier_travel(t: Dictionary, job: Dictionary, used: int, legs: Ar
     if effective_npc_recirculation_mode() == "off":
         return true
     var dst: String = job.destination_city
-    var edge := _calc_edge_travel_cost(job.source_city, dst, used)
+    var edge: Dictionary = job.travel_cost if job.has("travel_cost") else _calc_edge_travel_cost(job.source_city, dst, used)
     var payment := NpcRecirculation.travel_payment(t,
         _travel_legs(Finance.actor(t), dst, edge, "carrier_travel"), edge.total)
     if payment.is_empty():
@@ -4182,6 +4195,8 @@ func _finish_carrier_leg(t: Dictionary) -> bool:
     if not t.enroute or not t.has("carrier_job"):
         return false
     var job: Dictionary = t.carrier_job
+    if job.get("movement_kind") == "mixed":
+        return MixedTransport.arrive(self, t, job)
     var dst: String = t.dest
     if not cities.has(dst) or job.get("destination_city") != dst:
         push_error("Invalid carrier destination: " + str(t.id))
@@ -6644,6 +6659,10 @@ func _capture_save_defaults() -> void:
             for pid in products:
                 automatic_targets[cid][pid] = maxf(1.0, _consume_base_for(pid) * multiplier * safety_days)
     _master.capture(stock, price, history, industries_by_city, cities, products, key_items, adj, automatic_targets)
+    for src in adj:
+        _master.route_days[src] = {}
+        for dst in adj[src]:
+            _master.route_days[src][dst] = maxi(1,_route_days(src,dst))
     _save_defaults = _extract_save_state().duplicate(true)
 
 func _save_boundary_safe() -> bool:

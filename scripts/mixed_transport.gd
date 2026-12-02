@@ -1,0 +1,263 @@
+extends RefCounted
+
+const Finance = preload("res://scripts/finance_system.gd")
+const Recirculation = preload("res://scripts/npc_recirculation.gd")
+
+static func _quote(w, npc: Dictionary, src: String, dst: String, pid: String, physical: Dictionary,
+        capacity: int, empty_days: int, budget: Dictionary, origin: String = "") -> Dictionary:
+    var limit := mini(physical.quantity, floori(float(capacity) / physical.size))
+    if limit < 1:
+        return {}
+    return w._dual_offer(npc, src, dst, pid, limit, physical.days, physical.size,
+        physical.urgency, empty_days, "mixed_quote", origin, budget)
+
+static func _charge(budget: Dictionary, offer: Dictionary) -> void:
+    budget[offer.destination_city] -= offer.quoted_goods_price * offer.quantity
+    var payer: String = offer.source_city if offer.order_origin == "sale" else offer.destination_city
+    budget[payer] -= offer.reward
+
+static func best(w, npc: Dictionary, src: String, incoming: Dictionary, empty_days: int) -> Dictionary:
+    if w._cargo_used(npc) != 0:
+        return {}
+    var best_plan := {}
+    for dst in w.adj.get(src, []):
+        if not w._carrier_route_allowed(npc, src, dst):
+            continue
+        var budget := {src:w.city_private[src], dst:w.city_private[dst]}
+        var ranked: Array[Dictionary] = []
+        for pid in w.products:
+            var physical: Dictionary = w._commission_offer(npc, src, dst, pid, incoming, npc.cap,
+                empty_days, "mixed_physical")
+            if physical.is_empty():
+                continue
+            var initial := _quote(w, npc, src, dst, pid, physical, npc.cap, empty_days, budget)
+            if not initial.is_empty():
+                ranked.append({"pid":pid, "physical":physical, "score":initial.score,
+                    "quantity":initial.quantity, "sequence":ranked.size()})
+        ranked.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+            if a.score == b.score:
+                return a.sequence < b.sequence
+            return a.score > b.score)
+        var capacity: int = npc.cap
+        var jobs: Array[Dictionary] = []
+        var score := 0.0
+        var capacity_limited := 0
+        var budget_limited := 0
+        for candidate in ranked:
+            var quote := _quote(w, npc, src, dst, candidate.pid, candidate.physical, capacity, empty_days, budget)
+            var capacity_limit := floori(float(capacity) / candidate.physical.size)
+            var expected := mini(candidate.quantity, capacity_limit)
+            capacity_limited += int(capacity_limit < candidate.quantity)
+            budget_limited += int(quote.get("quantity", 0) < expected)
+            if quote.is_empty():
+                continue
+            capacity -= quote.quantity * candidate.physical.size
+            _charge(budget, quote)
+            jobs.append(quote)
+            score += quote.score
+        if w._trace.active and not ranked.is_empty():
+            w._trace.row("mixed_plans", [w.day,npc.id,src,dst,empty_days,ranked.size(),
+                jobs.size(),capacity_limited,budget_limited,score])
+        if not jobs.is_empty() and score > best_plan.get("score", -1.0):
+            best_plan = {"source_city":src,"destination_city":dst,"jobs":jobs,"score":score}
+    return best_plan
+
+static func dispatch(w, npc: Dictionary, plan: Dictionary) -> bool:
+    var src: String = npc.city
+    var dst: String = plan.get("destination_city", "")
+    if npc.enroute or npc.has("carrier_job") or w._cargo_used(npc) != 0 or src != plan.get("source_city"):
+        return false
+    if not w._carrier_route_allowed(npc, src, dst) or not Finance.uses_private_finance(w.finance_mode):
+        return false
+    var budget := {src:w.city_private[src], dst:w.city_private[dst]}
+    var capacity: int = npc.cap
+    var incoming: Dictionary = w._classified_incoming_cargo()
+    var days: int = maxi(1, w._route_days(src, dst))
+    var movement := {"movement_kind":"mixed", "movement_id":"%s@%d" % [npc.id,w.day],
+        "npc_id":npc.id,"source_city":src,"destination_city":dst,"days":days,
+        "departure_day":w.day,"arrival_day":w.day+days,"jobs":[],"capacity_used":0}
+    var legs := []
+    var contexts := []
+    var allocations := []
+    var seen := {}
+    var next_id: int = w._next_order_job_id
+    for old in plan.get("jobs", []):
+        var pid: String = old.product_id
+        if seen.has(pid) or not w.products.has(pid) or old.order_origin not in ["purchase","sale"]:
+            return false
+        seen[pid] = true
+        var physical: Dictionary = w._commission_offer(npc,src,dst,pid,incoming,capacity,0,
+            "mixed_physical",old.quantity)
+        if physical.is_empty():
+            continue
+        var job := _quote(w,npc,src,dst,pid,physical,capacity,0,budget,old.order_origin)
+        if job.is_empty() or job.origin_order_id != old.origin_order_id:
+            continue
+        if next_id >= 9007199254740991:
+            return false
+        var buy: Dictionary = w._orders.open_order(dst,pid,"buy")
+        var sell: Dictionary = w._orders.open_order(src,pid,"sell")
+        _charge(budget,job)
+        job.merge({"movement_id":movement.movement_id,"departure_day":w.day,"accepted_day":w.day,
+            "arrival_day":movement.arrival_day,"job_id":next_id,"planned_qty":old.quantity,
+            "movement_kind":"commission","capacity_used":job.quantity * physical.size,
+            "goods_unit_price":job.quoted_goods_price,"goods_amount":job.quoted_goods_price * job.quantity,
+            "reserved_goods":0.0,"reserved_reward":0.0,"settlement_model":Finance.COMMERCIAL,
+            "basic_reward":w.logistics_reward_base,
+            "payer_type":"city_private","payer_id":dst,"commissioner_type":"city_private",
+            "commissioner_id":src if job.order_origin == "sale" else dst})
+        job.goods_payer = Finance.private_account(dst)
+        job.reward_payer = Finance.private_account(job.commissioner_id)
+        if not buy.is_empty():
+            job.buy_order_id = buy.order_id
+        if not sell.is_empty():
+            job.sell_order_id = sell.order_id
+        for key in ["origin_order_id","quoted_goods_price","score"]:
+            job.erase(key)
+        next_id += 1
+        capacity -= job.capacity_used
+        movement.jobs.append(job)
+        allocations.append([buy.get("open_qty",0),sell.get("open_qty",0)])
+        var goods := Finance.commercial_escrow(npc,job,"goods")
+        var reward := Finance.commercial_escrow(npc,job,"reward")
+        legs.append(Finance.leg(job.goods_payer,goods,job.goods_amount,"commission_goods_reserve"))
+        legs.append(Finance.leg(job.reward_payer,reward,job.reward,"commission_reward_reserve"))
+        contexts.append_array([[src,pid,job.quantity,goods[1]],[src,pid,job.quantity,reward[1]]])
+    if movement.jobs.is_empty():
+        return false
+    movement.capacity_used = npc.cap - capacity
+    movement.travel_cost = w._calc_edge_travel_cost(src,dst,movement.capacity_used)
+    var cash_before: float = npc.cash
+    if not w._prepare_carrier_travel(npc,movement,movement.capacity_used,legs):
+        return false
+    while contexts.size() < legs.size():
+        contexts.append([dst,"",0,movement.movement_id])
+    if not w._real_settle(legs, [], {"npc_id":npc.id,"job":movement}, false, false):
+        if w._trace.active:
+            w._trace.mixed_movement(w,npc,movement,"reserve_failed")
+        return false
+
+    for job in movement.jobs:
+        var pid: String = job.product_id
+        w.stock[src][pid].qty -= job.quantity
+        npc.cargo[pid] = job.quantity
+        w._orders.allocate(dst,pid,"buy",job.quantity)
+        w._orders.allocate(src,pid,"sell",job.quantity)
+    w._next_order_job_id = next_id
+    w._start_carrier_leg(npc,movement)
+    if w._trace.active:
+        w._trace.finance.record(w,w._trace,legs,[],[],contexts)
+        w._record_carrier_travel(npc,movement,cash_before)
+        w._trace.mixed_movement(w,npc,movement,"depart")
+        for i in range(movement.jobs.size()):
+            var job: Dictionary = movement.jobs[i]
+            w._trace.ledger.at_mid(w,src,job.product_id,"commission_dispatch_value",job.quantity)
+            w._trace.mixed_freight(w,npc,job,"accepted",allocations[i])
+        w._trace.row("mixed_rechecks",[w.day,npc.id,src,dst,plan.jobs.size(),movement.jobs.size()])
+    for job in movement.jobs:
+        w._update_price_for(src,job.product_id)
+    return true
+
+static func arrive(w, npc: Dictionary, movement: Dictionary) -> bool:
+    if w.day < movement.arrival_day or not Finance.uses_private_finance(w.finance_mode):
+        return false
+    if not valid_movement(npc,movement,w.stock,w.products,w._save):
+        return false
+    var src: String = movement.source_city
+    var dst: String = movement.destination_city
+    if not dst in w.adj.get(src,[]) or movement.days != maxi(1,w._route_days(src,dst)):
+        return false
+    var legs := []
+    var contexts := []
+    for job in movement.jobs:
+        var goods := Finance.commercial_escrow(npc,job,"goods")
+        var reward := Finance.commercial_escrow(npc,job,"reward")
+        legs.append(Finance.leg(goods,Finance.private_account(src),job.reserved_goods,"commission_goods_pay"))
+        legs.append(Finance.leg(reward,Finance.actor(npc),job.reserved_reward,"commission_reward_pay"))
+        contexts.append_array([[dst,job.product_id,job.quantity,goods[1]],[dst,job.product_id,job.quantity,reward[1]]])
+    if not w._real_settle(legs,[],{},false,false):
+        if w._trace.active:
+            w._trace.mixed_movement(w,npc,movement,"delivery_failed")
+        return false
+
+    var nets := []
+    for job in movement.jobs:
+        var pid: String = job.product_id
+        var before: float = w.stock[dst][pid].qty
+        if w._trace.active:
+            w._trace.ledger.at_mid(w,dst,pid,"commission_delivery_value",job.quantity)
+        w._add_stock_inflow(dst,pid,job.quantity)
+        nets.append(w.stock[dst][pid].qty - before)
+        npc.cargo[pid] = 0
+        w._update_price_for(dst,pid)
+    npc.city = dst
+    npc.enroute = false
+    npc.erase("carrier_job")
+    if w._trace.active:
+        w._trace.finance.record(w,w._trace,legs,[],[],contexts)
+        w._trace.mixed_movement(w,npc,movement,"arrive")
+        for i in range(movement.jobs.size()):
+            w._trace.mixed_freight(w,npc,movement.jobs[i],"delivered",[],nets[i])
+    return true
+
+static func valid_movement(npc: Dictionary, movement: Dictionary, stock: Dictionary,
+        products: Dictionary, check) -> bool:
+    if not npc.enroute or movement.get("movement_kind") != "mixed" or movement.get("npc_id") != npc.id:
+        return false
+    if movement.get("source_city") != npc.city or movement.get("destination_city") != npc.dest:
+        return false
+    if not check.integer(movement.get("departure_day"),0) or not check.integer(movement.get("days"),1):
+        return false
+    if movement.get("arrival_day") != npc.arrival_day or movement.departure_day + movement.days != npc.arrival_day:
+        return false
+    if movement.get("movement_id") != "%s@%d" % [npc.id,movement.departure_day]:
+        return false
+    if not movement.get("jobs") is Array or movement.jobs.is_empty():
+        return false
+    var cost: Variant = movement.get("travel_cost")
+    if not cost is Dictionary:
+        return false
+    for field in ["travel","toll","tax","total"]:
+        if not check.number(cost.get(field)) or cost[field] < 0:
+            return false
+    if cost.get("days") != movement.days or not is_equal_approx(cost.total,cost.travel + cost.toll + cost.tax):
+        return false
+    if movement.has("recirculation_travel"):
+        if not Recirculation.valid_cost(movement.recirculation_travel) or movement.recirculation_travel.quoted != cost.total:
+            return false
+    var seen_products := {}
+    var seen_ids := {}
+    var capacity := 0
+    for item in movement.jobs:
+        if not item is Dictionary or item.get("movement_kind") != "commission" or not Finance.valid_commercial_job(item):
+            return false
+        if not check.number(item.get("basic_reward")) or item.basic_reward < 0 or item.basic_reward > item.reward:
+            return false
+        for key in ["movement_id","source_city","destination_city","departure_day","arrival_day","days"]:
+            if item.get(key) != movement[key]:
+                return false
+        var pid: Variant = item.get("product_id")
+        var id: Variant = item.get("job_id")
+        if not products.has(pid) or seen_products.has(pid) or not check.integer(id,1) or seen_ids.has(int(id)):
+            return false
+        if item.get("order_origin") not in ["purchase","sale"] or not check.integer(item.get("quantity"),1):
+            return false
+        var reward_city: String = npc.city if item.order_origin == "sale" else npc.dest
+        if item.get("goods_payer") != Finance.private_account(npc.dest) or item.get("reward_payer") != Finance.private_account(reward_city):
+            return false
+        var primary := "sell_order_id" if item.order_origin == "sale" else "buy_order_id"
+        if not check.integer(item.get(primary),1) or not check.integer(item.get("order_created_day"),0):
+            return false
+        if item.get("accepted_day") != movement.departure_day or item.order_created_day > item.accepted_day:
+            return false
+        if not stock.get(npc.city,{}).has(pid) or not stock.get(npc.dest,{}).has(pid) or npc.cargo.get(pid) != item.quantity:
+            return false
+        if not check.integer(item.get("planned_qty"),int(item.quantity)) or item.get("capacity_used") != item.quantity * maxi(1,products[pid].size):
+            return false
+        capacity += int(item.capacity_used)
+        seen_ids[int(id)] = true
+        seen_products[pid] = true
+    for pid in npc.cargo:
+        if npc.cargo[pid] > 0 and not seen_products.has(pid):
+            return false
+    return capacity > 0 and capacity <= npc.cap and movement.get("capacity_used") == capacity
