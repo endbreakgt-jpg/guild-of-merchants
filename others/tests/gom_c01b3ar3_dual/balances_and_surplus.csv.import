@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dhlfcrrkek4tu"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3ar3_dual/balances_and_surplus.finance.translation", "res://others/tests/gom_c01b3ar3_dual/balances_and_surplus.days.translation", "res://others/tests/gom_c01b3ar3_dual/balances_and_surplus.city.translation", "res://others/tests/gom_c01b3ar3_dual/balances_and_surplus.closing.translation", "res://others/tests/gom_c01b3ar3_dual/balances_and_surplus.morning.translation"]
+
+source_file="res://others/tests/gom_c01b3ar3_dual/balances_and_surplus.csv"
+dest_files=["res://others/tests/gom_c01b3ar3_dual/balances_and_surplus.finance.translation", "res://others/tests/gom_c01b3ar3_dual/balances_and_surplus.days.translation", "res://others/tests/gom_c01b3ar3_dual/balances_and_surplus.city.translation", "res://others/tests/gom_c01b3ar3_dual/balances_and_surplus.closing.translation", "res://others/tests/gom_c01b3ar3_dual/balances_and_surplus.morning.translation"]
+
+[params]
+
+compress=true
+delimiter=0

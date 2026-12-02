@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://jwlxqlrd1eqc"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3b_mixed/distribution.finance.translation", "res://others/tests/gom_c01b3b_mixed/distribution.days.translation", "res://others/tests/gom_c01b3b_mixed/distribution.jobs.translation", "res://others/tests/gom_c01b3b_mixed/distribution.movements.translation"]
+
+source_file="res://others/tests/gom_c01b3b_mixed/distribution.csv"
+dest_files=["res://others/tests/gom_c01b3b_mixed/distribution.finance.translation", "res://others/tests/gom_c01b3b_mixed/distribution.days.translation", "res://others/tests/gom_c01b3b_mixed/distribution.jobs.translation", "res://others/tests/gom_c01b3b_mixed/distribution.movements.translation"]
+
+[params]
+
+compress=true
+delimiter=0

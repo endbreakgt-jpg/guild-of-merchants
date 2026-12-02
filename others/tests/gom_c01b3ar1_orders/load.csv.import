@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://chplc70piqu53"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3ar1_orders/load.order.translation", "res://others/tests/gom_c01b3ar1_orders/load.trace.translation", "res://others/tests/gom_c01b3ar1_orders/load.step.translation", "res://others/tests/gom_c01b3ar1_orders/load.next.translation", "res://others/tests/gom_c01b3ar1_orders/load.process.translation", "res://others/tests/gom_c01b3ar1_orders/load.cpu.translation", "res://others/tests/gom_c01b3ar1_orders/load.peak.translation", "res://others/tests/gom_c01b3ar1_orders/load.trace.translation"]
+
+source_file="res://others/tests/gom_c01b3ar1_orders/load.csv"
+dest_files=["res://others/tests/gom_c01b3ar1_orders/load.order.translation", "res://others/tests/gom_c01b3ar1_orders/load.trace.translation", "res://others/tests/gom_c01b3ar1_orders/load.step.translation", "res://others/tests/gom_c01b3ar1_orders/load.next.translation", "res://others/tests/gom_c01b3ar1_orders/load.process.translation", "res://others/tests/gom_c01b3ar1_orders/load.cpu.translation", "res://others/tests/gom_c01b3ar1_orders/load.peak.translation", "res://others/tests/gom_c01b3ar1_orders/load.trace.translation"]
+
+[params]
+
+compress=true
+delimiter=0

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://fnosj7gtailx"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3ar1_orders/lifetime.side.translation", "res://others/tests/gom_c01b3ar1_orders/lifetime.status.translation", "res://others/tests/gom_c01b3ar1_orders/lifetime.predates.translation", "res://others/tests/gom_c01b3ar1_orders/lifetime.duration.translation", "res://others/tests/gom_c01b3ar1_orders/lifetime.count.translation"]
+
+source_file="res://others/tests/gom_c01b3ar1_orders/lifetime.csv"
+dest_files=["res://others/tests/gom_c01b3ar1_orders/lifetime.side.translation", "res://others/tests/gom_c01b3ar1_orders/lifetime.status.translation", "res://others/tests/gom_c01b3ar1_orders/lifetime.predates.translation", "res://others/tests/gom_c01b3ar1_orders/lifetime.duration.translation", "res://others/tests/gom_c01b3ar1_orders/lifetime.count.translation"]
+
+[params]
+
+compress=true
+delimiter=0

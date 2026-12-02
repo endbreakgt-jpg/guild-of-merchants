@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://gvk3a4xr1wgm"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3ar1_orders/product.product.translation", "res://others/tests/gom_c01b3ar1_orders/product.sell.translation", "res://others/tests/gom_c01b3ar1_orders/product.sell.translation", "res://others/tests/gom_c01b3ar1_orders/product.sell.translation", "res://others/tests/gom_c01b3ar1_orders/product.buy.translation", "res://others/tests/gom_c01b3ar1_orders/product.buy.translation", "res://others/tests/gom_c01b3ar1_orders/product.buy.translation"]
+
+source_file="res://others/tests/gom_c01b3ar1_orders/product.csv"
+dest_files=["res://others/tests/gom_c01b3ar1_orders/product.product.translation", "res://others/tests/gom_c01b3ar1_orders/product.sell.translation", "res://others/tests/gom_c01b3ar1_orders/product.sell.translation", "res://others/tests/gom_c01b3ar1_orders/product.sell.translation", "res://others/tests/gom_c01b3ar1_orders/product.buy.translation", "res://others/tests/gom_c01b3ar1_orders/product.buy.translation", "res://others/tests/gom_c01b3ar1_orders/product.buy.translation"]
+
+[params]
+
+compress=true
+delimiter=0

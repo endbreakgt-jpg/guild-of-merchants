@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://copxe4365jc0u"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3b_mixed/economy_city.finance.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.days.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.profile.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.mode.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.city.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.province.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.funds.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.treasury.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.position.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.private.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.public.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.public.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.buyable.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.import.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.export.translation"]
+
+source_file="res://others/tests/gom_c01b3b_mixed/economy_city.csv"
+dest_files=["res://others/tests/gom_c01b3b_mixed/economy_city.finance.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.days.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.profile.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.mode.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.city.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.province.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.funds.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.treasury.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.position.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.private.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.public.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.public.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.buyable.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.import.translation", "res://others/tests/gom_c01b3b_mixed/economy_city.export.translation"]
+
+[params]
+
+compress=true
+delimiter=0

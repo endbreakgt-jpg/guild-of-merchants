@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://sce4phox7c0p"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3ar3_dual/state_comparison.start.translation", "res://others/tests/gom_c01b3ar3_dual/state_comparison.days.translation", "res://others/tests/gom_c01b3ar3_dual/state_comparison.count.translation", "res://others/tests/gom_c01b3ar3_dual/state_comparison.next.translation", "res://others/tests/gom_c01b3ar3_dual/state_comparison.result.translation"]
+
+source_file="res://others/tests/gom_c01b3ar3_dual/state_comparison.csv"
+dest_files=["res://others/tests/gom_c01b3ar3_dual/state_comparison.start.translation", "res://others/tests/gom_c01b3ar3_dual/state_comparison.days.translation", "res://others/tests/gom_c01b3ar3_dual/state_comparison.count.translation", "res://others/tests/gom_c01b3ar3_dual/state_comparison.next.translation", "res://others/tests/gom_c01b3ar3_dual/state_comparison.result.translation"]
+
+[params]
+
+compress=true
+delimiter=0

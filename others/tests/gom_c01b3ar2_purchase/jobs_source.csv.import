@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bnr62xcppd3o2"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3ar2_purchase/jobs_source.finance.translation", "res://others/tests/gom_c01b3ar2_purchase/jobs_source.days.translation", "res://others/tests/gom_c01b3ar2_purchase/jobs_source.id.translation", "res://others/tests/gom_c01b3ar2_purchase/jobs_source.accepted.translation", "res://others/tests/gom_c01b3ar2_purchase/jobs_source.accepted.translation", "res://others/tests/gom_c01b3ar2_purchase/jobs_source.delivered.translation", "res://others/tests/gom_c01b3ar2_purchase/jobs_source.delivered.translation", "res://others/tests/gom_c01b3ar2_purchase/jobs_source.pending.translation", "res://others/tests/gom_c01b3ar2_purchase/jobs_source.pending.translation"]
+
+source_file="res://others/tests/gom_c01b3ar2_purchase/jobs_source.csv"
+dest_files=["res://others/tests/gom_c01b3ar2_purchase/jobs_source.finance.translation", "res://others/tests/gom_c01b3ar2_purchase/jobs_source.days.translation", "res://others/tests/gom_c01b3ar2_purchase/jobs_source.id.translation", "res://others/tests/gom_c01b3ar2_purchase/jobs_source.accepted.translation", "res://others/tests/gom_c01b3ar2_purchase/jobs_source.accepted.translation", "res://others/tests/gom_c01b3ar2_purchase/jobs_source.delivered.translation", "res://others/tests/gom_c01b3ar2_purchase/jobs_source.delivered.translation", "res://others/tests/gom_c01b3ar2_purchase/jobs_source.pending.translation", "res://others/tests/gom_c01b3ar2_purchase/jobs_source.pending.translation"]
+
+[params]
+
+compress=true
+delimiter=0

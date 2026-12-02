@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://doqcxikf2n2on"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3b_mixed/city_costs.finance.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.days.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.city.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.private.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.sale.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.goods.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.sale.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.sale.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.goods.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.purchase.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.purchase.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.morning.translation"]
+
+source_file="res://others/tests/gom_c01b3b_mixed/city_costs.csv"
+dest_files=["res://others/tests/gom_c01b3b_mixed/city_costs.finance.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.days.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.city.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.private.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.sale.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.goods.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.sale.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.sale.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.goods.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.purchase.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.purchase.translation", "res://others/tests/gom_c01b3b_mixed/city_costs.morning.translation"]
+
+[params]
+
+compress=true
+delimiter=0
