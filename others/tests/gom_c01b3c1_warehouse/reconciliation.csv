@@ -1,0 +1,4 @@
+finance,tracking,account_error,world_error,product_error,market_error,buffer_error,backlog_error,relays_parked,relays_handed_off,relays_delivered,warehouse_events
+finite,full,1E-11,6.17E-11,6.64E-12,1.01E-12,1E-13,1E-14,2,1,1,156
+finite,reduced,1E-11,6.17E-11,6.64E-12,,,,2,1,1,156
+accounting,full,1.031E-11,3.693E-11,8.85E-12,9.7E-13,1E-13,1E-14,2,1,1,156

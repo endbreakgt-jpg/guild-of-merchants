@@ -58,4 +58,4 @@
 
 - [3b 混載輸送](gom_phase4c01b3b_mixed_spec_2026-12-02.txt)／[実装・検証結果](../tests/gom_c01b3b_mixed_summary.txt)
 
-- [3c-1 営業倉庫共通基盤](gom_phase4c01b3c1_warehouse_spec_2026-12-03.txt)（設計承認済み・実装待ち）
+- [3c-1 営業倉庫共通基盤](gom_phase4c01b3c1_warehouse_spec_2026-12-03.txt)／[実装・検証結果](../tests/gom_c01b3c1_warehouse_summary.txt)／[暫定配置](gom_c01b3c1_warehouse_placement.txt)

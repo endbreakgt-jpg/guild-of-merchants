@@ -46,4 +46,4 @@
 
 - [3b 混載輸送 検証票](gom_phase4c01b3b_mixed_test_2026-12-02.txt)／[検証結果](gom_c01b3b_mixed_summary.txt)／[詳細集計](gom_c01b3b_mixed/)
 
-- [3c-1 営業倉庫共通基盤 検証票](gom_phase4c01b3c1_warehouse_test_2026-12-03.txt)（未実施）
+- [3c-1 営業倉庫共通基盤 検証票](gom_phase4c01b3c1_warehouse_test_2026-12-03.txt)／[検証結果](gom_c01b3c1_warehouse_summary.txt)／[詳細集計](gom_c01b3c1_warehouse/)
