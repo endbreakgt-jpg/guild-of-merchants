@@ -1,6 +1,6 @@
 Guild of Merchants 3a-R-2 購入注文と物流NPCの接続 / 2026-12-02
 PR #26 / 基準main e9256d8bc61c3c07406c37d927681124a4799170
-ゲームコード実測対象 2829d5e14c9ed8677ff568de42b8763b8f226b26
+ゲームコード実測対象 53a1d20548c1bec6e67cb559ff930736111e3ebc
 ゲーム0.4.0-dev.11・save ver3・master rev4・計測schema14。
 
 実装
@@ -33,7 +33,7 @@ Day120, seed40401, 需要B, external/balanced_v1, NPC還流/public extended, 都
 Gを上記Godot実行ファイルに設定し、リポジトリルートで実行。
   "$G" --headless --editor --path . --import
   XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script res://others/tests/gom_c01b3ar2_purchase_cases.gd
-  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script res://others/tests/gom_c01b3ar2_purchase_run.gd -- purchase_v1 360 full /tmp/purchase-full.json finite demand_v1 2829d5e14c9ed8677ff568de42b8763b8f226b26
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script res://others/tests/gom_c01b3ar2_purchase_run.gd -- purchase_v1 360 full /tmp/purchase-full.json finite demand_v1 53a1d20548c1bec6e67cb559ff930736111e3ebc
   上記の期間を120、計測をoff/reduced、モードをobserve_v1/off、資金をaccounting等へ変更。各回で別のXDGと出力先を指定。
   基準比較は基準mainの別worktreeへこのrunnerのみコピーし、off/observe_v1で同条件を実行。
   python others/tests/gom_c01b3ar2_purchase_check.py 360 /tmp/purchase-full.json --equal /tmp/purchase-off.json --orders
@@ -50,7 +50,7 @@ Windowsの通常確認（未実施）
 - A-02～A-08は購入・旧観測・旧委託の機能ケースで確認。購入20→8受注→12→6受注→6、同一注文2業務、
   入荷予定14、最新需要・資金・異ID・業務ID枯渇による拒否、モード不正の拒否、輸送中保存復元と不正ロードの状態保持、
   off切替・元注文消滅・買い手資金0でも履行、決済失敗からの再試行、二重納品拒否を確認。
-  空荷の回送・予約なしは既存経路を再利用し実ランで観測。全条件を個別ケース化したわけではなく、回送中に競合が消える例などの個別再現は未実施。
+  購入OPENなしで旧委託に切り替わらないこと、空荷には業務ID・注文割当・委託貨物がないことも個別確認。全条件を個別ケース化したわけではなく、回送中に競合が消える例などの個別再現は未実施。
 - B-01/B-02 OK。120日の旧main対新off/observe_v1、purchase_v1の120日full/reduced/off、360日full/off一致。
   旧finance/物流legacyのobserve_v1代表120日も一致。observe_v1同士とpurchase_v1同士では注文台帳も一致。計測出力先作成失敗と計測なしの同条件1日も一致。
   比較スクリプトは異なる日数や途中から行が欠けた出力を拒否。受注・業務の既存経済との相違は下記。
@@ -58,7 +58,8 @@ Windowsの通常確認（未実施）
   1.02e-11 / 3.88e-11 / 9.96e-12。市場・バッファ・延期需要は1e-12 / 4e-13 / 1e-14。
   購入業務の注文残量、輸送台帳、数量、商品代・報酬の確保／支払、口座・エスクローID、市場移動を照合。
 - C-01 初回の保存状態差はDay121。既存と同じ出発に購入注文リンク・業務ID・次IDが追加された。
-  商品移動・資金・NPC行動の最初の差はDay159。NPC08のRE0016→RE0015のPR013に日中1個の不足が生じ、
+  商品移動・資金・NPC行動の最初の差はDay159。利益型NPC06がRE0015でPR013を11個買い、日中に1個の調達不足が生じた。
+  NPC08がRE0016→RE0015を評価した時点で、
   observe_v1の既存委託は即日出発し、purchase_v1では朝に買いOPENがなかったため空荷回送に切り替わった。
   朝は同商品が売却OPENで8個。NPC08が先にRE0015へ回送したため、NPC09の同日回送も占有回避で変わった。
 

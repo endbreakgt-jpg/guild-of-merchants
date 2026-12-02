@@ -57,7 +57,6 @@ def reconcile_jobs(folder, stop):
     totals = Counter()
     first_by_order = {}
     groups = {label: defaultdict(Counter) for label in ("source", "destination", "pid", "npc")}
-    events = []
     freight = Counter()
     for r in rows(folder, "purchase_jobs"):
         job = int(r["job_id"])
@@ -121,7 +120,6 @@ def reconcile_jobs(folder, stop):
                 if operation == "pay" and pocket == "reward":
                     expected_other = ("npc", r["npc"])
                 assert actual_other == expected_other
-        events.append(r)
     for r in rows(folder, "city_product_flows_daily"):
         day = int(r["day"])
         if day > stop:
@@ -152,10 +150,12 @@ def reconcile_jobs(folder, stop):
     totals["unique_buy_orders"] = len(buy_ids)
     totals["unique_accepted_orders"] = len(first_by_order)
     totals["first_accept_wait_days"] = sum(first_by_order.values())
+    for kind in ("unissued", "open_cap", "fully_allocated"):
+        totals["gap_" + kind] = 0
     for r in rows(folder, "purchase_gaps"):
         if int(r["day"]) <= stop:
             totals["gap_" + r["kind"]] += 1
-    return dict(totals), groups, events
+    return dict(totals), groups
 
 
 def analyze(run, master, out):
@@ -169,7 +169,7 @@ def analyze(run, master, out):
         checks.update(verify_markets_and_logistics(folder, meta))
     comparisons = []
     attrs = {r["city_id"]: r["province"] for r in file_rows(master / "cities.csv")}
-    for window in sorted({120, run["days"]} & set(range(1, run["days"] + 1))):
+    for window in sorted({120, run["days"]} if run["days"] >= 120 else {run["days"]}):
         stop = 120 + window
         _, _, _, freight, _ = carrier_activity(folder, stop, 120)
         gathered = next(r for r in tables["comparison"] if r["days"] == window)
@@ -181,15 +181,20 @@ def analyze(run, master, out):
         gathered["workshop_input_fulfillment"] = sum(float(r["consumed"]) for r in workshop_inputs) / max(required, 1e-12)
         gathered["private_position_end"] = sum(float(r["closing_position"]) for r in private)
         gathered["private_at_zero_end"] = sum(float(r["closing_position"]) <= 1e-9 for r in private)
+        # These files describe the morning observation. A purchase allocation can
+        # remove an order that was present earlier that day.
+        for record in obs["comparison"]:
+            record.pop("open_end", None)
         for name in ("city", "product", "comparison"):
             write(out / f"orders_{name}_{window}.csv", obs[name])
-        orders, groups, _ = reconcile_jobs(folder, stop) if run["order_mode"] == "purchase_v1" else ({}, {}, [])
+        orders, groups = reconcile_jobs(folder, stop) if run["order_mode"] == "purchase_v1" else ({}, {})
         for name, grouping in groups.items():
             write(out / f"jobs_{name}_{window}.csv", [dict(id=key, **v) for key, v in sorted(grouping.items())])
         comparisons.append({**gathered, **freight, **orders,
                             "interprovince_mid_gap": sum(v["gap_sum"] for v in gaps.values()) /
-                                max(1, sum(v["gap_samples"] for v in gaps.values()))})
+                                max(1, sum(v["gap_samples"] for v in gaps.values())) if meta["detail"] else ""})
     write(out / "comparison.csv", comparisons)
+    write(out / "economy_city.csv", tables["city"])
     checks["analysis_seconds"] = round(perf_counter() - started, 3)
     (out / "reconciliation.txt").write_text(json.dumps(checks, indent=2) + "\n")
 

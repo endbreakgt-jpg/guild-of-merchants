@@ -33,11 +33,26 @@ func run() -> void:
     w.stock[dst][Wool].target = 20
     w.city_private[dst] = 10000
     assert(_offer(w, first, dst).is_empty())
+    var no_orders := _snapshot(w)
+    w._plan_carrier_day(first, false)
+    assert(_snapshot(w) == no_orders)
+    var empty := {"movement_kind":"empty", "source_city":src, "destination_city":dst,
+        "days":w._route_days(src,dst), "score":1}
+    assert(w._depart_empty_carrier(first, empty))
+    assert(first.cargo.values().all(func(q): return q == 0) and not first.carrier_job.has("job_id"))
+    assert(w._next_order_job_id == 1 and w.get_order_state().orders.is_empty())
+    # Restore the fixture after the isolated repositioning leg.
+    first.enroute = false
+    first.dest = ""
+    first.erase("carrier_job")
     w._orders.evaluate(w)
     var buy: Dictionary = w._orders.open_order(dst, Wool, "buy")
     assert(buy.desired_qty == 20 and buy.open_qty == 20)
     var plan := _offer(w, first, dst)
     assert(plan.quantity == 8)
+    var sell: Dictionary = w._orders.open_order(src, Wool, "sell")
+    assert(not sell.is_empty())
+    var original_sale: int = sell.open_qty
     var changed := plan.duplicate()
     changed.buy_order_id += 1
     var before := _snapshot(w)
@@ -59,6 +74,7 @@ func run() -> void:
     assert(w.get_logistics_demand(dst, Wool).additional_need == 12)
     assert(w._dispatch_commission(second, _offer(w, second, dst)))
     assert(w._orders.open_order(dst, Wool, "buy").open_qty == 6)
+    assert(w._orders.open_order(src, Wool, "sell").open_qty == original_sale - 14)
     assert(w.get_logistics_demand(dst, Wool).incoming_confirmed == 14)
     assert(first.carrier_job.buy_order_id == second.carrier_job.buy_order_id)
     assert(first.carrier_job.job_id != second.carrier_job.job_id)

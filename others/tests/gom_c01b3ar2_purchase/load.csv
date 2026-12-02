@@ -1,0 +1,4 @@
+days,trace,step_seconds,wall_seconds,cpu_seconds,peak_rss_kib,trace_bytes
+120,off,20.996282,57.178,57.098,192320,0
+120,reduced,27.025649,54.413,54.409,198268,23097496
+120,full,31.221921,59.022,58.996,198428,37568109
