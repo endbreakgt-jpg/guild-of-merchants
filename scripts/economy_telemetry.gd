@@ -290,4 +290,380 @@ func sell(day, t, pid, qty, gross, tax, unsold: int = 0, stage: String = "arrive
             add("trade","net_profit",profit)
     trade_row(j,"retry" if stage == "retry" else "arrive",day,qty,gross,tax,profit,status)
     add("trade",status,1)
-    add
+    add("npc_in/" + j.src + "/" + j.dst,pid,qty)
+    flow(t.city,"npc_in",qty)
+    if unsold == 0:
+        journeys.erase(key)
+
+func shipment(day, route, src, dst, pid, q, received, keep) -> void:
+    ledger.product(src,pid,"water_out",q)
+    ledger.product(dst,pid,"water_in",received)
+    ledger.product(src,pid,"water_loss",q-received)
+    row("water_shipments",[day,route,src,dst,pid,q,received,q-received,keep])
+    flow(src,"water_out",q)
+    flow(dst,"water_in",received)
+    flow(route,"received",received)
+    add("water/" + src + "/" + dst,pid,q)
+
+func water(day, route, capacity, left, status) -> void:
+    var q: float = capacity-left
+    var received: float = flows.get(route+"/received",0)
+    row("water_daily",[day,route,capacity,q,received,q-received,q/capacity,status])
+    add("route/"+route,"capacity",capacity)
+    add("route/"+route,"shipped",q)
+    add("route/"+route,"lost",q-received)
+
+func imported(day,c,p,q,net) -> void:
+    ledger.product(c,p,"imported",q)
+    row("port_imports",[day,c,p,q,q-net,net])
+    add("imports/"+c+"/"+p,"gross",q)
+    add("imports/"+c+"/"+p,"absorbed",q-net)
+
+func industry(day,c,ind,desired,actual) -> void:
+    row("industry_daily",[day,c,ind.industry_id,ind.out_pid,desired,actual,ind.last_util])
+    add("industry/"+c+"/"+ind.industry_id,"utilization_sum",ind.last_util)
+    add("industry/"+c+"/"+ind.industry_id,"days",1)
+
+func input_used(day,c,ind,p,required,available,used) -> void:
+    ledger.product(c,p,"industry_required_full",required)
+    ledger.product(c,p,"industry_input",minf(available,used))
+    var shortage := maxf(0,required-available)
+    var available_ratio := clampf(available / required, 0.0, 1.0) if required > 0.0 else 1.0
+    var used_ratio := clampf(used / required, 0.0, 1.0) if required > 0.0 else 1.0
+    var limiting := available_ratio < 1.0 and is_equal_approx(available_ratio, ind.last_util)
+    row("industry_inputs",[day,c,ind.industry_id,p,required,available,used,shortage,
+        available_ratio,used_ratio,limiting])
+    if shortage > 0:
+        add("input/"+c+"/"+ind.industry_id+"/"+p,"short_days",1)
+        add("input/"+c+"/"+ind.industry_id+"/"+p,"short_qty",shortage)
+
+var carrier_legs := {}
+var partial_legs := {}
+var waiting_followup := {}
+
+func _carrier_row(tid, job, phase, day, status, cost = {}, net = null, success = null) -> void:
+    var arriving: bool = phase == "arrive"
+    var departing: bool = phase == "depart"
+    var id := "%s-%d" % [tid, job.departure_day]
+    if job.movement_kind == "empty":
+        row("npc_empty_moves", [id,phase,day,tid,job.source_city,job.destination_city,job.days,cost.get("total"),success,status])
+        return
+    var absorbed = null
+    if arriving:
+        absorbed = job.quantity - net
+    row("npc_deliveries", [id,phase,day,tid,job.commissioner_type,job.commissioner_id,
+        job.source_city,job.destination_city,job.product_id,job.planned_qty,job.quantity,
+        job.capacity_used,job.days,job.reserved_reward if departing else null,
+        job.reserved_reward if arriving else null,cost.get("travel"),cost.get("toll"),
+        cost.get("tax"),cost.get("total"),job.quantity if arriving else null,absorbed,net,status,
+        job.get("settlement_model","legacy"), job.commissioner_id, job.get("goods_unit_price"),
+        job.get("reserved_goods") if departing else null, job.get("reserved_goods") if arriving else null])
+
+func npc_recirculation_payment(day: int, npc: Dictionary, city: String, kind: String,
+        job_id: String, cost: Dictionary, cash_before, status: String = "settled") -> void:
+    var waived: float = cost.quoted - cost.paid if status == "settled" else 0.0
+    var cash_after = npc.cash if cash_before != null else null
+    row("finance_npc_recirculation_daily", [day,npc.id,npc.role,city,kind,job_id,cost.quoted,
+        cost.paid,waived,cash_before,cash_after,null,null,null,status,cost.private_paid,cost.public_paid])
+    if status != "settled":
+        return
+    if kind in ["commission", "empty"]:
+        ledger.account(city, "travel_income", cost.public_paid)
+    for group in ["npc/"+npc.id, "role/"+npc.role, "recirculation/city/"+city]:
+        add(group,kind+"_quoted",cost.quoted)
+        add(group,kind+"_paid",cost.paid)
+        add(group,kind+"_waived",waived)
+        add(group,"recirculation_private",cost.private_paid)
+        add(group,"recirculation_public",cost.public_paid)
+        if waived > 0.0:
+            add(group,kind+"_shortages",1)
+            if not totals[group].has("recirculation_first_shortage_day"):
+                totals[group]["recirculation_first_shortage_day"] = day
+
+func public_spending_cycle(day: int, city: String, mode: String, rank: int, roads: int, level: int,
+        reserve: float, entries: Array, funds: Variant, private_balance: Variant, settled: bool) -> void:
+    var group: String = "public_spending/" + city
+    var shortage := false
+    for item in entries:
+        var kind: String = item[0]
+        var quote = item[1] if is_finite(item[1]) else null
+        var paid: float = item[2] if settled else 0.0
+        var unpaid = quote - paid if settled else null
+        var status := "rejected"
+        if settled:
+            status = "shortage" if unpaid > 0.0 else "settled"
+            shortage = shortage or unpaid > 0.0
+            ledger.account(city, kind, paid)
+            add(group, kind + "_quoted", quote)
+            add(group, kind + "_paid", paid)
+            add(group, kind + "_unpaid", unpaid)
+        row("finance_public_spending_daily", [day,city,mode,rank,roads,level,kind,quote,paid,unpaid,
+            funds,funds-paid if settled else funds,private_balance,
+            private_balance+paid if settled else private_balance,reserve,status])
+        if settled:
+            funds -= paid
+            private_balance += paid
+    if not settled:
+        add(group, "rejected_cycles", 1)
+        return
+    add(group, "cycles", 1)
+    var info: Dictionary = totals[group]
+    var streak: int = info.get("shortage_streak", 0) + 1 if shortage else 0
+    info["shortage_streak"] = streak
+    info["max_shortage_streak"] = maxi(info.get("max_shortage_streak", 0), streak)
+    if shortage:
+        add(group, "shortage_cycles", 1)
+        if not info.has("first_shortage_day"):
+            info["first_shortage_day"] = day
+
+func carrier_depart(t: Dictionary, job: Dictionary, cost: Dictionary) -> void:
+    carrier_legs[t.id] = job.duplicate()
+    carrier_legs[t.id]["recirculation_quote_ref"] = cost.total
+    if not job.has("recirculation_travel"):
+        var reference := {"quoted":cost.total,"paid":0.0,"private_paid":0.0,"public_paid":0.0}
+        npc_recirculation_payment(job.departure_day, t, job.destination_city, job.movement_kind,
+            "%s@%d" % [t.id,job.departure_day], reference, null, "reference_only")
+    _carrier_row(t.id,job,"depart",job.departure_day,"open",cost)
+    flag(t,"departed",true)
+    flag(t,"depart_kind",job.movement_kind)
+    flag(t,"execution",job.movement_kind)
+    add("carrier/"+t.id,job.movement_kind+"_departures",1)
+    if job.movement_kind == "commission":
+        ledger.product(job.source_city,job.product_id,"npc_out",job.quantity)
+        if not job.has("settlement_model"):
+            ledger.account(job.source_city,"commission_reserved",job.reward)
+            flow(job.source_city,"reward_spent",job.reward)
+            add("funds/"+job.source_city,"spent",job.reward)
+        flow(job.source_city,"npc_out",job.quantity)
+        add("carrier_out/"+job.source_city+"/"+job.destination_city,job.product_id,job.quantity)
+
+func carrier_arrive(t: Dictionary, job: Dictionary, day: int, net: float) -> void:
+    var status := "partial" if partial_legs.has(t.id) else "complete"
+    partial_legs.erase(t.id)
+    _carrier_row(t.id,job,"arrive",day,status,{},net)
+    var departure: Dictionary = carrier_legs.get(t.id, {})
+    carrier_legs.erase(t.id)
+    flag(t,"arrive_kind",job.movement_kind)
+    if job.movement_kind == "empty":
+        waiting_followup[t.id] = job.duplicate()
+    else:
+        var booked: Dictionary = job.get("recirculation_travel", {})
+        var quote = booked.get("quoted", departure.get("recirculation_quote_ref"))
+        var net_quote = job.reward - quote if quote != null else null
+        var net_paid: float = job.reward - booked.get("paid", 0.0)
+        row("finance_npc_recirculation_daily", [day,t.id,t.role,job.destination_city,"commission_arrival",
+            "%s@%d" % [t.id,job.departure_day],null,null,null,null,null,job.reward,net_quote,net_paid,status,null,null])
+        for group in ["npc/"+t.id, "role/"+t.role]:
+            add(group,"recirculation_rewards",job.reward)
+            add(group,"commission_net_paid",net_paid)
+            if net_quote != null:
+                add(group,"commission_net_quote",net_quote)
+                add(group,"commission_quoted_jobs",1)
+                add(group,"commission_quote_loss_jobs",int(net_quote < 0.0))
+        ledger.product(job.destination_city,job.product_id,"npc_in",job.quantity)
+        if not job.has("settlement_model"):
+            ledger.account(job.source_city,"reward_paid",job.reward)
+            add("funds/"+job.source_city,"paid",job.reward)
+        flow(job.destination_city,"npc_in",job.quantity)
+        add("carrier/"+t.id,"reward_paid",job.reward)
+        add("carrier_in/"+job.source_city+"/"+job.destination_city,job.product_id,job.quantity)
+
+func carrier_decision(t: Dictionary, day: int, loaded: bool) -> void:
+    flag(t,"decision","selected" if loaded else "no_commission")
+    if not loaded and flags[t.id].get("funds_limited",false):
+        flow(t.city,"unassigned_funds_days",1)
+    if waiting_followup.has(t.id):
+        _carrier_row(t.id,waiting_followup[t.id],"decision",day,"assessed",{},null,loaded)
+        waiting_followup.erase(t.id)
+        add("carrier/"+t.id,"empty_assessed",1)
+        add("carrier/"+t.id,"empty_success",int(loaded))
+
+func _record_city_funds(w, c, reserved: float) -> void:
+    var funds: float = w.cities[c].funds
+    var account: Dictionary = totals["funds/"+c]
+    account.minimum = minf(account.minimum,funds)
+    account.final = funds
+    account.reserved = reserved
+    if funds <= 0 and not account.has("first_zero_day"):
+        account.first_zero_day = w.day
+    var rejects_today: int = flows.get(c+"/funds_rejections",0)
+    var unassigned: int = flows.get(c+"/unassigned_funds_days",0)
+    if rejects_today > 0 and not account.has("first_funds_rejection_day"):
+        account.first_funds_rejection_day = w.day
+    add("funds/"+c,"rejected_candidates",rejects_today)
+    add("funds/"+c,"unassigned_funds_days",unassigned)
+    row("city_funds_daily",[w.day,c,funds,flows.get(c+"/reward_spent",0),reserved,rejects_today,unassigned])
+
+func commission_candidate(npc_id: String, stage: String, pid: String, quantity: int, capacity: int) -> void:
+    var key := "%s/%s/%s" % [npc_id, stage, pid]
+    if not commission_candidates.has(key):
+        commission_candidates[key] = [0, 0, 0]
+    var totals_for_key: Array = commission_candidates[key]
+    totals_for_key[0] += 1
+    totals_for_key[1] += quantity
+    totals_for_key[2] += capacity
+
+func _logistics_day(w) -> void:
+    var incoming: Dictionary = w._classified_incoming_cargo()
+    var month: int = w.get_calendar().month
+    for city in w.cities:
+        var industry: Dictionary = w._city_industry_demand(city)
+        var arrivals: Dictionary = incoming.get(city, {})
+        var keys: Dictionary = w.stock[city].duplicate()
+        keys.merge(industry)
+        keys.merge(arrivals)
+        keys.merge(w._demand.city_overrides.get(city, {}))
+        keys.merge(w.backlog.get(city, {}))
+        for pid in keys:
+            if not w.products.has(pid):
+                continue
+            var snapshot: Dictionary = w._logistics_demand_snapshot(city, pid,
+                industry.get(pid, {}), arrivals.get(pid, {}), month)
+            var values := [w.day, city, pid]
+            for field in LOGISTICS_FIELDS:
+                values.append(snapshot[field])
+            values.append(ledger.products.get(city, {}).get(pid, {}).get("release", 0.0))
+            row("logistics_demand_daily", values)
+
+func close_day(w) -> void:
+    if detail:
+        _logistics_day(w)
+    for key in commission_candidates:
+        var values: Array = [w.day]
+        values.append_array(key.split("/"))
+        values.append_array(commission_candidates[key])
+        row("commission_candidates_daily", values)
+    commission_candidates.clear()
+    ledger.close_day(w,self)
+    finance.close_day(w,self)
+    for k in rejects:
+        var cols: Array = [w.day]
+        cols.append_array(k.split("/"))
+        cols.append(rejects[k])
+        row("npc_rejections",cols)
+    var reserved := {}
+    for t in w.traders:
+        var f: Dictionary = flags.get(t.id,{})
+        var departed: bool = f.get("departed",false)
+        var arrived: bool = f.get("arrived",false)
+        var kind: String = t.get("carrier_job",{}).get("movement_kind","trade" if t.enroute else "stay")
+        if kind == "commission":
+            var job: Dictionary = t.carrier_job
+            if not job.has("settlement_model"):
+                reserved[job.source_city] = reserved.get(job.source_city,0.0) + job.reserved_reward
+        row("npc_daily",[w.day,t.id,t.role,t.city,t.dest,t.enroute,departed,arrived,t.cash,w._cargo_used(t.duplicate()),t.cap,f.get("decision","enroute"),f.get("execution","none"),kind,f.get("depart_kind","trade" if departed else ""),f.get("arrive_kind","trade" if arrived else "")])
+        var key: String = "npc/"+t.id
+        totals[key].cash = t.cash
+        totals[key].min_cash = minf(totals[key].min_cash,t.cash)
+        for group in [key,"role/"+t.role]:
+            add(group,"observations",1)
+            add(group,"departures",int(departed))
+            add(group,"arrivals",int(arrived))
+            add(group,"moving",int(t.enroute))
+            add(group,"staying",int(not t.enroute))
+    for c in w.cities:
+        _record_city_funds(w,c,reserved.get(c,0.0))
+        var count := 0
+        var qty := 0
+        var empty := 0
+        var background := 0.0
+        var backlog := 0.0
+        for p in w.stock[c]:
+            var r: Dictionary = w.stock[c][p]
+            var debt: float = w.backlog.get(c,{}).get(p,0)
+            backlog += debt
+            var scope: String = scopes.get(p,"player")
+            if scope == "player":
+                var available := floori(r.qty)
+                count += int(available >= 1)
+                qty += available
+                empty += int(available < 1)
+            else:
+                background += r.qty
+            if detail:
+                row("product_daily",[w.day,c,p,r.qty,r.target,w._target_eff(c,p,r.target),w.get_mid_price(c,p),w.get_bid_price(c,p),w.get_ask_price(c,p),debt,scope])
+        row("city_daily",[w.day,c,count,qty,background,empty,backlog,flows.get(c+"/npc_in",0),flows.get(c+"/npc_out",0),flows.get(c+"/water_in",0),flows.get(c+"/water_out",0)])
+        var market := {"buyable":count,"qty":qty,"stockouts":empty,"backlog":backlog}
+        if not totals.has("city_first/"+c):
+            totals["city_first/"+c] = market
+        totals["city_last/"+c] = market
+    flags.clear()
+    flows.clear()
+    rejects.clear()
+    for table in files:
+        files[table].flush()
+        if files[table].get_error() != OK or files[table].get_length() != files[table].get_position():
+            fail("CSV書き込み失敗: "+table)
+            return
+    meta.last_day = w.day
+    meta.days += 1
+    report_file("session",meta)
+
+func summary(w = null) -> String:
+    if path.is_empty() or not error.is_empty():
+        return ""
+    var unfinished := final_unfinished
+    var finance_pending: Dictionary = finance.final_pending
+    if active and w != null:
+        unfinished = ledger.unfinished(w)
+        finance_pending = finance.unfinished(w)
+    report_file("summary",{"session":meta,"totals":totals,"pending":journeys.values(),"pending_carriers":carrier_legs,"awaiting_empty_decision":waiting_followup,"economic_flows":ledger.report(unfinished),"finance":finance.report(finance_pending)})
+    return ProjectSettings.globalize_path(path+"/summary.txt") if error.is_empty() else ""
+
+func finish(reason: String, w = null) -> void:
+    if not active:
+        return
+    if w != null:
+        for t in w.traders:
+            var job: Dictionary = t.get("carrier_job", {})
+            if job.has("job_id"):
+                purchase_event(w, t, job, "pending")
+    for tid in carrier_legs:
+        _carrier_row(tid,carrier_legs[tid],"end",meta.last_day,"pending")
+    for tid in waiting_followup:
+        _carrier_row(tid,waiting_followup[tid],"end",meta.last_day,"awaiting_decision")
+    for j in journeys.values():
+        trade_row(j,"end",meta.last_day,null,null,null,null,"pending")
+    for table in files:
+        files[table].flush()
+        if files[table].get_error() != OK or files[table].get_length() != files[table].get_position():
+            fail("CSV書き込み失敗: "+table)
+            return
+    meta.end_reason = reason
+    report_file("session",meta)
+    if w != null:
+        final_unfinished = ledger.unfinished(w)
+        finance.final_pending = finance.unfinished(w)
+    summary()
+    active = false
+    files.clear()
+
+
+func external_trade(event: Dictionary, w) -> void:
+    var city := Finance.account("city_private", event.city_id)
+    var market := Finance.account("external", event.market_id)
+    var context := [event.city_id, event.pid, event.executed, event.route_id]
+    if event.direction == "import":
+        finance.value_transfer(w, self, city, market, "external_import", event.unit_price_ref, context)
+    else:
+        finance.value_transfer(w, self, market, city, "external_export", event.unit_price_ref, context)
+    row("external_trade_daily",_external_columns(event,EXTERNAL_FIELDS))
+    var field := "external_import" if event.direction == "import" else "external_export"
+    ledger.product(event.city_id,event.pid,field,event.executed)
+    ledger.value(event.city_id,field+"_value_ref",event.value_ref)
+    add("external/"+event.route_id,event.direction+"_qty",event.executed)
+    add("external/"+event.route_id,event.direction+"_value_ref",event.value_ref)
+    add("external/"+event.route_id,"status_"+event.status,1)
+
+func external_routes(routes: Array[Dictionary]) -> void:
+    for route in routes:
+        row("external_route_daily",_external_columns(route,EXTERNAL_ROUTE_FIELDS))
+        if route.scheduled and route.enabled:
+            add("external/"+route.route_id,"scheduled_capacity",route.effective_capacity)
+            add("external/"+route.route_id,"capacity_used",route.capacity_used)
+
+func _external_columns(values: Dictionary, fields: Array) -> Array:
+    var cells := []
+    for field in fields:
+        cells.append(values.get(field))
+    return cells
