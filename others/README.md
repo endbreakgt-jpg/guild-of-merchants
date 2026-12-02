@@ -57,3 +57,5 @@
 - [3a-R-2 購入注文/NPC接続](specs/gom_phase4c01b3ar2_purchase_spec_2026-12-02.txt)／[検証票](tests/gom_phase4c01b3ar2_purchase_test_2026-12-02.txt)／[検証結果](tests/gom_c01b3ar2_purchase_summary.txt)、[営業倉庫・中継貿易構想](specs/gom_warehouse_relay_trade_design_2026-12-02.txt)。
 
 - [3a-R-3 売却注文/NPC接続](specs/gom_phase4c01b3ar3_dual_spec_2026-12-02.txt)／[検証票](tests/gom_phase4c01b3ar3_dual_test_2026-12-02.txt)／[検証結果](tests/gom_c01b3ar3_dual_summary.txt)。
+
+- [3b 混載輸送](specs/gom_phase4c01b3b_mixed_spec_2026-12-02.txt)／[検証票](tests/gom_phase4c01b3b_mixed_test_2026-12-02.txt)。
