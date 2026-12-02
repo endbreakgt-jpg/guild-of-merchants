@@ -25,7 +25,7 @@ A. 世界経済・売買
 - PR #22/23はmainマージ済み。0.4.0-dev.8、save ver3/master rev4、計測schema11。外部の旧共有枠はtest_v1、独立方向枠は試験用balanced_v1。既存externalセーブはtest_v1。既定finance legacy・外部legacy・NPC還流off・公共支出off。accountingの負positionは診断債務。実験用finiteは開始時資金で支払上限を算出、救済・再建は後続。
 - PR #24はmainマージ済み。3a産業需要・NPC物流判断分離を実装。0.4.0-dev.9、save ver3/master rev4、計測schema12。物流需要は既定legacy。demand_v1は委託物流にのみ適用し、確保期間の既定は5日。
 - Windows通常動作はユーザーから不具合報告がなければ進行可。個別操作の実施結果とは区別する。
-- 経済検証の運用は tests/economy_test_policy.txt。PR #24の物流方式比較は tests/gom_c01b3a_industry_demand_summary.txt。PR #25ではPR #24マージ後のmainと新off・observe_v1をGodot 4.3で比較し、120日・360日の既存経済状態と次乱数が一致。計測切替時は注文台帳も一致。Windows通常動作は未実施。PR #25の結果は tests/gom_c01b3ar1_orders_summary.txt。直近は tests/gom_c01b3ar2_purchase_summary.txt。
+- 経済検証の運用は tests/economy_test_policy.txt。PR #24の物流方式比較は tests/gom_c01b3a_industry_demand_summary.txt。PR #25ではPR #24マージ後のmainと新off・observe_v1をGodot 4.3で比較し、120日・360日の既存経済状態と次乱数が一致。計測切替時は注文台帳も一致。Windows通常動作は未実施。PR #25の結果は tests/gom_c01b3ar1_orders_summary.txt。直近は tests/gom_c01b3ar3_dual_summary.txt。
 - 24都市、CSV駆動、生産・消費、加工、水運、NPC交易、在庫・価格・日次処理。
 - 市場の購入・売却、委託、定期市、積載、生鮮ロット、価格理由デバッグ。
 - 地域週報の受信済み平均中値と現在地の中値の比較、観測日／受信日の表示、保存復元を実装。
@@ -56,10 +56,12 @@ E. UI・デバッグ
 - 契約達成／失敗、信用、受注上限、セーブ・ロードの回帰確認。
 - 週報の地域平均比較の実画面表示／地域選択／フォーカスを確認。
 次工程
-- 経済: E5-2c-2b公共支出（完了）→E5-3外部交易調整（完了、Windows起動/版確認済み）→E5-2c-3a有限資金共通基盤（PR #22/23、マージ・Linux検証済み）→3a産業需要/NPC物流判断分離（PR #24実装・マージ済み）→3a-R-1注文管理基盤（PR #25実装・マージ済み）→3a-R-2購入注文/NPC接続（PR #26実装・マージ済み）→3a-R-3売却注文/NPC接続（PR #27実装・確認待ち）→3b混載→3c-1営業倉庫共通基盤→3c-2広域物流・中継輸送→採算調整→E5-2c-3b有限経済・存続再建の総合検証。詳細はspecsのeconomic_survival_design等。物流報酬/採算は混載・広域後に再評価。
+- 経済: E5-2c-2b公共支出（完了）→E5-3外部交易調整（完了、Windows起動/版確認済み）→E5-2c-3a有限資金共通基盤（PR #22/23、マージ・Linux検証済み）→3a産業需要/NPC物流判断分離（PR #24実装・マージ済み）→3a-R-1注文管理基盤（PR #25実装・マージ済み）→3a-R-2購入注文/NPC接続（PR #26実装・マージ済み）→3a-R-3売却注文/NPC接続（PR #27実装・マージ済み）→3b混載（設計承認・実装待ち）→3c-1営業倉庫共通基盤→3c-2広域物流・中継輸送→採算調整→E5-2c-3b有限経済・存続再建の総合検証。詳細はspecsのeconomic_survival_design等。物流報酬/採算は混載・広域後に再評価。
 - 3a-R-1はdev.10／save ver3・master rev4／計測schema13。order_mode既定off。observe_v1では屋台処理後・NPCサービス前に都市商業注文を観測する。OPEN・連番を保存。隣接・非隣接と費用負担別の候補は非拘束。検証結果・Windows手順はtests/gom_c01b3ar1_orders_summary.txt。
 - 3a-R-2はdev.11／save ver3・master rev4／計測schema14。purchase_v1は委託物流とaccounting/finiteが必要。日次の購入OPENを上限に再見積し、買い手民間資金から商品代・報酬を確保。集荷と同時に受注し、注文消滅後も業務とエスクローで履行。結果・Windows手順はtests/gom_c01b3ar2_purchase_summary.txt。
 - 3a-R-3はdev.12／save ver3・master rev4／計測schema15。dual_v1は委託物流＋accounting/finite。売却起点は買い手の商品代と売り手の報酬を一括確保。輸送業務と注文IDを保持し、モード切替後も確保済み条件で履行。検証・Windows手順はtests/gom_c01b3ar3_dual_summary.txt。次工程は3b混載。
+- 3b仕様 specs/gom_phase4c01b3b_mixed_spec_2026-12-02.txt、検証 tests/gom_phase4c01b3b_mixed_test_2026-12-02.txt。mixed_v1で同一隣接都市間の異商品を混載。個別業務の基本報酬維持、旅費は移動単位、仮残高/容量共有、移動と業務/エスクローを分離し一括出発/納品。次は3c-1営業倉庫。
+- 貼付用依頼はGitHub仕様/検証票への参照中心に短縮（はじめに.txt参照）。
 - 営業倉庫構想 specs/gom_warehouse_relay_trade_design_2026-12-02.txt。NPC/プレイヤー共通、初期中継は確定貨物のみ、市場在庫と分離、保管料は所在地民間へ。商業集荷/中継貿易・商館は後続別設計。料金/容量/責任未確定。R-2では倉庫を実装しない。
 - TUT1前半: Pilton受付、仮免状、固定研修契約、羊毛3個の購入までの段階進行。
 - TUT1縦スライス: 契約→購入→移動→納品→信用→次段階解放。
