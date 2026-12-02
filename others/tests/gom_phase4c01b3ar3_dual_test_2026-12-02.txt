@@ -1,5 +1,5 @@
 Guild of Merchants / 3a-R-3 売却注文と物流NPCの接続 検証票 / 2026-12-02
-基準 64ec6f72ee93aff6d670bef896a0d97a9677c16b。実装SHA未確定、全項目未実施。economy_test_policy準拠。
+基準 64ec6f72ee93aff6d670bef896a0d97a9677c16b。実装SHA・結果・未実施項目は gom_c01b3ar3_dual_summary.txt を参照。economy_test_policy準拠。
 A-01 Godot4.3 import/check-only/F5相当起動、dev.12、既存警告との区別。
 A-02 off/observe/purchase互換、dual accounting/finite、legacy/委託無効/未知モード拒否、暗黙設定変更なし。
 A-03 起点別OPEN: 買のみ/売のみ/双方/なし、相手注文なしでも最新需給ありなら成立、需要なし/余剰なし/未登録/地域/容量で拒否。日中新規発注なし。起点残量上限、相手残量超過可。

@@ -42,4 +42,4 @@
 
 - [3a-R-2 購入注文と物流NPCの接続 検証票](gom_phase4c01b3ar2_purchase_test_2026-12-02.txt)／[検証結果](gom_c01b3ar2_purchase_summary.txt)／[詳細集計](gom_c01b3ar2_purchase/)
 
-- [3a-R-3 売却注文と物流NPCの接続 検証票](gom_phase4c01b3ar3_dual_test_2026-12-02.txt)（未実施）
+- [3a-R-3 売却注文と物流NPCの接続 検証票](gom_phase4c01b3ar3_dual_test_2026-12-02.txt)／[検証結果](gom_c01b3ar3_dual_summary.txt)／[詳細集計](gom_c01b3ar3_dual/)
