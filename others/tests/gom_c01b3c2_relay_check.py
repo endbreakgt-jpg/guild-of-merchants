@@ -91,6 +91,8 @@ def audit(run, master):
             assert Decimal(r["incoming_confirmed"]) == match, r
         assert not any(expected_incoming.values())
 
+    rates = {r["city_id"]:Decimal(r["rate"]) for r in file_rows(master / "warehouses.csv")}
+    product_sizes = {r["product_id"]:max(1,int(r["carry_size"])) for r in file_rows(master / "products.csv")}
     routes = {}
     for row in file_rows(master / "routes.csv"):
         routes[row["from"], row["to"]] = routes[row["to"], row["from"]] = int(row["days"])
@@ -110,6 +112,13 @@ def audit(run, master):
         ident = "job:" + jid
         goods = Decimal(start["goods"])
         first_reward, second_reward = Decimal(start["first_reward"]), Decimal(start["second_reward"])
+        capacity = product_sizes[start["pid"]] * int(start["qty"])
+        assert int(start["capacity_used"]) == capacity
+        unit_reward = Decimal(str(meta["logistics_reward_per_cap_day"])) * capacity
+        basic_reward = Decimal(str(meta["logistics_reward_base"]))
+        equal(first_reward,basic_reward + unit_reward * routes[a,b])
+        equal(second_reward,basic_reward + unit_reward * routes[b,c])
+        equal(Decimal(start["storage_fee"]),rates[b] * capacity * 5)
         equal(Decimal(start["remaining_reward"]),first_reward + second_reward)
         money(ident,"commission_goods_reserve",goods,destination_pays,("escrow",ident,"goods"))
         money(ident,"commission_reward_reserve",first_reward+second_reward,reward_pays,("escrow",ident,"reward"))

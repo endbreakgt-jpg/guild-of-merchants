@@ -1,0 +1,45 @@
+Guild of Merchants / 3c-2 広域物流・中継輸送 / 2026-12-03
+
+■ 判定と主要結果
+- 旧挙動の120日回帰、実路線の独立試験、資金・貨物・確定入荷の独立照合に合格。finite専用120日のfull/reduced/offは日次の全状態・次乱数が一致。
+- 自然経済360日は中継150件成立・146件納品、4件が期末倉庫に残った。初成立はDay128、RE0002→RE0004→RE0005、PR016、売却起点1個。最長223日の待機はRE0010、PR003 6個（業務275、RE0009→RE0010→RE0012）。商品代・残報酬・確定入荷を維持し、理由はawaiting_carrier。720日追跡では同業務をDay527に引き取り、待機270日で解消。別の27件が720日の期末に残った。待機理由の下位内訳と早期回収策は後続検討。
+- 中継を含む配送数量は1458→1606。内訳は直送1458→1377、中継0→229。生活需要充足率77.32→77.62%、工房稼働率60.70→61.16%、積荷移動の容量加重積載率13.09→11.28%。この種・期間の比較であり、採算の改善は今回の合格条件に含めない。
+- Windows実機、全異常入力の組合せ、一部の担当再割当・回送失敗の独立制御試験は未実測。追加の経済調整は行っていない。
+
+■ 実装レビュー
+- 指定文書コミット c26f38a5c150a56f6e74155ee01e35e1b42569c4 が作業開始時のPRヘッドと一致。パッチのSHA-256は 7124004b0e681003df5656e4e5f0df22bd99b862803d06222e984185639e78f9。git apply --check の成功後に適用。
+- 主要変更は RelayTransport.quote/best/unload/waiting、MixedTransport.dispatch/arrive/valid_movement、WarehouseSystem.handoff/tick、SaveManager.prepare/valid_relay_route、World._plan_carrier_day と確定入荷集計。倉庫1か所、別担当への積み替え1回、非劣化1業務。新規中継より積荷の直送を優先し、Bで待機中の確定中継は新規受注より優先する。既定relay_mode=off。
+- レビュー後に、引取の途中で日次課金だけ確定する経路を除去。中継貨物の日次課金はNPCの引取判断前に処理し、引取は未払精算・返金・旅費を一括決済する。予約・区間別報酬と実路線の保存検証を補強し、倉庫予約・現物保管を分けて計測する。区間1報酬・商品代・区間2報酬を個別に照合できる所在イベントを追加。
+- 基準main a3ba1c8342c005c8bdc58d62f12c652019bcbd39。PR実装 4c983878a5464ac0f3c6afb05352c86c176fe650 とローカルの検証用コード 39c66f3 は対象実装ファイルの内容が一致。dev.15／save ver3・master rev5／計測schema18。
+
+■ 検証票の結果
+A-01: 公式Godot 4.3で構文、キャッシュありヘッドレス起動、設定前提、欠落モード補完を確認。クリーン状態の4.3 importは基準・実装の両方でエンジン異常終了。既存のリソースキャッシュを引き継いで起動と各試験を完走した。LinuxのMAPファイル名大小文字問題と終了時警告も基準に存在する。
+A-02: OK。RT04・RT06の羊毛を正規出庫・確保し、別NPCが納品。B市場に入れず、Cへの確定入荷を途中で一重に保持。倉庫なし経路・共用倉庫満杯は全状態不変で拒否。
+A-03: 代表ケースOK。購入／売却起点、口座不足、予約時点の無課金、到着時予約→占有、同日引取、複数同日予約を照合。支払失敗を全口座の全組合せで注入する試験は未実施。
+A-04: 代表ケースOK。区間別報酬、商品代、旅費、保管料、遅延中の未払・回復、区間1担当の再引取拒否を確認。空荷回送の総移動数は経済比較で計測した。回送失敗から担当変更に至る単独制御ケースは未実施。
+A-05: 代表ケースOK。区間1移動中、到着可能時点、B保管中、区間2移動中を保存復元。到着失敗時の状態・再試行と、孤立業務（予約を消去した改変）の拒否、モード解除拒否を確認。全種類の破損状態・組合せは未実施。
+B-01: OK。注文off/observe_v1/purchase_v1/dual_v1/mixed_v1、legacy構成、倉庫basic_v1で空のmixed_v1は基準と全日一致。独立比較はDay120～240のハッシュ121点（初期＋120回）、基準と新実装の注文台帳・既存状態・次乱数を照合。混載・営業倉庫の既存専用ケースも再実行して合格。
+B-02: OK。初回2件だけ正規出庫・確保を直接開始する制御条件、以降は通常の日次処理。finiteは74件成立、66件納品、8件期末未完。accountingは61件成立、54件納品、7件期末未完。出力先エラー時の代表試験でも状態と次乱数一致。独立集計で倉庫所在・確定入荷数量・商品代・区間報酬・旅費・保管料、既存混載業務と全管理口座を再照合。
+C-01: 360日比較OK。中継の納品起点は売却109件、購入37件。最初に注文ハッシュが異なるDay128は最初の中継受注日。容量予約を含む保存状態には開始時から新規モード差がある。保管料140.96G、返金9.56G。積荷移動538→780、空荷331→286、期末物流NPCの現金合計533.65→804.11G。積荷旅費実支払1852.83→2862.50G、空荷旅費1117.23→994.16G、混載・中継報酬支払3005.25→3895.00G。
+720日追加: 簡易計測のseed40401追跡で244件成立・217件納品・27件期末保管。保管費不足11行、待機最長270日。収支検算の最大残差は1.1777e-10。簡易計測のため市場・確定入荷の明細再検算は詳細計測の120日／360日に限定。壁時計245.34秒、監査9.30秒、出力140.09MB。
+C-02: OK。finite詳細120日の最大残差は全口座1.011e-11、世界資金2.928e-11、商品7.46e-12、市場9.30e-13、バッファ1.00e-13、延期需要1.00e-14。許容1e-6、倉庫数量と確定入荷は整数一致。詳細・簡易・OFFの壁時計は51.70/48.77/37.59秒、計測出力は37.74/23.34/0 MB。同時実行時の値で、ピークRSSは未取得。詳細集計は gom_c01b3c2_relay/。
+E-01: Windows実機は未実施。Godot 4.3で起動・版、市場・MAP・日送り、試験用別スロットへの保存と復元が確認対象。
+
+■ 再現情報
+- Godot 4.3.stable.official.77dcf97d8、Linux x86_64、Python 3.12.16。公式ZIPをDL・展開した。SHA-256 7de56444b130b10af84d19c7e0cf63cf9e9937ee4ba94364c3b7dd114253ca21。
+  https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+- Day120・seed40401、需要B、民間初期資金ランク×1000G、external/balanced_v1、NPC還流・都市公共支出extended、demand_v1／期間5日。倉庫basic_v1はempty/relay_v1/relay_controlで共通。既存マスターと係数は据え置き。
+- 既存状態の比較から版・マスターリビジョン・保存時刻・注文と倉庫のモードメタ、新規空倉庫台帳を除外し、注文台帳は別ハッシュで含めた。中継利用の計測切替では中継モードと倉庫台帳を含む。通常の注文・業務・資金・市場状態を比較から除外していない。
+- リポジトリ直下で実施。仮保存と出力先を実行ごとに分離。ログの SCRIPT ERROR/Parse Error と最終行を確認する。基準比較は同じrunnerを基準worktreeにコピー。
+
+  G=/absolute/path/Godot_v4.3-stable_linux.x86_64
+  "$G" --headless --path . --check-only --script res://scripts/relay_transport.gd
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --quit-after 4
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script res://others/tests/gom_c01b3c2_relay_review.gd
+  for detail in full reduced off; do
+    XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script res://others/tests/gom_c01b3c1_warehouse_run.gd -- mixed_v1 120 "$detail" "/tmp/relay-${detail}.json" finite demand_v1 "$(git rev-parse HEAD)" relay_control
+  done
+  python others/tests/gom_c01b3c2_relay_check.py 120 /tmp/relay-full.json --equal /tmp/relay-off.json --audit /tmp/relay-analysis.json
+  python others/tests/gom_c01b3c2_relay_check.py 120 /tmp/relay-full.json --equal /tmp/relay-reduced.json
+
+- 回帰はrunnerの最後の引数をoffまたはemptyに変更し、基準と新実装を比較。自然経済360日はmixed_v1、full、旧mainはempty、新実装はrelay_v1。720日追跡は新実装で720/reduced/relay_v1。accountingはfiniteを置換する。監査は計測full/reducedで実行し、簡易では市場明細・確定入荷明細の照合を省く。
