@@ -29,7 +29,14 @@ static func master(rows: Array, cities: Dictionary) -> Dictionary:
 func used(city: String) -> int:
     var total := 0
     for entry in book.entries.values():
-        if entry.city == city:
+        if entry.city == city and entry.kind != "reservation":
+            total += entry.qty * entry.size
+    return total
+
+func reserved(city: String) -> int:
+    var total := 0
+    for entry in book.entries.values():
+        if entry.city == city and entry.kind == "reservation":
             total += entry.qty * entry.size
     return total
 
@@ -72,7 +79,7 @@ func _entry(w, city: String, pid: String, qty: int, payer: Array, days: int) -> 
     if days >= 9007199254740992 - w.day or book.next_id >= 9007199254740991:
         return {}
     var size := maxi(1,w.products[pid].size)
-    if qty > floori(float(cfg.capacity - used(city)) / size):
+    if qty > floori(float(cfg.capacity - used(city) - reserved(city)) / size):
         _reject("warehouse_capacity")
         return {}
     var prepay: float = float(qty * size) * days * cfg.rate
@@ -90,7 +97,7 @@ func _reserve(w, entry: Dictionary) -> bool:
 func _install(w, entry: Dictionary) -> int:
     book.entries[str(entry.id)] = entry
     book.next_id += 1
-    _event(w,entry,"deposit",entry.qty)
+    _event(w,entry,"reserve" if entry.kind == "reservation" else "deposit",entry.qty)
     return entry.id
 
 func deposit(w, owner: Array, city: String, pid: String, qty: int, days: int) -> int:
@@ -163,7 +170,7 @@ func park(w, carrier: Array, id: int, days: int) -> int:
     if not Mixed.valid_movement(npc,movement,w.stock,w.products,w._save):
         return 0
     for job in movement.jobs:
-        if job.job_id != id or job.get("relayed",false):
+        if job.job_id != id or job.get("relayed",false) or job.has("hub"):
             continue
         if w._is_perishable(job.product_id) and float(w.product_decay_cfg.get(job.product_id,{}).get("rate",w.player_decay_default_rate)) > 0:
             return 0
@@ -195,9 +202,21 @@ func handoff(w, authorizer: Array, receiver: Array, id: int) -> bool:
         return false
     if not w._carrier_route_allowed(npc,e.city,job.destination_city):
         return false
-    if job.days != maxi(1,w._route_days(e.city,job.destination_city)) or not _close(w,e):
+    var days := maxi(1,w._route_days(e.city,job.destination_city))
+    var travel := {"destination_city":job.destination_city,"source_city":e.city,"travel_cost":e.travel_cost}
+    var legs := []
+    if job.has("hub"):
+        if receiver == e.depositor:
+            return false
+        if not w._prepare_carrier_travel(npc,travel,job.capacity_used,legs):
+            return _reject("carrier_travel_funds")
+    elif job.days != days:
+        return false
+    var cash_before: float = npc.cash
+    if not _close(w,e,legs):
         return false
     var movement_id := "relay:%d:%d" % [job.job_id,w.day]
+    job.days = days
     job.movement_id = movement_id
     job.departure_day = w.day
     job.arrival_day = w.day + job.days
@@ -205,9 +224,18 @@ func handoff(w, authorizer: Array, receiver: Array, id: int) -> bool:
     var movement := {"movement_kind":"mixed","movement_id":movement_id,"npc_id":npc.id,
         "source_city":e.city,"destination_city":job.destination_city,"days":job.days,
         "capacity_used":job.capacity_used,"travel_cost":e.travel_cost,"jobs":[job]}
+    if job.has("hub"):
+        movement.hub = job.hub
+        if travel.has("recirculation_travel"):
+            movement.recirculation_travel = travel.recirculation_travel
     book.entries.erase(str(id))
     npc.cargo[job.product_id] = job.quantity
     w._start_carrier_leg(npc,movement)
+    if job.has("hub"):
+        w._record_carrier_travel(npc,movement,cash_before)
+        if w._trace.active:
+            w._trace.relay_custody(w, job, "pickup", npc.id, id)
+            w._trace.row("relay_wait",[w.day,e.relay_job_id,e.city,"picked_up",0,w.day-e.day])
     _event(w,e,"handoff",e.qty,0.0,npc.id)
     if w._trace.active:
         w._trace.mixed_movement(w,npc,movement,"depart")
@@ -220,10 +248,10 @@ func _context(e: Dictionary) -> Array:
 func _event(w, e: Dictionary, event: String, qty: int, refund: float = 0.0, receiver: String = "") -> void:
     if w._trace.active:
         w._trace.row("warehouse_events",[w.day,event,e.id,e.city,e.kind,e.pid,qty,e.size,
-            e.owner[0],e.owner[1],e.payer[0],e.payer[1],e.get("job",{}).get("job_id"),
-            e.get("job",{}).get("destination_city"),e.until,e.prepaid,e.held,e.paid,e.unpaid,e.charged,refund,"daily" if w._day_in_progress else "between_days",e.depositor[1],receiver])
+            e.owner[0],e.owner[1],e.payer[0],e.payer[1],e.get("job",{}).get("job_id",e.get("relay_job_id")),
+            e.get("job",{}).get("destination_city",e.get("final_city")),e.until,e.prepaid,e.held,e.paid,e.unpaid,e.charged,refund,"daily" if w._day_in_progress else "between_days",e.depositor[1],receiver])
 
-func _close(w, e: Dictionary) -> bool:
+func _close(w, e: Dictionary, travel: Array = []) -> bool:
     if e.last_day < w.day:
         return _reject("daily_settlement_pending")
     var covered := minf(e.held,e.unpaid)
@@ -236,16 +264,25 @@ func _close(w, e: Dictionary) -> bool:
     var legs := [Finance.leg(escrow,receiving,covered,"warehouse_daily_paid"),
         Finance.leg(e.payer,receiving,due,"warehouse_extend_paid"),
         Finance.leg(escrow,e.payer,refund,"warehouse_refund")]
-    if not w._real_settle(legs,_context(e)):
-        return false
+    if not w._real_settle(legs + travel, [], {}, false, false):
+        return _reject("warehouse_settlement_failed")
+    if w._trace.active:
+        var contexts := []
+        for _leg in legs:
+            contexts.append(_context(e))
+        for _leg in travel:
+            contexts.append([e.job.destination_city,"",0,"relay:%d:%d" % [e.job.job_id,w.day]])
+        w._trace.finance.record(w,w._trace,legs + travel,[],[],contexts)
     e.paid += e.unpaid
     e.unpaid = 0.0
     _event(w,e,"closed",e.qty,refund)
     return true
 
-func tick(w) -> void:
+func tick(w, relay_only: bool = false) -> void:
     for id in book.entries.keys():
         var e: Dictionary = book.entries[id]
+        if e.kind == "reservation" or (relay_only and (e.kind != "relay" or not e.has("relay_job_id"))):
+            continue
         while e.last_day < w.day:
             if not _day(w,e):
                 break
@@ -299,10 +336,20 @@ static func fresh_quantity(qty: int, age: int, rate: float, grace: int) -> int:
 static func parked_carrier(entry: Dictionary) -> Dictionary:
     var job: Dictionary = entry.job
     var id: String = entry.depositor[1]
+    if job.has("hub"):
+        job = job.duplicate()
+        id = "warehouse"
+        job.relayed = true
+        job.days = entry.travel_cost.days
+        job.departure_day = entry.day
+        job.arrival_day = entry.day + job.days
+        job.movement_id = "relay:%d:%d" % [job.job_id,entry.day]
     var movement := {"movement_kind":"mixed","npc_id":id,"movement_id":job.movement_id,
         "source_city":entry.city,"destination_city":job.destination_city,"departure_day":job.departure_day,
         "arrival_day":job.arrival_day,"days":job.days,"capacity_used":job.capacity_used,
         "jobs":[job],"travel_cost":entry.travel_cost}
+    if job.has("hub"):
+        movement.hub = job.hub
     return {"id":id,"city":entry.city,"dest":job.destination_city,"enroute":true,"arrival_day":job.arrival_day,
         "cap":job.capacity_used,"cargo":{entry.pid:entry.qty},"carrier_job":movement}
 
@@ -352,7 +399,12 @@ static func valid(book_value: Variant, mode: Variant, state: Dictionary, master,
             if not lot is Dictionary or not check.integer(lot.get("qty"),1) or not check.integer(lot.get("age"),0):
                 return false
             lot_qty += int(lot.qty)
-        if e.get("kind") == "self":
+        if e.get("kind") == "reservation":
+            if not check.integer(e.get("relay_job_id"),1) or not state.stock.has(e.get("final_city")) or e.has("job") or e.qty <= 0 or e.qty != e.initial_qty or not e.lots.is_empty():
+                return false
+            if e.last_day != e.day or e.days != 5 or e.paid != 0 or e.unpaid != 0 or not actors.has(e.get("depositor")):
+                return false
+        elif e.get("kind") == "self":
             if not actors.has(e.get("owner")) or e.get("payer") != e.owner or e.get("depositor") != e.owner or e.has("job"):
                 return false
             if master.perishables.has(e.pid):
@@ -369,7 +421,14 @@ static func valid(book_value: Variant, mode: Variant, state: Dictionary, master,
             for field in ["destination_city","movement_id","departure_day","arrival_day","days","capacity_used","source_city","reward_payer","product_id"]:
                 if not job.has(field):
                     return false
-            if e.payer != job.reward_payer or e.owner != Finance.private_account(e.city) or job.product_id != e.pid or job.departure_day != e.day:
+            var source: String = e.city
+            if e.has("relay_job_id"):
+                if job.get("hub") != e.city or job.get("storage_id") != e.id or e.relay_job_id != job.get("job_id") or job.get("first_carrier") != e.depositor[1] or e.qty != job.get("quantity") or not check.integer(job.arrival_day,0) or job.arrival_day > e.day or not check.number(job.get("storage_fee")) or not is_equal_approx(e.prepaid,job.storage_fee):
+                    return false
+                source = job.source_city
+            elif job.has("hub") or job.departure_day != e.day:
+                return false
+            if e.payer != job.reward_payer or e.owner != Finance.private_account(source) or job.product_id != e.pid:
                 return false
             var parked := parked_carrier(e)
             if not Mixed.valid_movement(parked,parked.carrier_job, state.stock,master.products,check):

@@ -276,6 +276,43 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
         return fail("営業倉庫の保存状態が不正です")
     if warehouse_mode == "basic_v1" and not Finance.uses_private_finance(finance.mode):
         return fail("営業倉庫には民間会計が必要です")
+    var relay_mode: Variant = data.meta.get("relay_mode", "off")
+    if relay_mode not in ["off", "relay_v1"] or (relay_mode == "relay_v1" and (warehouse_mode != "basic_v1" or order_mode != "mixed_v1")):
+        return fail("中継輸送モードまたは依存設定が不正です")
+    var reserved := {}
+    var assigned_ids := {}
+    var carrier_ids := {}
+    for npc in state.traders:
+        carrier_ids[npc.id] = npc
+    for npc in state.traders:
+        var movement: Dictionary = npc.get("carrier_job",{})
+        if not movement.has("hub"):
+            continue
+        if relay_mode != "relay_v1" or movement.get("movement_kind") != "mixed" or movement.get("jobs",[]).size() != 1:
+            return fail("中継輸送のモードが不正です")
+        var freight: Dictionary = movement.jobs[0]
+        if assigned_ids.has(int(freight.storage_id)) or npc.role != "logistics" or carrier_ids.get(freight.get("first_carrier"), {}).get("role") != "logistics":
+            return fail("中継担当または予約IDが不正です")
+        assigned_ids[int(freight.storage_id)] = true
+        if not valid_relay_route(freight,master):
+            return fail("中継経路が不正です")
+        if freight.storage_id >= warehouse_book.next_id:
+            return fail("中継予約ID連番が不正です")
+        if freight.get("relayed",false):
+            if warehouse_book.entries.has(str(int(freight.storage_id))):
+                return fail("出庫済みの中継予約が残っています")
+            continue
+        var key := str(int(freight.storage_id))
+        var entry: Dictionary = warehouse_book.entries.get(key,{})
+        if reserved.has(key) or entry.get("kind") != "reservation" or entry.relay_job_id != freight.job_id or entry.qty != freight.quantity or entry.pid != freight.product_id or entry.final_city != freight.destination_city or entry.city != movement.hub or entry.depositor != Finance.actor(npc) or entry.owner != Finance.private_account(freight.source_city) or entry.payer != freight.reward_payer or entry.day != freight.accepted_day or not is_equal_approx(entry.prepaid,freight.storage_fee):
+            return fail("中継予約と貨物が一致しません")
+        reserved[key] = true
+    for key in warehouse_book.entries:
+        var entry: Dictionary = warehouse_book.entries[key]
+        if entry.kind == "reservation" and not reserved.has(key):
+            return fail("対応する輸送業務がない中継予約です")
+        if entry.kind == "relay" and entry.has("relay_job_id") and (relay_mode != "relay_v1" or carrier_ids.get(entry.depositor[1], {}).get("role") != "logistics" or not valid_relay_route(entry.job,master)):
+            return fail("中継保管の経路が不正です")
     var roster := state.duplicate()
     roster.traders = state.traders.duplicate()
     for entry in warehouse_book.entries.values():
@@ -283,7 +320,7 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
             roster.traders.append(WarehouseSystem.parked_carrier(entry))
     if not integer(next_job, 1) or not valid_order_jobs(roster, book, int(next_job), master):
         return fail("購入注文の輸送業務または業務ID連番が不正です")
-    return {"warehouse_mode":warehouse_mode,"warehouse_book":warehouse_book,"next_order_job_id":int(next_job), "order_mode":order_mode, "order_book":book, "state":state, "trade":trade, "finance":finance, "external_trade_profile":profile,
+    return {"relay_mode":relay_mode,"warehouse_mode":warehouse_mode,"warehouse_book":warehouse_book,"next_order_job_id":int(next_job), "order_mode":order_mode, "order_book":book, "state":state, "trade":trade, "finance":finance, "external_trade_profile":profile,
         "logistics_demand_mode":logistics_mode, "logistics_demand_days":float(logistics_days),
         "recirculation":settings.duplicate(), "last_stay_day":int(last_stay_day),
         "public_spending":spending.duplicate(), "last_spending_day":int(last_spending_day)}
@@ -453,6 +490,21 @@ func valid_quantities(values: Variant, definitions: Dictionary) -> bool:
             return false
     return true
 
+func valid_relay_route(job: Dictionary, master) -> bool:
+    var a: Variant = job.get("source_city")
+    var b: Variant = job.get("hub")
+    var c: Variant = job.get("destination_city")
+    if not a is String or not b is String or not c is String:
+        return false
+    var first: int = master.route_days.get(a,{}).get(b,0)
+    var second: int = master.route_days.get(b,{}).get(c,0)
+    if a == c or first <= 0 or second <= 0 or master.route_days.get(a,{}).has(c) or master.warehouses.get(b,{}).get("capacity",0) <= 0 or master.perishables.has(job.product_id):
+        return false
+    if not number(job.get("reward_rate")) or job.reward_rate < 0:
+        return false
+    return is_equal_approx(job.first_reward, job.basic_reward + job.reward_rate * job.capacity_used * first) \
+        and is_equal_approx(job.second_reward, job.basic_reward + job.reward_rate * job.capacity_used * second)
+
 func valid_order_jobs(state: Dictionary, book: Dictionary, next_job: int, master) -> bool:
     var ids := {}
     var live_orders := {}
@@ -480,9 +532,9 @@ func valid_order_jobs(state: Dictionary, book: Dictionary, next_job: int, master
             if not integer(job.get("accepted_day"), 0) or (job.accepted_day > job.departure_day or (job.accepted_day < job.departure_day and job.get("relayed") != true)) or job.departure_day > state.day or job.order_created_day > job.accepted_day:
                 return false
             var pid: String = job.product_id
-            var payer := Finance.private_account(npc.dest)
-            var reward_payer := Finance.private_account(npc.city) if origin == "sale" else payer
-            if job.get("goods_payer") != payer or job.get("reward_payer") != reward_payer or not state.stock.get(npc.city, {}).has(pid):
+            var payer := Finance.private_account(job.destination_city)
+            var reward_payer := Finance.private_account(job.source_city) if origin == "sale" else payer
+            if job.get("goods_payer") != payer or job.get("reward_payer") != reward_payer or not state.stock.get(job.source_city, {}).has(pid):
                 return false
             if job.quantity > job.planned_qty or job.capacity_used != job.quantity * maxi(1, master.products[pid].size) or job.capacity_used > npc.cap:
                 return false
@@ -497,7 +549,7 @@ func valid_order_jobs(state: Dictionary, book: Dictionary, next_job: int, master
                 if not integer(order_id, 1) or order_id >= book.next_id:
                     return false
                 var current: Dictionary = live_orders.get(int(order_id), {})
-                var order_city: String = npc.dest if side == "buy" else npc.city
+                var order_city: String = job.destination_city if side == "buy" else job.source_city
                 if not current.is_empty() and (current.order_type != side or current.city_id != order_city
                         or current.product_id != pid or (primary and current.created_day != job.order_created_day)
                         or current.created_day > job.accepted_day):

@@ -61,3 +61,5 @@
 - [3b 混載輸送](specs/gom_phase4c01b3b_mixed_spec_2026-12-02.txt)／[検証票](tests/gom_phase4c01b3b_mixed_test_2026-12-02.txt)／[検証結果](tests/gom_c01b3b_mixed_summary.txt)。
 
 - [3c-1 営業倉庫共通基盤](specs/gom_phase4c01b3c1_warehouse_spec_2026-12-03.txt)／[検証票](tests/gom_phase4c01b3c1_warehouse_test_2026-12-03.txt)／[検証結果](tests/gom_c01b3c1_warehouse_summary.txt)。
+
+- [3c-2 広域物流・中継輸送](specs/gom_phase4c01b3c2_relay_spec_2026-12-03.txt)／[検証票](tests/gom_phase4c01b3c2_relay_test_2026-12-03.txt)／[検証結果](tests/gom_c01b3c2_relay_summary.txt)。

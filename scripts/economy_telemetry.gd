@@ -112,7 +112,7 @@ func start(w, detailed: bool) -> bool:
     var industry_count := 0
     for group in w.industries_by_city.values():
         industry_count += group.size()
-    meta = {"schema_version":17,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
+    meta = {"schema_version":18,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
     meta["game_version"] = w.game_version()
     meta["finance_mode"] = w.finance_mode
     meta["public_spending"] = w._public_spending.duplicate()
@@ -161,7 +161,11 @@ func start(w, detailed: bool) -> bool:
     headers["mixed_jobs"] = "day,phase,movement_id,job_id,npc,source,destination,pid,origin,buy_id,sell_id,created,accepted,arrival,planned_qty,qty,capacity_used,goods,reward,goods_city,reward_city,escrow,buy_before,sell_before,market_net,basic_reward"
     headers["warehouse_events"] = "day,event,id,city,kind,pid,qty,size,owner_type,owner_id,payer_type,payer_id,job,final_city,until,prepaid,held,paid,unpaid,charged,refund,phase,depositor,receiver"
     headers["warehouse_rejections"] = "day,operation,actor,reason"
-    headers["warehouse_daily"] = "day,city,capacity,used"
+    headers["relay_candidates"] = "day,npc,source,hub,destination,pid,origin,qty,days,first_reward,second_reward,storage_fee"
+    headers["relay_custody"] = "day,phase,job,storage_id,npc,first_carrier,source,hub,destination,pid,origin,qty,capacity_used,goods,first_reward,second_reward,storage_fee,remaining_reward"
+    headers["relay_wait"] = "day,job,hub,reason,consecutive_days,waiting_days"
+    headers["warehouse_daily"] = "day,city,capacity,used,reserved"
+    meta["relay_mode"] = w.relay_mode
     meta["warehouse_mode"] = w.warehouse_mode
     headers.merge(ledger.headers())
     headers.merge(FinanceLedger.HEADERS)
@@ -218,6 +222,11 @@ func purchase_event(w, t: Dictionary, job: Dictionary, event: String, before: in
         row("purchase_jobs", columns)
     columns.append_array([job.order_origin, sell_before, sell_before - sell_assigned])
     row("dual_jobs", columns)
+
+func relay_custody(w, job: Dictionary, phase: String, npc: String, storage_id: int) -> void:
+    row("relay_custody",[w.day,phase,job.job_id,storage_id,npc,job.first_carrier,job.source_city,job.hub,
+        job.destination_city,job.product_id,job.order_origin,job.quantity,job.capacity_used,job.goods_amount,
+        job.first_reward,job.second_reward,job.storage_fee,job.reserved_reward if phase != "deliver" else 0.0])
 
 func mixed_movement(w, npc: Dictionary, movement: Dictionary, phase: String) -> void:
     row("mixed_movements",[w.day,phase,movement.movement_id,npc.id,movement.source_city,movement.destination_city,

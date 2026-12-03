@@ -26,6 +26,9 @@ func run() -> void:
     world.npc_recirculation_mode = "extended"
     world.public_spending_mode = "extended"
     root.add_child(world)
+    if scenario in ["relay_v1", "relay_control"]:
+        world.relay_mode = "relay_v1"
+        assert(world.relay_mode == "relay_v1")
     await process_frame
     assert(world.day == 120 and world.order_mode == mode and world.demand_mode == "B")
     seed(40401)
@@ -41,10 +44,14 @@ func run() -> void:
         stand_in.role = "logistics"
         stand_in.province_lock = false
         stand_in.cap = 0
+    if scenario == "relay_control":
+        relay_setup(world)
     if trace_mode != "off":
         assert(world.start_economy_trace(trace_mode == "full"))
         world._trace.meta.seed = 40401
         world._trace.meta.sha = args[6] if args.size() > 6 else "working-tree"
+    if scenario == "relay_control":
+        relay_start(world)
     var started := Time.get_ticks_usec()
     var step_usec := 0
     var rows: Array[Dictionary] = []
@@ -59,7 +66,7 @@ func run() -> void:
         payload.meta.erase("saved_at")
         payload.meta.erase("master_revision")
         payload.meta.erase("warehouse_mode")
-        if scenario != "used":
+        if scenario not in ["used", "relay_v1", "relay_control"]:
             payload.state.erase("warehouse_book")
         payload.meta.erase("order_mode")
         var book: Dictionary = payload.state.order_book
@@ -142,3 +149,25 @@ func exercise(world, offset: int, self_ids: Array, relay_ids: Array) -> void:
 
 func digest(value: Variant) -> String:
     return JSON.stringify(value, "", true, true).sha256_text()
+
+func relay_setup(world) -> void:
+    for city in ["RE0001", "RE0003", "RE0007"]:
+        world._ensure_stock_record(city,"PR002")
+    world.stock.RE0001.PR002.qty = 500.0
+    world.stock.RE0007.PR002.qty = 0.0
+    world.stock.RE0007.PR002.target = 100.0
+    for i in [0,1,2]:
+        var npc: Dictionary = world.traders[i]
+        npc.role = "logistics"
+        npc.province_lock = false
+        npc.city = "RE0001" if i < 2 else "RE0003"
+
+func relay_start(world) -> void:
+    world._orders.evaluate(world)
+    for i in [0,1]:
+        var npc: Dictionary = world.traders[i]
+        var offer: Dictionary = world.RelayTransport.quote(world,npc,"RE0003","RE0007","PR002",
+            world._commission_incoming(),3+i,"purchase")
+        assert(not offer.is_empty())
+        assert(world._dispatch_commission(npc,{"source_city":"RE0001","hub":"RE0003",
+            "destination_city":"RE0007","jobs":[offer]}))

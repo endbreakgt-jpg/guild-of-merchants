@@ -187,9 +187,31 @@ const OrderSystem = preload("res://scripts/order_system.gd")
 var _orders := OrderSystem.new()
 var _next_order_job_id := 1
 const WarehouseSystem = preload("res://scripts/warehouse_system.gd")
+const RelayTransport = preload("res://scripts/relay_transport.gd")
+var _relay_mode := "off"
+@export_enum("off", "relay_v1") var relay_mode: String:
+    get:
+        return _relay_mode
+    set(value):
+        if value == "relay_v1" and warehouse_mode == "basic_v1" and order_mode == "mixed_v1" and _purchase_config_valid():
+            _relay_mode = value
+        elif value == "off" and not _has_relay_jobs():
+            _relay_mode = value
+
+func _has_relay_jobs() -> bool:
+    for actor in traders:
+        if actor.get("carrier_job", {}).has("hub"):
+            return true
+    for entry in _warehouse.book.entries.values():
+        if entry.has("relay_job_id"):
+            return true
+    return false
+
 var _warehouse := WarehouseSystem.new()
 @export_enum("off", "basic_v1") var warehouse_mode := "off":
     set(value):
+        if value == "off" and _relay_mode == "relay_v1":
+            return
         if value not in ["off","basic_v1"]:
             return
         if value == "off" and not _warehouse.book.entries.is_empty():
@@ -205,6 +227,7 @@ func get_warehouse_state() -> Dictionary:
 
 func get_warehouse_info(city: String) -> Dictionary:
     var cfg: Dictionary = _warehouse.definitions.get(city,{"capacity":0,"rate":0.0}).duplicate()
+    cfg.reserved = _warehouse.reserved(city)
     cfg.used = _warehouse.used(city)
     return cfg
 
@@ -235,6 +258,8 @@ func warehouse_handoff(authorizer: Array, receiver: Array, id: int) -> bool:
 const MixedTransport = preload("res://scripts/mixed_transport.gd")
 @export_enum("off", "observe_v1", "purchase_v1", "dual_v1", "mixed_v1") var order_mode := "off":
     set(value):
+        if value != "mixed_v1" and _relay_mode == "relay_v1":
+            return
         if value in OrderSystem.DISPATCH_MODES and is_node_ready() and not _purchase_config_valid():
             push_error("Order-driven dispatch requires commissioned logistics and accounting or finite finance.")
             return
@@ -1051,6 +1076,9 @@ func finalize_day() -> void:
     if order_mode != "off":
         _orders.evaluate(self)
 
+    if relay_mode == "relay_v1":
+        _warehouse.tick(self, true)
+
     # 日初に滞在中のNPCのみ。今日到着するNPCはまだ移動中。
     _pay_npc_daily_services()
     _reuse_logistics_industry = enable_commission_logistics and (order_mode in OrderSystem.DISPATCH_MODES or logistics_demand_mode == "demand_v1")
@@ -1071,6 +1099,10 @@ func finalize_day() -> void:
                     _trace.reject(t,"day","ARRIVAL_COOLDOWN")
             if t.has("carrier_job"):
                 if not _finish_carrier_leg(t):
+                    if t.carrier_job.has("hub") and t.dest == t.carrier_job.hub:
+                        var entry: Dictionary = _warehouse.book.entries.get(str(t.carrier_job.jobs[0].storage_id),{})
+                        if not entry.is_empty():
+                            RelayTransport.record_wait(self,entry,"unload_pending")
                     continue
             else:
                 _arrive_and_trade(t)
@@ -1107,9 +1139,16 @@ func finalize_day() -> void:
     _pay_public_spending()
     if warehouse_mode == "basic_v1" and not _warehouse.book.entries.is_empty():
         _warehouse.tick(self)
+        if relay_mode == "relay_v1":
+            for entry in _warehouse.book.entries.values():
+                if entry.kind == "relay" and entry.has("relay_job_id"):
+                    if entry.unpaid > 0:
+                        RelayTransport.record_wait(self,entry,"storage_funds")
+                    elif entry.get("wait_day",-1) != day:
+                        RelayTransport.record_wait(self,entry,"awaiting_carrier")
     if _trace.active and not _warehouse.book.entries.is_empty():
         for city in _warehouse.definitions:
-            _trace.row("warehouse_daily",[day,city,_warehouse.definitions[city].capacity,_warehouse.used(city)])
+            _trace.row("warehouse_daily",[day,city,_warehouse.definitions[city].capacity,_warehouse.used(city),_warehouse.reserved(city)])
 
     if _trace.active:
         _trace.close_day(self)
@@ -3767,9 +3806,13 @@ func _incoming_cargo() -> Dictionary:
     for other in traders:
         if not other.enroute:
             continue
-        if not incoming.has(other.dest):
-            incoming[other.dest] = {}
-        var scheduled: Dictionary = incoming[other.dest]
+        var destination: String = other.dest
+        var movement: Dictionary = other.get("carrier_job", {})
+        if movement.has("hub"):
+            destination = movement.jobs[0].destination_city
+        if not incoming.has(destination):
+            incoming[destination] = {}
+        var scheduled: Dictionary = incoming[destination]
         for pid in other.cargo:
             scheduled[pid] = scheduled.get(pid, 0) + int(other.cargo[pid])
     for e in _warehouse.book.entries.values():
@@ -3786,9 +3829,13 @@ func _classified_incoming_cargo() -> Dictionary:
         if not actor.enroute:
             continue
         var job: Dictionary = actor.get("carrier_job", {})
-        if not incoming.has(actor.dest):
-            incoming[actor.dest] = {}
-        var scheduled: Dictionary = incoming[actor.dest]
+        var destination: String = actor.dest
+        var movement: Dictionary = actor.get("carrier_job", {})
+        if movement.has("hub"):
+            destination = movement.jobs[0].destination_city
+        if not incoming.has(destination):
+            incoming[destination] = {}
+        var scheduled: Dictionary = incoming[destination]
         var mixed_confirmed := {}
         if job.get("movement_kind") == "mixed":
             for item in job.jobs:
@@ -4243,8 +4290,15 @@ func _depart_empty_carrier(t: Dictionary, job: Dictionary) -> bool:
     return true
 
 func _plan_carrier_day(t: Dictionary, allow_empty: bool) -> void:
+    if relay_mode == "relay_v1" and _cargo_used(t) == 0:
+        for entry in RelayTransport.waiting(self,t,false):
+            if warehouse_handoff(entry.payer,Finance.actor(t),entry.id):
+                return
+            RelayTransport.record_wait(self,entry,_warehouse.rejection)
     var incoming := _commission_incoming()
     var offer := _best_commission(t, t.city, incoming, 0)
+    if offer.is_empty() and relay_mode == "relay_v1":
+        offer = RelayTransport.best(self, t, incoming)
     var loaded := not offer.is_empty() and _dispatch_commission(t, offer)
     if _trace.active:
         _trace.carrier_decision(t, day, loaded)
@@ -4254,6 +4308,13 @@ func _plan_carrier_day(t: Dictionary, allow_empty: bool) -> void:
     for other in traders:
         if other.enroute and other.get("carrier_job", {}).get("movement_kind", "") == "empty":
             occupied[other.dest] = true
+    if relay_mode == "relay_v1":
+        for entry in RelayTransport.waiting(self,t,true):
+            if occupied.has(entry.city):
+                continue
+            if _depart_empty_carrier(t,{"movement_kind":"empty","source_city":t.city,"destination_city":entry.city,"days":_route_days(t.city,entry.city),"score":1}):
+                return
+            RelayTransport.record_wait(self,entry,"reposition_failed")
     var best := {}
     for next in adj.get(t.city, []):
         if occupied.has(next) or not _carrier_route_allowed(t, t.city, next):
@@ -6809,6 +6870,7 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
         _save.notice += "資金モードをセーブ設定へ復元: %s → %s" % [finance_mode, candidate.finance.mode]
     _trace.finish("load", self)
     _finance_mode = candidate.finance.mode
+    _relay_mode = "off"
     _warehouse.book = candidate.warehouse_book.duplicate(true)
     warehouse_mode = candidate.warehouse_mode
     private_funds_per_rank = candidate.finance.coefficient
@@ -6821,6 +6883,7 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
     _external_trade = _external_profiles[_external_profile]
     _external_trade.restore_runtime(candidate.trade.multipliers,int(candidate.trade.last_trade_day))
     order_mode = candidate.order_mode
+    relay_mode = candidate.relay_mode
     _orders.restore(candidate.order_book)
     _next_order_job_id = candidate.next_order_job_id
     logistics_demand_mode = candidate.logistics_demand_mode
@@ -6859,6 +6922,8 @@ func _make_save_payload() -> Dictionary:
         "saved_at": Time.get_datetime_string_from_system(),
     }
     var payload := _save.pack(meta,_extract_save_state())
+    if relay_mode != "off":
+        meta["relay_mode"] = relay_mode
     meta["warehouse_mode"] = warehouse_mode
     payload.state["warehouse_book"] = get_warehouse_state()
     meta["order_mode"] = order_mode

@@ -1,0 +1,10 @@
+condition,start_day,end_day,daily_hashes,next_rng,result
+off,120,240,121,1046784844,equal
+observe_v1,120,240,121,1046784844,equal
+purchase_v1,120,240,121,1046784844,equal
+dual_v1,120,240,121,1046784844,equal
+mixed_v1,120,240,121,1046784844,equal
+legacy,120,240,121,1046784844,equal
+empty,120,240,121,1046784844,equal
+reduced,120,240,121,1046784844,equal
+tracking_off,120,240,121,1046784844,equal
