@@ -13,6 +13,7 @@ var history := {}
 var industries := {}
 var funds := {}
 var city_ranks := {}
+var city_provinces := {}
 var products := {}
 var key_items := {}
 var routes := {}
@@ -31,6 +32,7 @@ func capture(initial_stock: Dictionary, initial_price: Dictionary, initial_histo
     for city in cities:
         funds[city] = cities[city].funds
         city_ranks[city] = int(cities[city].rank)
+        city_provinces[city] = cities[city].province
     products = product_defs.duplicate(true)
     key_items = key_item_defs.duplicate(true)
     routes = adjacency.duplicate(true)

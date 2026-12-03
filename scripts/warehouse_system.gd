@@ -228,6 +228,11 @@ func handoff(w, authorizer: Array, receiver: Array, id: int) -> bool:
         movement.hub = job.hub
         if travel.has("recirculation_travel"):
             movement.recirculation_travel = travel.recirculation_travel
+    if w.relay_mode == "relay_v2":
+        var previous: Dictionary = w._relay_recovery.assignment(w,npc)
+        if not previous.is_empty() and previous != e:
+            w._relay_recovery.clear(w,previous,"other_pickup")
+        w._relay_recovery.clear(w,e,"picked_up")
     book.entries.erase(str(id))
     npc.cargo[job.product_id] = job.quantity
     w._start_carrier_leg(npc,movement)

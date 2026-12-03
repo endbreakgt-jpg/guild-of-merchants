@@ -69,7 +69,7 @@ static func dispatch(w, npc: Dictionary, plan: Dictionary) -> bool:
         return false
     var relay := plan.has("hub")
     var target: String = plan.get("hub", dst)
-    if relay and (w.relay_mode != "relay_v1" or plan.get("jobs", []).size() != 1):
+    if relay and (w.relay_mode == "off" or plan.get("jobs", []).size() != 1):
         return false
     if not w.cities.has(dst) or not w._carrier_route_allowed(npc, src, target) or not Finance.uses_private_finance(w.finance_mode):
         return false
@@ -121,7 +121,7 @@ static func dispatch(w, npc: Dictionary, plan: Dictionary) -> bool:
             job.buy_order_id = buy.order_id
         if not sell.is_empty():
             job.sell_order_id = sell.order_id
-        for key in ["origin_order_id","quoted_goods_price","score"]:
+        for key in ["origin_order_id","quoted_goods_price","score","headroom","rank"]:
             job.erase(key)
         if relay:
             reservation = w._warehouse._entry(w,target,pid,job.quantity,job.reward_payer,5)
