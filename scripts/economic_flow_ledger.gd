@@ -130,7 +130,8 @@ func snapshot(w) -> Dictionary:
         if holdings.has(pid):
             _add(holdings[pid],"player",w.player.cargo[pid])
     for entry in w._warehouse.book.entries.values():
-        _add(holdings[entry.pid],"warehouse",entry.qty)
+        if entry.kind != "reservation":
+            _add(holdings[entry.pid],"warehouse",entry.qty)
     return {"day":w.day,"cities":cities,"holdings":holdings,"balances":balances}
 
 func _track_residual(field: String, residual: float) -> void:
