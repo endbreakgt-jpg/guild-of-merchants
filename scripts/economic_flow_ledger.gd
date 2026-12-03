@@ -6,7 +6,7 @@ const DEMAND := ["household_demand","port_demand","total_demand","market_consume
 const BACKLOG := ["backlog_added","backlog_decay","backlog_absorbed","deferred_repaid","deferred_discarded"]
 const TRANSFERS := ["npc_out","npc_in","water_out","water_in","player_buy","player_sell"]
 const OTHER := ["water_loss","decay_loss","contract_delivered","stall_sold","stall_expired","travel_event_loss","other_external_out","external_export","debug_adjustment"]
-const STOCK_FIELDS := ["market","buffer","npc","player","stall"]
+const STOCK_FIELDS := ["market","buffer","npc","player","stall","warehouse"]
 const MARKET_FIELDS := ["market","buffer","backlog"]
 const ACCOUNT_FIELDS := ["funds","treasury","escrow"]
 const ACCOUNT_FLOWS := ["npc_sale_tax","player_sale_tax","travel_income","escort_income","stall_tax","commission_reserved","other_actual_in","other_actual_out","reward_paid"]
@@ -129,6 +129,8 @@ func snapshot(w) -> Dictionary:
     for pid in w.player.get("cargo",{}):
         if holdings.has(pid):
             _add(holdings[pid],"player",w.player.cargo[pid])
+    for entry in w._warehouse.book.entries.values():
+        _add(holdings[entry.pid],"warehouse",entry.qty)
     return {"day":w.day,"cities":cities,"holdings":holdings,"balances":balances}
 
 func _track_residual(field: String, residual: float) -> void:

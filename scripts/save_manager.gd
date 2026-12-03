@@ -3,6 +3,7 @@ extends RefCounted
 const OrderSystem = preload("res://scripts/order_system.gd")
 const VERSION := 3
 const DemandSystem = preload("res://scripts/demand_system.gd")
+const WarehouseSystem = preload("res://scripts/warehouse_system.gd")
 const MixedTransport = preload("res://scripts/mixed_transport.gd")
 const Finance = preload("res://scripts/finance_system.gd")
 const NpcRecirculation = preload("res://scripts/npc_recirculation.gd")
@@ -269,9 +270,20 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
             or not order_settings is Dictionary or order_settings.get("commission") != true):
         return fail("購入注文モードには委託物流と民間会計が必要です")
     var next_job: Variant = data.state.get("next_order_job_id", 1)
-    if not integer(next_job, 1) or not valid_order_jobs(state, book, int(next_job), master):
+    var warehouse_mode: Variant = data.meta.get("warehouse_mode","off")
+    var warehouse_book: Variant = data.state.get("warehouse_book",WarehouseSystem.EMPTY)
+    if data.meta.has("warehouse_mode") != data.state.has("warehouse_book") or not WarehouseSystem.valid(warehouse_book,warehouse_mode,state,master,self):
+        return fail("営業倉庫の保存状態が不正です")
+    if warehouse_mode == "basic_v1" and not Finance.uses_private_finance(finance.mode):
+        return fail("営業倉庫には民間会計が必要です")
+    var roster := state.duplicate()
+    roster.traders = state.traders.duplicate()
+    for entry in warehouse_book.entries.values():
+        if entry.kind == "relay":
+            roster.traders.append(WarehouseSystem.parked_carrier(entry))
+    if not integer(next_job, 1) or not valid_order_jobs(roster, book, int(next_job), master):
         return fail("購入注文の輸送業務または業務ID連番が不正です")
-    return {"next_order_job_id":int(next_job), "order_mode":order_mode, "order_book":book, "state":state, "trade":trade, "finance":finance, "external_trade_profile":profile,
+    return {"warehouse_mode":warehouse_mode,"warehouse_book":warehouse_book,"next_order_job_id":int(next_job), "order_mode":order_mode, "order_book":book, "state":state, "trade":trade, "finance":finance, "external_trade_profile":profile,
         "logistics_demand_mode":logistics_mode, "logistics_demand_days":float(logistics_days),
         "recirculation":settings.duplicate(), "last_stay_day":int(last_stay_day),
         "public_spending":spending.duplicate(), "last_spending_day":int(last_spending_day)}
@@ -465,7 +477,7 @@ func valid_order_jobs(state: Dictionary, book: Dictionary, next_job: int, master
             ids[int(id)] = true
             if not integer(job.get("order_created_day"), 0):
                 return false
-            if not integer(job.get("accepted_day"), 0) or job.accepted_day != job.departure_day or job.accepted_day > state.day or job.order_created_day > job.accepted_day:
+            if not integer(job.get("accepted_day"), 0) or (job.accepted_day > job.departure_day or (job.accepted_day < job.departure_day and job.get("relayed") != true)) or job.departure_day > state.day or job.order_created_day > job.accepted_day:
                 return false
             var pid: String = job.product_id
             var payer := Finance.private_account(npc.dest)

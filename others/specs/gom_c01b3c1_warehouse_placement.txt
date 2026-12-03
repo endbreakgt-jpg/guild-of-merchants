@@ -1,0 +1,31 @@
+営業倉庫の暫定配置 / 2026-12-03
+基準: data/cities.csv、city_ports.csv、routes.csv、city_stock.csv。
+容量単位は積載容量。単価は有施設すべて0.02G/容量日。0は未登録。
+20都市に配置。主要港・既存倉庫注記・交通の分岐に容量を配分し、小規模・無施設も比較用に残した。
+単価・配置の妥当性は3c-2の実利用で見直す。
+
+都市ID | 暫定容量 | 根拠
+RE0001 | 300 | Durton。ピルトン港・Boroughambe・Highmoorに接続する内陸の分岐。
+RE0002 | 600 | Boroughambe。都市マスターの倉庫明記とDurton・Highmoor・Alderdaleへの接続。
+RE0003 | 1000 | Pilton。港湾Lv3・湾内の主要港、DurtonとWolkessへの陸路。
+RE0004 | 300 | Highmoor。Durton・Boroughambe・Southwatchを接続。
+RE0005 | 300 | Southwatch。定番の保存魚の生産・保管を試す沿道市場。
+RE0006 | 100 | Alderdale。Boroughambe—Tolkken間の小規模な集荷候補。
+RE0007 | 100 | Wolkess。Piltonに接続する小規模な寄託先。
+RE0008 | 300 | Tolkken。AlderdaleとNode09を結ぶ越境方向の接続点。
+RE0009 | 300 | Node09。港湾Lv1と内海側の陸路接続。
+RE0010 | 100 | Node10。Node09・Node12・Node24間の小規模な補助倉庫。
+RE0011 | 600 | Node11。港湾Lv2。Node12の内陸倉庫とStormcape側へ通じる。
+RE0012 | 600 | Node12。都市マスターの倉庫明記。Node10・11・13・24への分岐。
+RE0013 | 300 | Node13。Node12・14・15・22へ伸びる地域間接続。
+RE0014 | 100 | Node14。Node11・13・15に接続。近隣の大型庫を補完。
+RE0015 | 100 | Node15。Node13・14・16の間の小規模保管候補。
+RE0016 | 600 | Node16。都市マスターの倉庫明記。Node15・17・20へ分岐。
+RE0017 | 300 | Node17。港湾Lv2。Node16・18への沿岸道路接続。
+RE0018 | 100 | Node18。港湾Lv1。Node17・19間の小規模保管。
+RE0019 | 0 | Node19。港マスターなし。両隣に倉庫があり無施設の対照都市に設定。
+RE0020 | 600 | Node20。港湾Lv3・南方輸入港。Node16・19・21へ接続。
+RE0021 | 0 | Node21。Node20・22の間。近隣施設で対応する無施設の対照都市。
+RE0022 | 100 | Node22。地域間の接続を補う小規模保管候補。
+RE0023 | 0 | Node23。前後の候補都市に対し集荷拠点を固定せず、無施設の対照都市。
+RE0024 | 0 | Node24。大規模なNode12へ直接接続。無施設の対照都市。

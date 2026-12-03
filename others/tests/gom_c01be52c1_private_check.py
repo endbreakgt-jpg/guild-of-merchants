@@ -128,9 +128,11 @@ def reconcile(folder):
             (sum(max(ZERO, -x) for ref, x in current.items() if ref[0] != "city_private"), "other_negative"),
             (sum(x for ref, x in current.items() if ref[0] == "city_private"), "private_position"),
             (sum(x for ref, x in current.items() if ref[0] == "escrow" and ref[2] == "goods"), "goods_escrow"),
-            (sum(x for ref, x in current.items() if ref[0] == "escrow" and ref[2] != "goods"), "reward_escrow"),
+            (sum(x for ref, x in current.items() if ref[0] == "escrow" and ref[2] not in ("goods", "storage")), "reward_escrow"),
         ):
             equal(value, num(row, column))
+        if "storage_escrow" in row:
+            equal(sum(x for ref, x in current.items() if ref[0] == "escrow" and ref[2] == "storage"), num(row, "storage_escrow"))
         if day in (min(world) + 119, min(world) + 359):
             snapshot[day] = current
 
@@ -143,7 +145,8 @@ def reconcile(folder):
                 "other_external_out", "external_export")
     product_error = ZERO
     for row in read(folder, "product_balance_daily"):
-        change = sum(num(row, "closing_" + item) - num(row, "opening_" + item) for item in holdings)
+        stocks = holdings + (("warehouse",) if "opening_warehouse" in row else ())
+        change = sum(num(row, "closing_" + item) - num(row, "opening_" + item) for item in stocks)
         net_flow = sum(num(row, item) for item in inflows) - sum(num(row, item) for item in outflows)
         equal(change - net_flow, num(row, "residual"))
         product_error = max(product_error, abs(change - net_flow))

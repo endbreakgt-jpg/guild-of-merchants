@@ -67,6 +67,8 @@ static func snapshot(w) -> Dictionary:
                 balances[commercial_escrow(npc, job, "reward")] = float(job.reserved_reward)
             else:
                 balances[escrow(npc, job)] = float(job.reserved_reward)
+    if w.get("_warehouse") != null:
+        w._warehouse.balances(balances)
     var positions: Dictionary = w.get("city_private") if w.get("city_private") != null else {}
     for city in positions:
         balances[private_account(city)] = positions[city]
@@ -113,6 +115,8 @@ static func _exists(w, ref: Array, opening_escrow: Array) -> bool:
         "escrow":
             if ref == opening_escrow:
                 return true
+            if w.get("_warehouse") != null and not w._warehouse.escrow_binding(ref,{}).is_empty():
+                return true
             for npc in w.traders:
                 var job: Dictionary = npc.get("carrier_job", {})
                 if npc.enroute and job.get("movement_kind") == "mixed" and ref[2] in ["goods", "reward"]:
@@ -136,6 +140,9 @@ static func private_account(city: String) -> Array:
 static func commercial_escrow(npc: Dictionary, job: Dictionary, pocket: String) -> Array:
     var id := "job:%d" % int(job.job_id) if job.has("movement_id") else "%s@%d" % [npc.id, job.departure_day]
     return account("escrow", id, pocket)
+
+static func storage_escrow(entry: Dictionary) -> Array:
+    return account("escrow","warehouse:%d" % int(entry.id),"storage")
 
 static func commercial_jobs(movement: Dictionary) -> Array:
     if movement.get("movement_kind") == "mixed":
@@ -285,6 +292,10 @@ static func _resolve(w, ref: Array, staged: Dictionary) -> Array:
                 if ref == actor(npc):
                     return [npc, "cash"]
         "escrow":
+            if w.get("_warehouse") != null:
+                var depot: Array = w._warehouse.escrow_binding(ref,staged)
+                if not depot.is_empty():
+                    return depot
             for npc in w.traders:
                 var job: Dictionary = npc.get("carrier_job", {})
                 if not staged.is_empty() and staged.get("npc_id") == npc.id and not npc.enroute and job.is_empty():

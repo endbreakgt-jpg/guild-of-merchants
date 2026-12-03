@@ -1,0 +1,45 @@
+Guild of Merchants / 3c-1 営業倉庫共通基盤 検証結果 / 2026-12-03
+
+■ 判定
+- 120日経済回帰と倉庫の専用利用試験は合格。基準mainと倉庫OFFの新実装は旧5注文モードおよびlegacy構成で全日一致。倉庫を有効にした空台帳のmixed_v1も一致。
+- finiteの専用120日で自己貨物、前払い、返金、延滞・部分精算、劣化、委託貨物を実行。full/reduced/offは倉庫台帳を含め全日一致。accountingの代表120日も独立検算に合格。
+- 委託2件を実際の混載業務から保管。1件は別NPCへ引き継ぎ最終都市で納品、1件は期末も保管。保存/読込を挟む引継ぎの個別試験も通過。
+- Windowsの通常操作と一部の異常入力・決済障害の個別ケースは未実測。自律利用時の経済効果、長期滞留解消、容量・料金の適正値は後続工程で確認する。
+
+■ 実装
+- data/warehouses.csvをRev5の都市別マスターとし、容量・単価を独立させた。20都市に設置、4都市は未設置。主要拠点1000、地域拠点600、通過・集散都市300、小規模拠点100の暫定区分。単価0.02G/容量/日。全24都市の根拠は ../specs/gom_c01b3c1_warehouse_placement.txt。
+- warehouse_system.gdが容量、自己貨物の所有権・鮮度ロット、保管料専用確保金・日次精算・未払を管理。Worldが共通操作API、日次順序、物流集計に接続。資金移動はFinance、保存検証はSaveManager、計測は経済計測・独立検算台帳に接続。
+- 委託は未進行の混載業務から、非劣化の1件を出発都市で預かる。起点発注者が保管料を負担し、元業務ID・商品代・輸送報酬確保金・最終納品先を保持。権限のある引継ぎで別NPCが同じ隣接経路を担当可能。倉庫保管中も最終都市の確定入荷予定に一度だけ反映。別経路・自律利用・プレイヤー用倉庫UIは後続。
+- 版0.4.0-dev.14、セーブver.3、マスターRev5、経済計測17。既定warehouse_mode=off。旧保存は空台帳で補完。占有中の無効化や互換性のない資金モード操作を拒否。
+
+■ 条件・計測
+- 基準 e0a42e07e0ff4429ef4acaccc7bffbaadca4a271、実装 492d483f937dbf7bf1405b7a69e0b574e889157f。Day120→240、seed40401、需要B、外部external/balanced_v1、NPC還流・公共支出extended、finite、民間初期資金ランク×1000G、demand_v1、確保5日。legacy回帰とaccountingの代表条件のみ資金・物流を切替。
+- 比較は開始日・終了日・完了、120日分の経済と注文ハッシュ、期末要約、次乱数を検証した。既存状態比較から版、マスターリビジョン、保存時刻、注文・倉庫モードのメタと新規空倉庫台帳のみ除外。注文台帳は別ハッシュで含めた。専用シナリオのfull/reduced/offでは倉庫台帳を含めた（次乱数1046784844）。
+- 30容量×10日×0.02=6Gの前払い、4日経過2.4Gの精算と3.6G返金。同日引取、0単価、共通容量、他者・遠隔・資金・容量の拒否、日次の二重処理防止、鮮度ロット維持、旧Rev4補完、保管・引継ぎ後の保存復元、改ざん確保金拒否、出力先エラー時の状態一致を個別試験した。
+- 専用利用の詳細計測で、保管料4.28G、返金1.10G、プレイヤーの最大未払0.31G（期末0）、生鮮4個劣化。Durtonの収入2.42G、Piltonは1.86G。倉庫イベント156行。期末残留の委託1件は確定入荷・商品代・報酬を保持。期間中に自動処分・自動納品はなかった。
+- finite fullは口座・世界資金・商品・市場・供給バッファ・延期需要を独立検算。最大差は順に1.00e-11、6.17e-11、6.64e-12、1.01e-12、1.00e-13、1.00e-14（許容1e-6）。倉庫の在庫・料金の確保/消費/返金・未払・劣化、個別業務の貨物・商品代・輸送報酬の対応も照合。reducedでは詳細市場行等が省略される。
+- 有限の専用120日。off/reduced/fullのstep計11.90/20.24/24.00秒、壁時計29.84/38.81/42.96秒、ピークRSS約192/194/195MiB。出力0/23.1/37.6MB、独立集計はreduced 1.10秒、full 2.93秒。実行各1回で、倉庫専用シナリオと計測設定の差を含む。前工程の数値とは直接比較しない。詳細は gom_c01b3c1_warehouse/。
+
+■ 実行環境・再現
+- Linux x86_64、Python 3.12.16、Godot 4.3.stable.official.77dcf97d8。公式配布ZIPを取得して展開し、SHA-256を再照合した。
+  https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+  SHA-256: 7de56444b130b10af84d19c7e0cf63cf9e9937ee4ba94364c3b7dd114253ca21
+- 以下はリポジトリのルートで実行。旧基準比較では同じrunnerを基準worktreeにコピー。出力フォルダーとXDG_DATA_HOMEは試験ごとに分離。
+
+  G=/absolute/path/Godot_v4.3-stable_linux.x86_64
+  "$G" --headless --path . --editor --import
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --quit-after 4
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script res://others/tests/gom_c01b3c1_warehouse_cases.gd
+  for tracking in full reduced off; do
+    XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script res://others/tests/gom_c01b3c1_warehouse_run.gd -- mixed_v1 120 "$tracking" "/tmp/warehouse-$tracking.json" finite demand_v1 "$(git rev-parse HEAD)" used
+  done
+  python others/tests/gom_c01b3c1_warehouse_check.py 120 /tmp/warehouse-full.json --equal /tmp/warehouse-off.json
+  python others/tests/gom_c01b3c1_warehouse_check.py 120 /tmp/warehouse-full.json --equal /tmp/warehouse-reduced.json
+  python others/tests/gom_c01b3c1_warehouse_check.py 120 /tmp/warehouse-full.json --analysis /tmp/warehouse-analysis
+
+- 基準/新実装回帰は上記runnerで追跡off・シナリオoffを選び、注文モードをoff、observe_v1、purchase_v1、dual_v1、mixed_v1で比較。legacy回帰は注文off・資金legacy・物流legacy。新実装mixed_v1の空台帳比較ではシナリオemptyを指定する。accounting代表試験はfiniteをaccountingに置き換え、別のJSONパスを使う。
+- 旧混載、dual、purchase、注文、産業需要（ver.2/ver.3）の専用試験を再実行。Linuxの既知のWorldmap.png大小文字差と終了時警告は通常ヘッドレス起動でも再現。WindowsではGodot 4.3で開き、市場・MAP・日送り・別スロット保存/復元を確認する。倉庫専用操作はヘッドレス試験の対象。
+
+■ 未実施と持越し
+- Windows実機、360/720日や追加seedの経済比較、全不正フィールドの組合せ試験、個々の決済失敗や所有者の境界条件を網羅する試験は未実施。代表シナリオ以外の未実測項目を一律合格扱いしない。
+- 今回の保管料・設備区分は調整用の初期値。自律利用の滞留・利用率、区間ごとの報酬、保管貨物の長期滞留解消は後続の実利用を分析して扱う。

@@ -210,9 +210,15 @@ static func valid_movement(npc: Dictionary, movement: Dictionary, stock: Diction
         return false
     if movement.get("arrival_day") != npc.arrival_day or movement.departure_day + movement.days != npc.arrival_day:
         return false
-    if movement.get("movement_id") != "%s@%d" % [npc.id,movement.departure_day]:
-        return false
     if not movement.get("jobs") is Array or movement.jobs.is_empty():
+        return false
+    var expected_id := "%s@%d" % [npc.id,movement.departure_day]
+    var first: Variant = movement.jobs[0]
+    if first is Dictionary and first.get("relayed") == true:
+        if movement.jobs.size() != 1 or not check.integer(first.get("job_id"),1):
+            return false
+        expected_id = "relay:%d:%d" % [first.job_id,movement.departure_day]
+    if movement.get("movement_id") != expected_id:
         return false
     var cost: Variant = movement.get("travel_cost")
     if not cost is Dictionary:
@@ -248,7 +254,7 @@ static func valid_movement(npc: Dictionary, movement: Dictionary, stock: Diction
         var primary := "sell_order_id" if item.order_origin == "sale" else "buy_order_id"
         if not check.integer(item.get(primary),1) or not check.integer(item.get("order_created_day"),0):
             return false
-        if item.get("accepted_day") != movement.departure_day or item.order_created_day > item.accepted_day:
+        if not check.integer(item.get("accepted_day"),0) or item.accepted_day > movement.departure_day                 or (item.accepted_day < movement.departure_day and item.get("relayed") != true) or item.order_created_day > item.accepted_day:
             return false
         if not stock.get(npc.city,{}).has(pid) or not stock.get(npc.dest,{}).has(pid) or npc.cargo.get(pid) != item.quantity:
             return false

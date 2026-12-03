@@ -186,6 +186,52 @@ func _rank_travel_mult(rank: int) -> float:
 const OrderSystem = preload("res://scripts/order_system.gd")
 var _orders := OrderSystem.new()
 var _next_order_job_id := 1
+const WarehouseSystem = preload("res://scripts/warehouse_system.gd")
+var _warehouse := WarehouseSystem.new()
+@export_enum("off", "basic_v1") var warehouse_mode := "off":
+    set(value):
+        if value not in ["off","basic_v1"]:
+            return
+        if value == "off" and not _warehouse.book.entries.is_empty():
+            push_error("営業倉庫に保管中の記録があります")
+            return
+        if value == "basic_v1" and is_node_ready() and not Finance.uses_private_finance(finance_mode):
+            push_error("営業倉庫には民間会計が必要です")
+            return
+        warehouse_mode = value
+
+func get_warehouse_state() -> Dictionary:
+    return _warehouse.book.duplicate(true)
+
+func get_warehouse_info(city: String) -> Dictionary:
+    var cfg: Dictionary = _warehouse.definitions.get(city,{"capacity":0,"rate":0.0}).duplicate()
+    cfg.used = _warehouse.used(city)
+    return cfg
+
+func warehouse_deposit(owner: Array, city: String, pid: String, quantity: int, days: int) -> int:
+    var result: int = _warehouse.deposit(self,owner,city,pid,quantity,days)
+    if not result and _trace.active:
+        _trace.row("warehouse_rejections",[day,"deposit",str(owner),_warehouse.rejection])
+    return result
+
+func warehouse_withdraw(owner: Array, id: int) -> bool:
+    var result: bool = _warehouse.withdraw(self,owner,id)
+    if not result and _trace.active:
+        _trace.row("warehouse_rejections",[day,"withdraw",str(owner),_warehouse.rejection])
+    return result
+
+func warehouse_park_commission(carrier: Array, job_id: int, days: int) -> int:
+    var result: int = _warehouse.park(self,carrier,job_id,days)
+    if not result and _trace.active:
+        _trace.row("warehouse_rejections",[day,"park",str(carrier),_warehouse.rejection])
+    return result
+
+func warehouse_handoff(authorizer: Array, receiver: Array, id: int) -> bool:
+    var result: bool = _warehouse.handoff(self,authorizer,receiver,id)
+    if not result and _trace.active:
+        _trace.row("warehouse_rejections",[day,"handoff",str(authorizer),_warehouse.rejection])
+    return result
+
 const MixedTransport = preload("res://scripts/mixed_transport.gd")
 @export_enum("off", "observe_v1", "purchase_v1", "dual_v1", "mixed_v1") var order_mode := "off":
     set(value):
@@ -552,6 +598,15 @@ func _ready() -> void:
     _loader = CsvLoader.new()
     add_child(_loader)
     load_data()
+    var warehouse_file := data_dir + "warehouses.csv"
+    var warehouse_rows := _loader.load_csv_dicts(warehouse_file) if FileAccess.file_exists(warehouse_file) else []
+    var depot := WarehouseSystem.master(warehouse_rows,cities)
+    if not depot.ok:
+        push_error("営業倉庫マスターが不正です")
+    _warehouse.definitions = depot.get("definitions",{})
+    if warehouse_mode == "basic_v1" and (not depot.ok or not Finance.uses_private_finance(finance_mode)):
+        push_error("営業倉庫には有効なマスターと民間会計が必要です")
+        warehouse_mode = "off"
     # _load_ports_and_water_routes() # load_data() 内でも呼ばれるため重複を避ける
     _normalize_targets_after_load()
     _init_reputation()
@@ -1050,6 +1105,11 @@ func finalize_day() -> void:
     _snapshot_price_reason_day_end()
 
     _pay_public_spending()
+    if warehouse_mode == "basic_v1" and not _warehouse.book.entries.is_empty():
+        _warehouse.tick(self)
+    if _trace.active and not _warehouse.book.entries.is_empty():
+        for city in _warehouse.definitions:
+            _trace.row("warehouse_daily",[day,city,_warehouse.definitions[city].capacity,_warehouse.used(city)])
 
     if _trace.active:
         _trace.close_day(self)
@@ -3712,6 +3772,12 @@ func _incoming_cargo() -> Dictionary:
         var scheduled: Dictionary = incoming[other.dest]
         for pid in other.cargo:
             scheduled[pid] = scheduled.get(pid, 0) + int(other.cargo[pid])
+    for e in _warehouse.book.entries.values():
+        if e.kind == "relay":
+            if not incoming.has(e.job.destination_city):
+                incoming[e.job.destination_city] = {}
+            var scheduled: Dictionary = incoming[e.job.destination_city]
+            scheduled[e.pid] = scheduled.get(e.pid,0) + e.qty
     return incoming
 
 func _classified_incoming_cargo() -> Dictionary:
@@ -3738,6 +3804,15 @@ func _classified_incoming_cargo() -> Dictionary:
                 scheduled[pid] = {"confirmed":0, "provisional":0}
             scheduled[pid].confirmed += confirmed
             scheduled[pid].provisional += qty - confirmed
+    for e in _warehouse.book.entries.values():
+        if e.kind != "relay":
+            continue
+        var dest: String = e.job.destination_city
+        if not incoming.has(dest):
+            incoming[dest] = {}
+        if not incoming[dest].has(e.pid):
+            incoming[dest][e.pid] = {"confirmed":0,"provisional":0}
+        incoming[dest][e.pid].confirmed += e.qty
     return incoming
 
 func _commission_incoming() -> Dictionary:
@@ -6461,8 +6536,7 @@ func _apply_player_decay() -> void:
              lot["age"] = int(lot.get("age", 0)) + 1
              var qty0: int = int(lot.get("qty", 0))
              if int(lot["age"]) > grace and qty0 > 0:
-                 var qf: float = float(qty0) * (1.0 - rate)
-                 var q1: int = int(max(0.0, floor(qf + 0.0001)))
+                 var q1 := WarehouseSystem.fresh_quantity(qty0, lot.age, rate, grace)
                  if log_decay_debug and q1 != qty0:
                      _log("Decay %s: age %d qty %d -> %d" % [pid, int(lot["age"]), qty0, q1])
                  lot["qty"] = q1
@@ -6659,6 +6733,10 @@ func _capture_save_defaults() -> void:
             for pid in products:
                 automatic_targets[cid][pid] = maxf(1.0, _consume_base_for(pid) * multiplier * safety_days)
     _master.capture(stock, price, history, industries_by_city, cities, products, key_items, adj, automatic_targets)
+    _master.warehouses = _warehouse.definitions.duplicate(true)
+    for pid in products:
+        if _is_perishable(pid):
+            _master.perishables[pid] = product_decay_cfg.get(pid,{}).get("rate",player_decay_default_rate)
     for src in adj:
         _master.route_days[src] = {}
         for dst in adj[src]:
@@ -6731,6 +6809,8 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
         _save.notice += "資金モードをセーブ設定へ復元: %s → %s" % [finance_mode, candidate.finance.mode]
     _trace.finish("load", self)
     _finance_mode = candidate.finance.mode
+    _warehouse.book = candidate.warehouse_book.duplicate(true)
+    warehouse_mode = candidate.warehouse_mode
     private_funds_per_rank = candidate.finance.coefficient
     city_private = candidate.finance.positions
     finance_initialization = candidate.finance.initialization
@@ -6779,6 +6859,8 @@ func _make_save_payload() -> Dictionary:
         "saved_at": Time.get_datetime_string_from_system(),
     }
     var payload := _save.pack(meta,_extract_save_state())
+    meta["warehouse_mode"] = warehouse_mode
+    payload.state["warehouse_book"] = get_warehouse_state()
     meta["order_mode"] = order_mode
     payload.state["order_book"] = get_order_state()
     if _next_order_job_id != 1:
