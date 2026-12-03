@@ -1,5 +1,5 @@
 Guild of Merchants / 3c-2-R 中継輸送の履行・滞留改善 検証票 / 2026-12-03
-基準 30420b68bec807dbfccab8f81a47e3d0abb9c553。実装SHA未確定、全項目未実施。3c-2-R仕様、PR30仕様/検証、economy_test_policy参照。
+基準 30420b68bec807dbfccab8f81a47e3d0abb9c553。実装SHA・実測結果・未実施項目は gom_c01b3c2r_recovery_summary.txt 参照。3c-2-R仕様、PR30仕様/検証、economy_test_policy参照。
 A-01 Godot4.3 import/check-only/起動、dev.16、依存設定・既定off・v1/v2切替・未完off拒否。既知clean import異常を区別。
 A-02 第二担当: 別NPC/容量/通行/到達経路、移動中の到着日、他業務/回収割当、到達不能、数量縮小、W=0/7/8境界、出発直前の条件変化・起点固定、見積の非変異/乱数不変。
 A-03 見積scoreに待機反映、報酬は区間日数、D案の同一取引同点余力/完全同点購入/他経路安定順、finite総額/accounting商品・報酬診断債務と実保管費、売却純流入境界、非劣化判定統一。全額一括確保と失敗時状態不変。v1同挙動。

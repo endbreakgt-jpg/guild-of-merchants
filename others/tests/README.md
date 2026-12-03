@@ -50,4 +50,4 @@
 
 - [3c-2 広域物流・中継輸送 検証票](gom_phase4c01b3c2_relay_test_2026-12-03.txt)／[検証結果・再現手順](gom_c01b3c2_relay_summary.txt)／[詳細集計](gom_c01b3c2_relay/)
 
-- [3c-2-R 中継輸送の履行・滞留改善 検証票](gom_phase4c01b3c2r_recovery_test_2026-12-03.txt)（未実施）
+- [3c-2-R 中継輸送の履行・滞留改善 検証票](gom_phase4c01b3c2r_recovery_test_2026-12-03.txt)／[検証結果・再現手順](gom_c01b3c2r_recovery_summary.txt)／[詳細集計](gom_c01b3c2r_recovery/)

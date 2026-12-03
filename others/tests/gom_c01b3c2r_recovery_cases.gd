@@ -10,6 +10,7 @@ func run() -> void:
     quote_and_recover()
     accounting_quote()
     failed_recovery()
+    resume_v1_shipment()
     trace_failure_v2()
     print("RECOVERY CASES OK")
     quit()
@@ -192,3 +193,26 @@ func trace_failure_v2() -> void:
     assert(randi() == expected and _snapshot(worlds[0]) == _snapshot(worlds[1]))
     for w in worlds:
         w.free()
+
+func resume_v1_shipment() -> void:
+    var w = setup("finite")
+    w.relay_mode = "relay_v1"
+    var first: Dictionary = w.traders[0]
+    var receiver: Dictionary = w.traders[1]
+    receiver.city = B
+    var quote: Dictionary = w.RelayTransport.quote(w,first,B,C,Wool,{},2,"purchase")
+    assert(not quote.has("expected_wait") and w._dispatch_commission(first,
+        {"source_city":A,"destination_city":C,"hub":B,"jobs":[quote]}))
+    w.day = first.arrival_day
+    assert(w._finish_carrier_leg(first))
+    assert(w.save_to_slot(4) and w.load_from_slot(4),w.save_message)
+    var stored: Dictionary = w.get_warehouse_state()
+    assert(w.relay_mode == "relay_v1" and not stored.entries.values()[0].job.has("expected_wait"))
+    w.relay_mode = "relay_v2"
+    assert(w.get_warehouse_state() == stored)
+    receiver = w.traders[1]
+    assert(w._relay_recovery.pickup(w,receiver))
+    assert(receiver.dest == C and _confirmed(w) == quote.quantity)
+    w.day = receiver.arrival_day
+    assert(w._finish_carrier_leg(receiver) and _confirmed(w) == 0)
+    w.free()

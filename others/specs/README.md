@@ -62,4 +62,4 @@
 
 - [3c-2 広域物流・中継輸送](gom_phase4c01b3c2_relay_spec_2026-12-03.txt)／[実装・検証結果](../tests/gom_c01b3c2_relay_summary.txt)
 
-- [3c-2-R 中継輸送の履行・滞留改善](gom_phase4c01b3c2r_recovery_spec_2026-12-03.txt)（設計承認済み・実装待ち）
+- [3c-2-R 中継輸送の履行・滞留改善](gom_phase4c01b3c2r_recovery_spec_2026-12-03.txt)／[検証結果](../tests/gom_c01b3c2r_recovery_summary.txt)
