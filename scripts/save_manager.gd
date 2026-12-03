@@ -277,7 +277,7 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
     if warehouse_mode == "basic_v1" and not Finance.uses_private_finance(finance.mode):
         return fail("営業倉庫には民間会計が必要です")
     var relay_mode: Variant = data.meta.get("relay_mode", "off")
-    if relay_mode not in ["off", "relay_v1"] or (relay_mode == "relay_v1" and (warehouse_mode != "basic_v1" or order_mode != "mixed_v1")):
+    if relay_mode not in ["off", "relay_v1", "relay_v2"] or (relay_mode != "off" and (warehouse_mode != "basic_v1" or order_mode != "mixed_v1")):
         return fail("中継輸送モードまたは依存設定が不正です")
     var reserved := {}
     var assigned_ids := {}
@@ -288,7 +288,7 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
         var movement: Dictionary = npc.get("carrier_job",{})
         if not movement.has("hub"):
             continue
-        if relay_mode != "relay_v1" or movement.get("movement_kind") != "mixed" or movement.get("jobs",[]).size() != 1:
+        if relay_mode == "off" or movement.get("movement_kind") != "mixed" or movement.get("jobs",[]).size() != 1:
             return fail("中継輸送のモードが不正です")
         var freight: Dictionary = movement.jobs[0]
         if assigned_ids.has(int(freight.storage_id)) or npc.role != "logistics" or carrier_ids.get(freight.get("first_carrier"), {}).get("role") != "logistics":
@@ -307,12 +307,37 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
         if reserved.has(key) or entry.get("kind") != "reservation" or entry.relay_job_id != freight.job_id or entry.qty != freight.quantity or entry.pid != freight.product_id or entry.final_city != freight.destination_city or entry.city != movement.hub or entry.depositor != Finance.actor(npc) or entry.owner != Finance.private_account(freight.source_city) or entry.payer != freight.reward_payer or entry.day != freight.accepted_day or not is_equal_approx(entry.prepaid,freight.storage_fee):
             return fail("中継予約と貨物が一致しません")
         reserved[key] = true
+    var recovery_owners := {}
     for key in warehouse_book.entries:
         var entry: Dictionary = warehouse_book.entries[key]
         if entry.kind == "reservation" and not reserved.has(key):
             return fail("対応する輸送業務がない中継予約です")
-        if entry.kind == "relay" and entry.has("relay_job_id") and (relay_mode != "relay_v1" or carrier_ids.get(entry.depositor[1], {}).get("role") != "logistics" or not valid_relay_route(entry.job,master)):
+        if entry.kind == "relay" and entry.has("relay_job_id") and (relay_mode == "off" or carrier_ids.get(entry.depositor[1], {}).get("role") != "logistics" or not valid_relay_route(entry.job,master)):
             return fail("中継保管の経路が不正です")
+        if entry.has("recovery"):
+            if relay_mode != "relay_v2" or entry.kind != "relay" or not entry.has("relay_job_id"):
+                return fail("中継回収の保管状態が不正です")
+            var assignment: Variant = entry.recovery
+            if not assignment is Dictionary or not assignment.get("npc") is String or recovery_owners.has(assignment.npc):
+                return fail("中継回収の担当割当が不正です")
+            var assignee: Dictionary = carrier_ids.get(assignment.npc,{})
+            if assignee.is_empty() or assignee.role != "logistics" or assignee.id == entry.job.first_carrier or assignee.cap < entry.job.capacity_used:
+                return fail("中継回収の担当資格が不正です")
+            if not integer(assignment.get("assigned_day"),int(entry.day)) or not integer(assignment.get("progress_day"),int(assignment.assigned_day)) or assignment.progress_day > state.day:
+                return fail("中継回収の進展日が不正です")
+            var leg: Dictionary = assignee.get("carrier_job",{})
+            if assignee.enroute and (leg.get("movement_kind") != "empty" or leg.get("departure_day") != assignment.progress_day
+                    or master.route_days.get(assignee.city,{}).get(assignee.dest) != leg.get("days")):
+                return fail("中継回収の移動区間が不正です")
+            if not assignee.enroute and not leg.is_empty():
+                return fail("中継回収と別業務が重複しています")
+            var origin: String = assignee.dest if assignee.enroute else assignee.city
+            if not valid_recovery_path(master,assignee,origin,entry.city,entry.job.destination_city):
+                return fail("中継回収の到達経路が不正です")
+            for qty in assignee.cargo.values():
+                if qty != 0:
+                    return fail("中継回収の回送に積荷があります")
+            recovery_owners[assignee.id] = true
     var roster := state.duplicate()
     roster.traders = state.traders.duplicate()
     for entry in warehouse_book.entries.values():
@@ -490,6 +515,23 @@ func valid_quantities(values: Variant, definitions: Dictionary) -> bool:
             return false
     return true
 
+func valid_recovery_path(master, npc: Dictionary, origin: String, hub: String, destination: String) -> bool:
+    var province: String = npc.get("home_province","") if npc.get("province_lock",false) else ""
+    if not province.is_empty() and (master.city_provinces.get(destination) != province
+            or (npc.enroute and master.city_provinces.get(npc.dest) != province)):
+        return false
+    var pending := [origin]
+    var visited := {origin:true}
+    while not pending.is_empty():
+        var city: String = pending.pop_back()
+        if city == hub:
+            return true
+        for neighbor in master.route_days.get(city,{}):
+            if not visited.has(neighbor) and (province.is_empty() or master.city_provinces.get(neighbor) == province):
+                visited[neighbor] = true
+                pending.append(neighbor)
+    return false
+
 func valid_relay_route(job: Dictionary, master) -> bool:
     var a: Variant = job.get("source_city")
     var b: Variant = job.get("hub")
@@ -498,7 +540,12 @@ func valid_relay_route(job: Dictionary, master) -> bool:
         return false
     var first: int = master.route_days.get(a,{}).get(b,0)
     var second: int = master.route_days.get(b,{}).get(c,0)
-    if a == c or first <= 0 or second <= 0 or master.route_days.get(a,{}).has(c) or master.warehouses.get(b,{}).get("capacity",0) <= 0 or master.perishables.has(job.product_id):
+    if a == c or first <= 0 or second <= 0 or master.route_days.get(a,{}).has(c) or master.warehouses.get(b,{}).get("capacity",0) <= 0 or float(master.perishables.get(job.product_id,0.0)) > 0.0:
+        return false
+    if job.has("expected_wait") != job.has("expected_arrival"):
+        return false
+    if job.has("expected_wait") and (not integer(job.expected_wait,0) or job.expected_wait > 7
+            or not integer(job.expected_arrival,0) or job.expected_wait != maxi(0,int(job.expected_arrival)-first)):
         return false
     if not number(job.get("reward_rate")) or job.reward_rate < 0:
         return false

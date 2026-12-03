@@ -15,7 +15,10 @@ static func eligible(w, npc: Dictionary, a: String, b: String, c: String) -> boo
 
 static func quote(w, npc: Dictionary, b: String, c: String, pid: String, incoming: Dictionary, limit: int, origin: String) -> Dictionary:
     var a: String = npc.city
-    if w._is_perishable(pid) or not eligible(w, npc, a, b, c):
+    var improved: bool = w.relay_mode == "relay_v2"
+    var decays: bool = w._is_perishable(pid) and (not improved
+        or float(w.product_decay_cfg.get(pid,{}).get("rate",w.player_decay_default_rate)) > 0.0)
+    if decays or not eligible(w, npc, a, b, c):
         return {}
     var cfg: Dictionary = w.get_warehouse_info(b)
     var free := mini(npc.cap, cfg.capacity - cfg.used - cfg.reserved)
@@ -29,6 +32,8 @@ static func quote(w, npc: Dictionary, b: String, c: String, pid: String, incomin
     var storage: float = physical.size * STORAGE_DAYS * cfg.rate
     var variable: float = physical.size * (first + second) * w.logistics_reward_per_cap_day
     var fixed: float = w.logistics_reward_base * 2
+    if improved:
+        return quote_recovery(w,npc,b,c,pid,physical,origin,first,second,price,storage,variable,fixed)
     var unit := storage + variable
     if origin == "purchase":
         unit += price
@@ -53,6 +58,57 @@ static func quote(w, npc: Dictionary, b: String, c: String, pid: String, incomin
     result.tie = [b, c, pid, result.origin_order_id]
     return result
 
+static func quote_recovery(w, npc: Dictionary, hub: String, dest: String, pid: String,
+        physical: Dictionary, origin: String, first: int, second: int, price: float,
+        storage: float, variable: float, fixed: float) -> Dictionary:
+    var city: String = npc.city
+    var purchase := origin == "purchase"
+    var payer := dest if purchase else city
+    var order: Dictionary = w._orders.open_order(dest if purchase else city,pid,"buy" if purchase else "sell")
+    if order.is_empty() or not is_finite(price) or price < 0.0:
+        return {}
+    var limit := mini(physical.quantity,order.open_qty)
+    if w.finance_mode == "finite":
+        limit = Finance.affordable_quantity(w.city_private[payer],fixed,
+            storage+variable+(price if purchase else 0.0),limit)
+        if not purchase:
+            limit = Finance.affordable_quantity(w.city_private[dest],0.0,price,limit)
+    elif storage > 0.0:
+        limit = Finance.affordable_quantity(maxf(0.0,w.city_private[payer]),0.0,storage,limit)
+    if limit <= 0:
+        return {}
+    var winner := {}
+    for approach in w._relay_recovery.approaches(w,npc,hub,dest,first):
+        var qty := mini(limit,floori(float(approach.capacity) / physical.size))
+        if qty <= 0:
+            continue
+        var reward1: float = w.logistics_reward_base + qty*physical.size*first*w.logistics_reward_per_cap_day
+        var reward2: float = w.logistics_reward_base + qty*physical.size*second*w.logistics_reward_per_cap_day
+        var fee := qty*storage
+        var cost := reward1+reward2+fee
+        if not purchase and qty*price <= cost:
+            continue
+        var estimated: int = first+second+approach.wait
+        var score: float = physical.urgency*qty/maxi(1,estimated)
+        var key := [-score,estimated,cost,approach.eta,approach.npc]
+        if not winner.is_empty() and not key < winner.rank:
+            continue
+        winner = {"source_city":city,"destination_city":dest,"product_id":pid,"quantity":qty,
+            "days":estimated,"reward":reward1+reward2,"score":score,"order_origin":origin,
+            "order_created_day":order.created_day,"origin_order_id":order.order_id,"quoted_goods_price":price,
+            "first_reward":reward1,"second_reward":reward2,"storage_fee":fee,"hub":hub,
+            "reward_rate":w.logistics_reward_per_cap_day,"cost":cost,"tie":[hub,dest,pid,order.order_id],
+            "expected_arrival":approach.eta,"expected_wait":approach.wait,"rank":key,
+            "headroom":(float(w.city_private[payer])-cost-(qty*price if purchase else 0.0))/maxi(1,w.cities[payer].rank)}
+    return winner
+
+static func prefer_origin(purchase: Dictionary, sale: Dictionary) -> Dictionary:
+    if purchase.is_empty():
+        return sale
+    if sale.is_empty() or purchase.score > sale.score or (purchase.score == sale.score and purchase.headroom >= sale.headroom):
+        return purchase
+    return sale
+
 static func best(w, npc: Dictionary, incoming: Dictionary) -> Dictionary:
     if npc.enroute or npc.has("carrier_job") or w._cargo_used(npc) != 0:
         return {}
@@ -62,6 +118,22 @@ static func best(w, npc: Dictionary, incoming: Dictionary) -> Dictionary:
             if not eligible(w, npc, npc.city, hub, dest):
                 continue
             for pid in w.products:
+                if w.relay_mode == "relay_v2":
+                    var purchase := {}
+                    var sale := {}
+                    if not w._orders.open_order(dest,pid,"buy").is_empty():
+                        purchase = quote(w,npc,hub,dest,pid,incoming,2147483647,"purchase")
+                    if not w._orders.open_order(npc.city,pid,"sell").is_empty():
+                        sale = quote(w,npc,hub,dest,pid,incoming,2147483647,"sale")
+                    for offer in [purchase,sale]:
+                        if not offer.is_empty() and w._trace.active:
+                            w._trace.row("relay_estimates",[w.day,npc.id,npc.city,hub,dest,pid,offer.order_origin,
+                                offer.quantity,offer.expected_arrival,offer.expected_wait,offer.score])
+                    var chosen := prefer_origin(purchase,sale)
+                    if not chosen.is_empty() and (winner.is_empty()
+                            or [-chosen.score,chosen.days,chosen.cost,chosen.tie] < [-winner.score,winner.days,winner.cost,winner.tie]):
+                        winner = chosen
+                    continue
                 for origin in ["purchase", "sale"]:
                     var side := "buy" if origin == "purchase" else "sell"
                     if w._orders.open_order(dest if side == "buy" else npc.city, pid, side).is_empty():

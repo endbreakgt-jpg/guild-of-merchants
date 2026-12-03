@@ -188,12 +188,16 @@ var _orders := OrderSystem.new()
 var _next_order_job_id := 1
 const WarehouseSystem = preload("res://scripts/warehouse_system.gd")
 const RelayTransport = preload("res://scripts/relay_transport.gd")
+const RelayRecovery = preload("res://scripts/relay_recovery.gd")
+var _relay_recovery := RelayRecovery.new()
 var _relay_mode := "off"
-@export_enum("off", "relay_v1") var relay_mode: String:
+@export_enum("off", "relay_v1", "relay_v2") var relay_mode: String:
     get:
         return _relay_mode
     set(value):
-        if value == "relay_v1" and warehouse_mode == "basic_v1" and order_mode == "mixed_v1" and _purchase_config_valid():
+        if value in ["relay_v1","relay_v2"] and warehouse_mode == "basic_v1" and order_mode == "mixed_v1" and _purchase_config_valid():
+            if _relay_mode == "relay_v2" and value == "relay_v1":
+                _relay_recovery.clear_all(self)
             _relay_mode = value
         elif value == "off" and not _has_relay_jobs():
             _relay_mode = value
@@ -210,7 +214,7 @@ func _has_relay_jobs() -> bool:
 var _warehouse := WarehouseSystem.new()
 @export_enum("off", "basic_v1") var warehouse_mode := "off":
     set(value):
-        if value == "off" and _relay_mode == "relay_v1":
+        if value == "off" and _relay_mode != "off":
             return
         if value not in ["off","basic_v1"]:
             return
@@ -258,7 +262,7 @@ func warehouse_handoff(authorizer: Array, receiver: Array, id: int) -> bool:
 const MixedTransport = preload("res://scripts/mixed_transport.gd")
 @export_enum("off", "observe_v1", "purchase_v1", "dual_v1", "mixed_v1") var order_mode := "off":
     set(value):
-        if value != "mixed_v1" and _relay_mode == "relay_v1":
+        if value != "mixed_v1" and _relay_mode != "off":
             return
         if value in OrderSystem.DISPATCH_MODES and is_node_ready() and not _purchase_config_valid():
             push_error("Order-driven dispatch requires commissioned logistics and accounting or finite finance.")
@@ -1076,8 +1080,10 @@ func finalize_day() -> void:
     if order_mode != "off":
         _orders.evaluate(self)
 
-    if relay_mode == "relay_v1":
+    if relay_mode != "off":
         _warehouse.tick(self, true)
+    if relay_mode == "relay_v2":
+        _relay_recovery.prune(self)
 
     # 日初に滞在中のNPCのみ。今日到着するNPCはまだ移動中。
     _pay_npc_daily_services()
@@ -1104,6 +1110,8 @@ func finalize_day() -> void:
                         if not entry.is_empty():
                             RelayTransport.record_wait(self,entry,"unload_pending")
                     continue
+                if relay_mode == "relay_v2" and previous_kind == "empty":
+                    _relay_recovery.arrive(self,t)
             else:
                 _arrive_and_trade(t)
 
@@ -1139,10 +1147,12 @@ func finalize_day() -> void:
     _pay_public_spending()
     if warehouse_mode == "basic_v1" and not _warehouse.book.entries.is_empty():
         _warehouse.tick(self)
-        if relay_mode == "relay_v1":
+        if relay_mode != "off":
             for entry in _warehouse.book.entries.values():
                 if entry.kind == "relay" and entry.has("relay_job_id"):
-                    if entry.unpaid > 0:
+                    if relay_mode == "relay_v2":
+                        RelayTransport.record_wait(self,entry,_relay_recovery.reason(self,entry))
+                    elif entry.unpaid > 0:
                         RelayTransport.record_wait(self,entry,"storage_funds")
                     elif entry.get("wait_day",-1) != day:
                         RelayTransport.record_wait(self,entry,"awaiting_carrier")
@@ -4290,6 +4300,9 @@ func _depart_empty_carrier(t: Dictionary, job: Dictionary) -> bool:
     return true
 
 func _plan_carrier_day(t: Dictionary, allow_empty: bool) -> void:
+    if relay_mode == "relay_v2" and _cargo_used(t) == 0:
+        _plan_recovering_carrier(t,allow_empty)
+        return
     if relay_mode == "relay_v1" and _cargo_used(t) == 0:
         for entry in RelayTransport.waiting(self,t,false):
             if warehouse_handoff(entry.payer,Finance.actor(t),entry.id):
@@ -4326,6 +4339,51 @@ func _plan_carrier_day(t: Dictionary, allow_empty: bool) -> void:
                 "days":days, "score":opportunity.score}
     if not best.is_empty():
         _depart_empty_carrier(t, best)
+
+func _plan_recovering_carrier(t: Dictionary, allow_empty: bool) -> void:
+    if _relay_recovery.pickup(self,t):
+        return
+    var can_reposition := allow_empty and logistics_allow_empty_move
+    var occupied := {}
+    if can_reposition:
+        for other in traders:
+            if other.enroute and other.get("carrier_job",{}).get("movement_kind","") == "empty":
+                occupied[other.dest] = true
+    var assigned := _relay_recovery.assignment(self,t)
+    if not assigned.is_empty():
+        # Preserve the assignment over the ordinary empty-arrival cooldown.
+        if not can_reposition:
+            return
+        if _relay_recovery.send(self,t,occupied,false,true):
+            return
+        _relay_recovery.clear(self,assigned,"no_departure")
+    if can_reposition and _relay_recovery.send(self,t,occupied,true,false):
+        return
+    var incoming := _commission_incoming()
+    var direct := _best_commission(t,t.city,incoming,0)
+    if not direct.is_empty() and _dispatch_commission(t,direct):
+        _relay_recovery.direct_selected(self,t)
+        if _trace.active:
+            _trace.carrier_decision(t,day,true)
+        return
+    if can_reposition and _relay_recovery.send(self,t,occupied,false,false):
+        return
+    var relay := RelayTransport.best(self,t,incoming)
+    var loaded := not relay.is_empty() and _dispatch_commission(t,relay)
+    if _trace.active:
+        _trace.carrier_decision(t,day,loaded)
+    if loaded or not can_reposition:
+        return
+    var best := {}
+    for next in adj.get(t.city,[]):
+        if occupied.has(next) or not _carrier_route_allowed(t,t.city,next):
+            continue
+        var days := maxi(1,_route_days(t.city,next))
+        var opportunity := _best_commission(t,next,incoming,days)
+        if not opportunity.is_empty() and opportunity.score > best.get("score",-1):
+            best = {"movement_kind":"empty","source_city":t.city,"destination_city":next,"days":days,"score":opportunity.score}
+    if not best.is_empty():
+        _depart_empty_carrier(t,best)
 
 func _finish_carrier_leg(t: Dictionary) -> bool:
     if not t.enroute or not t.has("carrier_job"):
@@ -6871,6 +6929,7 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
     _trace.finish("load", self)
     _finance_mode = candidate.finance.mode
     _relay_mode = "off"
+    _relay_recovery = RelayRecovery.new()
     _warehouse.book = candidate.warehouse_book.duplicate(true)
     warehouse_mode = candidate.warehouse_mode
     private_funds_per_rank = candidate.finance.coefficient
