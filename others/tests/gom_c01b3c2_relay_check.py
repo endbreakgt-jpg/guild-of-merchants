@@ -31,7 +31,7 @@ def audit(run, master):
     travel = {(r["movement_id"], r["phase"]): r for r in movement_rows}
     assert len(travel) == len(movement_rows)
 
-    for r in rows(trace, "relay_custody") if meta["schema_version"] == 18 else ():
+    for r in rows(trace, "relay_custody") if meta["schema_version"] >= 18 else ():
         jid, phase = r["job"], r["phase"]
         history = jobs[jid]
         assert phase == ["reserve", "unload", "pickup", "deliver"][len(history)]
@@ -247,7 +247,7 @@ def audit(run, master):
     empty = [r for r in travel_rows if r["kind"] == "empty"]
     full_npcs = list(rows(trace,"npc_daily"))
     last = [r for r in full_npcs if int(r["day"]) == run["end_day"] and r["role"] == "logistics"]
-    waits = list(rows(trace,"relay_wait")) if meta["schema_version"] == 18 else []
+    waits = list(rows(trace,"relay_wait")) if meta["schema_version"] >= 18 else []
     result = dict(result, **{f"relay_{k}":stages[k] for k in ("reserve","unload","pickup","deliver")},
                   backlog_relay=stages["reserve"]-stages["deliver"],
                   relay_qty_delivered=sum(int(j["deliver"]["qty"]) for j in jobs.values() if "deliver" in j),

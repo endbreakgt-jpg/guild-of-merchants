@@ -14,9 +14,9 @@ from gom_c01b3a_industry_demand_check import verify_markets_and_logistics, carri
 from gom_c01b3ar1_orders_check import summarize, write
 
 
-def read_run(path, days):
+def read_run(path, days, seed=40401):
     run = json.loads(path.read_text())
-    assert run["complete"] is True and run["seed"] == 40401 and run["start_day"] == 120
+    assert run["complete"] is True and run["seed"] == seed and run["start_day"] == 120
     assert run["days"] == days and run["end_day"] == 120 + days
     assert isinstance(run["rng"], int) and 0 <= run["rng"] <= 0xFFFFFFFF
     assert [row["day"] for row in run["rows"]] == list(range(120, 121 + days))
