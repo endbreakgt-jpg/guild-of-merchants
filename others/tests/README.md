@@ -54,4 +54,4 @@
 
 - [C-02a 経済全体の現状診断 検証票](gom_phase4c02a_economy_diagnosis_test_2026-12-06.txt)／[診断・再現手順](gom_c02a_economy_diagnosis_summary.txt)／[詳細結果](gom_c02a_economy_diagnosis/)
 
-- [C-02b-1 物流報酬・旅費の感度比較 検証票](gom_phase4c02b1_logistics_sensitivity_test_2026-12-07.txt)（未実施）
+- [C-02b-1 物流報酬・旅費の感度比較 検証票](gom_phase4c02b1_logistics_sensitivity_test_2026-12-07.txt)／[結果・再現手順](gom_c02b1_logistics_sensitivity_summary.txt)／[詳細集計](gom_c02b1_logistics_sensitivity/)

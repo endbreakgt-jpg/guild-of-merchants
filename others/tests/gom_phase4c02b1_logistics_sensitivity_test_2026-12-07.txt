@@ -1,5 +1,5 @@
 Guild of Merchants / Phase 4-C-02b-1 物流報酬・旅費の感度比較 検証票 / 2026-12-07
-基準 b4121d821590cacfcc24fcc4798cf4dfb5862cc4。全項目未実施。C-02b-1仕様、C-02a診断結果/runner/checker、economy_test_policy参照。
+基準 b4121d821590cacfcc24fcc4798cf4dfb5862cc4。実施結果・未実施項目は gom_c02b1_logistics_sensitivity_summary.txt を参照。C-02b-1仕様、C-02a診断結果/runner/checker、economy_test_policy参照。
 A-01 公式Godot4.3/基準SHA/マスター/シーン・実効設定を確認。S0既存値、各条件の開始前設定、初期口座・NPC配置同一、変更3係数以外一致。travel_cost_per_day参照箇所を調査し全主体への影響を明記。既知Linux import異常を区別。
 A-02 報酬/旅費の手計算対実見積：単独、混載（旅費1回）、中継両区間、容量/日数/都市rank/税/toll、通常空荷・回収空荷。新規受注と確保・納品実払照合、有限支払上限、免除の扱い変更なし。ゲーム機能は既存のため代表ケース/実測明細で確認、全異常系再試験不要。
 B-01 基準S0はPR32の同条件データ再利用可。新runnerのS0代表120日を旧runner/既存ハッシュと照合、全日/次乱数、計測有無代表120日（変更条件1つ、必要ならS0も）。詳細/簡易の除外・メタを明記、過去runner非破壊。コード・マスター・既定値・版・schema差分ゼロ。

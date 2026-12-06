@@ -3,8 +3,9 @@ import argparse
 from pathlib import Path
 import json
 import re
+from collections import Counter, defaultdict
 
-from gom_c01b3ar2_purchase_check import read_run, compare
+from gom_c01b3ar2_purchase_check import read_run, compare, rows as trace_rows
 from gom_c02a_economy_diagnosis_check import csv_rows, emit, number
 
 PR32 = Path("others/tests/gom_c02a_economy_diagnosis")
@@ -88,6 +89,33 @@ def package(root, out):
     for name,data in (("conditions",conditions),("comparison",comparisons),("residuals",residuals),("load",loads),
                       ("regression",regression)):
         emit(out/(name+".csv"),data)
+    spatial, buy = [],[]
+    for name in ("S0360","B720","D720","B1440","B750"):
+        run = runs[name]
+        trace = Path(run["trace"])
+        positions = defaultdict(Counter)
+        moving = Counter()
+        for r in trace_rows(trace,"npc_daily"):
+            if r["role"]!="logistics":
+                continue
+            key=((int(r["day"])-121)//90,r["npc_id"])
+            positions[key][r["city_id"]]+=1
+            moving[key]+=r["departed"]=="true"
+        for (period,npc), locations in sorted(positions.items()):
+            city,count=sorted(locations.items(),key=lambda p:(-p[1],p[0]))[0]
+            spatial.append(dict(run=name,npc=npc,first_day=121+period*90,last_day=210+period*90,
+                                most_common_city=city,observations=count,departures=moving[period,npc]))
+        periods = defaultdict(Counter)
+        for r in trace_rows(trace,"orders_daily"):
+            if r["side"]!="buy" or r["event"]=="CANCELLED":
+                continue
+            values=periods[(int(r["day"])-121)//90]
+            for key in ("desired","adjacent_qty","remote_qty","funds_blocks","capacity_blocks","margin_blocks"):
+                values[key]+=number(r,key)
+        buy += [dict(run=name,first_day=121+period*90,last_day=210+period*90,**metrics)
+                for period,metrics in sorted(periods.items())]
+    emit(out/"npc_locations_90.csv",spatial)
+    emit(out/"buy_quotes_90.csv",buy)
     for table in ("npc","npc_travel","moves_margin","moves_region","travel","city_burden","city_receipts","city_accounts",
                   "delivery","delivery_periods","orders","denials","npc_cost_periods","npc_cash_periods","world_timeseries","opportunity_days"):
         records=[]
