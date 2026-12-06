@@ -5,8 +5,9 @@ from statistics import median, mean
 import hashlib
 import json
 import re
+from collections import defaultdict, Counter
 
-from gom_c01b3ar2_purchase_check import read_run, compare
+from gom_c01b3ar2_purchase_check import read_run, compare, rows as trace_rows
 from gom_c02a_economy_diagnosis_check import csv_rows, emit, number
 
 
@@ -94,6 +95,37 @@ def package(root, output):
         perf.append(dict(run=label,wall_s=loads[1] if loads else "",cpu_user_s=loads[2] if loads else "",
             cpu_sys_s=loads[3] if loads else "",rss_kib=loads[4] if loads else "",step_s=run["step_usec"]/1e6,
             trace_bytes=audit["trace_bytes"],audit_s=audit["audit_elapsed_s"]))
+    windows=[]
+    spend=[]
+    for label,(run,_audit) in reports.items():
+        trace=Path(run["trace"])
+        totals=defaultdict(Counter)
+        for r in trace_rows(trace,"finance_npc_recirculation_daily"):
+            if r["role"]=="logistics" and r["kind"] in ("empty","mixed"):
+                group=totals[(int(r["day"])-121)//90]
+                for k in ("quoted_cost","paid","waived"):
+                    group["travel_"+k]+=number(r,k)
+        for r in trace_rows(trace,"mixed_jobs"):
+            if r["phase"]=="delivered":
+                group=totals[(int(r["day"])-121)//90]
+                group["jobs_delivered"]+=1
+                group["quantity_delivered"]+=number(r,"qty")
+        for r in trace_rows(trace,"finance_world_daily"):
+            day=int(r["day"])
+            if (day-120)%90==0 or day==run["end_day"]:
+                key=(day-121)//90
+                for field in ("funds","treasury","private_position","npc","player","goods_escrow","reward_escrow","storage_escrow"):
+                    totals[key]["end_"+field]=number(r,field)
+        expenses=defaultdict(Counter)
+        for r in trace_rows(trace,"finance_public_spending_daily"):
+            target=expenses[r["city_id"],r["kind"]]
+            for k in ("quoted","paid","unpaid"):
+                target[k]+=number(r,k)
+        windows.extend(dict(run=label,first_day=121+i*90,last_day=min(run["end_day"],210+i*90),**v)
+                       for i,v in sorted(totals.items()))
+        spend.extend(dict(run=label,city_id=c,category=k,**v) for (c,k),v in sorted(expenses.items()))
+    emit(output/"logistics_periods.csv",windows)
+    emit(output/"public_spending.csv",spend)
     base=read_run(root/"off120.json",120)
     reg=[]
     for label in ("obs120","red120"):
@@ -101,6 +133,9 @@ def package(root, output):
         compare(base,observed,True)
         reg.append(dict(base="off120",trial=label,hashes=121,days=120,next_rng=base["rng"],result="equal"))
     full=reports["full"][0]
+    mid=reports["mid"][0]
+    long=reports["long"][0]
+    assert full["rows"]==mid["rows"][:361] and mid["rows"]==long["rows"][:721]
     for label in ("full","mid","long"):
         r=reports[label][0]
         assert r["rows"][:121]==base["rows"] and r["opening"]==full["opening"]

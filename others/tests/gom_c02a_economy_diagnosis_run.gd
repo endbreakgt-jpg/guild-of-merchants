@@ -5,13 +5,13 @@ func _initialize() -> void:
 
 func run() -> void:
     var args := OS.get_cmdline_user_args()
-    assert(args.size() >= 4 and OS.has_environment("XDG_DATA_HOME"))
+    assert(args.size() == 10 and OS.has_environment("XDG_DATA_HOME"))
     var mode := args[0]
     var days := args[1].to_int()
     var trace_mode := args[2]
     var path := args[3]
     var observe := args[7] == "observe"
-    assert(mode in ["off", "observe_v1", "purchase_v1", "dual_v1", "mixed_v1"] and days > 0)
+    assert(mode == "mixed_v1" and days > 0 and args[7] in ["plain", "observe"])
     assert(trace_mode in ["off", "full", "reduced"])
     var world = load("res://scenes/world.tscn").instantiate()
     world.order_mode = mode
@@ -29,7 +29,7 @@ func run() -> void:
     assert(world.relay_mode == "relay_v2")
     await process_frame
     assert(world.day == 120 and world.order_mode == mode and world.demand_mode == "B")
-    var run_seed := args[8].to_int() if args.size() > 8 else 40401
+    var run_seed := args[8].to_int()
     seed(run_seed)
     world.init_traders()
     world._weather_init_forecast()

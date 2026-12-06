@@ -1,0 +1,5 @@
+run,account_error,world_error,product_error,market_error,buffer_error,backlog_error
+full,1E-11,4.575E-11,9.93E-12,1E-12,4E-13,1E-14
+mid,9.1E-11,9.820E-11,1.107E-11,,,
+long,9.3E-11,1.5860E-10,9.597E-11,,,
+sensitivity,1E-11,5.758E-11,9.92E-12,,,
