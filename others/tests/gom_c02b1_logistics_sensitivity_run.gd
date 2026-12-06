@@ -98,4 +98,3 @@ func run() -> void:
     out.close()
     world.free()
     quit()
-
