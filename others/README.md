@@ -65,3 +65,5 @@
 - [3c-2 広域物流・中継輸送](specs/gom_phase4c01b3c2_relay_spec_2026-12-03.txt)／[検証票](tests/gom_phase4c01b3c2_relay_test_2026-12-03.txt)／[検証結果](tests/gom_c01b3c2_relay_summary.txt)。
 
 - [3c-2-R 中継輸送の履行・滞留改善](specs/gom_phase4c01b3c2r_recovery_spec_2026-12-03.txt)／[検証票](tests/gom_phase4c01b3c2r_recovery_test_2026-12-03.txt)／[検証結果](tests/gom_c01b3c2r_recovery_summary.txt)。
+
+- [C-02a 経済全体の現状診断](specs/gom_phase4c02a_economy_diagnosis_spec_2026-12-06.txt)／[検証票](tests/gom_phase4c02a_economy_diagnosis_test_2026-12-06.txt)／[経済変動・産業発展構想](specs/gom_dynamic_economy_development_design_2026-12-06.txt)／[診断結果](tests/gom_c02a_economy_diagnosis_summary.txt)。

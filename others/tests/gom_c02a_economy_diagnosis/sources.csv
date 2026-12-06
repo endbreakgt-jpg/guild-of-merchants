@@ -1,0 +1,6 @@
+source,sha,usage,limits
+PR31 natural relay_v2 summary and comparison,870d8b5fce5aea06bd40c6bbc0576d19aa5af9ef,360 and 720 logistics benchmark and seed40402 comparison,No retained raw account or trade lines
+PR31 individual custody and finance checker,870d8b5fce5aea06bd40c6bbc0576d19aa5af9ef,Reused schema19 replay for freight escrow markets cash goods and recovery,Full detail required for per-market and forecast replay
+PR30 relay summary,854ffab2363e17199a7cc2c0986ebbb61a863fa9,Historical relay_v1 context; rely on PR31 side-by-side for relative effects,Do not merge outcomes into relay_v2 diagnosis
+PR22 finite funds summary,30420b68bec807dbfccab8f81a47e3d0abb9c553,Historical test method and deferred recovery design under this tree,Other logistics setup; not pooled numerically
+PR32 fresh schema19 traces,77aec9c1663eb62f57cf4c4ae20cd7984de26d25,All new world city NPC industrial external warehouse and trade results,Raw files reproduced by runner and not committed
