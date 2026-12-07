@@ -372,6 +372,8 @@ var _reuse_logistics_industry := false
             push_error("Switch order_mode before disabling commissioned logistics.")
             return
         enable_commission_logistics = value
+        if not value:
+            carrier_efficiency_mode = "off"
 @export_range(0.0, 2.0) var commission_source_keep_ratio := 1.0
 @export_range(0.0, 1.0) var logistics_target_fill_ratio := 0.8
 @export_range(0.0, 100.0) var logistics_reward_base := 3.0
@@ -816,6 +818,8 @@ var _finance_mode := "legacy"
     set(value):
         if not is_node_ready() and value in Finance.MODES:
             _finance_mode = value
+            if not Finance.uses_private_finance(value):
+                carrier_efficiency_mode = "off"
 @export var private_funds_per_rank := 1000.0
 var city_private := {}
 

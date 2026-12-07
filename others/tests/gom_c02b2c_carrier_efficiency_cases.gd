@@ -102,6 +102,20 @@ func run() -> void:
     quit()
 
 func saves() -> void:
+    var configuring = load("res://scenes/world.tscn").instantiate()
+    configuring.finance_mode = "accounting"
+    configuring.order_mode = "mixed_v1"
+    configuring.warehouse_mode = "basic_v1"
+    configuring.relay_mode = "relay_v2"
+    configuring.carrier_efficiency_mode = "profit_v1"
+    assert(configuring.carrier_efficiency_mode == "profit_v1")
+    configuring.finance_mode = "legacy"
+    assert(configuring.carrier_efficiency_mode == "off")
+    configuring.finance_mode = "accounting"
+    configuring.carrier_efficiency_mode = "profit_v1"
+    configuring.enable_commission_logistics = false
+    assert(configuring.carrier_efficiency_mode == "off")
+    configuring.free()
     var w = load("res://scenes/world.tscn").instantiate()
     assert(w.game_version() == "0.4.0-dev.18" and w.carrier_efficiency_mode == "off")
     w.carrier_efficiency_mode = "wait_v1"
@@ -124,6 +138,23 @@ func saves() -> void:
         assert(w.save_to_slot(56) and w.load_from_slot(56),w.save_message)
         assert(w._carrier_efficiency.waits[actor.id].count == count)
         actor = w.traders[0]
+    for defect in ["mode","age","count","role","actor","moving"]:
+        var bad: Dictionary = w._make_save_payload().duplicate(true)
+        var waits: Dictionary = bad.state.carrier_efficiency_waits
+        match defect:
+            "mode": bad.meta.carrier_efficiency_mode = "unknown"
+            "age": waits[actor.id].last_day = w.day+1
+            "count": waits[actor.id].count = 3
+            "role":
+                var profit: Dictionary = w.traders[1]
+                waits[profit.id] = waits[actor.id].duplicate()
+                waits[profit.id].city = profit.city
+            "actor": waits["missing"] = waits[actor.id].duplicate()
+            "moving":
+                bad.state.npc.traders[0].enroute = true
+                bad.state.npc.traders[0].dest = w.adj[actor.city][0]
+                bad.state.npc.traders[0].arrival_day = w.day + 1
+        assert(w._save.prepare(bad,w._save_defaults,w._master,w.turns_per_day).is_empty(),defect)
     var broken: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(w._slot_path(56)))
     broken.state.carrier_efficiency_waits[actor.id].city = "invalid"
     var file := FileAccess.open(w._slot_path(57),FileAccess.WRITE)

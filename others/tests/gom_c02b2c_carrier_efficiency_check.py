@@ -39,6 +39,7 @@ def review_run(run, input_dir, name, result):
     products = {r["product_id"]:r for r in csv_rows(Path("data/products.csv"))}
     priority = defaultdict(Counter)
     capacities = Counter()
+    deliveries_by_product = defaultdict(Counter)
     accepted = {}
     for row in rows(trace,"mixed_jobs"):
         day = int(row["day"])
@@ -58,6 +59,10 @@ def review_run(run, input_dir, name, result):
                  "industry_order": "industry" in ticket.get("reasons","").split("+"),
                  "aged_buy": bool(ticket and int(original["day"])-int(ticket["created"]) >= 7)}
         capacities[day] += int(row["capacity_used"])
+        by_product = deliveries_by_product[(day-121)//90,row["pid"]]
+        by_product["units"] += int(row["qty"])
+        by_product["slots"] += int(row["capacity_used"])
+        by_product["perishable_or_aged_buy_units"] += int(row["qty"]) * int(is_perishable or flags["aged_buy"])
         for flag, eligible in flags.items():
             if eligible:
                 tally = priority[(day-121)//90,row["destination"],flag]
@@ -70,6 +75,9 @@ def review_run(run, input_dir, name, result):
                     tally["buy_order_age_samples"] += 1
     compact["priority"].extend(dict(start=121+90*i,end=min(run["end_day"],210+90*i),city=c,category=f,**x)
                                for (i,c,f),x in sorted(priority.items()))
+
+    compact["product_delivery"].extend(dict(start=121+90*i,end=min(run["end_day"],210+90*i),product=pid,**x)
+                                       for (i,pid),x in sorted(deliveries_by_product.items()))
 
     counts = Counter()
     for row in rows(trace,"carrier_efficiency_plans"):
@@ -133,12 +141,15 @@ def review_run(run, input_dir, name, result):
         ids = set().union(*(work_ids(r) for r in choices))
         competing = {(day,actor,id) for i in ids for day,actor,id in appointments[i]
                      if actor != npc and first <= day <= end}
+        same_order = out == "loaded" and any(d == end and actor == npc for i in ids for d,actor,_ in appointments[i])
+        increased_mix = same_order and number(loaded[end,npc],"jobs") > len(choices[0]["products"].split())
         compact["wait_episode"].append(dict(npc=npc,city=choices[0]["city"],start=first,
             last_hold=last,end=end,holds=len(choices),outcome=out,right_censored=int(out=="continuing"),
             initial_slots=choices[0]["slots"],later_slots=number(loaded.get((end,npc),{}),"capacity_used"),
             capacity_improved=int(number(loaded.get((end,npc),{}),"capacity_used")>int(choices[0]["slots"])),
             observed_events=" ".join(sorted(encountered)),
-            other_npc_jobs_on_quoted_orders=len(competing),
+            other_npc_jobs_on_quoted_orders=len(competing),same_order_loaded=int(same_order),
+            extra_products_with_same_order=int(increased_mix),
             stay_paid_during_hold_days=sum(stay_paid.get((int(r["day"]),npc),0) for r in choices),
             orders=" ".join(sorted(ids))))
     flags = Counter((r["event"],r["detail"].split(":")[-1]) for r in compact.pop("wait_flags",[]))
@@ -218,6 +229,16 @@ def main():
             result["live_priority_120"].extend(dict(run=name,**r) for r in live_priority(replay))
     if (args.input/"traceFinal.json").is_file():
         compare(on,load(args.input,"traceFinal",120),True)
+    if (args.input/"R0probe.json").is_file():
+        probe = load(args.input,"R0probe",120)
+        assert probe["carrier_efficiency_mode"] == "profit_v1" and probe["carrier_search_mode"] == "off"
+        review_run(probe,args.input,"R0probe",result)
+        intermediate = args.input/"audit-R0probe"
+        intermediate.mkdir(exist_ok=True)
+        aggregate(probe,args.input/"R0probe.json",intermediate,BASE,21)
+        audit_travel(probe,intermediate)
+        audit = json.loads((intermediate/"audit.json").read_text())
+        result["residuals"].append(dict(run="R0probe",**{k:v for k,v in audit.items() if k.endswith("_error") and isinstance(v,str)}))
     assert all_runs["BP3"]["rows"][:121] == on["rows"]
     assert all_runs["BP0"]["rows"][:121] == load(args.input,"newR1",120)["rows"]
     for trial,old_name in (("S0","S0R1"),("B","BR1")):
@@ -255,6 +276,9 @@ def main():
             state=run["rows"][-1]["state"],orders=run["rows"][-1]["orders"],
             **dict(pair.split("=") for pair in log.split()),
             trace_bytes=sum(p.stat().st_size for p in Path(run["trace"]).iterdir()),checker_seconds=audit_seconds+perf_counter()-tick))
+    for r in csv_rows(PREVIOUS/"checkpoints.csv"):
+        if r["run"] in ("BR1","BR1long","S0R1","BR2"):
+            result["prior_checkpoints"].append(r)
     for label in ("BR1","BR1long","S0R1"):
         result["prior_long"].append(dict(prior[label]))
     for table,data in result.items():
