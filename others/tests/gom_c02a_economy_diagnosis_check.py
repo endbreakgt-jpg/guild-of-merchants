@@ -361,11 +361,11 @@ def market_opportunities(run_path, out):
         dict(source=a,destination=b,product=p,**v) for (a,b,p),v in sorted(lanes.items()) if v["samples_positive"]])
 
 
-def aggregate(run, run_path, out, sha):
+def aggregate(run, run_path, out, sha, schema=19):
     started = perf_counter()
     trace = Path(run["trace"])
     meta = json.loads((trace/"session.txt").read_text())
-    assert meta["sha"] == sha and meta["schema_version"] == 19
+    assert meta["sha"] == sha and meta["schema_version"] == schema
     output = recovery_audit(run)
     output["audit_elapsed_s"] = perf_counter()-started
     last = run["end_day"]
