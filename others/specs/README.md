@@ -94,3 +94,5 @@
 - [C-02c-1 A0 統合設定正本](gom_phase4c02c_master_canonical_2026-12-07.txt)／[列定義・照合・保留・A計画](gom_phase4c02c_master_integration_2026-12-07.txt)：最新27表、2232明細再現、生成/検算ツール others/tests/gom_c02c_a0_master_check.mjs。設計用、稼働データ未変更。次はA仕様・検証票。
 
 - [C-02c-1 A 商品・産業マスター共通基盤 実装仕様](gom_phase4c02c_a_master_spec_2026-12-08.txt)：独立profile・13CSV・型/参照/配分検証・旧経済非干渉（設計承認済み、実装前）。[検証票](../tests/gom_phase4c02c_a_master_test_2026-12-08.txt)。
+
+- [C-02c-1 B 基礎生産・加工生産 共通基盤](gom_phase4c02c_b_production_spec_2026-12-08.txt)：独立生産システム、共同出力、原料配分、補助・維持・状態復元（設計承認済み・実装前）。[検証票](../tests/gom_phase4c02c_b_production_test_2026-12-08.txt)。
