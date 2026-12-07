@@ -70,6 +70,7 @@ func run() -> void:
             assert(result.ok, str(result.errors))
             catalog_hash = digest(master.snapshot())
             assert(not master.load_profile(broken_profile).ok and digest(master.snapshot()) == catalog_hash)
+            exercise_observer(master, world.day)
             assert(state_hash(world) == before and world.products.size() == 36)
             assert(world.products.PR001.base == 12 and world.products.PR001.size == 2)
             assert(not world.products.has("PR081"))
@@ -159,3 +160,7 @@ func resume(world, source: String, master: RefCounted, catalog_hash: String) -> 
     assert(not world.load_from_slot(SLOT + 1) and state_hash(world) == before)
     if master != null:
         assert(digest(master.snapshot()) == catalog_hash)
+
+
+func exercise_observer(_master: RefCounted, _day: int) -> void:
+    pass
