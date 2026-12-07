@@ -68,3 +68,5 @@
 - [経済変動・産業発展・行商体験の構想](gom_dynamic_economy_development_design_2026-12-06.txt)（方向合意・個別仕様未確定）
 
 - [C-02b-1 物流報酬・旅費の感度比較](gom_phase4c02b1_logistics_sensitivity_spec_2026-12-07.txt)／[試験結果](../tests/gom_c02b1_logistics_sensitivity_summary.txt)
+
+- [C-02b-2a 物流NPCの滞留・配置・競合診断](gom_phase4c02b2a_carrier_diagnosis_spec_2026-12-07.txt)／[診断結果](../tests/gom_c02b2a_carrier_diagnosis_summary.txt)
