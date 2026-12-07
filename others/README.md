@@ -91,3 +91,5 @@
 - [C-02c-1d-6 第二次経済モデル・定量調整](specs/gom_phase4c02c_adjustment_draft_2026-12-07.txt)／[都市商品別2232明細](specs/gom_phase4c02c_adjustment_city_product_2026-12-07.txt)：第一次案への差分、全配置・レシピ、需給/物流再計算。次工程1eの暫定基準（未実装）。
 
 - [C-02c-1e 外部市場・交易経路](specs/gom_phase4c02c_external_market_draft_2026-12-07.txt)／[段階実装移行計画](specs/gom_phase4c02c_implementation_plan_2026-12-07.txt)：市場/物理経路・140日参考交易・物流再試算。1a～1eで設計を区切り、A0正本統合→A～H実装/試験後に財布/所得設計（未実装）。
+
+- [C-02c-1 A0 統合設定正本](specs/gom_phase4c02c_master_canonical_2026-12-07.txt)／[列定義・照合・保留・A計画](specs/gom_phase4c02c_master_integration_2026-12-07.txt)：最新27表、2232明細再現、生成/検算ツール others/tests/gom_c02c_a0_master_check.mjs。設計用、稼働データ未変更。次はA仕様・検証票。
