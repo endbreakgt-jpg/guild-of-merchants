@@ -79,3 +79,5 @@
 - [C-02c-1b～1c 商品・生産・地域産業設定](specs/gom_phase4c02c_production_design_2026-12-07.txt)：93品候補、産業・レシピ・24都市配置・物流の設計台帳（暫定案を含む、実装未承認）。
 
 - [C-02c-1d 数量設計ロードマップ・生活消費第一次案](specs/gom_phase4c02c_quantity_plan_2026-12-07.txt)／[93品商品マスター第一次案](specs/gom_c02c_product_master_draft_2026-12-07.txt)：価格/容量は初回試算用に暫定採用。生活消費の数量は検討中。稼働データ変更なし。
+
+- [C-02c-1d-2 基礎生産量第一次案](specs/gom_phase4c02c_base_production_draft_2026-12-07.txt)：36種類候補、規模・共同出力・都市別配置、定格量の試算（未実装）。
