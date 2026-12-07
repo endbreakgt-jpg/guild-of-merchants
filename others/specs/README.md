@@ -74,3 +74,5 @@
 - [C-02b-2b 物流NPCの広域探索・競合回避](gom_phase4c02b2b_carrier_search_spec_2026-12-07.txt)／[結果要約](../tests/gom_c02b2b_carrier_search_summary.txt)／[集計](../tests/gom_c02b2b_carrier_search/README.md)。
 
 - [C-02b-2c 物流NPCの採算・混載・出発待機判断](gom_phase4c02b2c_carrier_efficiency_spec_2026-12-07.txt)／[結果要約](../tests/gom_c02b2c_carrier_efficiency_summary.txt)／[集計](../tests/gom_c02b2c_carrier_efficiency/README.md)。
+
+- [C-02c-1b～1c 商品・生産・地域産業設定](gom_phase4c02c_production_design_2026-12-07.txt)：93品候補、産業・レシピ・24都市配置・物流の設計台帳（暫定案を含む、実装未承認）。
