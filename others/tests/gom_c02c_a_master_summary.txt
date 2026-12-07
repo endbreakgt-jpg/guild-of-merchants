@@ -1,0 +1,77 @@
+Guild of Merchants / Phase 4-C-02c-1 A 商品・産業マスター共通基盤
+2026-12-08 / PR #47 / T1・T2 Linuxヘッドレス検証結果
+基準 main 1ea58aa48b4f71c560cd3e943042d2513a3fb059
+適用元 PR #47の文書head 892e2045c2a50606d2ca3c92eafd6966a477fea0
+仕様 gom_phase4c02c_a_master_spec_2026-12-08.txt、検証票 gom_phase4c02c_a_master_test_2026-12-08.txt。
+
+【実装】
+- scripts/economy_master.gd の EconomyMaster は明示的な load_profile() で res://data/economy_v1/ を検証・読込する。代替ディレクトリ指定可。load_profile は ok/errors/profile_id/schema_version/counts を返す。失敗時は最初に検出したエラーを file/row/column/key/reason で返す。物理行がない場合は0。既存カタログは保持する。
+- snapshot() は metadata と13表の辞書。各表は原順を保ち、単一IDまたはコロン連結の複合キーで検索できる。フラグはbool、空欄の未決値はnull。個別getterの入れ子も独立コピー。get_consumer_profile を追加。get_base_type.outputs、get_base_placement.grain_outputs、get_processing_type.recipes、get_recipe.inputs、get_processing_placement.recipe_shares、get_requirements で関連行を参照できる。
+- 生成は gom_c02c_a_master_generate.mjs。13CSVとmetadata、Godot用の importer="keep" を生成する。新profileはデータ読取専用。既存World/日次/乱数/セーブに接続する変更はない。ゲーム版は0.4.0-dev.18を使用。save3/master5/trace21。
+- Bは本カタログから共同出力・定格・補助維持を計算する段階。現行経済への接続は段階計画に従う。
+
+【T1】
+A-01 OK。Node v24.22.3でA0正本の再生成、2232明細を確認。最大絶対差は生活・純収支の1.000000000001e-6。新CSV生成と --check も一致。A0の輸送最小費用流は対象外。
+A-02 OK。Godotの読込結果をPythonで元の9表に逆変換し、行順を含む810行・4,591フィールドを照合。整数/文字列/真偽値/nullは厳密、数値は1e-9以下。件数は93/24/9/33/47/84/44/50/64/94/75/97/96。基礎23 active・1 held・9 dormant、加工39 active・11 dormant、穀物11配置。
+A-03 OK。旧36品はA0の旧定義と全列一致し、新側もIDと名称一致。PR001旧12G/2、新10G/8。PR036鉄塊42G/3、PR068宝石、PR081馬は容量null。用途フラグと旧/候補rankを全行照合。走行中のWorldは36品。
+A-04 OK。酪農4、養蜂2、海洋漁業2の共同出力。穀物B合計2.5/配置。SOAP:2は正本末尾からレシピ番号で参照。Highmoor 100/0、Node13 62.5/37.5、鍛冶80/20、馬産0.02 held、休眠のF参照と補助/維持周期を確認。
+A-05〜A-09 OK。69件の隔離fixtureで欠落・空・構文/スキーマ・列・ID・型/数値・参照/重複・穀物/正配分・要求・拡張を検証。正常系はBOM+CRLF・末尾空欄を含む。初回失敗は空、全不正再読込で前カタログ一致。正常な94品目/未配置型の追加を受理して再度正本に置換。取得したネスト、件数、snapshotの変更は元に波及しない。
+A-10 OK。Godot 4.3構文解析、旧World起動、新ディレクトリを外したツリーで24都市/36品、明示observe失敗前後の状態一致を確認。新CSVの翻訳生成は0。Godot 4.3のLinux PCKで13CSV＋metadataを収録し、別プロジェクトでPCKだけをマウントして93品をロードした。
+A-11 OK。基準mainから実生成したDay180の旧save3を新off/observeの両方で検証。スロット確認、読込、再保存、再読込、破損拒否時の状態保持、保存時刻・版を除くpayload一致。既存の最小形式に準じたver2 fixtureもロード確認。Windows実画面は未実施。
+A-12 OK。基準mainと既存data・scenes・scripts・project.godotを比較。実行コードはEconomyMasterの追加だけ。MasterData.capture、SaveManager、CsvLoader、日次処理の変更なし。
+
+【T2 Day120→240、seed 40401】
+B-01 OK。基準mainと新offの既定・代表finiteを各120日。121時点の全保存状態・注文・貨物・倉庫・探索・待機と次乱数が一致。
+B-02 OK。代表finiteのoff/observeで全121時点と次乱数一致。observeはDay120/150/180に正常読込・不正再読込を行い、正常カタログ保持と既存状態不変を各回で確認。
+B-03 OK。observeのfull/reduced/offで状態・次乱数一致。時刻とgame_versionをハッシュから除外。日次処理の途中で乱数を引かず、走行終了後のrandi()を比較。
+B-04 OK。計測あり6走行の生CSVを既存の独立検算器で全行再処理。管理口座1.0e-11G、世界資金3.909e-11G、全商品8.48e-12個が最大残差（許容1e-6）。確保金・貨物・倉庫・外部境界の監査と既存整数照合は合格。finiteの管理口座最小は0G。既定legacyにfiniteの非負判定は対象外。計測off/再開の3走行は生CSVなし。監査済みfullと日次状態・次乱数・終値で照合。市場/供給バッファ/延期の詳細検算はfullの3走行。
+B-05 OK。Day180で基準mainの旧save3を読み込んで再保存・再ロード後、同一プロセスで残り60日を走行。既存セーブ境界に従い、途中でグローバル乱数を再seedしない。連続走行と121時点・次乱数が一致。保存に診断カタログの属性は入らず、ロード後も明示読込済みのインスタンスは保持された。
+
+scenario        next_rng    Day240 full state SHA256
+default         1430250789  709e681b6d40b022c58df24cd8d4df6a55fd6bd2928db341ec016b4bb4fcaf34
+finite          1046784844  a31f4f28f80438994e9e75b4d2f713a4fe303744e9cc3c1c8b289d8101a50b63
+
+- 既定はWorldシーン設定。需要B/deferred_v1、資金legacy、外部legacy/test_v1、公共/NPC還流off、物流需要legacy H5、注文/倉庫/中継/探索/採算off。
+- 代表finiteは需要B/deferred_v1、finite、民間rank×1,000G、external/balanced_v1、公共/NPC還流extended、demand_v1 H5、mixed_v1、basic_v1、relay_v2、overlap_v1、wait_v1、報酬S0（3G＋0.25G/容量日）、旅費2G/日、容量税0.05G/単位、滞在1G。他はWorldシーンの設定（委託・空荷・当日出発有効、2ターン/日）。両シナリオとも同じPR37のseed→init_traders→天候の再初期化。
+- 計測出力は既定reduced 21,116,275 byte、finite full 37,669,977 byte、finite reduced 23,229,937 byte。代表走行のランナー内計時は約37–56秒、独立検算は各約0.8–4.9秒。複数処理が同時に走る環境での測定。ピークRSS未取得。
+- T3・T4は対象外。Windows実画面・Windows実行ファイルのエクスポートは未実施。
+
+【再現】
+環境 Debian Linux x86_64 / Godot 4.3.stable.official.77dcf97d8 / Node v24.22.3 / Python 3.12.16。
+公式Linux ZIPのSHA256 7de56444b130b10af84d19c7e0cf63cf9e9937ee4ba94364c3b7dd114253ca21。
+以下を新しい作業ツリーのリポジトリrootから実行。Godotインポートは隔離ツリーで実施。各ランの保存領域は分離。
+新旧共通で既知の大小文字違い res://ui/back/Worldmap.png 読込エラーと終了時のリソース警告が出る。クリーンインポート/エクスポートで過去の計測CSVの再インポートが問題になる場合は隔離コピーの others/tests/.gdignore と事前インポートで回避し、PCKから過去の試験資料を除く。通常の回帰ではスクリプトを読むので .gdignore は使わない。
+
+  G=/absolute/path/Godot_v4.3-stable_linux.x86_64
+  O=$(mktemp -d)
+  BASE=1ea58aa48b4f71c560cd3e943042d2513a3fb059
+  OLD="$O/base"
+  git worktree add --detach "$OLD" "$BASE"
+  S=gom_c02c_a_master_regression.gd
+  cp "others/tests/$S" "$OLD/others/tests/"
+  for P in . "$OLD"; do
+    XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path "$P" --editor --import
+  done
+  node others/tests/gom_c02c_a0_master_check.mjs
+  node others/tests/gom_c02c_a_master_generate.mjs --check
+  python others/tests/gom_c02c_a_master_check.py --fixtures "$O/fixtures"
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script res://others/tests/gom_c02c_a_master_cases.gd -- "$O/fixtures/fixtures.json" "$O/snapshot.json"
+  python others/tests/gom_c02c_a_master_check.py --snapshot "$O/snapshot.json"
+  run() {
+    p=$1; label=$2; shift 2
+    { time XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path "$p" --script "res://others/tests/$S" -- "$@" "$O/$label.json" "$BASE" "$O/fixtures/A05-bad-schema"; } > "$O/$label.log" 2>&1
+  }
+  run "$OLD" base-default default reduced off none
+  run . new-default default reduced off none
+  run "$OLD" base-finite finite full off write
+  run . new-finite finite full off none
+  for trace in full reduced off; do
+    run . "observe-$trace" finite "$trace" observe none
+  done
+  for observe in off observe; do
+    cp "$O/base-finite.json.save" "$O/resume-$observe.json.save"
+    run . "resume-$observe" finite off "$observe" resume
+  done
+  python others/tests/gom_c02c_a_master_regression_check.py "$O"
+
+エクスポートの一時Linuxプリセットでは export_filter="all_resources"、include_filter="data/economy_v1/metadata.json"、exclude_filter="others/*" を設定し、--export-pack を実行した。CSVは同階層の importer="keep" で生ファイルが収録される。リソース個別選択方式のプリセットではCSVも明示追加する。既存プロジェクトのプリセットは追加していない。収録検証は別プロジェクトで ProjectSettings.load_resource_pack() 後、EconomyMaster.load_profile() の全テーブル件数を確認。

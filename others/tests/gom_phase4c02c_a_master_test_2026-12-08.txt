@@ -1,0 +1,32 @@
+Guild of Merchants / C-02c-1 A 商品・産業マスター共通基盤 検証手順
+2026-12-08 / 全項目未実施（仕様段階）
+基準 main 1ea58aa48b4f71c560cd3e943042d2513a3fb059
+仕様 others/specs/gom_phase4c02c_a_master_spec_2026-12-08.txt、A0正本・照合報告、economy_test_policy.txt、PR37の回帰runner/checkerを参照。
+T1/T2必須。今回実経済未変更のため新経済T3/360日・T4長期は対象外。旧経済で状態差が生じた場合は原因解消まで合格不可。
+
+【T1 単体・データ生成・異常系】
+A-01 正本検算 node others/tests/gom_c02c_a0_master_check.mjs をリポジトリrootで実行。正本生成/2232明細再計算と一致。Node 18+を記録。A0ツールの輸送最適化再現は範囲外。新CSV生成ツールの再現実行・差分検査を行う。
+A-02 13CSV＋metadataのロード、件数 products93/cities24/profiles9/base_types33/base_outputs47/base_placements84/grain_outputs44/processing_types50/recipes64/recipe_inputs94/processing_placements75/recipe_shares97/requirements96。基礎23active/1held/9dormant、加工39active/11dormant、穀物11配置。正本9表から独立に再組立して全フィールド一致（数値型変換許容1e-9、null/文字列/整数厳密）。件数だけでOKにしない。
+A-03 PR001旧価格12/容量2、新10/8、PR036鉄塊、新42/3、PR068宝石、PR081馬容量null、F/R/用途フラグ、都市rank旧候補分離。旧36品と名称/ID維持。全定義がWorldに追加されない。
+A-04 複数出力（酪農・養蜂・漁業）、穀物出力2.5/配置、SOAP2、Highmoor100/0、Node13 62.5/37.5、鍛冶80/20、休眠レシピ、補助/維持周期。参照APIで型/量/配分を確認。Aで生産は実行しない。
+A-05 ファイルなし/空/破損metadata/未知profile/schema/ヘッダ重複/欠落/余剰/列不足・過多/空必須/途中BOM/不正引用、ID空白、UTF8日本語・CRLF/LF・先頭BOM・末尾空欄。正常ケース/拒否理由を照合。
+A-06 不正型・NaN/Inf/部分数値/負値/0価格・0容量・小数容量・馬空欄以外の容量・整数期間/番号の小数、未知enum、非0/1フラグ、依存率/階層比/ランク境界。整数文字列として無効な値を切捨てない。テスト用隔離fixtureだけを変更。
+A-07 重複キー/未知商品・都市・型・profile・recipe、基礎加工型ID競合、レシピ番号欠落、子入力欠落、穀物4品欠落/追加/重複/合計不正、非穀物のoverride、active配置へのF/馬・held/dormant配置、配分の欠落/重複/合計不正/負値、未知要求kind。休眠レシピのF参照を誤拒否しない。
+A-08 件数をハードコードしていないこと: 正常な追加商品（未流通、非使用）と未配置型を隔離fixtureへ追加しロード可、現行ゲームへの影響なし。追加行の制約を満たすこと。
+A-09 初回不正ロードは空、正常ロード後の不正再ロードで前カタログ完全一致、再正常ロードで置換、未知IDは空。errorに対象ファイル/キー・理由。snapshot/getters/戻り値のネストを変更して再取得し元データ不変。新規ファイル書込なし。
+A-10 Godot4.3ヘッドレス構文解析・起動。既定offで新CSV読込をしない（隔離環境で新ディレクトリ欠落しても旧World起動）。明示observe失敗も既存ゲーム状態に影響なし。Godot importの生成物とexport収録確認（実施できなければ未実施）。
+A-11 旧save3（基準mainで実生成）を新コードoff/observeでロード、再保存・再ロード、既存save2互換は既存fixtureが利用可能なら確認。旧saveの識別/validation、master rev5、trace schema21維持。版/時刻以外のpayload一致、新catalogやobserve属性を保存しない。異常系の旧ロード原子性を代表ケースで回帰。Windows実画面はユーザー。
+A-12 旧dataと既存シーンのSHA256/差分、既定値、既存コード変更箇所を確認。新CSVと生成物を除き旧data非変更。game版のみdev.19可。MasterData.capture、SaveManager、CsvLoader、日次処理への非干渉をコードレビュー。
+
+【T2 120日回帰】
+B-01 基準mainと新off：旧既定モード条件および代表finite物流条件各120日。開始Day120/seed40401。既定条件の全設定はコード/runnerから明示（試験条件が既定と異なれば区別）。
+代表finite: 需要B、finite、private rank×1000、external/balanced_v1、公共/NPC還流extended、demand_v1 H5、mixed_v1、warehouse basic_v1、relay_v2、carrier_search overlap_v1(R1)、carrier_efficiency wait_v1(P2)、報酬S0=3G、他はPR37同条件。新profileは未稼働。
+B-02 新off/observe：上記代表finiteを同一seed/設定で120日。初期/中間（日次境界、例Day150）で明示load、正常再読込・不正読込を行っても121時点状態/注文/貨物/倉庫/回収/探索/待機/経済・天候・進捗と次乱数が一致。乱数検査は既存runner手順で、検査自身が走行を変えないこと。
+B-03 新observeの計測full/reduced/offを代表条件で120日比較。既存trace定義変更なし。前工程と同じstate hash/次乱数、除外は保存時刻・game版等明示（経済状態・注文・貨物の除外不可）。
+B-04 全走行の世界資金、管理口座、商品、確保金、貨物/倉庫、外部境界の独立検算、有限非負、残差1e-6以下、整数一致。旧runner/checker再利用し、取得できない項目を記録。既定条件がlegacyで有限非負の対象外の場合は区別。
+B-05 保存・再開の代表走行（60日→save/load→60日）を同じ旧条件の連続走行と照合。旧save経済データ・注文/倉庫/探索/待機・次乱数維持。診断状態が復元対象でないことを確認。既存保存境界に従う。
+
+【結果・再現】
+Godot 4.3.stable公式を優先、別版で代替のみなら理由を明記し4.3未実施。隔離XDG_DATA_HOME/保存、旧・新別作業tree、同じ初期化順・seedを使用。版・OS・SHA・全モード・schema・コマンド・時間/出力サイズ/RSS取得可否。既知Linux import問題と新規エラーを区別。
+others/tests/gom_c02c_a_master_summary.txtに各項目OK/NG/未実施/対象外と原因、最大差、実行結果。生成/検証コード・runner・独立checkerを登録。巨大trace・一時保存・個人saveは登録しない。Windowsユーザー実機を未報告なら未実施とする。
+実装時に仕様との矛盾が見つかれば修正方針・影響を報告。実経済変更やB/Cの先行実装なし。mainマージはユーザー。

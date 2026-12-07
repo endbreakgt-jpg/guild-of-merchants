@@ -61,3 +61,5 @@
 - [C-02b-2b 広域探索・競合回避 検証票](gom_phase4c02b2b_carrier_search_test_2026-12-07.txt)／[結果要約](gom_c02b2b_carrier_search_summary.txt)／[集計](gom_c02b2b_carrier_search/README.md)。
 
 - [C-02b-2c 採算・混載・出発待機判断 検証票](gom_phase4c02b2c_carrier_efficiency_test_2026-12-07.txt)／[結果要約](gom_c02b2c_carrier_efficiency_summary.txt)／[集計](gom_c02b2c_carrier_efficiency/README.md)。
+
+- [C-02c-1 A マスター検証手順](gom_phase4c02c_a_master_test_2026-12-08.txt)：A0正本照合・厳格読込・異常系・120日回帰・保存復元（未実施）。

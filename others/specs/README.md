@@ -92,3 +92,5 @@
 - [C-02c-1e 外部市場・交易経路](gom_phase4c02c_external_market_draft_2026-12-07.txt)／[段階実装移行計画](gom_phase4c02c_implementation_plan_2026-12-07.txt)：市場/物理経路・140日参考交易・物流再試算。1a～1eで設計を区切り、A0正本統合→A～H実装/試験後に財布/所得設計（未実装）。
 
 - [C-02c-1 A0 統合設定正本](gom_phase4c02c_master_canonical_2026-12-07.txt)／[列定義・照合・保留・A計画](gom_phase4c02c_master_integration_2026-12-07.txt)：最新27表、2232明細再現、生成/検算ツール others/tests/gom_c02c_a0_master_check.mjs。設計用、稼働データ未変更。次はA仕様・検証票。
+
+- [C-02c-1 A 商品・産業マスター共通基盤 実装仕様](gom_phase4c02c_a_master_spec_2026-12-08.txt)：独立profile・13CSV・型/参照/配分検証・旧経済非干渉（設計承認済み、実装前）。[検証票](../tests/gom_phase4c02c_a_master_test_2026-12-08.txt)。
