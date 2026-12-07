@@ -191,6 +191,29 @@ const RelayTransport = preload("res://scripts/relay_transport.gd")
 const RelayRecovery = preload("res://scripts/relay_recovery.gd")
 var _relay_recovery := RelayRecovery.new()
 var _relay_mode := "off"
+const CarrierSearch = preload("res://scripts/carrier_search.gd")
+var _carrier_search := CarrierSearch.new()
+var _carrier_search_mode := "off"
+@export_enum("off", "overlap_v1", "range_v1", "combined_v1") var carrier_search_mode: String:
+    get:
+        return _carrier_search_mode
+    set(value):
+        if value not in CarrierSearch.MODES:
+            return
+        if value != "off" and (relay_mode != "relay_v2" or warehouse_mode != "basic_v1"
+                or order_mode != "mixed_v1" or not _purchase_config_valid()):
+            return
+        if _carrier_search_mode != value:
+            _reset_carrier_search("mode_change")
+            _carrier_search_mode = value
+
+func _reset_carrier_search(reason: String) -> void:
+    if not _carrier_search.intents.is_empty():
+        for npc in traders:
+            _carrier_search.clear_intent(self,npc,reason)
+    _carrier_search.reset()
+
+
 @export_enum("off", "relay_v1", "relay_v2") var relay_mode: String:
     get:
         return _relay_mode
@@ -199,8 +222,11 @@ var _relay_mode := "off"
             if _relay_mode == "relay_v2" and value == "relay_v1":
                 _relay_recovery.clear_all(self)
             _relay_mode = value
+            if value != "relay_v2":
+                carrier_search_mode = "off"
         elif value == "off" and not _has_relay_jobs():
             _relay_mode = value
+            carrier_search_mode = "off"
 
 func _has_relay_jobs() -> bool:
     for actor in traders:
@@ -329,7 +355,11 @@ var _reuse_logistics_industry := false
 @export_range(0.0, 1.0) var logistics_target_fill_ratio := 0.8
 @export_range(0.0, 100.0) var logistics_reward_base := 3.0
 @export_range(0.0, 10.0) var logistics_reward_per_cap_day := 0.25
-@export var logistics_allow_empty_move := true
+@export var logistics_allow_empty_move := true:
+    set(value):
+        if not value and _carrier_search_mode != "off":
+            _reset_carrier_search("empty_disabled")
+        logistics_allow_empty_move = value
 @export var logistics_depart_same_day := true
 @export_range(0.0, 10000.0) var commission_city_initial_funds_per_rank := 100.0
 @export var depart_same_day: bool = false      # 到着日に再出発しない（方針）
@@ -1096,6 +1126,11 @@ func finalize_day() -> void:
         var can_redepart := depart_same_day
         if carrier and previous_kind != "":
             can_redepart = logistics_depart_same_day
+        var searching := carrier and carrier_search_mode != "off"
+        if searching:
+            _carrier_search.before_turn(self,t)
+            if (t.enroute and not just_arrived) or (just_arrived and not can_redepart):
+                _carrier_search.waits.erase(t.id)
         if just_arrived:
             if _trace.active:
                 if previous_kind != "mixed":
@@ -1109,6 +1144,8 @@ func finalize_day() -> void:
                         var entry: Dictionary = _warehouse.book.entries.get(str(t.carrier_job.jobs[0].storage_id),{})
                         if not entry.is_empty():
                             RelayTransport.record_wait(self,entry,"unload_pending")
+                    if searching:
+                        _carrier_search.waits.erase(t.id)
                     continue
                 if relay_mode == "relay_v2" and previous_kind == "empty":
                     _relay_recovery.arrive(self,t)
@@ -1123,6 +1160,8 @@ func finalize_day() -> void:
         if not bool(t.get("enroute", false)) and (can_redepart or not just_arrived):
             if carrier:
                 _plan_carrier_day(t, not just_arrived or previous_kind != "empty")
+                if searching:
+                    _carrier_search.after_turn(self,t)
                 continue
             var city_id3: String = String(t.get("city", ""))
             if city_id3 != "":
@@ -3463,6 +3502,7 @@ func update_prices() -> void:
             _update_price_for(c, String(pid_any))
 
 func init_traders() -> void:
+    _carrier_search.reset()
     traders.clear()
 
     # --- Traits (unified params; behavior differs by role) ---
@@ -4373,6 +4413,9 @@ func _plan_recovering_carrier(t: Dictionary, allow_empty: bool) -> void:
     if _trace.active:
         _trace.carrier_decision(t,day,loaded)
     if loaded or not can_reposition:
+        return
+    if carrier_search_mode != "off":
+        _carrier_search.search(self,t,incoming)
         return
     var best := {}
     for next in adj.get(t.city,[]):
@@ -6929,6 +6972,8 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
     _trace.finish("load", self)
     _finance_mode = candidate.finance.mode
     _relay_mode = "off"
+    _carrier_search_mode = "off"
+    _carrier_search.reset()
     _relay_recovery = RelayRecovery.new()
     _warehouse.book = candidate.warehouse_book.duplicate(true)
     warehouse_mode = candidate.warehouse_mode
@@ -6948,6 +6993,9 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
     logistics_demand_mode = candidate.logistics_demand_mode
     logistics_demand_days = candidate.logistics_demand_days
     _apply_save_payload(candidate)
+    carrier_search_mode = candidate.carrier_search_mode
+    if logistics_allow_empty_move:
+        _carrier_search.restore(candidate.carrier_search)
     last_demand_migration = _save.demand_migration.duplicate()
     pause()
     set_speed(1.0)
@@ -6983,6 +7031,9 @@ func _make_save_payload() -> Dictionary:
     var payload := _save.pack(meta,_extract_save_state())
     if relay_mode != "off":
         meta["relay_mode"] = relay_mode
+    if carrier_search_mode != "off":
+        meta["carrier_search_mode"] = carrier_search_mode
+        payload.state["carrier_search"] = _carrier_search.snapshot()
     meta["warehouse_mode"] = warehouse_mode
     payload.state["warehouse_book"] = get_warehouse_state()
     meta["order_mode"] = order_mode

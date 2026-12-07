@@ -112,7 +112,7 @@ func start(w, detailed: bool) -> bool:
     var industry_count := 0
     for group in w.industries_by_city.values():
         industry_count += group.size()
-    meta = {"schema_version":19,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
+    meta = {"schema_version":20,"session_id":path.get_file(),"start_time":stamp,"start_day":w.day,"last_day":w.day,"days":0,"detail":detail,"end_reason":"open","error":"","sha":"unknown","seed":"unknown","cities":w.cities.size(),"products":w.products.size(),"npcs":w.traders.size(),"industries":industry_count,"routes":w.water_routes.size(),"ports":w.enable_ports,"water":w.enable_water_logistics,"imports":w.enable_port_imports,"event_dice":w.use_event_dice,"travel_events":w.enable_travel_events}
     meta["game_version"] = w.game_version()
     meta["finance_mode"] = w.finance_mode
     meta["public_spending"] = w._public_spending.duplicate()
@@ -168,6 +168,10 @@ func start(w, detailed: bool) -> bool:
     headers["relay_quote_accepted"] = "day,job,eta,wait"
     headers["relay_wait"] = "day,job,hub,reason,consecutive_days,waiting_days"
     headers["warehouse_daily"] = "day,city,capacity,used,reserved"
+    headers["carrier_search"] = "day,npc,city,wait,adjacent_candidates,remote_paths,via,target,delivery,eta,score,units,reward,empty_quote,loaded_quote,result,quoted_order_ids"
+    headers["carrier_search_blocks"] = "day,npc,city,stage,blocked_city,count,empty,intents,waiting,incoming_loaded"
+    headers["carrier_search_intents"] = "day,npc,event,reason,source,via,target,first_day"
+    meta["carrier_search_mode"] = w.carrier_search_mode
     meta["relay_mode"] = w.relay_mode
     meta["warehouse_mode"] = w.warehouse_mode
     headers.merge(ledger.headers())

@@ -2,6 +2,7 @@ extends RefCounted
 
 const OrderSystem = preload("res://scripts/order_system.gd")
 const VERSION := 3
+const CarrierSearch = preload("res://scripts/carrier_search.gd")
 const DemandSystem = preload("res://scripts/demand_system.gd")
 const WarehouseSystem = preload("res://scripts/warehouse_system.gd")
 const MixedTransport = preload("res://scripts/mixed_transport.gd")
@@ -338,6 +339,15 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
                 if qty != 0:
                     return fail("中継回収の回送に積荷があります")
             recovery_owners[assignee.id] = true
+    var search_mode: Variant = data.meta.get("carrier_search_mode","off")
+    var search: Variant = data.state.get("carrier_search",{"waits":{},"intents":{}})
+    if search_mode not in CarrierSearch.MODES or data.meta.has("carrier_search_mode") != data.state.has("carrier_search") \
+            or (search_mode != "off" and relay_mode != "relay_v2") \
+            or not CarrierSearch.valid_state(search,search_mode,carrier_ids,recovery_owners,master,state.day,self):
+        return fail("物流探索モードまたは保存状態が不正です")
+    if search_mode != "off" and order_settings.get("empty_move") != true \
+            and (not search.waits.is_empty() or not search.intents.is_empty()):
+        return fail("空荷回送を無効にした保存に物流探索状態が残っています")
     var roster := state.duplicate()
     roster.traders = state.traders.duplicate()
     for entry in warehouse_book.entries.values():
@@ -345,7 +355,8 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
             roster.traders.append(WarehouseSystem.parked_carrier(entry))
     if not integer(next_job, 1) or not valid_order_jobs(roster, book, int(next_job), master):
         return fail("購入注文の輸送業務または業務ID連番が不正です")
-    return {"relay_mode":relay_mode,"warehouse_mode":warehouse_mode,"warehouse_book":warehouse_book,"next_order_job_id":int(next_job), "order_mode":order_mode, "order_book":book, "state":state, "trade":trade, "finance":finance, "external_trade_profile":profile,
+    return {"carrier_search_mode":search_mode,"carrier_search":search,
+        "relay_mode":relay_mode,"warehouse_mode":warehouse_mode,"warehouse_book":warehouse_book,"next_order_job_id":int(next_job), "order_mode":order_mode, "order_book":book, "state":state, "trade":trade, "finance":finance, "external_trade_profile":profile,
         "logistics_demand_mode":logistics_mode, "logistics_demand_days":float(logistics_days),
         "recirculation":settings.duplicate(), "last_stay_day":int(last_stay_day),
         "public_spending":spending.duplicate(), "last_spending_day":int(last_spending_day)}
