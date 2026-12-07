@@ -2,6 +2,7 @@ extends RefCounted
 
 const OrderSystem = preload("res://scripts/order_system.gd")
 const VERSION := 3
+const CarrierEfficiency = preload("res://scripts/carrier_efficiency.gd")
 const CarrierSearch = preload("res://scripts/carrier_search.gd")
 const DemandSystem = preload("res://scripts/demand_system.gd")
 const WarehouseSystem = preload("res://scripts/warehouse_system.gd")
@@ -348,6 +349,11 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
     if search_mode != "off" and order_settings.get("empty_move") != true \
             and (not search.waits.is_empty() or not search.intents.is_empty()):
         return fail("空荷回送を無効にした保存に物流探索状態が残っています")
+    var efficiency_mode: Variant = data.meta.get("carrier_efficiency_mode","off")
+    var efficiency_waits: Variant = data.state.get("carrier_efficiency_waits",{})
+    if efficiency_mode not in CarrierEfficiency.MODES or (efficiency_mode != "off" and relay_mode != "relay_v2") \
+            or not CarrierEfficiency.valid_state(efficiency_waits,efficiency_mode,carrier_ids,recovery_owners,search.intents,state.day,self):
+        return fail("物流採算・混載待機の保存状態が不正です")
     var roster := state.duplicate()
     roster.traders = state.traders.duplicate()
     for entry in warehouse_book.entries.values():
@@ -355,7 +361,8 @@ func prepare(data: Dictionary, defaults: Dictionary, master, turns: int) -> Dict
             roster.traders.append(WarehouseSystem.parked_carrier(entry))
     if not integer(next_job, 1) or not valid_order_jobs(roster, book, int(next_job), master):
         return fail("購入注文の輸送業務または業務ID連番が不正です")
-    return {"carrier_search_mode":search_mode,"carrier_search":search,
+    return {"carrier_efficiency_mode":efficiency_mode,"carrier_efficiency_waits":efficiency_waits,
+        "carrier_search_mode":search_mode,"carrier_search":search,
         "relay_mode":relay_mode,"warehouse_mode":warehouse_mode,"warehouse_book":warehouse_book,"next_order_job_id":int(next_job), "order_mode":order_mode, "order_book":book, "state":state, "trade":trade, "finance":finance, "external_trade_profile":profile,
         "logistics_demand_mode":logistics_mode, "logistics_demand_days":float(logistics_days),
         "recirculation":settings.duplicate(), "last_stay_day":int(last_stay_day),

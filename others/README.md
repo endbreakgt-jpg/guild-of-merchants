@@ -73,3 +73,5 @@
 - [C-02b-2a 物流NPCの滞留・配置・競合診断](specs/gom_phase4c02b2a_carrier_diagnosis_spec_2026-12-07.txt)／[検証票](tests/gom_phase4c02b2a_carrier_diagnosis_test_2026-12-07.txt)／[結果要約](tests/gom_c02b2a_carrier_diagnosis_summary.txt)／[集計・再現情報](tests/gom_c02b2a_carrier_diagnosis/README.md)。
 
 - [C-02b-2b 物流NPCの広域探索・競合回避](specs/gom_phase4c02b2b_carrier_search_spec_2026-12-07.txt)／[検証票](tests/gom_phase4c02b2b_carrier_search_test_2026-12-07.txt)／[結果要約](tests/gom_c02b2b_carrier_search_summary.txt)／[集計](tests/gom_c02b2b_carrier_search/README.md)。
+
+- [C-02b-2c 採算・混載・出発待機判断](specs/gom_phase4c02b2c_carrier_efficiency_spec_2026-12-07.txt)／[検証票](tests/gom_phase4c02b2c_carrier_efficiency_test_2026-12-07.txt)／[結果要約](tests/gom_c02b2c_carrier_efficiency_summary.txt)／[集計](tests/gom_c02b2c_carrier_efficiency/README.md)。

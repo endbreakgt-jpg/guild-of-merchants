@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Efficiency = preload("res://scripts/carrier_efficiency.gd")
 const Finance = preload("res://scripts/finance_system.gd")
 const Recirculation = preload("res://scripts/npc_recirculation.gd")
 
@@ -16,10 +17,16 @@ static func _charge(budget: Dictionary, offer: Dictionary) -> void:
     var payer: String = offer.source_city if offer.order_origin == "sale" else offer.destination_city
     budget[payer] -= offer.reward
 
-static func best(w, npc: Dictionary, src: String, incoming: Dictionary, empty_days: int) -> Dictionary:
+static func best(w, npc: Dictionary, src: String, incoming: Dictionary, empty_days: int, empty_cost: float = 0.0, waiting_days: int = 0) -> Dictionary:
     if w._cargo_used(npc) != 0:
         return {}
     var best_plan := {}
+    var best_guarded := {}
+    var old_score := -1.0
+    var old_destination := ""
+    var candidates := 0
+    var assess: bool = w.carrier_efficiency_mode in Efficiency.PROFIT_MODES
+    var guard: bool = empty_days == 0 and w.carrier_efficiency_mode in Efficiency.WAIT_MODES
     for dst in w.adj.get(src, []):
         if not w._carrier_route_allowed(npc, src, dst):
             continue
@@ -51,6 +58,8 @@ static func best(w, npc: Dictionary, src: String, incoming: Dictionary, empty_da
             budget_limited += int(quote.get("quantity", 0) < expected)
             if quote.is_empty():
                 continue
+            if guard:
+                quote["urgency"] = candidate.physical.urgency
             capacity -= quote.quantity * candidate.physical.size
             _charge(budget, quote)
             jobs.append(quote)
@@ -58,8 +67,25 @@ static func best(w, npc: Dictionary, src: String, incoming: Dictionary, empty_da
         if w._trace.active and not ranked.is_empty():
             w._trace.row("mixed_plans", [w.day,npc.id,src,dst,empty_days,ranked.size(),
                 jobs.size(),capacity_limited,budget_limited,score])
-        if not jobs.is_empty() and score > best_plan.get("score", -1.0):
-            best_plan = {"source_city":src,"destination_city":dst,"jobs":jobs,"score":score}
+        if jobs.is_empty():
+            continue
+        if not assess and not guard:
+            if score > best_plan.get("score", -1.0):
+                best_plan = {"source_city":src,"destination_city":dst,"jobs":jobs,"score":score}
+            continue
+        var plan := {"source_city":src,"destination_city":dst,"jobs":jobs,"score":score}
+        candidates += 1
+        if score > old_score:
+            old_score = score
+            old_destination = dst
+        Efficiency.evaluate(w,plan,npc.cap-capacity,empty_cost,waiting_days,guard)
+        if plan.score > best_plan.get("score",-1.0):
+            best_plan = plan
+        if guard and not plan.efficiency.guards.is_empty() and plan.score > best_guarded.get("score",-1.0):
+            best_guarded = plan
+    if not best_plan.is_empty() and not best_guarded.is_empty() and best_plan.efficiency.guards.is_empty():
+        best_plan["guarded_alternative"] = best_guarded
+    Efficiency.log_plan(w,npc,best_plan,empty_days,candidates,old_destination)
     return best_plan
 
 static func dispatch(w, npc: Dictionary, plan: Dictionary) -> bool:
@@ -84,6 +110,7 @@ static func dispatch(w, npc: Dictionary, plan: Dictionary) -> bool:
     var legs := []
     var contexts := []
     var allocations := []
+    var priority := {}
     var seen := {}
     var next_id: int = w._next_order_job_id
     for old in plan.get("jobs", []):
@@ -121,6 +148,10 @@ static func dispatch(w, npc: Dictionary, plan: Dictionary) -> bool:
             job.buy_order_id = buy.order_id
         if not sell.is_empty():
             job.sell_order_id = sell.order_id
+        if w._trace.active and not relay:
+            var guards := Efficiency.guarded_jobs(w,dst,[{"product_id":pid,"urgency":physical.urgency}])
+            if not guards.is_empty():
+                priority[next_id] = guards
         for key in ["origin_order_id","quoted_goods_price","score","headroom","rank"]:
             job.erase(key)
         if relay:
@@ -177,6 +208,9 @@ static func dispatch(w, npc: Dictionary, plan: Dictionary) -> bool:
             var job: Dictionary = movement.jobs[i]
             w._trace.ledger.at_mid(w,src,job.product_id,"commission_dispatch_value",job.quantity)
             w._trace.mixed_freight(w,npc,job,"accepted",allocations[i])
+            if priority.has(job.job_id):
+                w._trace.row("carrier_efficiency_priority",[w.day,npc.id,job.job_id,src,dst,
+                    job.product_id,job.quantity,job.capacity_used,"|".join(priority[job.job_id])])
         w._trace.row("mixed_rechecks",[w.day,npc.id,src,dst,plan.jobs.size(),movement.jobs.size()])
     for job in movement.jobs:
         w._update_price_for(src,job.product_id)

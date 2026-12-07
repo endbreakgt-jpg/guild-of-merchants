@@ -87,7 +87,7 @@ func quote(w, npc: Dictionary, via: String, target: String, incoming: Dictionary
     if via != target:
         eta += maxi(1,w._route_days(via,target)) + 1
         cost += w._calc_edge_travel_cost(via,target,0).total
-    var offer: Dictionary = w._best_commission(npc,target,incoming,eta)
+    var offer: Dictionary = w._best_commission(npc,target,incoming,eta,cost,int(via != target))
     if offer.is_empty():
         return {}
     var reward := 0.0

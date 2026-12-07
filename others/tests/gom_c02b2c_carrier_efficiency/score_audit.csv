@@ -1,0 +1,14 @@
+run,quotes,changed_destination,negative_quotes,two_edge_stay_quotes
+R0probe,260,2,131,0
+S0P0,,,,
+S0P1,923,16,440,0
+S0P2,573,0,196,0
+S0P3,1013,15,512,0
+BP0,,,,
+BP1,927,11,293,0
+BP2,550,0,0,0
+BP3,927,11,293,0
+S0P2xl,1883,0,859,0
+S0P3long,1718,22,894,0
+BP3long,1836,16,548,0
+BP3R2,776,9,184,19
