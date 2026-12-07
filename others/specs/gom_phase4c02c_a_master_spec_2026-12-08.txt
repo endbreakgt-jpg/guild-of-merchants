@@ -1,0 +1,64 @@
+Guild of Merchants / Phase 4-C-02c-1 A 商品・産業マスター共通基盤 実装仕様
+2026-12-08 / 設計承認済み、実装前
+基準 main 1ea58aa48b4f71c560cd3e943042d2513a3fb059（PR46マージ後）
+参照: others/はじめに.txt、引継.txt、憲法、specs/gom_phase4c02c_master_canonical_2026-12-07.txt（A0正本）、gom_phase4c02c_master_integration_2026-12-07.txt、gom_phase4c02c_implementation_plan_2026-12-07.txt、gom_product_expansion_economy_policy_2026-11-30.txt、tests/economy_test_policy.txt。
+検証票: others/tests/gom_phase4c02c_a_master_test_2026-12-08.txt。
+
+【1. 目的・境界】
+Aは次世代経済定義を独立して読込・検証・参照できる共通基盤。生産/消費/価格/市場/物流/外部交易/資金はまだ稼働させない。
+現行World.load_dataは旧data_dirのproducts等を直接Worldへ展開し、_capture_save_defaultsでMasterData.captureが旧経済を保存基準に取得する。
+CsvLoader.load_csv_dictsはmin(headers,cols)で列を扱い、自動型変換する。新profileの厳格検証にはそのまま使わない。既存ローダー/旧マスター/現行日次処理は変更しない。
+新規RefCountedコンポーネント scripts/economy_master.gd（名称 EconomyMaster、class_nameの要否は既存慣例に従う）に分離する。
+新profile ID economy_v1、独立schema 1。データ場所 res://data/economy_v1/。Worldのdata_dir変更・新profile稼働選択ではない。
+observeは明示的な読込APIでのみ行う。既定off=呼ばない。Worldへの接続は必要な場合に明示的な診断入口だけ（自動起動/日次処理/既存MasterData.captureに接続しない）。テストでは同じWorldを使い独立コンポーネントを呼ぶ。
+save3/master rev5/trace schema21を維持。診断profile/定義/エラーを保存しない。旧セーブをそのままロード。Aでは新profileの稼働セーブという概念が存在しない。Dで別途仕様化。
+ゲーム版 dev.19へ更新可（既存版管理箇所を確認、変更は版表示のみ）。既定経済モード、シーン、UI、旧data、旧save形式に差分なし。
+
+【2. 実データ（設計正本から機械生成）】
+A0正本の次の9表のみ採用。複合セルを子表に分解して13 CSV＋profile metadataとする。UTF-8、固定ヘッダ、カンマ区切り、引用符不要な現行値。ファイル名は表名.csv。
+正本の列/値を保存し、次の明示的な変換以外で変更しない。行順は正本順、子表は元順、レシピ検索はrecipe_noをキーにする（SOAP:2は末尾にある）。
+products: 正本productsの全15列（93行）。carry_size空欄はnullのみ、PR081特殊/保留専用。物流/取引/流通/腐敗/origin/用途は候補属性であり実行許可でない。
+cities: 正本cities全9列（24行）。legacy_rankとrank_candidateは別。名称Node24等を改名しない。
+consumer_profiles: 正本consumer_profiles全4列（9行）。citiesの参照を解決するためだけ。生活需要の実行はC。
+base_types: type_id,name,category,status（33行）。元outputs_per_Bをbase_outputsへ分解。
+base_outputs: type_id,product_id,qty_per_B（47行）。穀物4品と未配置9型の空欄はnull、馬産0.02は保持するがheld。
+base_placements: city_id,type_id,scale,suitability,technology（84行）。
+grain_outputs: city_id,type_id,product_id,qty_per_B（44行、11配置）。元grain_output_override_per_Bを分解、穀物以外に作らない。
+processing_types: 正本processing_types全4列（50行）。
+recipes: type_id,recipe_no,base_output,output_pid（64行）。
+recipe_inputs: type_id,recipe_no,product_id,qty_per_output（94行）。元inputs_per_outputを分解。
+processing_placements: city_id,type_id,scale,suitability,technology（75行）。
+recipe_shares: city_id,type_id,recipe_no,share_pct（97行）。元recipe_share_pctを1始まりレシピ番号へ分解、0配分も保持。
+industry_requirements: 正本industry_requirements全5列（96行）。qty_per_B/period_days/kindをそのまま保持、消費・維持判定はB。
+metadata.json: profile_id="economy_v1", schema_version=1, source_design_sha=基準SHA, source_design_path=正本のrepo相対パス。生成ツールと独立照合に利用。runtimeでGitHubへ接続しない。SHAは出典情報であり現在HEAD一致を要求しない。
+legacy_productsは比較用、残り17表（採用9＋legacy1以外）は後続C/F/G等。需要・公共・サービス・水運・NPC・外部交易の稼働用CSVは作らない。
+生成スクリプトをothers/tests配下に登録。正本からの変換を再現し、--check等でファイル差分を検出できること。旧data/*.csvやA0正本は書き換えない。
+GodotのCSVインポートによる翻訳リソース生成/パッケージへの収録を確認。必要なら新ディレクトリ限定の対策、既存import設定を無断変更しない。エクスポート未確認なら明記。
+
+【3. 検証と型】
+必須ファイル/正確なヘッダ（順序含む）/列数/空欄保持。UTF8 BOM先頭・CRLF/LF可。空行のみ許容。重複ヘッダ、列欠落/追加、途中BOM、未知schema、空必須セルはエラー。エスケープ引用の未対応入力は拒否。trimで不正IDを暗黙修正しない。
+文字列、整数、有限float、nullableを列ごとに型付け。数値は全体を厳格parseしてから変換、NaN/Inf/部分数値/空欄/整数の小数切捨てを禁止。正値・非負・率の範囲を検査。boolフラグは0/1のみ。
+商品ID PR+数字3桁、都市RE+4桁（今後の桁拡張は別仕様）、type_id/profileは英数字と_（大文字/小文字を保持）、recipe_noは正整数で各型1..N連番。IDと名称の一意性を混同しない。キー重複は拒否。
+商品: price>0、carry_size正整数（PR081のみnull、S/Sで保留）、物流 B/M/G/L/S、trade G/B/S、flow A/F/R、decay H/P/-、origin D/M/I/F。用途は参照フラグ、後続表に関するフラグはAで再導出しない。
+都市: rank整数1..10、population>0、dependency 0..1、admin_scale>0、consumer_profile参照。低中富の比率0..100・総100（許容1e-6）。
+基礎カテゴリ8種、加工カテゴリ12種はA0参照。基礎・加工type_idは共通名前空間で重複禁止。基礎status active/dormant/held、加工active/dormant。全子参照を検証。
+基礎出力: 商品参照・正量、複合キー重複禁止。B_GRAINのみ型の量nullで4品PR003/008/022/042を定義し、各配置に4品（非負）・合計2.5（1e-6）を必須とする。dormant型は未設定出力null可、held馬産は現行候補量を保持。未配置型に配置・要求を暗黙追加しない。
+配置: 都市・型参照、都市×型一意、active型のみ、scale/suitability/technology>0、有限。全active型に配置（本profileの整合条件、将来の設定変更で明示的に再検討）。active基礎出力はF/馬禁止、非穀物にgrain_outputs禁止。
+加工レシピ: 型参照、正の出力・入力係数、入力1件以上、商品参照、recipe_no連番、子キー一意。未配置型/休眠レシピのF/R参照自体は許可。配置の正配分レシピでF/馬の入出力は拒否。Rは実需依存候補として許可（供給保証でない）。
+配分: 各配置で全レシピに1行、未知レシピ/重複/欠落を拒否。0..100、総100（1e-6）。正配分のみ定格候補。Highmoor SOAP 100/0とNode13 SOAP 62.5/37.5。順番で誤対応しない。
+要求: 型と商品参照、qty>0、period_days正整数、kind supplement/maintenance。型×商品×kind一意、active型の要求にF/馬不可。未配置への要求は定義上許可し得るが今回の正本にはない。Aでは消費を発生させない。
+件数93/24/33等は配布profileの照合値であり、汎用ローダーのハードコード上限ではない。正常な将来拡張fixtureを受理する。各型のactive等は設計上配置候補、Aでの実稼働状態ではない。
+
+【4. API・失敗時の原子性】
+公開APIの推奨契約: load_profile(profile_dir:String)->Dictionary（ok,errors,profile_id,schema_version,counts）、has_catalog()->bool、get_product(id)->Dictionary、get_city(id)->Dictionary、get_base_type(id)->Dictionary、get_processing_type(id)->Dictionary、get_recipe(type_id,recipe_no)->Dictionary、get_base_placement(city_id,type_id)->Dictionary、get_processing_placement(city_id,type_id)->Dictionary、get_requirements(type_id)->Array、snapshot()->Dictionary。
+戻り値の形式/命名変更は実装結果に明記し、意味は維持。出力/入力/配分の子表を辿れる型付き参照を提供。未知IDは空辞書/配列、黙って新規生成しない。
+読み込んだ全表を一時領域に保持し、全検証成功後のみカタログを置換。初回失敗は空、再読込失敗は直前の正常カタログを維持し失敗を明示。エラーはfile/table, row(取得できれば物理行), column/key, reasonを返す。大量不正行で無制限ログを出さない。
+snapshot/個別getter/読込結果はネスト配列辞書もdeep copyし、参照先の外部変更で内部定義が変化しない。診断カタログはWorldの動的状態への参照を持たない。
+load時にreadiness/held/dormantの意味を失わない。実行可能かというAPIを作るならAでは全てfalse、定格候補かどうかとは別。Aで実行APIを設けない。
+乱数呼出し・タイマー・日次信号・市場登録・価格更新・NPC作成・注文作成・決済・セーブ書込・既存trace変更なし。ファイル読取のみ。
+実装担当は変更ファイル・関数・生成物/検証結果・設計からの差分を報告する。
+
+【5. 次工程への引継】
+Bはこの定義から生産能力・共同出力・多レシピ・補助維持を計算する。自立率、維持効果、初期市場、腐敗、正式rank等はAで埋めない。
+C～Hの設定/処理は段階計画通り。B以降で必要な追加マスター列は互換性を考慮し別承認。Aで旧36品への差分を反映しない。
+承認範囲はAのみ。Godot4.3、スペース、C式三項なし、mainマージはユーザー。
