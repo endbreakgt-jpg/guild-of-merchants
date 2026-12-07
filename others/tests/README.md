@@ -56,4 +56,4 @@
 
 - [C-02b-1 物流報酬・旅費の感度比較 検証票](gom_phase4c02b1_logistics_sensitivity_test_2026-12-07.txt)／[結果・再現手順](gom_c02b1_logistics_sensitivity_summary.txt)／[詳細集計](gom_c02b1_logistics_sensitivity/)
 
-- [C-02b-2a 物流NPCの滞留・配置・競合診断 検証票](gom_phase4c02b2a_carrier_diagnosis_test_2026-12-07.txt)（未実施）
+- [C-02b-2a 物流NPCの滞留・配置・競合診断 検証票](gom_phase4c02b2a_carrier_diagnosis_test_2026-12-07.txt)／[結果要約](gom_c02b2a_carrier_diagnosis_summary.txt)／[集計](gom_c02b2a_carrier_diagnosis/README.md)
