@@ -1,5 +1,5 @@
 Guild of Merchants / C-02c-1 B 基礎生産・加工生産 検証手順
-2026-12-08 / 仕様段階・未実施
+2026-12-08 / 実施結果・再現手順は gom_c02c_b_production_summary.txt
 基準 main 210fdb1da26ddf32a555d83c8ee3dd2c1564af93
 仕様 others/specs/gom_phase4c02c_b_production_spec_2026-12-08.txt、A0正本/第二次2232明細、PR47 summary/runner/checker、economy_test_policy.txt。
 T1/T2必須。T3は独立生産モデルの360日試験。新経済全体の360日/長期T4はD/H以降。旧経済に新機能を有効化しない。

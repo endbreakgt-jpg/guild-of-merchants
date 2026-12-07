@@ -1,0 +1,98 @@
+Guild of Merchants / Phase 4-C-02c-1 B 基礎生産・加工生産 共通基盤
+2026-12-08 / PR #48 / Godot 4.3 T1・T2・T3 検証結果
+基準main 210fdb1da26ddf32a555d83c8ee3dd2c1564af93
+適用元の仕様head fbc16ba1f6dd446200a3b8282b7504903606e48d
+実装・再現ツール 043efc9b4e79e821b44250c01bd5c9173aeaeb9c
+仕様 gom_phase4c02c_b_production_spec_2026-12-08.txt、検証票 gom_phase4c02c_b_production_test_2026-12-08.txt。
+
+【実装・API】
+- scripts/production_system.gd の ProductionSystem が EconomyMaster.snapshot() を取り込み、安定キー順に配置・レシピ・要求を構築する。正常カタログの再読込と既存ProductionSystemの定義は独立する。カタログ指紋は全内容のソート済みJSONからSHA-256を算出。
+- configure(master, start_day, initial_stock) は新規試験状態を作成。get_nominal_projection() は都市→商品→基礎/加工出力・加工入力・補助/維持日平均の疎な辞書。要求は規模のみ、出力は規模×適性×技術。加工の配分は固定。
+- step_day(day, incoming={}) は明示入荷→維持→補助→基礎→加工入力→加工出力の順。各資材段階で都市×商品ごとに一度だけ比例配分する。複数原料の最小充足率で実績を決め、未使用割当は在庫に残す。加工出力を次の加工・維持・補助に使えるのは翌日から。
+- step_day の戻り値は日付、都市商品別flows、世界商品別world、配置係数equipment、維持・補助・基礎の配置別明細、recipesの配置別レシピ明細。配置キーは都市ID:型ID。レシピは末尾にレシピ番号、要求は末尾に商品ID:種別。基礎も配置ごとにnominal_outputsとoutputsを返す。日次明細の履歴は保持しない。
+- snapshot()/get_stock()/restore() は独立状態用。schema1 / economy_v1 schema1 / production_v1 revision1。start_day/last_dayと全維持状態を検証し、成功時に在庫と状態を一括置換する。日付引数はVariantを受け、非整数を明示拒否する。JSONの浮動小数末尾ビットの丸めを考慮し、復元後照合は1e-9以内。restoreはDictionary入力のためJSON字句段階の重複メンバー診断は対象外。状態レコードの不足・余分なキーは拒否する。
+- 暫定設備下限.5、初回期限前1、当周期の全資材の最低充足で設備係数を算出する。期限切れ残は記録して破棄。補助の自立率は仕様のカテゴリ表を使用。加工補助を含む配置はconfigureで拒否。
+- 実行コードはProductionSystemの追加のみ。既存World、EconomyMaster、CSV、シーン、ゲームのdev.18/save3/master5/trace21には差分なし。テストでPR47のランナーに観測フックを追加し、Bのランナーから明示実行した。
+
+【T1】
+A-01 OK。Nodeの正本と生成物の照合、Godot 4.3でAの69隔離ケース、810行/4,591項目とB configureを確認。基準との既存data・コード・シーン・project.godotの差分はゼロ。
+A-02 OK。全24都市×93品の基礎出力・加工出力・加工入力は第二次明細と一致（最大差0、JSON出力精度）。補助/維持日平均をA0から再計算した最大差は1.39e-17/3.47e-17個/日。第二次businessの倉庫分を控除した産業分は最大差6.67e-7個/日。公共は対象外。基礎84、加工75、配分97枠、馬/F/未配置の稼働ゼロ。
+A-03 OK。酪農4出力、羊・養蜂・海洋漁業、穀物4品の共有定格と配分、規模/適性/技術と要求量の規模のみ補正を単体と実データで照合。
+A-04 OK。酪農の補助満/半/空、片方不足、複数配置の飼料/塩競合、製塩.6、設備不足時の希望半減、当日基礎飼料の利用制限を確認。酪農の半充足時生乳.5525、補助なし.455、設備.5かつ補助なし.2275。
+A-05 OK。周期3/5日fixtureと30日の実配置。期限前消費なし、複数資材min、全/半/空、共有資材比例、未充足翌日回復、継続消費防止、残失効。維持が補助と加工に優先し、当日加工工具は翌日利用。
+A-06 OK。Highmoor SOAP 100/0、Node13 SOAP 62.5/37.5、鍛冶80/20。原料希望2/3・在庫2.5で割当1/1.5。別原料欠品時に1を残し、同日再配分なし。同工房内の2レシピで同一原料を競合させた。
+A-07 OK。小麦→製粉は同日、穀粉→製パンは翌日。循環2レシピ、都市分離、CSV/在庫挿入逆順で指紋・状態・結果が一致。Worldに市場追加なし。
+A-08 OK。未ロード・未知schema・不正在庫や入荷・未知/F/馬（数量0を含む）・日付重複/飛び/小数・加工補助・定格overflowを拒否。入荷加算と最終世界集計でのoverflowの両方で状態保持と同日再試行を確認。
+A-09 OK。取得結果の書換、別インスタンス、元マスター再ロードで内部状態保持。期限前/期中/期限切替を挟むJSON復元、異カタログ/版/期日、維持行の過不足、充足超過、負在庫の拒否を確認。
+A-10 OK。T3の全日次明細で原料割当、共同出力、設備、投入比、維持周期、数量収支、在庫非負、端数補正をPythonで独立検算。Bに明細切替はなく、計測ON/OFFはB単体では対象外。
+A-11 OK。既存World 36品のもとで明示B実行・不足/失敗・復元後の保存状態と次の乱数を照合。旧save3再保存/再読込、Aの最小ver2 fixtureを再確認。Windows実画面は未実施。
+
+【T2 旧経済120日】
+B-01 OK。基準main対新offの既定・代表finiteでDay120〜240の全121時点を比較。保存状態、注文、倉庫、貨物、探索、待機、次の乱数が一致。保存時刻とgame_versionのみをハッシュから除外。
+B-02 OK。代表finiteのDay120/150/180にAの読込・失敗とBの正常/不足/拒否/復元を明示実行。121時点と次の乱数はoffと一致。
+B-03 OK。代表finiteのfull/reduced/offと、Day180で基準版由来save3を読み込む同一プロセス再開（off/observe）が連続走行と一致。6本の計測CSVを独立監査し、最大残差は世界資金3.909e-11G、口座1.0e-11G、商品8.48e-12個。finiteの管理口座は最小0G。計測なしの3本は監査済み走行と比較。別プロセス再開での乱数保証は対象外。
+- 次のrandi()は既定1430250789、代表finite 1046784844。Day240状態SHA-256は既定709e681b6d40b022c58df24cd8d4df6a55fd6bd2928db341ec016b4bb4fcaf34、代表finite a31f4f28f80438994e9e75b4d2f713a4fe303744e9cc3c1c8b289d8101a50b63。
+- Day120/seed40401/120日。既定は需要B/deferred_v1、legacy資金/外部legacy test_v1、公共・還流off、物流需要legacy H5、注文・倉庫・中継・探索・採算off。代表は需要B、finite rank×1000、external/balanced_v1、公共・還流extended、demand_v1 H5、mixed_v1/basic_v1/relay_v2/overlap_v1/wait_v1。報酬S0の3G＋0.25G/容量日、旅費2G/日、容量税0.05G/単位、滞在1G。委託・空荷・当日出発有効、2ターン/日。PR47ランナーと同じ初期化順。
+- ランナー内の計測は約30〜47秒、検算は各約0.8〜3.3秒。traceは既定reduced 21,116,275 byte、finite full 37,669,977 byte、finite reduced 23,229,937 byte。新旧共通のWorldmap.png大小文字エラー・終了時のリソース警告あり。新規SCRIPT ERRORなし。
+
+【T3 独立生産360日】
+C-01 OK。Day120〜479、在庫0から定格加工入力＋日別補助＋当日維持期日分を明示入荷。全360日の定格実績一致、設備159配置が1.0、全12周期の維持全量。初回期限149、最終期限479。試験入荷はPythonが正本から算出した。
+C-02 OK。無補給。120/360日終了時に設備1未満151配置、定格未満90レシピ枠。初期在庫0から当日の基礎出力・翌日以降の既存産出だけで加工。負在庫、定格超過、二重消費なし。
+C-03 OK。180日終了までは無補給走行と日次明細が完全一致。Day300から十分供給条件と同じ入荷を再開。全設備は次の期限Day329に1.0へ復帰。以降は加工・補助も定格。45日処理後（Day164）に独立状態をJSON往復した代表走行は連続走行と1e-9以内で一致。
+- 4本とも日次収支を全行検算。最大残差1.024e-11個以下、最大丸め補正1.111e-16個以下。120/360日地点ごとに都市×商品別の不足・期限切れ・未使用割当・在庫と配置別設備をCSVに再集約可能。
+- Godot処理＋JSONL出力は各約8〜9秒、出力は約52〜62 MB/本、Python検算は約3秒/本。時刻とデータ容量はホスト実測。ピークRSSは未取得。
+- T4と新経済全体の運転は対象外。T3は生産と在庫の境界を確認する試験で、生活・物流・資金循環の評価はD/H以降。
+
+【再現】
+Debian 13 x86_64、Godot 4.3.stable.official.77dcf97d8、Node 24.22.3、Python 3.12.16。
+公式Godot Linux ZIP SHA-256 7de56444b130b10af84d19c7e0cf63cf9e9937ee4ba94364c3b7dd114253ca21。
+リポジトリrootで実行。旧・新作業ツリー別、保存は各実行のXDG_DATA_HOMEを分離する。インポートはPR47の結果文書の既知障害と同じ運用に従う。
+
+  G=/absolute/path/Godot_v4.3-stable_linux.x86_64
+  O=$(mktemp -d)
+  BASE=210fdb1da26ddf32a555d83c8ee3dd2c1564af93
+  git worktree add --detach "$O/base" "$BASE"
+  for P in . "$O/base"; do
+    XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path "$P" --editor --import
+  done
+  S=others/tests
+  node "$S/gom_c02c_a_master_generate.mjs" --check
+  python "$S/gom_c02c_a_master_check.py" --fixtures "$O/a-fixtures"
+  python "$S/gom_c02c_b_production_fixtures.py" "$O/b-fixtures"
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script "res://$S/gom_c02c_a_master_cases.gd" -- "$O/a-fixtures/fixtures.json" "$O/a-snapshot.json" > "$O/a-cases.log" 2>&1
+  grep -q 'Master cases complete' "$O/a-cases.log" && ! grep -q 'SCRIPT ERROR' "$O/a-cases.log"
+  python "$S/gom_c02c_a_master_check.py" --snapshot "$O/a-snapshot.json"
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script "res://$S/gom_c02c_b_production_cases.gd" -- "$O/b-fixtures" > "$O/b-cases.log" 2>&1
+  grep -q 'Production T1 cases complete' "$O/b-cases.log" && ! grep -q 'SCRIPT ERROR' "$O/b-cases.log"
+
+  run() {
+    tree=$1
+    runner=$2
+    label=$3
+    shift 3
+    { time XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path "$tree" --script "res://$S/$runner.gd" -- "$@" "$O/$label.json" "$BASE" "$O/a-fixtures/A05-bad-schema"; } > "$O/$label.log" 2>&1
+  }
+  A=gom_c02c_a_master_regression
+  B=gom_c02c_b_production_regression
+  run "$O/base" "$A" base-default default reduced off none
+  run "$O/base" "$A" base-finite finite full off write
+  run . "$B" new-default default reduced off none
+  run . "$B" new-finite finite full off none
+  for trace in full reduced off; do
+    run . "$B" "observe-$trace" finite "$trace" observe none
+  done
+  for observe in off observe; do
+    cp "$O/base-finite.json.save" "$O/resume-$observe.json.save"
+    run . "$B" "resume-$observe" finite off "$observe" resume
+  done
+  python "$S/gom_c02c_b_production_check.py" --regression "$O"
+
+  python "$S/gom_c02c_b_production_check.py" --schedule "$O/supply.json"
+  for name in supplied empty recovery recovery-restored; do
+    mode=continuous
+    if [ "$name" = recovery-restored ]; then mode=restore; fi
+    XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script "res://$S/gom_c02c_b_production_run.gd" -- "${name%-restored}" "$mode" "$O/supply.json" "$O/$name.jsonl"
+  done
+  python "$S/gom_c02c_b_production_check.py" --verify "$O"
+
+T3集約は aggregates/ 以下。都市×商品の定格は日平均、入出力/不足は各区間の累計、closingは期末数量、設備は係数。維持未達の累計には日々再提示した残が含まれる。独立した失効量はmaintenance_expiredを参照。
