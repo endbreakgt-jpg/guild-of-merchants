@@ -87,3 +87,5 @@
 - [C-02c-1d-4 物流能力・輸送費第一次案](specs/gom_phase4c02c_logistics_draft_2026-12-07.txt)：品目/経路別静的搬送負荷、NPC役割・規模・報酬候補、水運・倉庫の再設計案（未実装）。
 
 - [C-02c-1d-5 理論収支第一次診断](specs/gom_phase4c02c_balance_draft_2026-12-07.txt)／[全24都市×93品の2232明細](specs/gom_phase4c02c_balance_city_product_2026-12-07.txt)：定格供給、生活・加工・維持・公共の希望需要、国内陸運・仮水運の静的搬送、基準評価額（設計中、未実装）。
+
+- [C-02c-1d-6 第二次経済モデル・定量調整](specs/gom_phase4c02c_adjustment_draft_2026-12-07.txt)／[都市商品別2232明細](specs/gom_phase4c02c_adjustment_city_product_2026-12-07.txt)：第一次案への差分、全配置・レシピ、需給/物流再計算。次工程1eの暫定基準（未実装）。
