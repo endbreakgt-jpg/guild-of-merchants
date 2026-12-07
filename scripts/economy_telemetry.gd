@@ -168,7 +168,7 @@ func start(w, detailed: bool) -> bool:
     headers["relay_quote_accepted"] = "day,job,eta,wait"
     headers["relay_wait"] = "day,job,hub,reason,consecutive_days,waiting_days"
     headers["warehouse_daily"] = "day,city,capacity,used,reserved"
-    headers["carrier_search"] = "day,npc,city,wait,adjacent_candidates,remote_paths,via,target,delivery,eta,score,units,reward,empty_quote,loaded_quote,result"
+    headers["carrier_search"] = "day,npc,city,wait,adjacent_candidates,remote_paths,via,target,delivery,eta,score,units,reward,empty_quote,loaded_quote,result,quoted_order_ids"
     headers["carrier_search_blocks"] = "day,npc,city,stage,blocked_city,count,empty,intents,waiting,incoming_loaded"
     headers["carrier_search_intents"] = "day,npc,event,reason,source,via,target,first_day"
     meta["carrier_search_mode"] = w.carrier_search_mode

@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter, defaultdict
 import json
+from hashlib import sha256
 from pathlib import Path
 import re
 from time import perf_counter
@@ -41,10 +42,23 @@ def check_state(input_dir, name, run, movements, departures, selected, created, 
     geography = {r["city_id"] for r in csv_rows(Path("data/cities.csv"))}
     intent_count = wait_count = 0
     previous = {"waits":{},"intents":{}}
+    assignments = {}
+    changes = defaultdict(list)
+    for event in rows(Path(run["trace"]),"relay_recovery"):
+        if event["event"] in ("assign","release"):
+            changes[int(event["day"])].append(event)
     for row in state:
         day = row["day"]
         actor = {a["id"]:a for a in row["actors"]}
+        for event in changes[day]:
+            npc = event["npc"]
+            if event["event"] == "assign":
+                assert npc not in assignments
+                assignments[npc] = event["job"]
+            else:
+                assert assignments.pop(npc) == event["job"]
         waits, intents = row["state"]["waits"], row["state"]["intents"]
+        assert not assignments.keys() & (waits.keys() | intents.keys())
         if run["carrier_search_mode"] not in RANGES:
             assert not waits and not intents
         for npc, wait in waits.items():
@@ -89,6 +103,8 @@ def trace_episodes(run):
     travel = {(int(r["day"]),r["npc_id"]):r for r in rows(trace,"finance_npc_recirculation_daily")
               if r["kind"] == "empty"}
     jobs = defaultdict(set)
+    accepted = defaultdict(set)
+    destinations = defaultdict(set)
     completed = {}
     job_pay = Counter()
     route_days = {}
@@ -100,6 +116,9 @@ def trace_episodes(run):
     for r in rows(trace,"mixed_jobs"):
         if r["phase"] in ("accepted","resumed"):
             jobs[r["movement_id"]].add(r["job_id"])
+            destinations[r["movement_id"]].add(r["destination"])
+        if r["phase"] == "accepted":
+            accepted[r["movement_id"]].add(r["job_id"])
         if r["phase"] == "delivered":
             completed[r["job_id"]] = int(r["day"]),int(r["qty"])
     assert recovery <= empty.keys()
@@ -159,6 +178,9 @@ def trace_episodes(run):
                 outcome = "intermediate_work"
             pending.update(end=day,outcome=outcome,loaded_origin=movement["source"],accepted=len(job_ids),
                 movement_id=movement["movement_id"],jobs=" ".join(sorted(job_ids)),
+                new_jobs=len(accepted[movement["movement_id"]]),
+                resumed_jobs=len(job_ids-accepted[movement["movement_id"]]),
+                matches_quoted_destination=int(pending["quoted_delivery"] in destinations[movement["movement_id"]]),
                 first_delivery=min((d for d,_ in final),default=""),
                 delivered_jobs=len(final),delivered_qty=sum(qty for _,qty in final),
                 reward_received=sum(job_pay[j,npc] for j in job_ids),
@@ -178,6 +200,7 @@ def trace_episodes(run):
             quote = search.get(key,{})
             pending = {"npc":npc,"start":day,"city":empty[key]["src"],"via":empty[key]["dst"],
                 "target":quote.get("target") or empty[key]["dst"],"remote":int(key in create),
+                "quoted_delivery":quote.get("delivery",""),
                 "overlapping_legs":0,"legs":0,"days":0,"quoted":0.0,"paid":0.0,"waived":0.0,"arrivals":0,"last_empty_arrival":"",
                 "quoted_initial_reward":quote.get("reward",""),"quoted_initial_empty":quote.get("empty_quote",""),
                 "quoted_initial_loaded":quote.get("loaded_quote","")}
@@ -207,6 +230,22 @@ def trace_episodes(run):
         j["delivery_right_censored"] = int(j.get("accepted",0) > j.get("delivered_jobs",0))
         near(j["quoted"],j["paid"]+j["waived"],j)
     return journeys,empty,start,search,create,clear
+
+
+def quoted_order_sample(run):
+    trace = Path(run["trace"])
+    orders = {(int(r["day"]),r["id"]) for r in rows(trace,"orders_daily") if r["event"] != "CANCELLED"}
+    sample = []
+    for r in rows(trace,"carrier_search"):
+        if "quoted_order_ids" not in r:
+            return []
+        quoted = r["quoted_order_ids"].split()
+        assert bool(quoted) == bool(r["via"])
+        assert all((int(r["day"]),order) in orders for order in quoted)
+        if quoted and len(sample) < 16:
+            sample.append({key:r[key] for key in ("day","npc","city","via","target","delivery",
+                                                 "quoted_order_ids","result")})
+    return sample
 
 
 def periods(run, trace, journeys, search, destination, empty=None, loaded=None):
@@ -247,6 +286,11 @@ def periods(run, trace, journeys, search, destination, empty=None, loaded=None):
             total["journeys_empty_days"] += j["days"]
             total["journeys_paid"] += j["paid"]
             total["journeys_waived"] += j["waived"]
+            total["new_accept_episodes"] += j.get("new_jobs",0) > 0
+            total["resumed_episodes"] += j.get("resumed_jobs",0) > 0
+            total["new_accept_within_7"] += j.get("new_jobs",0) > 0 and j["accept_elapsed"] <= 7
+            total["new_accept_within_30"] += j.get("new_jobs",0) > 0 and j["accept_elapsed"] <= 30
+            total["matching_quoted_destination"] += j.get("matches_quoted_destination",0)
             total["accepted_at_intended_origin"] += j["outcome"] == "intended_origin"
             total["accepted_at_intermediate"] += j["outcome"] == "intermediate_work"
             total["accepted_at_another_origin"] += j["outcome"] == "another_origin"
@@ -324,6 +368,8 @@ def main():
     out = args.output
     out.mkdir(parents=True,exist_ok=True)
     output = defaultdict(list)
+    for r in csv_rows(OLD/"masters.csv"):
+        assert sha256(Path(r["path"]).read_bytes()).hexdigest() == r["sha256"],r
     runs = {}
     for name,(trial,mode) in LABELS.items():
         run = load(args.input,name,360 if name.endswith("360") else 720)
@@ -344,6 +390,10 @@ def main():
     for level in ("full","off"):
         compare(reduced,load(args.input,"BR2"+level+"120",120),True)
         output["regression"].append(dict(name="BR2_reduced_vs_"+level,hashes=121,rng=reduced["rng"],equal=True))
+    order_probe = args.input/"BR2IDs120.json"
+    latest = load(args.input,"BR2IDs120",120) if order_probe.is_file() else reduced
+    compare(reduced,latest,True)
+    output["quote_order_sample"].extend(quoted_order_sample(latest))
     assert runs["BR2"]["rows"][:121] == reduced["rows"]
     assert runs["BR2"]["rows"][:361] == runs["BR2full360"]["rows"]
     prior = {r["run"]:r for r in csv_rows(OLD/"conditions.csv")}

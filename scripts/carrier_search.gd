@@ -99,7 +99,7 @@ func quote(w, npc: Dictionary, via: String, target: String, incoming: Dictionary
         units += job.quantity
     return {"via":via,"target":target,"first":first,"eta":eta,"score":offer.score,
         "empty_cost":cost,"loaded_cost":w._calc_edge_travel_cost(target,offer.destination_city,slots).total,
-        "reward":reward,"units":units,"delivery":offer.destination_city}
+        "reward":reward,"units":units,"delivery":offer.destination_city,"quoted_jobs":offer.jobs}
 
 static func better(candidate: Dictionary, best: Dictionary) -> bool:
     if best.is_empty() or candidate.score != best.score:
@@ -172,10 +172,14 @@ func search(w, npc: Dictionary, incoming: Dictionary) -> void:
         if range_enabled:
             waits[npc.id] = {"days":waited,"last_day":w.day}
     if w._trace.active:
+        var order_ids := PackedStringArray()
+        for job in best.get("quoted_jobs",[]):
+            order_ids.append(str(job.origin_order_id))
         w._trace.row("carrier_search",[w.day,npc.id,npc.city,waited,local_count,remote_count,
             best.get("via",""),best.get("target",""),best.get("delivery",""),best.get("eta",0),
             best.get("score",0),best.get("units",0),best.get("reward",0),best.get("empty_cost",0),
-            best.get("loaded_cost",0),"depart" if departed else ("wait" if best.is_empty() else "departure_failed")])
+            best.get("loaded_cost",0),"depart" if departed else ("wait" if best.is_empty() else "departure_failed"),
+            " ".join(order_ids)])
 
 static func saved_route(master, npc: Dictionary, source: String, target: String) -> bool:
     var province: String = npc.get("home_province","") if npc.get("province_lock",false) else ""

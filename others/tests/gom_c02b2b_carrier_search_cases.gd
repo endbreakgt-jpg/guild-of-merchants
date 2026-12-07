@@ -148,6 +148,19 @@ func check_range() -> void:
     assert(w.starts.back().destination_city == "A" and s.intents.is_empty())
 
 func check_saves() -> void:
+    var configurable = load("res://scenes/world.tscn").instantiate()
+    configurable.finance_mode = "accounting"
+    configurable.order_mode = "mixed_v1"
+    configurable.warehouse_mode = "basic_v1"
+    configurable.enable_commission_logistics = false
+    configurable.relay_mode = "relay_v2"
+    configurable.carrier_search_mode = "combined_v1"
+    assert(configurable.relay_mode == "off" and configurable.carrier_search_mode == "off")
+    configurable.enable_commission_logistics = true
+    configurable.relay_mode = "relay_v2"
+    configurable.carrier_search_mode = "combined_v1"
+    assert(configurable.carrier_search_mode == "combined_v1")
+    configurable.free()
     var w = load("res://scenes/world.tscn").instantiate()
     assert(w.carrier_search_mode == "off" and w.game_version() == "0.4.0-dev.17")
     w.carrier_search_mode = "range_v1"
@@ -180,12 +193,14 @@ func check_saves() -> void:
     assert(w.save_to_slot(slot) and w.load_from_slot(slot),w.save_message)
     actor = w.traders[0]
     assert(w._carrier_search.intents[actor.id].target == "RE0016" and actor.enroute)
-    var corrupted: Dictionary = w._make_save_payload().duplicate(true)
+    var corrupted: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(w._slot_path(slot)))
     corrupted.state.carrier_search.intents[actor.id].target = "missing"
     var file := FileAccess.open(w._slot_path(52),FileAccess.WRITE)
-    file.store_string(JSON.stringify(corrupted))
+    file.store_string(JSON.stringify(corrupted,"",false,true))
     file.close()
-    assert(not w.load_from_slot(52) and w._carrier_search.intents[actor.id].target == "RE0016" and actor.enroute)
+    var original := state_digest(w)
+    assert(not w.load_from_slot(52) and w.save_message.contains("物流探索"),w.save_message)
+    assert(state_digest(w) == original and w._carrier_search.intents[actor.id].target == "RE0016" and actor.enroute)
     w.day = start_day + days
     assert(w._finish_carrier_leg(actor))
     assert(w.save_to_slot(slot) and w.load_from_slot(slot),w.save_message)
