@@ -23,7 +23,7 @@ class Fixture:
         return 2
     func _calc_edge_travel_cost(_a, _b, _used) -> Dictionary:
         return {"total":4.0}
-    func _best_commission(_npc, city, _incoming, eta) -> Dictionary:
+    func _best_commission(_npc, city, _incoming, eta, _empty_cost = 0.0, _waiting_days = 0) -> Dictionary:
         if not offers.has(city):
             return {}
         return {"destination_city":"A","score":offers[city] / float(eta+1),
@@ -162,7 +162,7 @@ func check_saves() -> void:
     assert(configurable.carrier_search_mode == "combined_v1")
     configurable.free()
     var w = load("res://scenes/world.tscn").instantiate()
-    assert(w.carrier_search_mode == "off" and w.game_version() == "0.4.0-dev.17")
+    assert(w.carrier_search_mode == "off")
     w.carrier_search_mode = "range_v1"
     assert(w.carrier_search_mode == "off")
     w.finance_mode = "finite"

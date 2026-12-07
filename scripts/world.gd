@@ -214,6 +214,25 @@ func _reset_carrier_search(reason: String) -> void:
     _carrier_search.reset()
 
 
+const CarrierEfficiency = preload("res://scripts/carrier_efficiency.gd")
+var _carrier_efficiency := CarrierEfficiency.new()
+var _carrier_efficiency_mode := "off"
+@export_enum("off","profit_v1","wait_v1","combined_v1") var carrier_efficiency_mode: String:
+    get:
+        return _carrier_efficiency_mode
+    set(value):
+        if value not in CarrierEfficiency.MODES:
+            return
+        if value != "off" and (relay_mode != "relay_v2" or warehouse_mode != "basic_v1"
+                or order_mode != "mixed_v1" or not _purchase_config_valid()):
+            return
+        if _carrier_efficiency_mode != value:
+            if not _carrier_efficiency.waits.is_empty():
+                for npc in traders:
+                    _carrier_efficiency.clear(self,npc,"mode_change")
+            _carrier_efficiency.waits.clear()
+            _carrier_efficiency_mode = value
+
 @export_enum("off", "relay_v1", "relay_v2") var relay_mode: String:
     get:
         return _relay_mode
@@ -224,9 +243,11 @@ func _reset_carrier_search(reason: String) -> void:
             _relay_mode = value
             if value != "relay_v2":
                 carrier_search_mode = "off"
+                carrier_efficiency_mode = "off"
         elif value == "off" and not _has_relay_jobs():
             _relay_mode = value
             carrier_search_mode = "off"
+            carrier_efficiency_mode = "off"
 
 func _has_relay_jobs() -> bool:
     for actor in traders:
@@ -1126,6 +1147,10 @@ func finalize_day() -> void:
         var can_redepart := depart_same_day
         if carrier and previous_kind != "":
             can_redepart = logistics_depart_same_day
+        if carrier and _carrier_efficiency.waits.has(t.id):
+            if _carrier_efficiency.waits[t.id].city != t.city or t.enroute or t.has("carrier_job") \
+                    or _cargo_used(t) != 0 or not _relay_recovery.assignment(self,t).is_empty():
+                _carrier_efficiency.clear(self,t,"location_or_existing_work")
         var searching := carrier and carrier_search_mode != "off"
         if searching:
             _carrier_search.before_turn(self,t)
@@ -3503,6 +3528,7 @@ func update_prices() -> void:
 
 func init_traders() -> void:
     _carrier_search.reset()
+    _carrier_efficiency.waits.clear()
     traders.clear()
 
     # --- Traits (unified params; behavior differs by role) ---
@@ -4167,9 +4193,10 @@ func _dual_offer(t: Dictionary, src: String, dst: String, pid: String, physical:
         "order_origin":order_origin, "order_created_day":order.created_day,
         "origin_order_id":order.order_id, "quoted_goods_price":price_per_unit}
 
-func _best_commission(t: Dictionary, src: String, incoming: Dictionary, empty_days: int) -> Dictionary:
+func _best_commission(t: Dictionary, src: String, incoming: Dictionary, empty_days: int,
+        empty_cost: float = 0.0, waiting_days: int = 0) -> Dictionary:
     if order_mode == "mixed_v1":
-        return MixedTransport.best(self, t, src, incoming, empty_days)
+        return MixedTransport.best(self, t, src, incoming, empty_days, empty_cost, waiting_days)
     var best := {}
     var stage := "commission" if empty_days == 0 else "empty_search"
     var free := int(t.cap) - _cargo_used(t)
@@ -4184,6 +4211,8 @@ func _best_commission(t: Dictionary, src: String, incoming: Dictionary, empty_da
     return best
 
 func _start_carrier_leg(t: Dictionary, job: Dictionary) -> void:
+    if carrier_efficiency_mode in CarrierEfficiency.WAIT_MODES:
+        _carrier_efficiency.clear(self,t,"departure")
     job.departure_day = day
     job.arrival_day = day + int(job.days)
     t.carrier_job = job
@@ -4401,12 +4430,25 @@ func _plan_recovering_carrier(t: Dictionary, allow_empty: bool) -> void:
         return
     var incoming := _commission_incoming()
     var direct := _best_commission(t,t.city,incoming,0)
-    if not direct.is_empty() and _dispatch_commission(t,direct):
+    var hold := false
+    if carrier_efficiency_mode in CarrierEfficiency.WAIT_MODES:
+        hold = _carrier_efficiency.decision(self,t,direct) == "hold"
+        if hold and direct.has("guarded_alternative"):
+            direct = direct.guarded_alternative
+            hold = false
+            _carrier_efficiency.event(self,t,"guarded_alternative",direct)
+    if not hold and not direct.is_empty() and _dispatch_commission(t,direct):
         _relay_recovery.direct_selected(self,t)
         if _trace.active:
             _trace.carrier_decision(t,day,true)
         return
     if can_reposition and _relay_recovery.send(self,t,occupied,false,false):
+        return
+    if hold:
+        _carrier_efficiency.hold(self,t,direct)
+        _carrier_search.clear_intent(self,t,"consolidation_wait")
+        if _trace.active:
+            _trace.flag(t,"decision","consolidation_wait")
         return
     var relay := RelayTransport.best(self,t,incoming)
     var loaded := not relay.is_empty() and _dispatch_commission(t,relay)
@@ -4422,7 +4464,10 @@ func _plan_recovering_carrier(t: Dictionary, allow_empty: bool) -> void:
         if occupied.has(next) or not _carrier_route_allowed(t,t.city,next):
             continue
         var days := maxi(1,_route_days(t.city,next))
-        var opportunity := _best_commission(t,next,incoming,days)
+        var cost := 0.0
+        if carrier_efficiency_mode in CarrierEfficiency.PROFIT_MODES:
+            cost = _calc_edge_travel_cost(t.city,next,0).total
+        var opportunity := _best_commission(t,next,incoming,days,cost)
         if not opportunity.is_empty() and opportunity.score > best.get("score",-1):
             best = {"movement_kind":"empty","source_city":t.city,"destination_city":next,"days":days,"score":opportunity.score}
     if not best.is_empty():
@@ -6974,6 +7019,8 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
     _relay_mode = "off"
     _carrier_search_mode = "off"
     _carrier_search.reset()
+    _carrier_efficiency_mode = "off"
+    _carrier_efficiency.waits.clear()
     _relay_recovery = RelayRecovery.new()
     _warehouse.book = candidate.warehouse_book.duplicate(true)
     warehouse_mode = candidate.warehouse_mode
@@ -6996,6 +7043,8 @@ func load_from_slot(slot: int, backup: bool = false) -> bool:
     carrier_search_mode = candidate.carrier_search_mode
     if logistics_allow_empty_move:
         _carrier_search.restore(candidate.carrier_search)
+    carrier_efficiency_mode = candidate.carrier_efficiency_mode
+    _carrier_efficiency.waits = candidate.carrier_efficiency_waits.duplicate(true)
     last_demand_migration = _save.demand_migration.duplicate()
     pause()
     set_speed(1.0)
@@ -7034,6 +7083,10 @@ func _make_save_payload() -> Dictionary:
     if carrier_search_mode != "off":
         meta["carrier_search_mode"] = carrier_search_mode
         payload.state["carrier_search"] = _carrier_search.snapshot()
+    if carrier_efficiency_mode != "off":
+        meta["carrier_efficiency_mode"] = carrier_efficiency_mode
+        if not _carrier_efficiency.waits.is_empty():
+            payload.state["carrier_efficiency_waits"] = _carrier_efficiency.waits.duplicate(true)
     meta["warehouse_mode"] = warehouse_mode
     payload.state["warehouse_book"] = get_warehouse_state()
     meta["order_mode"] = order_mode
