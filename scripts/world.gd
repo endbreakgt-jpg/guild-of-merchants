@@ -668,6 +668,10 @@ var _market_trial_options: Dictionary = {}
 var _market_trial_pending: Dictionary = {}
 var _market_trial_error := ""
 var _economy_profile_locked := false
+const D3A_SCENE := "res://scenes/d3a_sandbox.tscn"
+const D3A_CONTROLLER := "res://scripts/d3a_sandbox.gd"
+var _d3a_owner: Node
+
 
 # -------- utils --------
 func _num(x) -> float:
@@ -741,7 +745,7 @@ func _ready() -> void:
 # D-1 has an explicit entry point for a bare headless World. The normal scene
 # continues to start on the legacy path, including child Story/UI initialization.
 func select_economy_profile(profile: String, options: Dictionary = {}) -> Dictionary:
-    if _economy_profile_locked or is_inside_tree():
+    if _economy_profile_locked or is_inside_tree() or _d3a_owner != null:
         return MarketTrial.failure("the economy profile is locked after entering the tree")
     if profile == "legacy" and options.is_empty():
         _market_trial_options = {}
@@ -750,6 +754,40 @@ func select_economy_profile(profile: String, options: Dictionary = {}) -> Dictio
         return MarketTrial.failure("unknown economy profile or options")
     if DisplayServer.get_name() != "headless" or get_child_count() != 0:
         return MarketTrial.failure("D-1 requires a bare headless World")
+    return _configure_market_trial(options)
+
+
+func select_d3a_sandbox(scene: Node, policy: String) -> Dictionary:
+    if _economy_profile_locked or is_inside_tree() or _is_market_trial() or get_child_count() != 0:
+        return MarketTrial.failure("sandbox configuration is only available for an unconfigured World")
+    if not _d3a_scene_valid(scene) or not policy in ["floor_v1", "reorder_lot_v1"]:
+        return MarketTrial.failure("invalid D-3a scene or order policy")
+    finance_mode = "finite"
+    external_trade_mode = "off"
+    enable_external_signal = false
+    enable_travel_events = false
+    use_event_dice = false
+    weekly_report_delayed_mode = true
+    weekly_report_delayed_include_live = false
+    var selected := _configure_market_trial({"start_day": 119, "land_seed": 40401,
+        "price_policy": "local_v1", "land_policy": "mixed_relay_v1",
+        "order_quantity_policy": policy, "arrival_policy": "policy_default"})
+    if selected.ok:
+        _d3a_owner = scene
+    return selected
+
+
+func _d3a_scene_valid(scene: Node) -> bool:
+    return is_instance_valid(scene) and scene.is_inside_tree() and scene.get_parent() == scene.get_tree().root \
+        and scene.scene_file_path == D3A_SCENE and scene.get_script() != null \
+        and scene.get_script().resource_path == D3A_CONTROLLER
+
+
+func is_d3a_sandbox() -> bool:
+    return is_instance_valid(_d3a_owner)
+
+
+func _configure_market_trial(options: Dictionary) -> Dictionary:
     var defaults := {"start_day": _calc_day_index_for_start(start_month, start_dom), "reserve": "standard",
         "schedule": "phased_v1", "price_policy": MarketTrial.MarketPrice.FIXED, "land_policy": "off",
         "carrier_cost_policy": "paid_v1", "land_seed": 40401, "order_quantity_policy": "floor_v1",
@@ -816,7 +854,9 @@ func economy_profile_status() -> Dictionary:
 
 func _ready_market_trial() -> void:
     _paused = true
-    if get_child_count() != 0 or DisplayServer.get_name() != "headless" or not _market_trial_modes_valid():
+    var sandbox_context := is_d3a_sandbox() and get_parent() == _d3a_owner and _d3a_scene_valid(_d3a_owner)
+    var trial_context := not is_d3a_sandbox() and DisplayServer.get_name() == "headless"
+    if get_child_count() != 0 or not (sandbox_context or trial_context) or not _market_trial_modes_valid():
         _market_trial_error = "D-1 is only available in a bare headless World with supported modes"
         return
     if _market_trial_options.land_policy != "off" and (finance_mode != "finite" or not enable_commission_logistics
@@ -1157,6 +1197,8 @@ func restore_market_trial_checkpoint_json(source: String) -> Dictionary:
 
 
 func restore_market_trial_checkpoint(state: Dictionary) -> Dictionary:
+    if is_d3a_sandbox():
+        return MarketTrial.failure("sandbox cannot restore a trial checkpoint")
     if _market_trial == null or not _market_trial_modes_valid():
         return MarketTrial.failure("D-1 market trial is unavailable")
     if _land_stepping:
@@ -1384,6 +1426,8 @@ func pay_maintenance(cost: float) -> bool:
     return cost >= 0.0 and float(player.get("cash", 0.0)) >= cost and _actor_boundary_payment(player, player.city, "maintenance", cost)
 
 func pay_rumor(cost: float) -> bool:
+    if is_d3a_sandbox():
+        return false
     return cost >= 0.0 and float(player.get("cash", 0.0)) >= cost and _actor_boundary_payment(player, player.city, "information", cost)
 
 const EconomyTelemetry = preload("res://scripts/economy_telemetry.gd")
@@ -2509,6 +2553,8 @@ func _price_mult_for(c: String, pid: String) -> float:
 # { "id":"rumor_xxx", "kind":"price_mult", "target_city":"RE0001", "target_pid":"PR03", "value":1.15, "duration":7, "flavor_ja":"Durtonで魚が値上がりしている。（一定期間買値上昇）" }
 # { "id":"rumor_y",   "kind":"stock_burst", "target_city":"RE0003", "target_pid":"PR01", "qty":8, "flavor_ja":"Piltonで小麦が多く入荷している。（在庫上昇）" }
 func generate_rumors(current_city: String, count: int = 3) -> Array[Dictionary]:
+    if is_d3a_sandbox():
+        return []
     var res: Array[Dictionary] = []
     if products.is_empty() or cities.is_empty():
         return res
@@ -2575,6 +2621,8 @@ func generate_rumors(current_city: String, count: int = 3) -> Array[Dictionary]:
     return res
 
 func apply_rumor(r: Dictionary, truth_prob: float = 1.0, _false_mode: String = "none") -> void:
+    if is_d3a_sandbox():
+        return
     if randf() > clamp(truth_prob, 0.0, 1.0):
         var msgf := String(r.get("flavor_ja", "噂")) + "…は誤報だった。"
         _world_message(msgf)
@@ -6557,6 +6605,8 @@ func get_escort_total_base_fee_from_offers(selected_offers: Array) -> float:
 
 
 func apply_escort_offer_selection(selected_offers: Array) -> bool:
+    if is_d3a_sandbox():
+        return false
     _ensure_player_integrity()
 
     var copied: Array = []
@@ -7165,6 +7215,8 @@ func consign(city: String, pid: String, qty: int, price_mult := 1.0, days := 10,
     return true
 
 func join_fair(city: String) -> bool:
+    if is_d3a_sandbox():
+        return false
     if not enable_fairs: return false
     var entries := fair_schedule.get(city, []) as Array
     for e in entries:
@@ -9214,6 +9266,8 @@ func _contracts_debug_auto_delivery(
 
 
 func contracts_try_auto_deliver_at(city_id: String) -> void:
+    if is_d3a_sandbox():
+        return
     if _contracts_active.is_empty():
         _contracts_debug_auto_delivery({}, city_id, "no_contracts")
         return
@@ -9506,6 +9560,8 @@ func _try_release_batches(cid: String, pid: String) -> void:
 # === Key Items（大切なもの）API =====================================
 
 func give_key_item(id: String, count: int = 1, show_message: bool = true) -> bool:
+    if is_d3a_sandbox():
+        return false
     if id == "":
         return false
     if count <= 0:
