@@ -104,13 +104,17 @@ func act(w: World, final_day: int) -> void:
     routes.sort()
     var best := {}
     var scout := {}
+    var route_rejections: Array = []
     var used := w._cargo_used(w.player)
     var local: Dictionary = w.d3a_market_observation(city).rows
     for dest in routes:
         if w.cities[dest].province != "Pilton":
             continue
         var move := w.d3a_quote_move(dest)
-        if not move.ok or w.day + move.days > final_day:
+        if not move.ok:
+            route_rejections.append([dest, move.error])
+            continue
+        if w.day + move.days > final_day:
             continue
         var remote := w.d3a_market_observation(dest)
         var score: float = visited.get(dest, 0) + move.days * 0.01
@@ -150,6 +154,8 @@ func act(w: World, final_day: int) -> void:
         # Revisit public markets periodically to obtain actual visit information.
         if w.day % 7 == 1 or not held.is_empty():
             travel(w, scout.dest)
+    elif scout.is_empty() and not route_rejections.is_empty():
+        events.append({"kind": "no_route", "day": w.day, "city": city, "reasons": route_rejections})
 
 
 func settle(w: World, kind: String, pid: String, qty: int, quote: Dictionary) -> void:
@@ -173,6 +179,8 @@ func settle(w: World, kind: String, pid: String, qty: int, quote: Dictionary) ->
         "cargo_after": w.player.cargo.get(pid, 0), "market_before": quote.qty_market,
         "market_after": w.stock[w.player.city][pid].qty, "receipt": receipt,
         "funds_before": involved(funds, receipt.legs), "funds_after": involved(LAND.funds(w), receipt.legs),
+        "unit_price": quote.unit_price, "tax_rate": quote.tax_rate, "limit": quote.limit,
+        "acceptance": quote.acceptance, "confirmed": quote.confirmed, "provisional": quote.provisional,
         "basis_sold": removed_cost})
 
 

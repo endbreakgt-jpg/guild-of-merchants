@@ -43,6 +43,10 @@ def verify(header, days, footer):
     rejects = Counter()
     opportunities = Counter()
     previous_move = None
+    position = header["position"]
+    cities = {position}
+    last_cash = {}
+    ages = []
     biggest_residual = 0
     initial_total = keys_total(header["funds"])
     near(initial_total, 94700, "opening funds")
@@ -55,12 +59,17 @@ def verify(header, days, footer):
             kind = event["kind"]
             counts[kind] += 1
             assert event["day"] == expected_day - 1
+            assert event["city"] == position and previous_move is None
             if kind == "opportunity":
+                ages.append(event["arrives"] - event["observed_day"])
                 opportunities[(event["city"], event["dest"], event["pid"], event["source"])] += 1
                 assert event["observed_day"] <= event["received_day"] <= event["day"]
                 if event["source"] == "weekly":
                     assert event["received_day"] - event["observed_day"] == 7
                 assert event["estimate"] > 0
+                continue
+            if kind == "no_route":
+                assert event["reasons"]
                 continue
             if kind == "rejected_sell":
                 rejects[event["reason"]] += 1
@@ -85,6 +94,9 @@ def verify(header, days, footer):
                 assert previous_move is None and kind in {"buy", "sell"}
                 pid, qty = event["pid"], event["qty"]
                 assert qty == int(qty) > 0 and receipt["qty"] == qty
+                near(receipt["gross"], qty * event["unit_price"], (expected_day, "unit price"))
+                near(receipt["tax"], receipt["gross"] * event["tax_rate"], (expected_day, "tax rate"))
+                assert qty <= event["limit"]
                 near(receipt["gross"], receipt["net"] + receipt["tax"], (expected_day, "tax"))
                 assert event["cargo_before"] == cargo[pid]
                 delta = qty if kind == "buy" else -qty
@@ -109,7 +121,13 @@ def verify(header, days, footer):
             assert previous_move and previous_move["arrives"] == expected_day
             assert previous_move["dest"] == day["position"] and not day["destination"]
             counts["arrivals"] += 1
+            position = day["position"]
+            cities.add(position)
             previous_move = None
+        else:
+            assert day["position"] == position
+        if expected_day in (149, 179, 209, 239, 359, 479):
+            last_cash[expected_day] = day["cash"]
         if header["level"] == "core":
             for pid in previous_mass.keys() | day["mass"].keys() | day["flows"].keys():
                 flow = day["flows"].get(pid, {})
@@ -121,7 +139,8 @@ def verify(header, days, footer):
                 assert actual >= 0
                 biggest_residual = max(biggest_residual, abs(actual - expected))
         previous_mass = day["mass"]
-        counts["npc_deliveries"] += len(day["deliveries"])
+        if header["level"] == "core":
+            counts["npc_deliveries"] += len(day["deliveries"])
     assert previous_move is None
     lot_value = keys_total(footer["cost_basis"])
     near(money["purchases"], money["basis_sold"] + lot_value, "cost basis")
@@ -131,8 +150,10 @@ def verify(header, days, footer):
         assert counts["buy"] > 0 and counts["sell"] > 0 and counts["arrivals"] > 0
     return {"days": len(days), "counts": counts, "money": money, "cash": previous_cash,
             "unsold": dict(+cargo), "unsold_cost": lot_value, "rejects": rejects,
-            "top_opportunities": opportunities.most_common(8), "max_mass_residual": biggest_residual,
-            "rng": footer["rng"], "end_digest": days[-1]["digest"],
+            "top_opportunities": opportunities.most_common(8), "max_mass_residual": biggest_residual if header["level"] == "core" else None,
+            "rng": footer["rng"], "end_digest": days[-1]["digest"], "cities": sorted(cities),
+            "cash_checkpoints": last_cash, "min_cash": min(day["cash"] for day in days),
+            "arrival_info_age_range": [min(ages), max(ages)] if ages else None,
             "net_after_sold_basis_and_travel": money["sale_gross"] - money["tax"] - money["basis_sold"] - money["travel"]}
 
 
@@ -176,7 +197,8 @@ def main():
         else:
             for path, run in zip(options.runs, runs):
                 summary = verify(*run)
-                summary["sha256"] = hashlib.file_digest(path.open("rb"), "sha256").hexdigest()
+                with path.open("rb") as file:
+                    summary["sha256"] = hashlib.file_digest(file, "sha256").hexdigest()
                 summary["source_sha"] = run[0]["source_sha"]
                 summary["geography_sha256"] = run[0]["geography_sha256"]
                 summary["master_sha256"] = run[0]["master_sha256"]
