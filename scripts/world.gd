@@ -668,6 +668,15 @@ var _market_trial_options: Dictionary = {}
 var _market_trial_pending: Dictionary = {}
 var _market_trial_error := ""
 var _economy_profile_locked := false
+const D3A_SCENE := "res://scenes/d3a_sandbox.tscn"
+const D3A_CONTROLLER := "res://scripts/d3a_sandbox.gd"
+var _d3a_owner: Node
+var _d3a_day_active := false
+var _d3a_stop_reason := ""
+var _d3a_action_revision := 0
+var _d3a_intel := preload("res://scripts/d3a_market_intel.gd").new()
+
+
 
 # -------- utils --------
 func _num(x) -> float:
@@ -741,7 +750,7 @@ func _ready() -> void:
 # D-1 has an explicit entry point for a bare headless World. The normal scene
 # continues to start on the legacy path, including child Story/UI initialization.
 func select_economy_profile(profile: String, options: Dictionary = {}) -> Dictionary:
-    if _economy_profile_locked or is_inside_tree():
+    if _economy_profile_locked or is_inside_tree() or _d3a_owner != null:
         return MarketTrial.failure("the economy profile is locked after entering the tree")
     if profile == "legacy" and options.is_empty():
         _market_trial_options = {}
@@ -750,6 +759,40 @@ func select_economy_profile(profile: String, options: Dictionary = {}) -> Dictio
         return MarketTrial.failure("unknown economy profile or options")
     if DisplayServer.get_name() != "headless" or get_child_count() != 0:
         return MarketTrial.failure("D-1 requires a bare headless World")
+    return _configure_market_trial(options)
+
+
+func select_d3a_sandbox(scene: Node, policy: String) -> Dictionary:
+    if _economy_profile_locked or is_inside_tree() or _is_market_trial() or get_child_count() != 0:
+        return MarketTrial.failure("sandbox configuration is only available for an unconfigured World")
+    if not _d3a_scene_valid(scene) or not policy in ["floor_v1", "reorder_lot_v1"]:
+        return MarketTrial.failure("invalid D-3a scene or order policy")
+    finance_mode = "finite"
+    external_trade_mode = "off"
+    enable_external_signal = false
+    enable_travel_events = false
+    use_event_dice = false
+    weekly_report_delayed_mode = true
+    weekly_report_delayed_include_live = false
+    var selected := _configure_market_trial({"start_day": 119, "land_seed": 40401,
+        "price_policy": "local_v1", "land_policy": "mixed_relay_v1",
+        "order_quantity_policy": policy, "arrival_policy": "policy_default"})
+    if selected.ok:
+        _d3a_owner = scene
+    return selected
+
+
+func _d3a_scene_valid(scene: Node) -> bool:
+    return is_instance_valid(scene) and scene.is_inside_tree() and scene.get_parent() == scene.get_tree().root \
+        and scene.scene_file_path == D3A_SCENE and scene.get_script() != null \
+        and scene.get_script().resource_path == D3A_CONTROLLER
+
+
+func is_d3a_sandbox() -> bool:
+    return is_instance_valid(_d3a_owner)
+
+
+func _configure_market_trial(options: Dictionary) -> Dictionary:
     var defaults := {"start_day": _calc_day_index_for_start(start_month, start_dom), "reserve": "standard",
         "schedule": "phased_v1", "price_policy": MarketTrial.MarketPrice.FIXED, "land_policy": "off",
         "carrier_cost_policy": "paid_v1", "land_seed": 40401, "order_quantity_policy": "floor_v1",
@@ -816,7 +859,9 @@ func economy_profile_status() -> Dictionary:
 
 func _ready_market_trial() -> void:
     _paused = true
-    if get_child_count() != 0 or DisplayServer.get_name() != "headless" or not _market_trial_modes_valid():
+    var sandbox_context := is_d3a_sandbox() and get_parent() == _d3a_owner and _d3a_scene_valid(_d3a_owner)
+    var trial_context := not is_d3a_sandbox() and DisplayServer.get_name() == "headless"
+    if get_child_count() != 0 or not (sandbox_context or trial_context) or not _market_trial_modes_valid():
         _market_trial_error = "D-1 is only available in a bare headless World with supported modes"
         return
     if _market_trial_options.land_policy != "off" and (finance_mode != "finite" or not enable_commission_logistics
@@ -899,6 +944,8 @@ func _ready_market_trial() -> void:
                 for dst in adj[cid]:
                     _master.route_days[cid][dst] = _route_days(cid, dst)
         _land.configure(self, _market_trial_options)
+    if is_d3a_sandbox():
+        _d3a_intel.visit(self)
     world_updated.emit()
 
 
@@ -978,6 +1025,8 @@ func _land_can_receive(cid: String, pid: String, added: float) -> bool:
 
 
 func step_land_trial_day(candidate_day: Variant, level: String = "core", fail_at: String = "") -> Dictionary:
+    if is_d3a_sandbox() and not _d3a_day_active:
+        return MarketTrial.failure("use the D-3a day entry point")
     if _land == null or _land.phase != "complete" or _land_stepping or not _market_trial_modes_valid():
         return MarketTrial.failure("land trial is unavailable or requires checkpoint restore")
     if not level in LandTrial.LEVELS or turn != 0 or not MarketTrial.integer_valid(candidate_day, day + 1, day + 1):
@@ -1002,7 +1051,7 @@ func step_land_trial_day(candidate_day: Variant, level: String = "core", fail_at
     _adopt_market_day(core)
     _land.event_day = day
     var opening_arrivals := _land.arrivals(self) if level != "off" else []
-    var mass := LandTrial.quantities(self)
+    var mass := d3a_quantities() if is_d3a_sandbox() else LandTrial.quantities(self)
     var opening := LandTrial.funds(self)
     var projection := {} if fail_at == "land_after_core" else _land.project(self)
     var completed: bool = projection.get("ok", false)
@@ -1011,7 +1060,7 @@ func step_land_trial_day(candidate_day: Variant, level: String = "core", fail_at
         completed = fail_at != "land_settlement" and (not _has_land_transport() or _run_land_actors())
     completed = completed and is_finite(LandTrial.total(LandTrial.funds(self))) \
         and absf(current_funds - LandTrial.total(LandTrial.funds(self))) <= MarketTrial.EPSILON \
-        and LandTrial.same_mass(mass, LandTrial.quantities(self))
+        and LandTrial.same_mass(mass, d3a_quantities() if is_d3a_sandbox() else LandTrial.quantities(self))
     _land.phase = "complete" if completed else "failed"
     if not completed:
         _land_stepping = false
@@ -1022,7 +1071,8 @@ func step_land_trial_day(candidate_day: Variant, level: String = "core", fail_at
             "actors": traders.duplicate(true), "warehouse": _warehouse.book.duplicate(true),
             "events": _land.events, "rejects": _land.rejects, "funds_before_land": opening,
             "arrivals_before": opening_arrivals, "arrivals": _land.arrivals(self), "market_final": _land.markets(self)})
-    world_updated.emit()
+    if not is_d3a_sandbox():
+        world_updated.emit()
     _land_stepping = false
     return result
 
@@ -1157,6 +1207,8 @@ func restore_market_trial_checkpoint_json(source: String) -> Dictionary:
 
 
 func restore_market_trial_checkpoint(state: Dictionary) -> Dictionary:
+    if is_d3a_sandbox():
+        return MarketTrial.failure("sandbox cannot restore a trial checkpoint")
     if _market_trial == null or not _market_trial_modes_valid():
         return MarketTrial.failure("D-1 market trial is unavailable")
     if _land_stepping:
@@ -1381,9 +1433,13 @@ func _actor_boundary_payment(actor: Dictionary, city: String, reason: String, co
 
 # UI owns presentation and day advancement. Keep the charge inside World.
 func pay_maintenance(cost: float) -> bool:
+    if is_d3a_sandbox():
+        return false
     return cost >= 0.0 and float(player.get("cash", 0.0)) >= cost and _actor_boundary_payment(player, player.city, "maintenance", cost)
 
 func pay_rumor(cost: float) -> bool:
+    if is_d3a_sandbox():
+        return false
     return cost >= 0.0 and float(player.get("cash", 0.0)) >= cost and _actor_boundary_payment(player, player.city, "information", cost)
 
 const EconomyTelemetry = preload("res://scripts/economy_telemetry.gd")
@@ -1431,6 +1487,16 @@ func _exit_tree() -> void:
     _trace.finish("exit", self)
 
 func step_one_turn() -> void:
+    if is_d3a_sandbox():
+        if not _d3a_ready_for_action():
+            return
+        if turn + 1 >= maxi(1, turns_per_day):
+            d3a_step_day()
+        else:
+            turn += 1
+            turn_advanced.emit(turn, day)
+            world_updated.emit()
+        return
     if _is_market_trial():
         return
     # 1ターン進める。最終ターンの次は日付を進める。
@@ -1443,6 +1509,9 @@ func step_one_turn() -> void:
     turn = 0
     step_one_day()
 func step_one_day() -> void:
+    if is_d3a_sandbox():
+        d3a_step_day()
+        return
     if _is_market_trial():
         return
     turn = 0
@@ -1796,6 +1865,8 @@ func get_tutorial_state() -> String:
     return tutorial_state
 
 func set_tutorial_state(state: String, apply_profile: bool = false, log_reason: String = "") -> void:
+    if is_d3a_sandbox():
+        return
     if _is_market_trial():
         return
     var prev := tutorial_state
@@ -1873,6 +1944,8 @@ func clear_tutorial_locks() -> void:
     world_updated.emit()
 
 func apply_tutorial_profile(state: String) -> void:
+    if is_d3a_sandbox():
+        return
     if _is_market_trial():
         return
     # 状態に応じた“デフォルトロック”を適用（必要になったら拡張）
@@ -2509,6 +2582,8 @@ func _price_mult_for(c: String, pid: String) -> float:
 # { "id":"rumor_xxx", "kind":"price_mult", "target_city":"RE0001", "target_pid":"PR03", "value":1.15, "duration":7, "flavor_ja":"Durtonで魚が値上がりしている。（一定期間買値上昇）" }
 # { "id":"rumor_y",   "kind":"stock_burst", "target_city":"RE0003", "target_pid":"PR01", "qty":8, "flavor_ja":"Piltonで小麦が多く入荷している。（在庫上昇）" }
 func generate_rumors(current_city: String, count: int = 3) -> Array[Dictionary]:
+    if is_d3a_sandbox():
+        return []
     var res: Array[Dictionary] = []
     if products.is_empty() or cities.is_empty():
         return res
@@ -2575,6 +2650,8 @@ func generate_rumors(current_city: String, count: int = 3) -> Array[Dictionary]:
     return res
 
 func apply_rumor(r: Dictionary, truth_prob: float = 1.0, _false_mode: String = "none") -> void:
+    if is_d3a_sandbox():
+        return
     if randf() > clamp(truth_prob, 0.0, 1.0):
         var msgf := String(r.get("flavor_ja", "噂")) + "…は誤報だった。"
         _world_message(msgf)
@@ -6557,6 +6634,8 @@ func get_escort_total_base_fee_from_offers(selected_offers: Array) -> float:
 
 
 func apply_escort_offer_selection(selected_offers: Array) -> bool:
+    if is_d3a_sandbox():
+        return false
     _ensure_player_integrity()
 
     var copied: Array = []
@@ -6609,7 +6688,90 @@ func _player_arrive() -> void:
 # ARRIVED_TODAY は列挙値の互換性のために予約値として残す。
 enum MoveErr { OK, ARRIVED_TODAY, NOT_ADJACENT, LACK_CASH }
 
+func _d3a_ready_for_action() -> bool:
+    return is_d3a_sandbox() and _land != null and _land.phase == "complete" \
+        and not _d3a_day_active and _d3a_stop_reason.is_empty() and _market_trial_modes_valid()
+
+
+func d3a_stop_reason() -> String:
+    return _d3a_stop_reason
+
+
+func d3a_step_day(level: String = "off", fail_at: String = "") -> Dictionary:
+    if not _d3a_ready_for_action():
+        return MarketTrial.failure("sandboxが停止中です。再起動してください")
+    turn = 0
+    _d3a_day_active = true
+    var result := step_land_trial_day(day + 1, level, fail_at)
+    if not result.ok:
+        _d3a_stop_reason = str(result.error) + "。sandboxを再起動してください"
+        _d3a_day_active = false
+        world_updated.emit()
+        return MarketTrial.failure(_d3a_stop_reason)
+    _d3a_intel.completed_day(self)
+    if player.enroute and player.arrival_day == day:
+        player.city = player.dest
+        player.dest = ""
+        player.enroute = false
+        player.last_arrival_day = day
+        player.arrival_day_base = 0
+        _d3a_intel.visit(self)
+        _world_message("%sに到着した。" % get_city_name(player.city))
+        player_arrived.emit(player.city)
+    day_advanced.emit(day)
+    _d3a_day_active = false
+    world_updated.emit()
+    return result
+
+
+func d3a_market_observation(city: String) -> Dictionary:
+    if not is_d3a_sandbox() or _land == null:
+        return {"status": "unavailable"}
+    return _d3a_intel.market(self, city)
+
+
+func d3a_quote_move(dest: String) -> Dictionary:
+    if not _d3a_ready_for_action() or player.enroute:
+        return MarketTrial.failure("移動を開始できる状態ではありません")
+    var src: String = player.city
+    if not cities.has(dest) or not adj.get(src, []).has(dest) or _route_days(src, dest) <= 0:
+        return MarketTrial.failure("隣接する陸路を1区間選択してください")
+    var used := _cargo_used(player)
+    var edge := _calc_edge_travel_cost(src, dest, used)
+    var available := Finance.available(self, Finance.actor(player, true))
+    if used > int(player.cap) or not MarketTrial.quantity_valid(edge.total):
+        return MarketTrial.failure("積載または旅費が不正です")
+    if available < edge.total:
+        return MarketTrial.failure("旅費が不足しています")
+    return {"ok": true, "src": src, "dest": dest, "day": day, "turn": turn,
+        "revision": _d3a_action_revision, "used": used, "available": available,
+        "need": edge.total, "days": edge.days, "breakdown": edge}
+
+
+func d3a_depart(quote: Dictionary) -> Dictionary:
+    var current := d3a_quote_move(str(quote.get("dest", "")))
+    if not current.ok:
+        return current
+    if quote != current:
+        return MarketTrial.failure("見積が古くなりました。旅費を見積り直してください")
+    var legs := _travel_legs(Finance.actor(player, true), current.dest, current.breakdown, "player_travel")
+    if not _real_settle(legs, [current.src, "", 0, current.dest]):
+        return MarketTrial.failure("旅費決済が成立しません")
+    _d3a_intel.visit(self)
+    player.dest = current.dest
+    player.departure_day = day
+    player.arrival_day = day + current.days
+    player.arrival_day_base = player.arrival_day
+    player.enroute = true
+    _d3a_action_revision += 1
+    _world_message("%sへ出発した。" % get_city_name(current.dest))
+    world_updated.emit()
+    return {"ok": true, "legs": legs, "arrival_day": player.arrival_day}
+
+
 func can_player_move_to(dest: String, escort_level: int = 0) -> Dictionary:
+    if is_d3a_sandbox():
+        return d3a_quote_move(dest) if escort_level == 0 else MarketTrial.failure("護衛は対象外")
     if _is_market_trial():
         return {"ok": false, "reason": "D-1試験プロファイルでは移動できません"}
     var a: String = String(player.get("city", ""))
@@ -6641,6 +6803,8 @@ func can_player_move_to(dest: String, escort_level: int = 0) -> Dictionary:
     }
 
 func player_move(dest: String, escort_level: int = 0) -> bool:
+    if is_d3a_sandbox():
+        return escort_level == 0 and d3a_depart(d3a_quote_move(dest)).ok
     if _is_market_trial():
         return false
     # 1ステップ移動も player_move_via に統一して扱う
@@ -6837,6 +7001,8 @@ func compute_path(a: String, b: String, weight_type: String = "fastest") -> Dict
     }
 
 func player_move_via(dest: String, path: Array[String], escort_level: int = 0) -> bool:
+    if is_d3a_sandbox():
+        return path == [player.city, dest] and player_move(dest, escort_level)
     if _is_market_trial():
         return false
     if bool(player.get("enroute", false)):
@@ -6919,7 +7085,102 @@ func player_move_via(dest: String, path: Array[String], escort_level: int = 0) -
     return true
 
 
+func d3a_quantities() -> Dictionary:
+    var quantities := LandTrial.quantities(self)
+    for pid in player.cargo:
+        quantities[pid] = quantities.get(pid, 0.0) + player.cargo[pid]
+    return quantities
+
+
+func _d3a_trade_quote(direction: String, pid: String) -> Dictionary:
+    if not _d3a_ready_for_action() or player.enroute:
+        return MarketTrial.failure("移動中または停止中は売買できません")
+    if not direction in ["buy", "sell"] or not products.has(pid):
+        return MarketTrial.failure("取引方向または商品が対象外です")
+    var city: String = player.city
+    var market: Dictionary = stock[city].get(pid, {})
+    var registered := not market.is_empty()
+    var selling := direction == "sell"
+    var current_stock: float = market.get("qty", 0.0)
+    var carry: int = player.cargo.get(pid, 0)
+    var reserved_in_market := 0 # D-2 removes entrusted goods at pickup; relay reservations are warehouse space.
+    var present := maxi(0, floori(current_stock) - reserved_in_market)
+    var room := maxi(0, int(player.cap) - _cargo_used(player))
+    var capacity := floori(float(room) / int(products[pid].size))
+    var acceptance := 0
+    var basis: Dictionary = {}
+    if selling:
+        if not _land.forecast.get(city, {}).has(pid):
+            return MarketTrial.failure("有効な受入予測がありません。最初の完了日まで待機してください")
+        basis = _land.basis(self, city, pid, _classified_incoming_cargo())
+        acceptance = _land.acceptance(self, city, pid)
+    elif not registered:
+        return MarketTrial.failure("市場未登録のため購入できません")
+    var price_unit := get_bid_price(city, pid) if selling else get_ask_price(city, pid)
+    if not MarketTrial.quantity_valid(price_unit) or price_unit <= 0.0:
+        return MarketTrial.failure("有効な相場がありません")
+    var rate := get_trade_tax_rate(city) if selling else 0.0
+    var payer := Finance.private_account(city) if selling else Finance.actor(player, true)
+    var funds := Finance.available(self, payer)
+    var physical := mini(carry, acceptance) if selling else mini(present, capacity)
+    var limit := Finance.affordable_quantity(funds, 0.0, price_unit, physical)
+    var reason := ""
+    if limit == 0:
+        if selling:
+            reason = "貨物がありません" if carry == 0 else ("市場の受入枠がありません" if acceptance == 0 else "都市民間資金が不足しています")
+        else:
+            reason = "販売できる現物がありません" if present == 0 else ("積載枠がありません" if capacity == 0 else "所持金が不足しています")
+    var gross := price_unit * limit
+    return {"ok": true, "direction": direction, "city": city, "pid": pid, "day": day, "turn": turn,
+        "revision": _d3a_action_revision, "registered": registered, "limit": limit, "physical": physical,
+        "qty_market": current_stock, "present": present, "reserved_in_market": reserved_in_market,
+        "capacity_limit": capacity, "carry": carry, "acceptance": acceptance if selling else null,
+        "acceptance_target": basis.get("acceptance_target"), "confirmed": basis.get("incoming_confirmed"),
+        "provisional": basis.get("incoming_provisional"), "unit_price": price_unit,
+        "tax_rate": rate, "funds": funds, "gross": gross, "tax": gross * rate, "net": gross * (1.0 - rate),
+        "reason": reason}
+
+
+func d3a_trade(direction: String, pid: String, quantity: Variant, quote: Dictionary) -> Dictionary:
+    var current := _d3a_trade_quote(direction, pid)
+    if not current.ok:
+        return current
+    if current != quote:
+        return MarketTrial.failure("見積が古くなりました。売買条件を取得し直してください")
+    if not quantity is int or quantity <= 0 or quantity > current.limit:
+        return MarketTrial.failure(str(current.reason) if not current.reason.is_empty() else "数量は見積上限以内の正の整数にしてください")
+    var qty: int = quantity
+    var city: String = current.city
+    var selling := direction == "sell"
+    var next_stock: float = current.qty_market + (qty if selling else -qty)
+    var next_carry: int = current.carry + (-qty if selling else qty)
+    if not MarketTrial.quantity_valid(next_stock) or next_carry < 0:
+        return MarketTrial.failure("取引後の数量が不正です")
+    var gross: float = current.unit_price * qty
+    var tax: float = gross * current.tax_rate
+    var legs := _market_sale_legs(player, city, gross, tax) if selling else [
+        Finance.leg(Finance.actor(player, true), Finance.private_account(city), gross, "market_purchase")]
+    if not _real_settle(legs, [city, pid, qty]):
+        return MarketTrial.failure("売買決済が成立しません")
+    # All remaining updates act on validated native dictionaries and catalog rows.
+    if next_carry == 0:
+        player.cargo.erase(pid)
+    else:
+        player.cargo[pid] = next_carry
+    if current.registered:
+        stock[city][pid].qty = next_stock
+    else:
+        _market_trial.register_market(city, pid, next_stock, stock, price)
+    _d3a_action_revision += 1
+    _world_message("%s %s %d個" % ["売却" if selling else "購入", get_product_name(pid), qty])
+    player_trade_completed.emit(direction, city, pid, qty)
+    world_updated.emit()
+    return {"ok": true, "gross": gross, "tax": tax, "net": gross - tax, "qty": qty, "legs": legs}
+
+
 func quote_player_trade(direction: String, pid: String) -> Dictionary:
+    if is_d3a_sandbox():
+        return _d3a_trade_quote(direction, pid)
     if _is_market_trial():
         return {"ok": false, "reason": "D-1試験プロファイルでは売買できません"}
     var city: String = player.get("city", "")
@@ -6963,6 +7224,8 @@ func _check_finite_player_trade(direction: String, pid: String, qty: int, quoted
     return true
 
 func player_buy(pid: String, qty: int, quoted: Dictionary = {}) -> bool:
+    if is_d3a_sandbox():
+        return d3a_trade("buy", pid, qty, quoted).ok
     if _is_market_trial():
         return false
     if finance_mode == "finite" and not _check_finite_player_trade("buy",pid,qty,quoted):
@@ -6998,6 +7261,8 @@ func player_buy(pid: String, qty: int, quoted: Dictionary = {}) -> bool:
     return true
 
 func player_sell(pid: String, qty: int, quoted: Dictionary = {}) -> bool:
+    if is_d3a_sandbox():
+        return d3a_trade("sell", pid, qty, quoted).ok
     if _is_market_trial():
         return false
     if finance_mode == "finite" and not _check_finite_player_trade("sell",pid,qty,quoted):
@@ -7165,6 +7430,8 @@ func consign(city: String, pid: String, qty: int, price_mult := 1.0, days := 10,
     return true
 
 func join_fair(city: String) -> bool:
+    if is_d3a_sandbox():
+        return false
     if not enable_fairs: return false
     var entries := fair_schedule.get(city, []) as Array
     for e in entries:
@@ -9214,6 +9481,8 @@ func _contracts_debug_auto_delivery(
 
 
 func contracts_try_auto_deliver_at(city_id: String) -> void:
+    if is_d3a_sandbox():
+        return
     if _contracts_active.is_empty():
         _contracts_debug_auto_delivery({}, city_id, "no_contracts")
         return
@@ -9506,6 +9775,8 @@ func _try_release_batches(cid: String, pid: String) -> void:
 # === Key Items（大切なもの）API =====================================
 
 func give_key_item(id: String, count: int = 1, show_message: bool = true) -> bool:
+    if is_d3a_sandbox():
+        return false
     if id == "":
         return false
     if count <= 0:
