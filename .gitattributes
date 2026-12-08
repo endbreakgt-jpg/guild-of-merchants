@@ -17,3 +17,6 @@
 *.wav  binary
 *.ttf  binary
 *.otf  binary
+
+# Windows observer launcher
+tools/economy_observer/launch_observer.bat text eol=crlf

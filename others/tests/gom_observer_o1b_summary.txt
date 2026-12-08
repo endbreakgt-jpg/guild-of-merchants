@@ -1,0 +1,27 @@
+Guild of Merchants / 横断工程 O-1b 物流・注文・NPC観測
+2026-12-08 / PR #60 / U5までの検証記録（最終回帰U6は次の単位）
+基準main 53895c518a3e2ca36bb3495a0d97a593fc5a02c7。作業単位と再開地点は gom_observer_o1b_work_progress.txt。
+起動・初回準備は tools/economy_observer/README.md。データ/API契約は同フォルダ contract.md。
+
+【対象と環境】
+Python 3.12.16、SQLite、Debian 13.7 x86_64、Chrome for Testing 149.0.7827.55、
+Godot 4.3.stable.official.77dcf97d8（追加30日と旧形式off生成のみ）。
+D-2b/D-2c経済の360日本試験はPR58で残った観測原本を再利用。D-2cの過去原本は
+親SHAを自己申告し当日ETA補正を作業ツリーに適用していた記録を含む。クリーンな再実行は別掲。
+独立経済監査のhash付き証跡を添付していないDBは未確認。本書の原本照合はビューアの変換・表示の検証。
+
+【U1〜U5】
+A-01/A-02: land schema2/3、試験checkpoint3/4、DB schema3。core/detail/summary/offを取得範囲どおり変換。
+D-2b core 360日265680市場/265680形成価格、D-2c core 360日270986市場/270970形成価格を原本と照合。
+両者708480予測ずつ。detail短期・summary各120日・off120日も照合。16異常ケースで部分入力/明示replace/原本不変。
+D-1/D-2a offのschema2とO-0実装df6e322で作ったschema1を読み取り。旧full/aggregate回帰の範囲はU6で追記。
+A-03/A-04: localhost GET、Host・不正ID/重複query・POST・任意path拒否、DB差し替え後のエラー。
+Chromeで24都市・30道路・6港、日付・再生停止・ズーム、NPC選択/実脚、注文・資金・経路・原本ページを実操作。
+Day120、Durton/丸太の価格形成時・最終在庫は16.4632/13.4632個。NPC01のRE0001→RE0002は容量24、
+容量日48、実払4.94G。Day121の表示進捗50%。中継の脚と最終目的地、予約枠と現物を分けて閲覧可能。
+A-05: floor/reorder_lot+legacy_total summary各120日の比較で納品325/538。全口座94,700G（丸め誤差内）。
+floorの500G仮想商人で到着現金黒字は全国3934/Pilton742。明細の対応原本hashを確認し、別原本の証跡を拒否。
+Chromeで主run切替、条件差、時系列二系列、分析未取得を確認。同時に表示した候補の利益を加算しない。
+A-06: Linuxで別cwdと日本語/空白path、実URL、ポート競合、DBなし、3回再起動・停止・DB不変。
+現mainのGodot 4.3で30日coreを新規生成し、変換・全日照合・Chrome起動。Windows bat実機は未確認。
+主な再現コマンドはREADMEとU6で追記。T2/T3本体の全走行、Windows実画面、O-2/liveは対象外または未実施。

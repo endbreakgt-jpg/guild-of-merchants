@@ -1,8 +1,84 @@
-# Guild of Merchants 経済観測 O-0
+# Guild of Merchants 経済観測
 
-D-1とD-2aの試験結果をSQLiteへ取り込み、既存MAPから都市、商品、生活群、産業配置を調べるローカルビューアです。日付操作は記録の再生です。ビューアの起動にGodotは不要です。
+D-1、D-2a、D-2b、D-2cの試験結果をSQLiteへ取り込み、既存MAPから市場・生活・産業・物流を調べるローカルビューアです。日付操作は記録の再生です。ビューアの起動にGodotは不要です。
 
-## 起動
+
+## O-1b 物流・注文・NPC観測
+
+| 既存の入力 | 閲覧できる範囲 |
+| --- | --- |
+| D-2b schema 2 / D-2c schema 3 の core / detail | NPC、実脚、注文、倉庫、予定入荷、価格形成・最終在庫、生活・設備、資金・決済。detailのみ拒否標本 |
+| D-2c summary | 市場最終値、受入A、日末入荷、利益型の限定位置、世界の群×階層・件数集計。全物流NPCや個別決済は未取得 |
+| land off | 初期・期末のcheckpoint、日次資金と状態digest。中間日の市場・物流・注文は未取得 |
+
+land SQLiteはschema 3。既存のDB schema 1/2はそのまま読み取れます。**手元に使えるJSONLまたはSQLiteがある場合は、Godotでのログ生成を省けます。**
+
+### Windows 初回準備
+
+1. [O-1bの作業ブランチ](https://github.com/endbreakgt-jpg/guild-of-merchants/pull/60) をチェックアウトし、PowerShellでリポジトリのルートに移動します。
+2. Python 3.12を用意し、`py -3.12 --version` を確認します。既存JSONLを変換する場合は、下のDB作成コマンドから始めます。
+3. JSONLが無い場合はGodot 4.3のconsole実行ファイルを用意し、次の例で30日coreを生成します。出力は新規の作業フォルダへ保存されます。
+
+~~~powershell
+$Godot = 'C:GodotGodot_v4.3-stable_win64_console.exe' # ご自身の絶対パスに変更
+$Repo = (Get-Location).Path
+$Tool = Join-Path $Repo 'toolseconomy_observer'
+$Out = Join-Path ([IO.Path]::GetTempPath()) ('gom-observer-' + [guid]::NewGuid().ToString('N'))
+$Trial = Join-Path $Out 'isolated-user-data'
+New-Item -ItemType Directory -Path $Trial -Force | Out-Null
+$Raw = Join-Path $Out 'reorder-lot-30.jsonl'
+$Db = Join-Path $Out 'reorder-lot-30.sqlite'
+$SourceSha = (git rev-parse HEAD).Trim()
+$Base = '53895c518a3e2ca36bb3495a0d97a593fc5a02c7'
+$OldAppData = $env:APPDATA
+$OldXdg = $env:XDG_DATA_HOME
+try {
+    $env:APPDATA = $Trial
+    $env:XDG_DATA_HOME = $Trial
+    & $Godot --headless --path $Repo --editor --import
+    if ($LASTEXITCODE -ne 0) { throw 'Godotの初回インポートに失敗' }
+    & $Godot --headless --path $Repo --script res://others/tests/gom_c02c_d2c_order_run.gd -- reorder_lot_v1 policy_default 30 core continuous $Raw $SourceSha
+    if ($LASTEXITCODE -ne 0) { throw '観測ログ生成に失敗' }
+} finally {
+    $env:APPDATA = $OldAppData
+    $env:XDG_DATA_HOME = $OldXdg
+}
+py -3.12 "$Toolobserver.py" import $Raw $Db --run-id reorder-lot-30 --base-sha $Base --implementation-sha $SourceSha
+if ($LASTEXITCODE -ne 0) { throw '観測DBの変換に失敗' }
+& "$Toollaunch_observer.bat" $Db
+~~~
+
+既存ログの場合は `$Raw` をそのパス、`$Db` を新規出力先、`$SourceSha` を実行元のSHAに設定して変換します。PR #58の補正済み作業ツリー由来などは `--source-note "…"` で記録します。DBが既にあれば、変換せず次のいずれかで開けます。
+
+- エクスプローラーで `launch_observer.bat` をダブルクリックしてSQLiteのパスを入力するか、SQLiteをbatにドラッグします。
+- PowerShell／任意のカレントディレクトリから `& 'C:
+epo	oolseconomy_observerlaunch_observer.bat' 'C:観測結果試験 1.sqlite'`。固定ポートを指定する場合は第2引数、比較DBは第3引数です。第2引数の `0` は空きポートの自動選択です。
+- 繰り返し同じDBを開く場合は `GOM_OBSERVER_DB` を設定します。明示した第1引数が優先です。
+- 当日の実出発は地図レイヤ「物流の当日出発脚」、注文や決済は「注文・物流・資金」で選びます。終了はサーバー端末の **Ctrl+C** です。
+
+batは生成・削除・変換を行いません。ブラウザを開けない場合は端末に出る実際のURLを開きます。固定ポートが競合した場合は空きポートを指定します。Windows実機でのbat実行は未確認です。
+
+### Linuxと商機・複数run
+
+以下は既存のrawを使う例です。新規ログ生成は上のGodotコマンドと同じ7引数で `XDG_DATA_HOME="$(mktemp -d)"` を指定します。期間は `30`、`120`、`360` を目的に応じて選びます。物流の全NPCを見たい場合は `core` を使います。
+
+~~~bash
+O=tools/economy_observer
+RAW=/absolute/path/to/run.jsonl
+BASE=53895c518a3e2ca36bb3495a0d97a593fc5a02c7
+SOURCE_SHA=$(git -C /absolute/path/to/the/checkout-used-to-run-godot rev-parse HEAD)
+# 商機が必要なら、既存分析器を使って明示的に生成する
+python3 "$O/opportunity_cache.py" "$RAW" opportunity.json --details opportunity.csv
+python3 "$O/observer.py" import "$RAW" run.sqlite --run-id run --base-sha "$BASE" --implementation-sha "$SOURCE_SHA"   --opportunity opportunity.json --opportunity-details opportunity.csv
+python3 "$O/observer.py" serve run.sqlite --port 0 --open-browser
+# 2本目は別run IDのDBとして変換
+python3 "$O/observer.py" serve run.sqlite --compare another.sqlite
+~~~
+
+商機分析を使わない場合は `opportunity_cache.py` と2個の商機指定を省略します。集計JSONだけなら `--details` と `--opportunity-details` を省略できます。比較runは経過日で対応し、条件差と取得できなかった指標を表示します。商機は非介入の候補で、プレイヤーの実取引とは分けて表示します。
+
+
+## D-1・D-2a 起動
 
 Python 3.12系とローカルブラウザを使用します。以下のコマンドはリポジトリのルートで実行します。Linuxでは `python3`、WindowsのPowerShellでは `py -3.12` を使用できます。DBの保存先には既存の書き込み可能なディレクトリを指定してください。
 

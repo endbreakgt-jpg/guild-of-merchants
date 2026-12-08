@@ -461,9 +461,20 @@ class Server(ThreadingHTTPServer):
             raise OSError("Server DB changed")
 
 
-def serve(db, port, compare=None):
+def serve(db, port, compare=None, open_browser=False):
+    require(not open_browser or db, "ブラウザを開くには既存DBを指定してください")
     with Server(db, port, compare) as server:
-        print(f"http://127.0.0.1:{server.server_port}/  (停止: Ctrl+C)", flush=True)
+        url = f"http://127.0.0.1:{server.server_port}/"
+        print(f"{url}  (停止: Ctrl+C)", flush=True)
+        if open_browser:
+            import webbrowser
+
+            try:
+                opened = webbrowser.open(url)
+            except (OSError, webbrowser.Error):
+                opened = False
+            if not opened:
+                print("ブラウザを自動起動できません。上記のURLを手動で開いてください。", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
