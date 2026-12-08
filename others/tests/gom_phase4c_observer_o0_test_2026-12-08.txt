@@ -1,0 +1,18 @@
+Guild of Merchants / Phase 4-C O-0 経済観測・結果分析ビューア 検証手順
+2026-12-08 / 基準main c623859621bbcd4ae3f10168e00da18a6f67a912
+仕様: others/specs/gom_phase4c_observer_o0_spec_2026-12-08.txt。
+参照: economy_test_policy.txt、D-1 summary/runner/checker、観測設計原案。
+Python3.12系（実際版記録）・SQLite版・OS/ブラウザ、基準/実装SHA、入力SHA/条件、全コマンド、変換時間/DBサイズ/可能ならRSS、閲覧応答を記録。各項目OK/NG/未実施/対象外、実データとfixtureを区別。Godotの既存経済実装を変えないのでT2/T3の新規回帰全走行は対象外。実D-1データがなければ既存runnerをGodot4.3で実行し、生成を明記。
+
+【T1 入力・原子性・表示】
+A-01 実D-1 full JSONL（標準/phased/continuous、Day119→479、seed40401）変換。既存 checker の --verify が要求する条件一式を既存保存結果または再現手順で用意し独立検算。全条件の再生成が困難なら標準runを既存checkerのaudit相当で独立検算し、範囲/手順を明記（checkerを改変しない）。header,360daily,footer、24都市/82通常/738市場/2232定格、初期と期末、265680市場日行、source hash/manifest。raw前後SHA一致。初期/120日後/360日後と任意日（維持期限Day134など）の値を直接raw照合、全行をstreamで列/数値/ID照合。価格/資金は固定、funds順序public/private/treasury/player。C classes20列と代替lots8列/phase、維持・原料・サービスの数量/単位照合。初期日flow未取得。
+A-02 aggregate 120/360の4表を読み、fullからの期間集計と既存checker aggregate全行/列（定格、累計、期末値、平均/最小設備）を独立照合。許容差は元checker（数量<=1e-6を基本、累計丸めは明示）。日別に見せない、期間/元run識別、元headerの有無/登録状態不明を正しく表示。混在/欠落入力の扱いを確認。
+A-03 off JSONL: initial/finalの市場・設備状態、日別funds/digestのみ。日別在庫/消費/価格変動/代替等を補間・0埋めしない（固定価格はheaderで確定）。未登録/非流通/未観測/未接続/対象外/実0を区別。変換runを切り替えた際に古い表示を残さない。
+A-04 異常fixture: 未知schema/不正header/footer、重複/飛び/逆日付、非有限、負数量/不正ID/重複compact key、欠損/余分列、壊れJSON、途中行破損、末尾切断、不正aggregate period/run。既定拒否、許可した末尾切断だけ部分runと最後の完全日。既存DB/raw無変更、一時DB失敗時の扱い、上書き明示、再変換再現。元検算なしを合格扱いしない。
+A-05 API/起動: 127.0.0.1のみ、read-only DB、無効run/day/city/product/SQL injection/パストラバーサル/任意ファイル参照/POST等の拒否、表示文字列の安全な扱い、外部CDNなし。指定run以外を公開しない。開閉/起動停止を3回、エラー時案内。Windows/Linuxの起動手順を確認可能範囲で実施。
+A-06 地理: 実ソース座標・scene実効値・画像hash/寸法・24都市・30道路・6港を照合。MAPの位置/折れ点/選択/拡大・パン、経路非稼働表示、架空座標なし。大小文字既知不具合の混入なし。
+A-07 UI: 実fullで日付119/120/239/479、前日/翌日・slider/再生停止/速度、境界、二時点差、レイヤ/商品/都市/群選択、時系列、表、空状態・欠損表示。取得時点/期間/単位/凡例、同じ値を複数経路で確認。データ切替時の表示整合。画面全体のデータが同じ日付。実際の経済進行・save書込みなし。
+A-08 原因追跡: 標準runの設備係数が低下した実日/配置を選択し、維持/原料/補助の要求・実績・在庫、同商品他都市の定格/実在庫、物流offに辿る。別例として生活群の通常/代替/未充足/延期を照合、群内分母0は対象外、異種商品の数量合計/異なる充足単位の無条件合計なし。原因不明を推定で確定しない。実際の現象と根拠をsummaryに記載。
+A-09 性能: full/offの変換時間・DBサイズ・RSS可能なら、選択日/時系列/レイヤ切替応答。全rawをメモリ/ブラウザへ一括転送しない（stream/対象日クエリ確認）、長期極値保持、raw/DBをGitへ登録しない。性能問題は診断・既知制約として記録。
+A-10 回帰/責務: git diffで稼働Godotコード、CSV、runner/checker、既定、save非変更。観測ツールがWorld/経済/RNGを起動/変更しない。Python自動テスト、UI実機の実施範囲、Windows未実施の場合明記。O-0完了は機能・正しい表示・原本非変異・実データ照合で判定。経済数値/正式プレイの遊戯性は対象外。
+成果物: others/tests/gom_observer_o0_summary.txt、再現コマンド、schema/列定義、少量fixture、自動テスト、README、必要ならスクリーンショット（個人パス伏せ）。UI完成度は合格条件にしない。D-2aとの同時作業は別worktree、mainマージはユーザー。後マージ側は索引/引継を最新mainに合わせ統合する。
