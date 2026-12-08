@@ -38,3 +38,6 @@ D-2/3/E/F/G先行案は一通り作成済み。次は全体整合性確認（既
 
 【観測基盤詳細案】
 gom_phase4c_economy_observer_design_2026-12-08.txt を参照。O-0は既存D-1 JSONL/aggregateの読み取り専用変換と外部ローカルビューア（SQLite候補）、O-1はD-2日次/イベント契約と商機入力、O-2はGodot内live観測、O-3段階拡張。記録再生と実時間進行を区別、通常player情報と分離。実装前に方式/検証票確定。次はD-2発注点・ロット方式の詳細比較と全体整合性確認。
+
+【比較詳細と再開計画】
+gom_phase4c02c_d2_reorder_lot_design_2026-12-08.txt の発注点/安全在庫/ロット5方式をD-2の比較に使用する候補。gom_phase4c02c_forward_design_review_resume_2026-12-08.txt 参照。先行設計一区切り、D-2aとO-0は独立作業、D-2b/cでO-1観測・商機評価。旅費免除の恒久撤廃判断は統合実測後。
