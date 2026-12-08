@@ -41,3 +41,36 @@ localhostのGET専用です。queryの値はURLエンコードします。DBはS
 - `/api/day` は各市場に `price_info` を追加します。 `base,price_class` は参照値。相場取得時は `mid,ratio,phase,line` 等が付きます。集計では `stats` に原表を返し、中値を `end_mid_ratio × base` で導出します。日次 `move_pct` は（終値−日初）÷日初×100。 `local_floor` と `mid_floor` は対応する原値が政策下限と一致する場合に真です。未登録・非流通・未取得の相場はnullまたはキー省略で返します。
 - `/api/series` は既存列に `target,base,mid,opening_mid,bid,ask,local_target,ratio,price_phase,price_line` を追加します。価格と在庫の欠損は別々です。集計は引き続き空配列です。
 - 検算報告のファイルSHAは、同じpolicy/runとして登録された原本・集計と照合します。報告を伴わない集計は同名・同期間の表と対応headerを検査し、同一runの由来は未確認と表示します。
+
+## O-1b land 入力とDB schema 3
+
+`land_trial` schema 2/3 を専用adapterへ振り分ける。試験checkpointはfloorが3、その他が4。内部coreは2。既存importはDB schema 2、旧schema 1/2は読み取り対応。
+
+| 表 | 内容 |
+| --- | --- |
+| days, checkpoints, nominal | 原本行、日次口座G、digest、端点の維持/延期、定格 |
+| market | 日末の実登録在庫・中値・気配。端点のcheckpointには気配の記録がない |
+| price_day, city_day | 輸送前の価格形成・価格用在庫・フロー、都市別生活/設備/サービス |
+| land_day | core_digest、記録された日次カウンタ/理由/世界群集計/探索/待機/輸送前口座 |
+| land_forecast | 都市商品別の記録済み整数・基準R/K/A・日付付き予測。summaryはAのみ |
+| land_entity | actor / profit_actor / order / storage / arrivals / arrivals_before を日とIDで独立 |
+| land_event, land_event_ref | day・phase・sequence、イベント原本と名前空間別の参照索引 |
+
+source_shaは自己申告、別に入力SHA256を置く。未コミット補正等の由来は `--source-note`、検算結果は完全runと原本hash・観測schemaが一致する局所報告 `--audit-report` がある時だけ合格表示。land報告は checker、result=pass、source_sha256、observation_schema の項目を持つ。summaryの部分記録・offの途中日は欠損を保持。既存DBの更新は `--replace` が必要。
+
+### land参照API
+
+`/api/day` は選択した都市商品に絞った予測・注文・倉庫・入荷の個票、全NPCの日末状態、当日出発脚を返す。NPC位置の `leg.progress` は前後の日付から導出した表示用比率。日中の実測位置ではない。価格形成時の `pricing_qty` と市場最終 `qty` は別列。
+
+`/api/events` は `run,start,end,kind,id,cursor` のみ。空kind/idは全種別、カーソルは空または応答の `more`。最大50件で原本行・phase・sequenceを返す。商品・都市・actorでの絞込みは記録上の関連候補で、原因確定を意味しない。`/api/settlements` の口座ID一致と同都市関連を区別する。 `/api/routes` は `run,start,end,src,dst` 指定の片方向・期間集計。出発イベントだけを数え、委託・自己売買別に出発脚・容量・容量日・空荷・実払Gを返す。記録のない容量や実払はnull。
+
+### 2runと商機
+
+`serve A.sqlite --compare B.sqlite` はland DBを最大2件ロードする。差分は共通の経過日、地理・画像・マスター・単位が合うときだけ。条件差は別表示。異なるrun IDが必要。 `/api/runs` は登録済みmanifestのみ、`/api/compare` は `run,other,elapsed,group,tier` の固定項目。群の率は同一群階層の希望で重み付け、比較の集計開始は両方の初日翌日。coreの件数は原イベントから導出、summaryは記録件数。異品目の個数は加算して世界の充足率にしない。
+
+商機の別出力は `opportunity_cache.py` が既存分析器の集計を原本・分析器SHA256・観測schema・期間と組にする。 `import --opportunity` はその照合に成功した完全runへ追加保存する。明細CSVは `--opportunity-details`、記録がある際のみ `land_opportunity` に `day,product,CSV行` で保存。 `/api/opportunities` は `run,day,product,src,dst,after` で最大50件。経済判断の再実行は閲覧から行わない。
+
+landの `/api/day` の市場行と `/api/series` の各日には `market_line`（在庫の原本行）を付ける。
+価格の出典は `price_info.line` / `price_line`、日次資金・digestの出典は `source.line` / 時系列の `line`。
+offの初期はheader、完了runの期末市場・中値はfooterの `checkpoints.line`。同日の資金・digestは日次行。
+市場が未取得の日は市場・価格の原本行もnull。footerなしの部分runは最終完全日の市場を補わない。

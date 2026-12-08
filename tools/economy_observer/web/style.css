@@ -77,3 +77,14 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .chart path[class^="trace-"] { stroke: var(--trace); }
 .chart path.trace-1, .chart path.trace-2 { stroke-dasharray: 4 4; }
 .chart circle[class^="trace-"] { fill: var(--trace); }
+
+.npc-marker { fill: #3fb6d8; stroke: #182e48; stroke-width: 12px; cursor: pointer; }
+.npc-marker.profit { fill: #faaf57; }
+.npc-marker.empty { fill: #f6f7fa; }
+.npc-marker.waiting { stroke-dasharray: 12 9; }
+.npc-marker.chosen, .npc-marker:focus { stroke: #bf3159; stroke-width: 18px; }
+
+.road { cursor: pointer; }
+.road.departed { stroke: #934267; stroke-width: 24px; }
+#land-panel pre { overflow-wrap: anywhere; white-space: pre-wrap; }
+#land-panel h3 { margin-block: 1rem .35rem; }

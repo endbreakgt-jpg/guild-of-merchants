@@ -2,15 +2,18 @@
 
 const by = (id) => document.getElementById(id);
 const NA = "未取得";
-const variablePrice = () => meta.source_kind === "d2a";
+const landMode = () => meta.source_kind === "land_trial";
+const variablePrice = () => landMode() || meta.source_kind === "d2a";
 const nf = new Intl.NumberFormat("ja-JP", {maximumFractionDigits: 6});
 const decimal = (value) => value === 0 || Math.abs(value) >= 0.000001 ? nf.format(value) : value.toExponential(3);
 const shown = (value) => value == null ? NA : typeof value === "number" ? decimal(value) : String(value);
 const value = (key) => by(key).value;
 const percent = (ratio) => ratio == null ? NA : `${shown(100 * ratio)}%`;
 const svgNS = "http://www.w3.org/2000/svg";
-let meta, data, comparison, day, camera, drag;
+let meta, data, comparison, day, camera, drag, selectedActor;
 let generation = 0, seriesGeneration = 0, timer = null, playing = false;
+let eventGeneration = 0, routeGeneration = 0, selectedRoute, traceFilter;
+let runs = [], peerResults, compareGeneration = 0, opportunityGeneration = 0;
 
 function element(tag, content) {
   const node = document.createElement(tag);
@@ -153,6 +156,7 @@ function refreshPlacements() {
 
 async function loadDay() {
   const token = ++generation;
+  peerResults = null;
   const requestParams = request();
   const compare = value("compare");
   controls();
@@ -167,9 +171,13 @@ async function loadDay() {
     comparison = previous;
     refreshPlacements();
     render();
+    renderRunComparison();
+    renderOpportunity();
     const warning = meta.complete ? "" : `部分記録。Day ${meta.end + 1}～${meta.expected_end}または期末情報は未取得。 `;
     const priceMode = variablePrice() ? "D-2a 閉鎖試験・可変価格" : (meta.price_policy ? "D-1 固定価格" : "4表集計・価格政策不明");
-    by("notice").textContent = warning + priceMode + "・固定資金。NPC・注文・輸送・水運・外部交易・実決済は未接続。開発観測用。";
+    by("notice").textContent = warning + (landMode() ?
+      "確定日記録の再生。価格形成時点と輸送後の在庫を別表示。水運・外部交易は対象外。" :
+      priceMode + "・固定資金。NPC・注文・輸送・水運・外部交易・実決済は未接続。開発観測用。");
   } catch (error) {
     if (token !== generation) return;
     pause();
@@ -189,6 +197,14 @@ function metric(city, selected = data) {
   const row = selected.markets.find((r) => r.city === city && r.product === selected.product);
   const balances = selected.source?.funds;
   switch (value("layer")) {
+    case "buy":
+    case "sell":
+    case "confirmed": return {value: selected.land?.layer[city]?.[value("layer")], status: NA};
+    case "routes": {
+      const routes = selected.land?.routes;
+      return {value: !selected.land?.route_observed ? null :
+        routes.filter((r) => r.src === city && r.scope === "logistics").reduce((n, r) => n + r.departures, 0), status: NA};
+    }
     case "group": return selected.layer[city]?.group ?? {value: null, status: NA};
     case "equipment": {
       const equipment = selected.layer[city]?.equipment;
@@ -211,6 +227,10 @@ function priceColor(ratio) {
 }
 
 const layers = {
+  buy: ["個", "購入希望", (v) => v ? "positive" : "middle"],
+  sell: ["個", "売却希望", (v) => v ? "positive" : "middle"],
+  confirmed: ["個", "日末の確定貨物（ETA不明を含む）", (v) => v ? "positive" : "middle"],
+  routes: ["脚", "当日の委託物流出発。太線＝出発あり。", (v) => v ? "positive" : "middle"],
   qty: ["個", "0＝赤、0超～1未満＝黄、1以上＝緑", (v) => v === 0 ? "negative" : v < 1 ? "middle" : "positive"],
   delta: ["個", "負＝赤、0＝黄、正＝緑", (v) => v < 0 ? "negative" : v === 0 ? "middle" : "positive"],
   group: ["%", "50%未満＝赤、50～95%未満＝黄、95%以上＝緑", (v) => v < .5 ? "negative" : v < .95 ? "middle" : "positive"],
@@ -245,13 +265,21 @@ function renderMap() {
   map.replaceChildren(background);
   for (const route of meta.routes) {
     const points = [positions[route.from], ...(waypoints[route.route_id] ?? []), positions[route.to]];
-    map.append(svg("polyline", {points: points.map((p) => p.join(",")).join(" "), class: "road"}));
+    const active = landMode() && value("layer") === "routes" && data.land.routes.some(
+      (r) => r.scope === "logistics" && [[route.from, route.to], [route.to, route.from]].some(([a, b]) => r.src === a && r.dst === b));
+    const line = svg("polyline", {points: points.map((p) => p.join(",")).join(" "), class: `road ${active ? "departed" : ""}`});
+    if (landMode()) line.addEventListener("click", () => {
+      if (!drag?.moved) { selectedRoute = route; renderRoutes(); renderOpportunity(); }
+    });
+    map.append(line);
   }
   const layer = value("layer"), [unit, legend, color] = layers[layer];
   const phase = layer === "price" || layer === "ratio" ?
     (meta.kind === "aggregate" ? "期末" : data.day === meta.start ? "初期" : "日終") + " · " : "";
   by("legend").textContent = phase + unit + " · " + legend +
-    "。灰＝未取得・対象外・市場なし。青枠＝港。道路は地理情報（輸送は未接続）。";
+    "。灰＝未取得・対象外・市場なし。青枠＝港。" + (landMode() ?
+      " NPCは円＝物流、ひし形＝利益型、塗りなし＝空荷、破線＝待機。記録済み実脚の日次位置を地図上で表示します。" :
+      " 道路は地理情報（輸送は未接続）。");
   for (const city of Object.keys(positions)) {
     const [cx, cy] = positions[city];
     const record = metric(city);
@@ -269,6 +297,233 @@ function renderMap() {
     metricLabel.textContent = label;
     map.append(marker, name, metricLabel);
   }
+  if (landMode() && by("show-npc").checked) renderActorMarkers(map);
+}
+
+function actorPosition(row) {
+  const {positions, waypoints} = meta.map;
+  if (!row.enroute) return positions[row.city];
+  if (!row.leg) return null;
+  const {src, dst, route, progress} = row.leg;
+  const road = meta.routes.find((candidate) => candidate.route_id === route);
+  const bends = waypoints[route] ?? [];
+  const path = [positions[src], ...(road.from === src ? bends : [...bends].reverse()), positions[dst]];
+  const lengths = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
+  let offset = progress * lengths.reduce((sum, length) => sum + length, 0);
+  for (let i = 0; i < lengths.length; i++) {
+    if (!lengths[i]) continue;
+    if (offset <= lengths[i]) return path[i].map((v, j) => v + (path[i + 1][j] - v) * offset / lengths[i]);
+    offset -= lengths[i];
+  }
+  return positions[dst];
+}
+
+function selectActor(row) {
+  selectedActor = row.id;
+  traceFilter = {kind: "actor", id: row.id};
+  if (!row.enroute && row.city !== value("city")) choose("city", row.city);
+  else { renderMap(); renderActors(); trace("actor", row.id); }
+}
+
+function renderActorMarkers(map) {
+  const colocated = new Map();
+  for (const row of data.land.actors) {
+    const position = actorPosition(row);
+    if (!position) continue;
+    const key = position.join(",");
+    const count = colocated.get(key) ?? 0;
+    colocated.set(key, count + 1);
+    const [x, y] = row.enroute ? position : [position[0] - 55 + (count % 4) * 87, position[1] - 92 - Math.floor(count / 4) * 87];
+    const marker = row.role === "profit" ? svg("polygon", {points: `${x},${y-37} ${x+37},${y} ${x},${y+37} ${x-37},${y}`}) :
+      svg("circle", {cx: x, cy: y, r: 38});
+    marker.setAttribute("class", `npc-marker ${row.role} ${row.state} ${row.used === 0 ? "empty" : ""} ${row.id === selectedActor ? "chosen" : ""}`);
+    marker.dataset.actor = row.id;
+    marker.setAttribute("tabindex", "0");
+    marker.setAttribute("role", "button");
+    marker.setAttribute("aria-label", row.id);
+    const caption = svg("title");
+    caption.textContent = `${row.id} · ${row.leg ? cityName(row.leg.src) + " → " + cityName(row.leg.dst) : cityName(row.city)}`;
+    marker.append(caption);
+    marker.addEventListener("click", () => { if (!drag?.moved) selectActor(row); });
+    marker.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectActor(row); }
+    });
+    map.append(marker);
+  }
+}
+
+function renderActors() {
+  if (!landMode()) return;
+  const panel = by("npc-body"), rows = data.land.actors;
+  panel.replaceChildren(element("p", rows[0]?.coverage === "all" ? "全NPCの記録" :
+    rows.length ? "利益型の限定位置 (summary)。全物流NPCと未記録の実脚は未取得。" : "この日のNPC状態は未取得。"));
+  if (!rows.length) return;
+  table(panel, [["id", "NPC"], ["role", "種別"], ["city", "所在 / 出発地"], ["leg", "実脚・進捗"],
+    ["state", "状態"], ["used", "使用容量"], ["cap", "容量上限"], ["cash", "現金（G）"]], rows, (row, key) => {
+    if (key === "id") return link(row.id, () => selectActor(row));
+    if (key === "role") return row.role === "logistics" ? "物流" : "利益型";
+    if (key === "city") return cityName(row.city);
+    if (key === "leg") return row.leg ? `${cityName(row.leg.src)} → ${cityName(row.leg.dst)} / Day ${row.leg.departure}–${row.leg.arrival} / ${percent(row.leg.progress)}` :
+      row.enroute ? NA : "対象外";
+    if (key === "state") return {travel: "移動中", stationary: "停留", waiting: "待機"}[row.state];
+    return row[key];
+  }, (row) => row.id === selectedActor);
+  const chosen = rows.find((row) => row.id === selectedActor);
+  if (chosen) {
+    detailsTable(panel, `${chosen.id} 貨物（商品単位）`, chosen.cargo ?? {状態: NA}).open = true;
+    if (chosen.carrier_job) detailsTable(panel, "記録された業務・実脚", chosen.carrier_job);
+  }
+}
+
+const routeColumns = [["src", "出発地"], ["dst", "実脚の到着地"], ["scope", "分類"], ["departures", "出発脚"],
+  ["cap", "積載容量"], ["capacity_days", "容量日"], ["empty", "空荷脚"], ["paid_G", "実払（G）"]];
+
+function routeCell(row, key) {
+  if (key === "src" || key === "dst") return cityName(row[key]);
+  if (key === "scope") return row.scope === "logistics" ? "委託物流" : "自己売買";
+  return row[key];
+}
+
+async function renderRoutes() {
+  const target = ++routeGeneration;
+  const generationAtStart = generation;
+  const panel = by("route-body"), rows = data.land.routes;
+  panel.replaceChildren(element("h3", "方向別輸送脚"));
+  if (!data.land.route_observed) {
+    panel.append(element("p", "脚別記録は未取得。比較用の世界集計とは観測範囲が異なります。"));
+    return;
+  }
+  const routes = meta.routes.map((r) => [r.route_id, `${cityName(r.from)} ↔ ${cityName(r.to)}`]);
+  const select = element("select");
+  select.setAttribute("aria-label", "集計する道路");
+  selectOptions(select, [["", "地図または一覧から道路を選択"], ...routes], selectedRoute?.route_id ?? "");
+  select.addEventListener("change", () => {
+    selectedRoute = meta.routes.find((r) => r.route_id === select.value);
+    renderRoutes();
+    renderOpportunity();
+  });
+  panel.append(select);
+  if (rows.length) {
+    const current = element("div");
+    table(current, routeColumns, rows, routeCell);
+    disclosure(panel, "選択日の実出発", current);
+  } else panel.append(element("p", "選択日の出発記録は0件。"));
+  if (!selectedRoute) return;
+  const {from, to} = selectedRoute;
+  const direction = [[from, to], [to, from]];
+  try {
+    const results = await Promise.all(direction.map(([src, dst]) => fetchJSON("/api/routes",
+      {run: meta.run_id, start: meta.start, end: data.day, src, dst})));
+    if (target !== routeGeneration || generationAtStart !== generation) return;
+    const totals = results.flatMap((v) => v.rows);
+    panel.append(element("p", `Day ${meta.start}–${data.day}の実出発（脚ごとに一度）。金額・容量は取得列だけを表示。`));
+    if (totals.length) table(panel, routeColumns, totals, routeCell);
+    else panel.append(element("p", "該当期間の出発記録は0件。"));
+  } catch (error) {
+    if (target === routeGeneration && generationAtStart === generation) panel.append(element("p", error.message));
+  }
+}
+
+async function trace(kind, id, cursor = "") {
+  if (!landMode()) return;
+  const token = ++eventGeneration;
+  const origin = generation;
+  const scope = {start: data.day, end: data.day};
+  if (["job", "order", "storage", "movement", "actor"].includes(kind)) scope.start = meta.start;
+  const p = by("event-body");
+  const s = by("settlement-body");
+  traceFilter = {kind, id};
+  p.replaceChildren(element("h3", "イベント・原本追跡"), element("p", "読込中"));
+  s.replaceChildren();
+  try {
+    const account = kind === "job" ? "job:" + id : kind === "storage" ? "warehouse:" + id : kind === "movement" ? id : "";
+    const [events, settlements] = await Promise.all([
+      fetchJSON("/api/events", {run: meta.run_id, ...scope, kind, id, cursor}),
+      fetchJSON("/api/settlements", {run: meta.run_id, day: data.day, city: data.city, account}),
+    ]);
+    if (token !== eventGeneration || origin !== generation) return;
+    p.replaceChildren(element("h3", "イベント・原本追跡"),
+      element("p", `Day ${scope.start}–${scope.end} · 原本 ${meta.sources[0].file} · ${kind ? kind + " " + id : "全種別"}`),
+      link("選択日の全イベント", () => trace("", "")),
+      link("選択商品の関連候補", () => trace("product", data.product)),
+      link("選択都市の関連候補", () => trace("city", data.city)));
+    if (!events.available) p.append(element("p", "個別イベントは未取得。"));
+    else if (!events.rows.length) p.append(element("p", "該当する記録は0件。"));
+    else {
+      table(p, [["day", "日"], ["sequence", "順序"], ["type", "種別"], ["line", "原本行"], ["body", "明細"]],
+        events.rows, (row, key) => {
+          if (key !== "body") return row[key];
+          const block = element("details");
+          block.append(element("summary", "表示"), element("pre", JSON.stringify(row, null, 2)));
+          if (row.job_id) block.append(link("業務 " + row.job_id, () => trace("job", row.job_id)));
+          return block;
+        });
+      if (events.more) p.append(link("次の50件", () => trace(kind, id, events.more)));
+    }
+    s.append(element("h3", "決済 legs（選択日）"));
+    if (!settlements.available) s.append(element("p", "決済明細は未取得。"));
+    else if (settlements.rows.length) table(s, [["sequence", "順序"], ["debit", "支払口座"], ["credit", "受取口座"],
+      ["amount", "G"], ["reason", "理由"], ["relationship", "関連"], ["line", "原本行"]], settlements.rows, (row, key) =>
+      ["debit", "credit"].includes(key) ? row[key].join("/") :
+      key === "relationship" ? (row[key] === "id" ? "確保金ID一致" : "同都市の関連候補") : row[key]);
+    else s.append(element("p", "選択都市・確保金に該当する記録は0件。"));
+  } catch (error) {
+    if (token === eventGeneration && origin === generation) p.replaceChildren(element("p", error.message));
+  }
+}
+
+function renderLand() {
+  if (!landMode()) return;
+  const panel = by("land-body"), current = data.land, forecast = current.forecast;
+  panel.replaceChildren(element("p", `${cityName(data.city)} · ${productName(data.product)} · 原本行 ${shown(data.source.line)}`));
+  if (forecast) {
+    const {comparison: policy, ...basic} = forecast;
+    const labels = {P: "期間需要 P（個）", S: "期間定格供給 S（個）", N: "正味需要 N（個）", T: "価格用目標 T（個）",
+      replenishment_target: "補充基準 R", source_protection_target: "最終保護 K", acceptance_target: "受入 A",
+      buy_qty: "実購入希望（個）", buy_floor: policy ? "切り下げ値（個）" : "購入希望（個）", sell_floor: "売却希望（個）"};
+    detailsTable(panel, "輸送前の予測・注文基準", basic, labels).open = true;
+    if (policy) {
+      const {profile, lead, decision, ...base} = policy;
+      detailsTable(panel, "基準R/K/A・長期少量適格と調達参考", {...base, ...lead, ...decision});
+      if (profile) detailsTable(panel, "日付付き需要・維持・返済（疎なoffset）", profile);
+    }
+  } else panel.append(element("p", "この都市商品の予測は未取得。"));
+  if (current.orders.length) table(panel,
+    [["order_id", "注文"], ["order_type", "売買"], ["desired_qty", "希望"], ["open_qty", "未受注"],
+      ["confirmed_qty", "確定"], ["adjacent_qty", "隣接参考"], ["remote_qty", "遠隔参考"], ["state", "状態"]],
+    current.orders, (row, key) => key === "order_id" ? link(row[key], () => trace("order", row[key])) : row[key]);
+  else panel.append(element("p", forecast?.P !== undefined ? "選択都市商品に該当する注文は0件。" : "注文個票は未取得。"));
+  for (const [key, label] of [["arrivals_before", "発注時点の予定入荷"], ["arrivals", "日末予定入荷"], ["storage", "倉庫"]]) {
+    const rows = current[key];
+    if (!rows.length) continue;
+    const body = element("div");
+    const columns = key === "storage" ? [["id", "保管ID"], ["kind", "予約枠 / 現物"], ["qty", "枠 / 貨物（個）"],
+      ["until", "期限"], ["held", "保管確保金（G）"], ["paid", "保管実払（G）"], ["relay_job_id", "業務"]] :
+      [["kind", "確定 / 暫定"], ["src", "出荷元"], ["qty", "個数"], ["eta", "ETA"], ["earliest_eta", "最早参考"], ["job_id", "業務"]];
+    table(body, columns, rows, (row, column) => {
+      if (column === "src") return cityName(row.src);
+      if (column === "id") return link(row[column], () => trace("storage", row[column]));
+      if (["job_id", "relay_job_id"].includes(column) && row[column]) return link(row[column], () => trace("job", row[column]));
+      return row[column];
+    });
+    disclosure(panel, label, body).open = true;
+  }
+  const accounts = data.source.accounts;
+  if (accounts) {
+    const rows = Object.entries(accounts).filter(([key]) => key.split("/")[1] === data.city || !key.startsWith("city_"))
+      .map(([key, ending]) => ({key, ending, before: current.funds_before?.[key]}));
+    const body = element("div");
+    table(body, [["key", "口座"], ["before", "輸送前（G）"], ["ending", "日末（G）"]], rows);
+    disclosure(panel, `口座別資金（全日末総資金 ${shown(data.source.total_G)}G）`, body);
+  }
+  if (current.rejects) detailsTable(panel, "原因別拒否件数（再評価を含む）。個票はdetailの標本", current.rejects);
+  if (current.waits) detailsTable(panel, "待機記録", current.waits);
+  if (current.search) detailsTable(panel, "探索記録", current.search);
+  if (current.metrics) detailsTable(panel, "世界の当日集計", current.metrics);
+  if (current.world_group) detailsTable(panel, "世界の群×階層集計", current.world_group);
+  renderRoutes();
+  const filter = traceFilter ?? {kind: "product", id: data.product};
+  trace(filter.kind, filter.kind === "product" ? data.product : filter.id);
 }
 
 function metricRatio(city) {
@@ -310,7 +565,10 @@ function renderQuick() {
   );
   if (variablePrice()) renderPriceDetails(panel, price, selected.market_status);
   if (data.source) {
-    panel.append(element("p", `原本 ${meta.sources[0].file}:${data.source.line} · 最大収支残差 ${shown(data.source.residual)} 個`));
+    const origin = `${meta.sources[0].file}:${data.source.line}`;
+    const sourceLabel = landMode() && data.source.phase === "after_land_commit" ? "日次資金・状態の原本" : "原本";
+    panel.append(element("p", `${sourceLabel} ${origin} · 最大収支残差 ${shown(data.source.residual)} 個`));
+    if (selected.market_line != null) panel.append(element("p", `在庫の原本行 ${selected.market_line}`));
     if (data.source.digest) disclosure(panel, "日次状態 digest", element("pre", data.source.digest));
   }
   if (data.checkpoint) panel.append(element("p", `チェックポイント原本行 ${data.checkpoint.line}`));
@@ -359,8 +617,9 @@ function renderPriceDetails(panel, price, status) {
     return;
   }
   const descriptions = {
-    initial_checkpoint: "初期チェックポイント（気配値・幅はEMAから導出）",
-    final_checkpoint: "期末チェックポイント（中値・EMA）",
+    initial_checkpoint: landMode() ? "初期チェックポイントの中値" : "初期チェックポイント（気配値・幅はEMAから導出）",
+    final_checkpoint: landMode() ? "期末チェックポイントの中値" : "期末チェックポイント（中値・EMA）",
+    after_land_commit: "輸送後の市場記録。価格形成時点の行は未取得。",
     after_core_commit: "当日記録（日初中値は生活需要の価格入力）",
     aggregate: "集計期末（中値は期末倍率×基準価格で導出）",
   };
@@ -416,7 +675,7 @@ function renderMarkets() {
     const total = active.reduce((sum, r) => sum + r.qty, 0);
     productPanel.append(element("p", `取得行の同一商品合計 ${shown(total)} 個 · 基準評価 ${shown(total * item.base)} G · 容量 ${item.size == null ? "対象外" : shown(total * item.size)}`));
   }
-  const unit = meta.kind === "aggregate" ? "期間累計・期末在庫（個）" : "当日実績・終値（個）";
+  const unit = meta.kind === "aggregate" ? "期間累計・期末在庫（個）" : landMode() ? "当日輸送前の物量（個）" : "当日実績・終値（個）";
   productPanel.append(element("p", `定格 S供給 / I原料 / H生活 / B事業・維持・補助 / P公共（個/日）。${unit}。`));
   if (variablePrice()) productPanel.append(element("p", "価格はG/個。売却・購入は観測気配。局所目標下限と平滑後の中値下限は別々に表示します。"));
   const columns = [["market_status", "市場"], ["qty", "在庫"], ["target", "基準在庫"], ["delta", "在庫偏差"],
@@ -572,6 +831,7 @@ function renderIndustry() {
 }
 
 const seriesLabels = {
+  buy: "購入希望（個）", sell: "売却希望（個）", pricing_qty: "価格形成時在庫（個）",
   qty: "在庫", target: "基準在庫", base: "基準価格", mid: "日終/初期中値", opening_mid: "日初中値",
   bid: "売却気配", ask: "購入気配", local_target: "局所目標価格",
   group: "生活群充足率（%）", equipment: "配置設備係数", private: "民間資金", public: "公共資金",
@@ -620,32 +880,44 @@ async function renderSeries() {
   const selection = request();
   const placement = value("placement");
   const cacheKey = JSON.stringify({...selection, placement});
+  const peer = peerResults;
   try {
     if (renderSeries.cached?.key !== cacheKey) panel.replaceChildren(element("p", "時系列を読込中"));
     const rows = renderSeries.cached?.key === cacheKey ? renderSeries.cached.rows :
       await fetchJSON("/api/series", {...selection, placement});
     if (token !== seriesGeneration) return;
     renderSeries.cached = {key: cacheKey, rows};
-    const records = key === "group" ? rows.map((row) => ({...row, group: row.group == null ? null : row.group * 100})) : rows;
+    const peers = new Map(peer?.series?.map((row) => [row.day - peer.meta.start, row]) ?? []);
+    const rowsWithPeer = rows.map((row) => {
+      const other = peers.get(row.day - meta.start);
+      const amount = other?.[key];
+      return {...row, peer: key === "group" && amount != null ? amount * 100 : amount};
+    });
+    const records = key === "group" ? rowsWithPeer.map((row) => ({...row, group: row.group == null ? null : row.group * 100})) : rowsWithPeer;
     const values = records.flatMap((row) => row[key] == null ? [] : [row[key]]);
     if (!values.length) {
       panel.replaceChildren(element("p", NA));
       return;
     }
-    const keys = key === "mid" ? ["mid", "base", "opening_mid", "bid", "ask", "local_target"] :
+    const keys = peer?.series ? [key, "peer"] :
+      key === "mid" ? ["mid", "base", "opening_mid", "bid", "ask", "local_target"] :
       key === "qty" ? ["qty", "target"] : [key];
+    const labelFor = (field) => field === "peer" ? peer.meta.run_id : seriesLabels[field];
     const legend = element("div");
     legend.className = "chart-legend";
     for (const [index, field] of keys.entries()) {
-      const label = element("span", seriesLabels[field]);
+      const label = element("span", labelFor(field));
       label.className = "trace-" + index;
       legend.append(label);
     }
     panel.replaceChildren(element("p", `取得 ${values.length}/${records.length}日 · 最小 ${shown(Math.min(...values))} / 最大 ${shown(Math.max(...values))}`),
       legend, plotSeries(records, keys));
     const raw = element("div");
-    const proof = key === "mid" ? [["price_phase", "価格時点"], ["price_line", "価格原本行"]] : [["line", "原本行"]];
-    table(raw, [["day", "日"], ...keys.map((field) => [field, seriesLabels[field]]), ...proof], records,
+    const proof = key === "mid" ? [["price_phase", "価格時点"], ["price_line", "価格原本行"]] :
+      landMode() && key === "qty" ? [["market_line", "在庫原本行"]] :
+      landMode() && key === "pricing_qty" ? [["price_line", "価格原本行"]] :
+      [["line", landMode() && ["private", "public"].includes(key) ? "資金原本行" : "原本行"]];
+    table(raw, [["day", "日"], ...keys.map((field) => [field, labelFor(field)]), ...proof], records,
       (row, column) => column === "day" ? link("Day " + row.day, () => selectDay(row.day)) : row[column]);
     disclosure(panel, "日付・値・原本行", raw);
   } catch (error) {
@@ -659,6 +931,8 @@ function render() {
   renderMarkets();
   renderHousehold();
   renderIndustry();
+  renderActors();
+  renderLand();
   renderSeries();
 }
 
@@ -667,6 +941,114 @@ async function playback() {
   await selectDay(day + 1);
   if (day >= meta.end) pause();
   if (playing) timer = setTimeout(playback, Number(value("speed")));
+}
+
+const comparisonLabels = {
+  buy_pairs: "購入希望（都市商品日）", job_depart: "初回受注（job）", job_deliver: "最終納品（job）",
+  capacity_days: "委託輸送容量日", empty_legs: "空荷脚", paid_G: "実払運賃（G）",
+  profit_depart: "利益型実出発", profit_sale: "利益型実売却", markets: "登録市場",
+  total_G: "全口座の総資金（G）", group_rate: "同一群・階層の充足率",
+};
+
+async function renderRunComparison() {
+  const panel = by("run-compare-body");
+  const peer = runs.find((item) => item.run_id === value("other-run"));
+  by("run-compare").hidden = !peer || !landMode();
+  if (!peer || !landMode()) return;
+  const token = ++compareGeneration, g = generation;
+  const selected = request();
+  const elapsed = data.day - meta.start;
+  const tier = value("tier") || "low";
+  panel.replaceChildren(element("p", "比較を読込中"));
+  try {
+    const result = await fetchJSON("/api/compare", {run: selected.run, other: peer.run_id, elapsed, group: selected.group, tier});
+    if (token !== compareGeneration || g !== generation) return;
+    panel.replaceChildren(element("p", `経過 ${elapsed}日 · ${meta.run_id} Day ${result.left_day} ／ ${peer.run_id} Day ${result.right_day}`));
+    if (Object.keys(result.differences).length) detailsTable(panel, "条件差あり", result.differences);
+    if (!result.compatible || !result.in_range) {
+      panel.append(element("p", result.compatible ? "共通範囲外のため対応値は未取得。" :
+        "比較不可。照合不一致: " + result.blocked_by.join("、")));
+      return;
+    }
+    const [other, points] = await Promise.all([
+      fetchJSON("/api/day", {...selected, run: peer.run_id, day: result.right_day}),
+      fetchJSON("/api/series", {...selected, run: peer.run_id, placement: value("placement")}),
+    ]);
+    if (token !== compareGeneration || g !== generation) return;
+    const entries = Object.keys(result.left).map((key) => ({key, name: comparisonLabels[key],
+      a: result.left[key], b: result.right[key], delta: result.delta[key]}));
+    const left = selectedMarket(), right = selectedMarket(other);
+    for (const [name, a, b] of [["選択都市商品の最終在庫（個）", left?.qty, right?.qty],
+                              ["選択都市商品の中値（G/個）", left?.price_info.mid, right?.price_info.mid]]) {
+      entries.push({name, a, b, delta: a == null || b == null ? null : b - a});
+    }
+    panel.append(element("p", `同一群・階層 ${meta.groups[selected.group]} / ${tier}。世界の群別集計は都市値に展開しません。`));
+    table(panel, [["name", "指標"], ["a", meta.run_id], ["b", peer.run_id], ["delta", "比較run − 主run"]],
+      entries, (row, field) => row.key === "group_rate" && field !== "name" ? percent(row[field]) : row[field]);
+    peerResults = {meta: peer, series: points};
+    renderSeries();
+  } catch (error) {
+    if (token === compareGeneration && g === generation) panel.append(element("p", error.message));
+  }
+}
+
+async function renderOpportunity(cursor = 0) {
+  const panel = by("opportunity-body");
+  by("opportunities").hidden = !landMode();
+  if (!landMode()) return;
+  const token = ++opportunityGeneration, g = generation;
+  const evidence = meta.opportunity;
+  const peer = runs.find((item) => item.run_id === value("other-run"));
+  panel.replaceChildren(element("p", "出発時見積と、到着時に同じ数量を販売できた場合の非介入評価。候補間の利益は合算しません。"));
+  if (!evidence) panel.append(element("p", "主runの分析結果は未取得。"));
+  const other = peer?.opportunity;
+  if (peer && !other) panel.append(element("p", "比較runの分析結果は未取得。"));
+  for (const [run, report] of [[meta.run_id, evidence], [peer?.run_id, other]]) {
+    if (!report) continue;
+    panel.append(element("h3", `${run} · Day ${report.start}–${report.end}`));
+    const rows = Object.entries(report.summary).map(([name, counts]) => ({name, positive: 0, positive_cash: 0,
+      complete: 0, unsold_candidates: 0, arrival_outside_trace: 0, max_streak_days: 0, ...counts}));
+    table(panel, [["name", "地域 / 条件"], ["pair_days", "対象組日"], ["positive", "出発黒字"],
+      ["positive_cash", "到着時現金黒字"], ["complete", "完売"], ["unsold_candidates", "未売あり"],
+      ["arrival_outside_trace", "到着範囲外"], ["max_streak_days", "最長連続日"],
+      ["repeated_routes_products", "反復経路商品"]], rows);
+  }
+  if (!evidence?.details) return;
+  try {
+    const rows = await fetchJSON("/api/opportunities", {run: meta.run_id, day: data.day, product: data.product,
+      src: selectedRoute?.from ?? "", dst: selectedRoute?.to ?? "", after: cursor});
+    if (token !== opportunityGeneration || g !== generation) return;
+    panel.append(element("h3", `${productName(data.product)} の候補明細（Day ${data.day}、主run）`));
+    if (!rows.rows.length) panel.append(element("p", "選択範囲の候補は0件。"));
+    else table(panel, [["src", "出発地"], ["dst", "到着地"], ["comparison", "条件"], ["region", "地域"],
+      ["qty", "出発数量"], ["arrival_status", "到着時状態"], ["sold", "売却数量"], ["unsold", "未売数量"],
+      ["unsold_cost_G", "未売原価G"], ["expected_G", "出発見積G"], ["cash_G", "到着現金G"],
+      ["complete_G", "完売利益G"], ["csv_line", "分析CSV行"]], rows.rows,
+      (r, k) => ["src", "dst"].includes(k) ? cityName(r[k]) : k === "arrival_status" ?
+        {unobserved: "記録範囲外", unregistered: "未登録", market: "市場記録あり"}[r[k]] : r[k]);
+    if (rows.more) panel.append(link("商機の次の50件", () => renderOpportunity(rows.more)));
+  } catch (error) {
+    if (token === opportunityGeneration && g === generation) panel.append(element("p", error.message));
+  }
+}
+
+function refreshRun(oldRun) {
+  by("run").textContent = [meta.run_id, meta.kind, meta.settings?.order_quantity_policy ?? (landMode() ? "floor_v1" : null),
+    meta.profile, meta.price_policy ?? "価格政策不明", meta.reserve ?? "備蓄条件不明", meta.schedule ?? "維持条件不明",
+    `seed ${meta.seed ?? "不明"}`, `復元 ${meta.restore == null ? "不明" : meta.restore ? "あり" : "なし"}`,
+    `独立検算 ${meta.checker}`].filter(Boolean).join(" · ");
+  const info = {...meta};
+  for (const key of ["cities", "products", "routes", "ports", "warehouses", "groups"]) delete info[key];
+  by("manifest-body").replaceChildren(element("pre", JSON.stringify(info, null, 2)));
+  selectOptions(by("city"), Object.keys(meta.cities).map((cid) => [cid, `${cityName(cid)} · ${cid}`]));
+  selectOptions(by("group"), Object.entries(meta.groups).map(([gid, name]) => [gid, `${name} · ${gid}`]));
+  filterProducts();
+  by("day").min = meta.start;
+  by("day").max = meta.end;
+  const dates = Array.from({length: meta.end - meta.start + 1}, (_, i) => meta.start + i);
+  selectOptions(by("compare"), [["", "なし"], ...dates.map((date) => [String(date), `Day ${date}`])], "");
+  const others = runs.filter((m) => m.run_id !== meta.run_id).map((m) => [m.run_id, m.run_id]);
+  selectOptions(by("other-run"), [["", "なし"], ...others], oldRun ?? others[0]?.[0]);
 }
 
 async function initialize() {
@@ -678,28 +1060,31 @@ async function initialize() {
       return;
     }
     day = meta.kind === "aggregate" ? meta.end : meta.start;
-    by("run").textContent = [
-      meta.run_id, meta.kind, meta.profile, meta.price_policy ?? "価格政策不明", meta.reserve ?? "備蓄条件不明", meta.schedule ?? "維持条件不明",
-      `seed ${meta.seed ?? "不明"}`,
-      `復元 ${meta.restore == null ? "不明" : meta.restore ? "あり" : "なし"}`,
-      `独立検算 ${meta.checker}`,
-    ].join(" · ");
-    const info = {...meta};
-    for (const key of ["cities", "products", "routes", "ports", "warehouses", "groups"]) delete info[key];
-    by("manifest-body").append(element("pre", JSON.stringify(info, null, 2)));
-    selectOptions(by("city"), Object.keys(meta.cities).map((cid) => [cid, `${cityName(cid)} · ${cid}`]));
-    selectOptions(by("group"), Object.entries(meta.groups).map(([gid, name]) => [gid, `${name} · ${gid}`]));
-    filterProducts();
-    by("day").min = meta.start;
-    by("day").max = meta.end;
-    const dates = Array.from({length: meta.end - meta.start + 1}, (_, i) => meta.start + i);
-    selectOptions(by("compare"), [["", "なし"], ...dates.map((date) => [String(date), `Day ${date}`])]);
+    runs = await fetchJSON("/api/runs");
+    refreshRun();
+    selectOptions(by("primary-run"), runs.map((m) => [m.run_id, m.run_id]), meta.run_id);
+    by("run-choice").hidden = by("compare-choice").hidden = runs.length < 2;
+    by("primary-run").onchange = () => {
+      const old = meta;
+      const elapsed = day - old.start;
+      pause();
+      meta = runs.find((m) => m.run_id === value("primary-run"));
+      day = Math.min(meta.end, meta.start + elapsed);
+      selectedActor = selectedRoute = traceFilter = null;
+      refreshRun(old.run_id);
+      resetCamera();
+      loadDay();
+    };
+    by("other-run").onchange = loadDay;
     by("viewer").hidden = false;
+    by("npc-panel").hidden = by("npc-toggle").hidden = by("land-panel").hidden = !landMode();
+    document.querySelectorAll("[data-land]").forEach((item) => { item.hidden = !landMode(); });
+    by("show-npc").onchange = renderMap;
     resetCamera();
     for (const id of ["city", "product", "group", "compare"]) by(id).addEventListener("change", loadDay);
     by("search").addEventListener("input", filterProducts);
-    by("placement").addEventListener("change", () => { renderQuick(); renderIndustry(); renderSeries(); });
-    by("tier").addEventListener("change", renderHousehold);
+    by("placement").addEventListener("change", () => { peerResults = null; renderQuick(); renderIndustry(); renderSeries(); renderRunComparison(); });
+    by("tier").addEventListener("change", () => { renderHousehold(); renderRunComparison(); });
     by("series").addEventListener("change", renderSeries);
     by("layer").addEventListener("change", renderMap);
     by("day").addEventListener("input", () => { const next = Number(value("day")); pause(); selectDay(next); });

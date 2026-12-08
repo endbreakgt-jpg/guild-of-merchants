@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 IMAGE = ROOT / "ui/back/WorldMap.png"
 START, END = 119, 479
 SCHEMA = 2
-READABLE_SCHEMAS = (1, SCHEMA)
+READABLE_SCHEMAS = (1, SCHEMA, 3)
 FUNDS = ("public", "private", "treasury", "player")
 FLOWS = ("opening closing correction incoming base_output processing_output processing_input "
          "maintenance_used supplement_used current_normal_used current_substitute_used "

@@ -23,6 +23,8 @@
       <button id="play" type="button">再生</button>
       <label>速度 <select id="speed"><option value="1000">1日/秒</option><option value="500">2日/秒</option><option value="250">4日/秒</option></select></label>
       <label>比較日 <select id="compare"></select></label>
+      <label id="run-choice" hidden>主run <select id="primary-run"></select></label>
+      <label id="compare-choice" hidden>比較run <select id="other-run"></select></label>
     </nav>
     <div class="workspace">
       <aside class="filters" aria-label="観測対象">
@@ -31,6 +33,10 @@
           <option value="group">生活群 現在充足率</option><option value="equipment">設備係数1未満の配置数</option>
           <option value="private">民間資金</option><option value="public">公共資金</option>
           <option value="price">中値（G/個）</option><option value="ratio">中値 / 基準価格</option>
+          <option value="buy" data-land hidden>購入希望（個）</option>
+          <option value="sell" data-land hidden>売却希望（個）</option>
+          <option value="confirmed" data-land hidden>確定入荷予定（個）</option>
+          <option value="routes" data-land hidden>物流の当日出発脚</option>
         </select></label>
         <label>都市 <select id="city"></select></label>
         <label>商品検索 <input id="search" type="search" placeholder="商品名またはID"></label>
@@ -47,14 +53,28 @@
         </div>
         <svg id="map" aria-label="既存MAP。都市選択は都市一覧からも操作できます"></svg>
         <p id="legend"></p>
+        <label id="npc-toggle" hidden><input type="checkbox" id="show-npc" checked> NPCを地図に表示</label>
       </section>
       <section class="quick"><h2 id="focus"></h2><div id="quick-body"></div><div id="compare-body"></div></section>
     </div>
+    <section id="run-compare" hidden><h2>run比較</h2><div id="run-compare-body"></div></section>
+    <section id="opportunities" hidden><h2>非介入の商機</h2><div id="opportunity-body"></div></section>
+    <section id="npc-panel" hidden><h2>NPCの日末状態</h2><div id="npc-body"></div></section>
+    <section id="land-panel" hidden>
+      <h2>注文・物流・資金</h2>
+      <div id="land-body"></div>
+      <div id="route-body"></div>
+      <div id="settlement-body"></div>
+      <div id="event-body"></div>
+    </section>
     <section><h2>時系列</h2>
       <label>指標 <select id="series">
         <option value="qty">在庫と基準在庫（個）</option><option value="mid">価格（G/個）</option><option value="group">生活群現在充足率（%）</option>
         <option value="equipment">選択配置の設備係数</option><option value="private">民間資金（G）</option>
         <option value="public">公共資金（G）</option>
+        <option value="pricing_qty" data-land hidden>価格形成時在庫（個）</option>
+        <option value="buy" data-land hidden>購入希望（個）</option>
+        <option value="sell" data-land hidden>売却希望（個）</option>
       </select></label>
       <div id="history"></div>
     </section>

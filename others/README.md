@@ -126,3 +126,5 @@
 - [O-1a 可変価格観測 仕様](specs/gom_phase4c_observer_o1a_spec_2026-12-08.txt)／[検証票](tests/gom_phase4c_observer_o1a_test_2026-12-08.txt)／[結果](tests/gom_observer_o1a_summary.txt)：PR #57マージ済み。
 
 - [D-2c 発注方式比較・商機評価](specs/gom_phase4c02c_d2c_order_comparison_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_d2c_order_comparison_test_2026-12-08.txt)／[検証結果](tests/gom_c02c_d2c_order_summary.txt)／[観測契約](tests/gom_c02c_d2c_observation_contract.txt)。PR #58で実装。O-1bはD-2cのマージ後に直列実施。
+
+- [O-1b 物流・注文・NPC観測](specs/gom_phase4c_observer_o1b_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c_observer_o1b_test_2026-12-08.txt)／[作業進捗・再開点](tests/gom_observer_o1b_work_progress.txt)／[検証結果・再現](tests/gom_observer_o1b_summary.txt)／[起動手順](../tools/economy_observer/README.md)。PR #60、U1〜U6を実施。

@@ -22,11 +22,14 @@ def commit_sha(value):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Guild of Merchants D-1 / D-2a 経済観測")
+    parser = argparse.ArgumentParser(description="Guild of Merchants D-1 / D-2a / D-2b・D-2c 経済観測")
     commands = parser.add_subparsers(dest="command", required=True)
-    raw = commands.add_parser("import", help="D-1 / D-2a JSONL を変換")
+    raw = commands.add_parser("import", help="D-1 / D-2a / land JSONL を変換")
     raw.add_argument("source", type=Path)
     raw.add_argument("--allow-partial", action="store_true")
+    raw.add_argument("--opportunity", type=Path, help="商機分析の証跡付き JSON")
+    raw.add_argument("--opportunity-details", type=Path, help="証跡に対応する商機明細 CSV")
+    raw.add_argument("--source-note", help="実行時の未コミット補正等の由来を記録")
     aggregate = commands.add_parser("aggregate", help="D-1 / D-2a checker 集計を変換")
     aggregate.add_argument("folder", type=Path)
     aggregate.add_argument("--label", required=True, type=identifier)
@@ -42,12 +45,14 @@ def main():
         command.add_argument("--audit-report", type=Path, help="独立チェッカーの入力SHA付き報告")
     server = commands.add_parser("serve", help="ローカルの読み取り専用ビューアを起動")
     server.add_argument("db", type=Path, nargs="?")
-    server.add_argument("--port", type=int, default=8765)
+    server.add_argument("--compare", type=Path, help="比較対象の別 run DB")
+    server.add_argument("--port", type=int, default=8765, help="0 は空きポートを選択")
+    server.add_argument("--open-browser", action="store_true", help="起動したURLを既定ブラウザで開く")
     args = parser.parse_args()
     try:
         if args.command == "serve":
             from viewer import serve
-            serve(args.db, args.port)
+            serve(args.db, args.port, compare=args.compare, open_browser=args.open_browser)
         else:
             print(dump(build(args)))
     except (ValueError, OSError, sqlite3.Error, KeyError, TypeError, AttributeError) as error:
