@@ -1,7 +1,7 @@
 Guild of Merchants / O-1b 作業進捗・中断再開点
 2026-12-08 / 設計文書登録段階
 ブランチ: docs/phase4c-observer-o1b-20261208
-PR: 上記ブランチからmainへのPR（番号・最新headはGitHubで確認）
+PR: #60 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/60（最新headはGitHubで確認）
 基準SHA: 53895c518a3e2ca36bb3495a0d97a593fc5a02c7
 仕様: others/specs/gom_phase4c_observer_o1b_spec_2026-12-08.txt
 検証票: others/tests/gom_phase4c_observer_o1b_test_2026-12-08.txt
