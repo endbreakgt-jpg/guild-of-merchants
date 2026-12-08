@@ -1,5 +1,5 @@
 Guild of Merchants / D-3a 作業進捗・中断再開点
-2026-12-08 / U6進行中 / A-05非介入・保存回帰完了
+2026-12-08 / U6進行中 / A-06 floor_v1 120日完了
 PR: #61 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/61
 ブランチ: docs/phase4c02c-d3a-game-20261208
 基準SHA: 7ee73511db4a860395fb0fa59fbd2b133af007ec
@@ -16,7 +16,7 @@ U6 回帰・実介入試遊: 進行中。
 A-01: Godot 4.3 Linux headlessでfloor/reorder、legacy通常scene起動、従来floor初期/2日hash一致。Windows実機は未実施。
 既知: PR60はmainマージ済。Windowsで計算・DB生成・Python直接serve・閲覧成功、bat missing_db原因未確定。D-3aでbat変更しない。
 保留: 通常save/load、契約、腐敗、屋台、NPC成長、通貨制度、長期履歴保持、外部交易、水運、情報網/NPC情報制約。試遊は既存7日遅延週報を維持し、通常情報と観測者情報を分離。
-次回再開点: A-06 floor120日の実介入。
+次回再開点: A-06 reorder_lot_v1 120日の実介入。
 U5再現: --headless --script res://others/tests/gom_c02c_d3a_ui_cases.gd。既存WorldMap.pngはGodotのresource importが必要。
 U4再現: --headless --script res://others/tests/gom_c02c_d3a_trade_cases.gd。受入の隣接貨物と未登録は明示fixture。
 U3再現: --headless --script res://others/tests/gom_c02c_d3a_move_cases.gd。3日路は位置/貨物fixture、Pilton内の1/2日は実移動。
@@ -26,3 +26,4 @@ A-05 legacy有限120日／基準v3からの復元: base 7ee7351、候補1e48a64�
 A-05 floor_v1非介入120日: 基準7ee7351単体／候補7e109b7従来headless／候補sandbox idle off。初期、全120日core/land digest、期末、次RNG 197902706、地理指紋一致。期末digest 6c0b340fddeaf0ce7f95a4cce61fb537ca02ca6d18dc00de3f8e3845fe9fefcb。sandbox原本SHA256 c856a4d74051677d117a7cef959bf6bdc70e4b431814c7bd4e31eb6e7e0fba0e。A-01〜04の局所回帰OK。次はreorder_lot。
 A-05 reorder_lot_v1非介入120日: 基準7ee7351／候補bb776b2従来headlessとsandbox。初期、全日core/land、期末、次RNG 197902706、地理一致。期末digest 0b23119ad2449733bb686bd23dfc3838301e1e34fbcaeb3a6be9ef9dfb7c665a。sandbox原本SHA256 d71747d92d1990f662ec9bfc44323bb95fa253fb15c0af86630f47f732b4a820。次は保存追加回帰。
 A-05 旧ver.2／D-2別プロセス復元: e9e087e実出力を基準7ee7351と候補49df959で読込→ver.3へ再保存。抽出digest c49362bf3ebbcb08092a6dda053ffa225ee08a2c228e799a2aface8112b8672c一致、入力原本は不変。D-2 reorder_lotのDay128を別プロセス復元、Day129〜135と次RNG197902706一致。A-04追加: 既存MAPの指し先選択、Escとフォーカス復帰、到着後の選択起点更新をheadlessイベント注入で確認。次はA-06 floor120日。
+A-06 floor_v1実介入120日: 実行元3c539fb、購入31・売却45・到着108、総資金94700Gと商品別日次収支OK（最大残差9.95e-13）。現金115.686G、未売原価228.822G、次RNG 197902706、原本SHA256 1272edbb938fa35ad73f1d220bc2dcc960b53fd3f8a805aab267e7938556669f。次はA-06 reorder_lot_v1 120日の実介入。
