@@ -1,0 +1,21 @@
+Guild of Merchants / C-02c-1 D-2b 需給予測・注文・既存陸運統合 検証票
+2026-12-08 / 基準main 153b1b9171b1853f119c7760a102ad4f4fc52e31
+仕様: others/specs/gom_phase4c02c_d2b_land_spec_2026-12-08.txt。経済テスト運用、D-2a summary、既存注文/混載/中継/探索/採算の検証票を参照。Godot4.3、seed40401、Day119→120開始、標準備蓄/分散、別worktree/XDG_DATA_HOME。基準/実装SHA/全設定/実行コマンド/時間/bytes/RSS、未実施理由を記録。
+
+T1:
+A-01 off/observe/direct/mixed_relayの依存・禁止機能・未知型、初期738市場/93定義82通常/2232定格、固定と可変の旧state互換、NPC6+3・cap30・配置/資金94,700G（off/observe92,900）、既定不変。
+A-02 予測の独立計算。h5/H2、日終価格C希望、実消費0でも要求保持、定格供給、補助/サービス、維持期限前/翌日期替/複数周期/残の重複なし、C群別減衰/上限/配分/未充足追加なし、R/K/A/T、未登録潜在、極小/0、整数床、確保/予定の重複・ETA記録。価格計算時点と最終qty。通常 floorのみ、5方式比較は次。
+A-03 OPEN生成更新縮小取消、買優先、供給/資金不足で希望保持、成立可能数量と確定の区別、ID/日次重複拒否、非変異quote、未登録buyer、注文allocate/確定入荷の二重控除なし。
+A-04 direct委託購入/売却起点、現物・資金・capacity・route/期限・S0・quote再検査、商品代と報酬の別escrow、受注・到着・決済・市場登録一括、途中注文取消/縮小でも確定履行、出発/到着日、同日再出発と二重処理。未知/非流通、資金不足・古いquote・各候補段階故障注入。失敗時物量/所有/口座/escrow/ID/注文/価格不変。
+A-05 mixed/relay: 混載複数商品/負担口座、固定料/容量/区間日数、倉庫予約/中継/回収・費用、同一貨物所在と最終ETA、空荷探索/待機、旧R1/P2の境界fixtureを再利用。満載/倉庫不足/資金不足/期限/再受注、確保金返却/回収の既存経路を検証、商品代の重複支払なし。強制ケースと自然走行区別。
+A-06 利益型ask購入・A受入・他の入荷控除、自分の予定除外、税・旅費・資金・容量、売れ残りretry、未登録実入荷時のみmarket/price/history/EMA。買い直し無限利益なし。既存市場に物流即時価格変更なし。到着品は翌日消費。
+A-07 paid/exempt費用、実際の既存免除条件・見積/実支払、空荷にも適用、全資金の出所/帰属・非負。個別取引の故障注入、coreの既存5段階+commit、core後故障停止・再step/通常save拒否、完了checkpointから再開し二重生産なし。
+A-08 schema3 exact JSON、動的市場登録日/履歴、混載中/倉庫中/回送/待機/未売/escrow/注文/専用RNG含む復元、異常値/異schema/政策/ID/参照/負/容量/日付/重複拒否、失敗不変。旧schema1/2保持。観測off/core/detail、snapshot改変非干渉、同条件日次digest/次RNG一致。O-1 contractのphase/単位/入荷・貨物・金融IDを独立照合。
+T2:
+B-01 基準main vs 新legacy既定/代表finite120日、121状態/次乱数（D-2aの代表設定・除外を維持）、旧save2/3、計測差と同一SceneTreeにおけるland専用RNG非干渉。
+B-02 基準D-2a local_v1 vs land off 360日（実データの既存検算結果を再利用可、同条件・SHA/ハッシュ証拠）、fixedの既存360日または120日回帰＋旧schema1/2復元。observe vs local_v1の経済部分120日一致（注文台帳除外、明示）。A/B/C/D-1/D-2aの関連fixture回帰。
+T3:
+共通 local_v1 k.25、nominal/floor、H2/他5、標準備蓄/維持分散、外部/水運/腐敗/通常player/定期市/公共支出・その他還流off。C-01 local only 360日（B-02兼用）、C-02 observe 120日、C-03 direct paid 120日、C-04 mixed_relay paid 360日（代表）、C-05 mixed_relay legacy_exempt 360日（実費のみ差）、C-06 C-04のoff 360日とDay164完了checkpoint復元→479（core/detail代表同値・別プロセス短区間追加）、C-07 direct exempt120日は必要性を実測で判断。120日は360日途中集計可。D-2cのロット/recent7/k/探索/待機感度は混ぜない。資金額の違いを明示し、必要なら休眠NPC同総額対照を追加。T4はHの代表720/1440日、ここでは持続性未確定。
+独立checker（実装の計算関数を呼ばない）: 日次市場+NPC+倉庫+輸送中の全pid数量、日次供給/各消費/補正、区間移転・納品、収支<=1e-6/補正<=1e-9、整数貨物・容量、資金全口座/各leg/escrow・境界純流出入<=1e-6・非負、確定job/所有/所在/注文/登録/価格式とcore時点、C延期・B維持収支、checkpoint・乱数/観測同値。明細offはdigest/資金比較。全日全行検算、出力をsummaryだけで代替しない。
+診断: 都市/商品/群階層/重要物資の需給・未充足/代替/延期・設備回復・停止、注文/希望整数/成立/滞留/拒否原因（供給なし、端数、輸送、資金、採算）、未登録実入荷、価格差/飽和、輸送容量日/積載/空荷/待機/中継/費用/報酬/免除/資金偏在、個別NPC未売/停止、世界/地域/都市資金。数値改善を保証合格にしない。遊戯性は商機入力まで、D-2cで仮想player評価、D-3試遊。観測可能性=原因追跡できる契約/出力、UIはO-1b後段。
+成果物: others/tests/gom_c02c_d2b_land_summary.txt、runner/checker/fixtures、gom_c02c_d2b_observation_contract.txt、比較小集計、再現手順、保証/診断/遊戯性・五軸・未接続/未実施を記録。既存巨大生ログは登録しない。Windows画面は対象外のheadless、通常save未接続。O-1a並行PRと共通引継/索引を競合させない運用に従う。
