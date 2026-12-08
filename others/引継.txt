@@ -115,3 +115,5 @@ E. UI・デバッグ
 - O-0 経済観測ビューアはPR #54で実装・Linux検証済み、mainマージ済み。tools/economy_observer/README.md が起動・再現手順。D-1 full/off/120・360日集計をSQLite・localhostで読み取り、24都市MAP、記録再生・二時点比較、生活/設備/資材から他都市の在庫を観測。実データ全日と既存checker集計を照合。結果 tests/gom_observer_o0_summary.txt、Windows実機未実施。D-2a（PR #53）とは独立。PR #53マージ後のmainと引継/索引を統合済み。
 
 - 定期市は採用方針承認（ユーザー2026-12-08）：各地で周期開催・任意参加の広域交易イベント、旅程の行動指針。specs/gom_periodic_trade_fair_policy_2026-12-08.txt。出店/集荷/商人間売買/NPC参加方式は未定。D-2/O-0変更なし、通常経済はoffで構築し、D-3/E/金融等の関連設計・ゲーム部分で再検討。
+
+- PR55はmainマージ済み。D-2b仕様 specs/gom_phase4c02c_d2b_land_spec_2026-12-08.txt、検証 tests/gom_phase4c02c_d2b_land_test_2026-12-08.txt。local_v1/nominal/floor、6物流+3利益 cap30、直送→既存混載/中継/探索/待機、有限資金・動的市場・日次完了checkpoint・O-1経済出力、旅費全払/従来免除比較。定期市off。実装・検証待ち。O-1aはD-2a価格観測の独立並行工程（固有文書とtoolsのみ編集、共通索引/引継はD-2b側が担当）。O-1bはD-2b実出力契約確認後、D-2cで発注5方式/商機評価。両PRマージ後にO-1a索引・引継を統合。
