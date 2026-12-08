@@ -74,4 +74,8 @@
 
 - [O-0 経済観測・結果分析ビューア 検証手順](gom_phase4c_observer_o0_test_2026-12-08.txt)／[実データ検証結果](gom_observer_o0_summary.txt)／[再現手順](../../tools/economy_observer/README.md)。
 
-- [D-2b 需給予測・整数注文・既存陸運統合 検証手順](gom_phase4c02c_d2b_land_test_2026-12-08.txt)：未実施。
+- [D-2b 需給予測・整数注文・既存陸運統合 検証手順](gom_phase4c02c_d2b_land_test_2026-12-08.txt)／[結果](gom_c02c_d2b_land_summary.txt)／[観測契約](gom_c02c_d2b_observation_contract.txt)：PR #56マージ済み、追加復元検証含む。
+
+- [O-1a 可変価格観測 検証票](gom_phase4c_observer_o1a_test_2026-12-08.txt)／[結果](gom_observer_o1a_summary.txt)：PR #57マージ済み。
+
+- [D-2c 発注方式比較・商機評価 検証手順](gom_phase4c02c_d2c_order_comparison_test_2026-12-08.txt)：未実施。
