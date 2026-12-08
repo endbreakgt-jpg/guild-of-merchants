@@ -1,0 +1,423 @@
+extends RefCounted
+
+const Master = preload("res://scripts/economy_master.gd")
+const Production = preload("res://scripts/production_system.gd")
+const Household = preload("res://scripts/household_demand_system.gd")
+const PROFILE := "economy_v1"
+const SCHEMA := 1
+const EPSILON := 0.000001
+const ROUNDING_EPSILON := 0.000000001
+const THRESHOLD := 0.000000001
+const DAYS_BY_STOCK := {"low": [2.0, 3.0], "standard": [3.0, 5.0], "high": [5.0, 10.0]}
+const C_PHASES := ["current_normal_used", "current_substitute_used", "deferred_normal_used", "deferred_substitute_used"]
+const QUANTITIES := ["incoming", "base_output", "processing_output", "processing_input", "maintenance_used",
+    "supplement_used", "current_normal_used", "current_substitute_used", "deferred_normal_used",
+    "deferred_substitute_used", "business_used", "public_used"]
+
+var _master: Master
+var _production: Production
+var _household: Household
+var _household_dir: String
+var _metadata: Dictionary = {}
+var _services: Dictionary = {}
+var _nominal: Dictionary = {}
+var _markets: Dictionary = {}
+var _fixed_price: Dictionary = {}
+var _fixed_funds: Dictionary = {}
+
+
+func initialize(opts: Dictionary, map: Dictionary, fixed_funds: Dictionary) -> Dictionary:
+    var master := Master.new()
+    var loaded := master.load_profile(opts.master_dir)
+    if not loaded.ok:
+        return failure("invalid economy master", loaded.errors)
+    var canonical := master.snapshot()
+    var first: int = opts.start_day + 1
+    var production := Production.new()
+    var built := production.configure_market(master, first, opts.schedule)
+    if not built.ok:
+        return built
+    var household := Household.new()
+    built = household.configure(master, opts.household_dir, first)
+    if not built.ok:
+        return built
+    var reader := ServiceReader.new()
+    var requirements := reader.load_rules(opts.service_dir)
+    if not reader.errors.is_empty():
+        return failure("invalid service requirements", reader.errors)
+    var products := {}
+    for pid in sorted_keys(canonical.products):
+        var p: Dictionary = canonical.products[pid]
+        if p.initial_flow == "A" and pid != Master.HORSE:
+            products[pid] = {"name": p.name, "base": p.base_price, "size": p.carry_size,
+                "logistics_class": p.logistics_class, "trade_channel": p.trade_channel,
+                "initial_flow": p.initial_flow, "decay_review": p.decay_review, "origin": p.origin}
+    var scales := {}
+    for cid in sorted_keys(canonical.cities):
+        if not map.cities.has(cid):
+            return failure("city missing from World geography: " + cid)
+        scales[cid] = {"warehouse_cap_300": float(map.warehouses.get(cid, {}).get("capacity", 0)) / 300.0,
+            "admin": canonical.cities[cid].admin_scale, "road_degree": map.adj[cid].size(),
+            "port_level": map.ports.get(cid, {}).get("port_level", 0)}
+    var services := {}
+    for cid in scales:
+        services[cid] = {}
+        for key in sorted_keys(requirements):
+            var rule: Dictionary = requirements[key]
+            if not products.has(rule.product_id):
+                var error: Dictionary = reader.bad_reference(key)
+                return failure("invalid service product", [error])
+            var quantity: float = rule.qty_per_scale * scales[cid][rule.scale_basis] / rule.period_days
+            if not quantity_valid(quantity):
+                return failure("invalid scaled service: " + cid + ":" + key)
+            if quantity > 0.0:
+                if not services[cid].has(rule.product_id):
+                    services[cid][rule.product_id] = []
+                services[cid][rule.product_id].append({"id": key, "kind": rule.kind, "desired": quantity})
+
+    var supply := production.get_nominal_projection()
+    var demand := household.get_nominal_projection()
+    var markets := {}
+    var initial := {}
+    var prices := {}
+    var nominal := {}
+    var reserve_days: Array = DAYS_BY_STOCK[opts.reserve]
+    for cid in scales:
+        markets[cid] = {}
+        initial[cid] = {}
+        prices[cid] = {}
+        nominal[cid] = {}
+        for pid in sorted_keys(canonical.products):
+            var industrial: Dictionary = supply.get(cid, {}).get(pid, {})
+            var h: float = demand.get(cid, {}).get(pid, 0.0)
+            var base: float = industrial.get("base_output", 0.0)
+            var output: float = base + industrial.get("processing_output", 0.0)
+            var inputs: float = industrial.get("processing_input", 0.0)
+            var business: float = industrial.get("maintenance_daily", 0.0) + industrial.get("supplement_daily", 0.0)
+            var public := 0.0
+            for claim in services[cid].get(pid, []):
+                if claim.kind == "business":
+                    business += claim.desired
+                else:
+                    public += claim.desired
+            var need: float = inputs + h + business + public
+            var perishable: bool = canonical.products[pid].decay_review == "H"
+            var target := maxf(output * (2.0 if perishable else 3.0), need * (2.0 if perishable else 10.0))
+            if not quantity_valid(target):
+                return failure("nonfinite nominal target: " + cid + ":" + pid)
+            nominal[cid][pid] = {"s": output, "i": inputs, "h": h, "b": business, "p": public,
+                "target": target, "base": base}
+            if not products.has(pid):
+                if output > 0.0 or need > 0.0:
+                    return failure("non-traded product has active nominal flow: " + cid + ":" + pid)
+                continue
+            if output <= THRESHOLD and inputs + business + public <= THRESHOLD and h < 0.02:
+                continue
+            var supply_days: float = reserve_days[0]
+            var demand_days: float = reserve_days[1]
+            if perishable:
+                supply_days = minf(2.0, supply_days)
+                demand_days = minf(2.0, demand_days)
+            var qty := maxf(output * supply_days, need * demand_days)
+            if products[pid].origin == "I":
+                qty = 0.0
+            if not quantity_valid(qty):
+                return failure("nonfinite opening stock: " + cid + ":" + pid)
+            markets[cid][pid] = {"target": target, "prod": base, "cons": h}
+            initial[cid][pid] = {"qty": qty, "target": target, "prod": base, "cons": h}
+            prices[cid][pid] = products[pid].base
+
+    _meta_init(opts, canonical, requirements, map, fixed_funds)
+    _master = master
+    _production = production
+    _household = household
+    _household_dir = opts.household_dir
+    _services = services
+    _nominal = nominal
+    _markets = markets
+    _fixed_price = prices.duplicate(true)
+    _fixed_funds = fixed_funds.duplicate(true)
+    return {"ok": true, "products": products, "stock": initial, "price": prices}
+
+
+func _meta_init(opts: Dictionary, canonical: Dictionary, rules: Dictionary, map: Dictionary, funds: Dictionary) -> void:
+    _metadata = {"profile": PROFILE, "schema": SCHEMA, "reserve": opts.reserve, "schedule": opts.schedule,
+        "start_day": opts.start_day, "fingerprint": JSON.stringify([canonical, rules, map, funds], "", true, true).sha256_text()}
+
+
+func get_nominal() -> Dictionary:
+    return _nominal.duplicate(true)
+
+
+func get_catalog() -> Dictionary:
+    return _master.snapshot()
+
+
+func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionary, incoming: Dictionary,
+    detail: bool, fail_at: String) -> Dictionary:
+    if not fail_at in ["", "production", "household", "service", "commit"]:
+        return failure("unknown trial failure injection point")
+    var validated := _validate_market(markets, prices, funds)
+    if not validated.ok:
+        return validated
+    for cid in incoming:
+        if not cid is String or not _markets.has(cid) or not incoming[cid] is Dictionary:
+            return failure("invalid incoming city")
+        for pid in incoming[cid]:
+            if not pid is String or not _markets[cid].has(pid) or not quantity_valid(incoming[cid][pid]):
+                return failure("invalid incoming product or quantity: %s:%s" % [cid, pid])
+    var b := _production.prepare_market_day(day, validated.quantities, incoming)
+    if not b.ok:
+        return b
+    if fail_at == "production":
+        return failure("injected failure after production")
+    var c := _household.prepare_market_day(day, b.report.closing_stock)
+    if not c.ok:
+        return c
+    if fail_at == "household":
+        return failure("injected failure after household")
+    var quantities: Dictionary = c.report.closing_stock
+    var service_rows := {}
+    var flows := {}
+    var world := {}
+    var closing := {}
+    var max_residual := 0.0
+    for cid in _markets:
+        closing[cid] = {}
+        flows[cid] = {}
+        for pid in _markets[cid]:
+            var opening: float = markets[cid][pid].qty
+            var in_b: Dictionary = b.report.flows.get(cid, {}).get(pid, {})
+            var in_c: Dictionary = c.report.flows.get(cid, {}).get(pid, {})
+            var available: float = quantities.get(cid, {}).get(pid, 0.0)
+            var row := {"opening": opening, "closing": available, "correction": in_b.get("correction", 0.0) + in_c.get("correction", 0.0)}
+            for field in QUANTITIES:
+                row[field] = in_c.get(field, 0.0) if field in C_PHASES else in_b.get(field, 0.0)
+            var claims: Array = _services[cid].get(pid, [])
+            var total := 0.0
+            for claim in claims:
+                total += claim.desired
+            if not quantity_valid(total):
+                return failure("nonfinite service total: " + cid + ":" + pid)
+            var ratio := available / total if available < total else 1.0
+            for claim in claims:
+                var used: float = claim.desired * ratio
+                row[claim.kind + "_used"] += used
+                if detail:
+                    service_rows[cid + ":" + claim.id] = {"city": cid, "product": pid, "kind": claim.kind,
+                        "desired": claim.desired, "used": used, "unmet": maxf(0.0, claim.desired - used)}
+            var remaining: float = available - row.business_used - row.public_used
+            if remaining < 0.0:
+                row.correction -= remaining
+            row.closing = maxf(0.0, remaining)
+            var residual := _residual(row)
+            if residual > EPSILON or not quantity_valid(row.correction) or row.correction > ROUNDING_EPSILON:
+                return failure("invalid city balance: " + cid + ":" + pid)
+            max_residual = maxf(max_residual, residual)
+            closing[cid][pid] = _markets[cid][pid].duplicate()
+            closing[cid][pid]["qty"] = row.closing
+            flows[cid][pid] = row
+            if not world.has(pid):
+                world[pid] = row.duplicate()
+            else:
+                for field in row:
+                    world[pid][field] += row[field]
+    for by_city in [b.report.flows, c.report.flows, quantities]:
+        for cid in by_city:
+            for pid in by_city[cid]:
+                if not _markets.get(cid, {}).has(pid):
+                    return failure("unregistered output or consumption: " + cid + ":" + pid)
+    for pid in world:
+        var residual := _residual(world[pid])
+        if residual > EPSILON:
+            return failure("invalid world balance: " + pid)
+        max_residual = maxf(max_residual, residual)
+    if fail_at == "service":
+        return failure("injected failure after service")
+    var report := {"ok": true, "day": day, "schema": SCHEMA, "max_residual": max_residual}
+    if detail:
+        var industry: Dictionary = b.report
+        var household: Dictionary = c.report
+        industry.erase("closing_stock")
+        industry.erase("flows")
+        industry.erase("world")
+        household.erase("closing_stock")
+        household.erase("flows")
+        household.erase("world")
+        report.merge({"flows": flows, "world": world, "industry": industry, "household": household, "service": service_rows})
+    return {"ok": true, "stock": closing, "production": b.candidate, "household": c.candidate, "report": report}
+
+
+func adopt(candidate: Dictionary) -> void:
+    _production = candidate.production
+    _household = candidate.household
+
+
+func checkpoint(day: int, turn: int, stock: Dictionary, price: Dictionary, funds: Dictionary) -> Dictionary:
+    var result := _metadata.duplicate()
+    result.merge({"day": day, "turn": turn, "stock": stock.duplicate(true), "price": price.duplicate(true),
+        "funds": funds.duplicate(true), "production": _production.snapshot(), "household": _household.snapshot()})
+    return result
+
+
+func prepare_restore(state: Dictionary) -> Dictionary:
+    if state.size() != _metadata.size() + 7:
+        return failure("invalid trial checkpoint fields")
+    for field in _metadata:
+        var value: Variant = state.get(field)
+        if _metadata[field] is String:
+            if not value is String or value != _metadata[field]:
+                return failure("incompatible trial checkpoint: " + field)
+        elif not integer_valid(value, _metadata[field], _metadata[field]):
+            return failure("incompatible trial checkpoint: " + field)
+    if not integer_valid(state.get("day"), _metadata.start_day, Production.MAX_DAY - 1) or not integer_valid(state.get("turn"), 0, 0):
+        return failure("invalid trial checkpoint day or turn")
+    for field in ["stock", "price", "funds", "production", "household"]:
+        if not state.get(field) is Dictionary:
+            return failure("invalid trial checkpoint data: " + field)
+    var validated := _validate_market(state.stock, state.price, state.funds)
+    if not validated.ok:
+        return validated
+    var b := Production.new()
+    var restored := b.restore_market(_master, state.production, _metadata.schedule)
+    if not restored.ok:
+        return restored
+    var c := Household.new()
+    restored = c.restore(_master, _household_dir, state.household)
+    if not restored.ok:
+        return restored
+    for saved in [b.snapshot(), c.snapshot()]:
+        if saved.start_day != _metadata.start_day + 1 or saved.last_day != int(state.day):
+            return failure("inconsistent trial checkpoint component date")
+    var stock := _markets.duplicate(true)
+    for cid in stock:
+        for pid in stock[cid]:
+            stock[cid][pid]["qty"] = validated.quantities[cid][pid]
+    return {"ok": true, "day": int(state.day), "stock": stock, "production": b, "household": c,
+        "price": _fixed_price.duplicate(true), "funds": _fixed_funds.duplicate(true)}
+
+
+# Godot 4.3 JSON loses some Float64 low bits. At a depleted market, a
+# different rounding direction can change which lot receives a substitute.
+# Encode each float once, without a second copy of inventory in the payload.
+static func checkpoint_json(state: Dictionary) -> String:
+    return JSON.stringify(_encode_floats(state), "", true)
+
+
+static func read_checkpoint_json(source: String) -> Dictionary:
+    var parser := JSON.new()
+    if parser.parse(source) != OK or not parser.data is Dictionary:
+        return {}
+    var state: Variant = _decode_floats(parser.data)
+    return state if state is Dictionary else {}
+
+
+static func _encode_floats(value: Variant) -> Variant:
+    if value is Dictionary:
+        var result := {}
+        for key in value:
+            result[key] = _encode_floats(value[key])
+        return result
+    if value is float:
+        var bytes := PackedByteArray()
+        bytes.resize(8)
+        bytes.encode_double(0, value)
+        return {"$float64": bytes.hex_encode()}
+    return value
+
+
+static func _decode_floats(value: Variant) -> Variant:
+    if not value is Dictionary:
+        return value
+    if value.has("$float64"):
+        var code: Variant = value["$float64"]
+        if value.size() != 1 or not code is String or code.length() != 16 or not code.is_valid_hex_number(false):
+            return null
+        return code.hex_decode().decode_double(0)
+    var result := {}
+    for key in value:
+        result[key] = _decode_floats(value[key])
+    return result
+
+
+func _validate_market(markets: Dictionary, prices: Dictionary, funds: Dictionary) -> Dictionary:
+    if not equivalent(_fixed_price, prices) or not equivalent(_fixed_funds, funds) or markets.size() != _markets.size():
+        return failure("invalid trial price, fixed funds or cities")
+    var quantities := {}
+    for cid in _markets:
+        if not markets.get(cid) is Dictionary or markets[cid].size() != _markets[cid].size():
+            return failure("invalid market city: " + cid)
+        quantities[cid] = {}
+        for pid in _markets[cid]:
+            var row: Variant = markets[cid].get(pid)
+            if not row is Dictionary or row.size() != 4 or not quantity_valid(row.get("qty")):
+                return failure("invalid market row: " + cid + ":" + pid)
+            for field in _markets[cid][pid]:
+                var expected: float = _markets[cid][pid][field]
+                var got: Variant = row.get(field)
+                if not quantity_valid(got) or not is_equal_approx(got, expected) or absf(got - expected) > ROUNDING_EPSILON:
+                    return failure("incompatible market field: %s:%s:%s" % [cid, pid, field])
+            quantities[cid][pid] = float(row.qty)
+    return {"ok": true, "quantities": quantities}
+
+
+static func _residual(row: Dictionary) -> float:
+    var total: float = row.opening + row.correction
+    for field in QUANTITIES:
+        if not quantity_valid(row[field]):
+            return INF
+        var sign := 1.0 if field in ["incoming", "base_output", "processing_output"] else -1.0
+        total += sign * row[field]
+    if not is_finite(total) or not quantity_valid(row.closing):
+        return INF
+    return absf(total - row.closing)
+
+
+static func equivalent(reference: Dictionary, value: Dictionary) -> bool:
+    if reference.size() != value.size():
+        return false
+    for key in reference:
+        if reference[key] is Dictionary:
+            if not value.get(key) is Dictionary or not equivalent(reference[key], value[key]):
+                return false
+        elif not quantity_valid(value.get(key)) or absf(reference[key] - value[key]) > ROUNDING_EPSILON:
+            return false
+    return true
+
+
+static func sorted_keys(rows: Dictionary) -> Array:
+    var keys := rows.keys()
+    keys.sort()
+    return keys
+
+
+static func quantity_valid(value: Variant) -> bool:
+    return (value is int or value is float) and is_finite(float(value)) and value >= 0.0
+
+
+static func integer_valid(value: Variant, lower: int, upper: int) -> bool:
+    return quantity_valid(value) and value == floorf(value) and value >= lower and value <= upper
+
+
+static func failure(message: String, errors: Array = []) -> Dictionary:
+    return {"ok": false, "error": message, "errors": errors}
+
+
+class ServiceReader extends Master.ProfileReader:
+    const TABLE := "service_requirements"
+    const FORMAT := {"service_requirements": [
+        "scale_basis:warehouse_cap_300|admin|road_degree|port_level product_id:pid qty_per_scale:positive period_days:positive_int kind:business|public",
+        ["scale_basis", "product_id", "kind"]
+    ]}
+
+    func load_rules(directory: String) -> Dictionary:
+        _init_patterns()
+        if not _read_table(directory, TABLE, FORMAT):
+            return {}
+        if _tables[TABLE].is_empty():
+            _invalid(TABLE, "", "scale_basis", "at least one service requirement is required")
+        return _tables[TABLE]
+
+    func bad_reference(key: String) -> Dictionary:
+        _invalid(TABLE, key, "product_id", "expected a normal market product")
+        return errors.back()

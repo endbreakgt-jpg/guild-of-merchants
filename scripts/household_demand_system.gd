@@ -126,6 +126,18 @@ func restore(master: Master, household_dir: String, state: Dictionary) -> Dictio
     return {"ok": true}
 
 
+# The coordinator can commit by replacing this engine with the returned candidate.
+func prepare_market_day(day: Variant, available_stock: Dictionary, prices: Dictionary = {}) -> Dictionary:
+    var candidate = get_script().new()
+    candidate._catalog = _catalog
+    candidate._baseline = _baseline
+    candidate._state = _state.duplicate()
+    var report: Dictionary = candidate.step_day(day, available_stock, prices)
+    if not report.ok:
+        return report
+    return {"ok": true, "candidate": candidate, "report": report}
+
+
 func step_day(day: Variant, available_stock: Dictionary, prices: Dictionary = {}) -> Dictionary:
     if _state.is_empty():
         return _failure("household demand is not configured")
@@ -356,6 +368,9 @@ func _consume(address: String, city: String, group: Dictionary, plans: Dictionar
 
 func _substitute(city: String, products: Dictionary, plans: Dictionary, lots: Array[Dictionary],
     ledger: Ledger, phase: String) -> bool:
+    # A capped target has spent its allocation for this phase, even when
+    # floating-point division leaves a positive residue in the physical ledger.
+    var exhausted := {}
     for round_number in range(products.size() + 1):
         var proposed := []
         var totals := {}
@@ -368,7 +383,7 @@ func _substitute(city: String, products: Dictionary, plans: Dictionary, lots: Ar
             var quality: int = products[lot.source].quality_tier
             var sum := 0.0
             for pid in products:
-                if (pid != lot.source and weights[pid] > 0.0 and products[pid].initial_flow != "F"
+                if (not exhausted.has(pid) and pid != lot.source and weights[pid] > 0.0 and products[pid].initial_flow != "F"
                     and products[pid].quality_tier <= quality and ledger.available(city, pid) > 0.0):
                     sum += weights[pid]
                     proposals[pid] = weights[pid]
@@ -389,6 +404,8 @@ func _substitute(city: String, products: Dictionary, plans: Dictionary, lots: Ar
             if not _quantity(capacity) or not _quantity(total):
                 ledger.error = "nonfinite substitution capacity or proposal: " + city + ":" + pid
                 return false
+            if capacity <= total:
+                exhausted[pid] = true
             if capacity < total:
                 fractions[pid] = capacity / total
                 limited = true

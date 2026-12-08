@@ -3,6 +3,7 @@ class_name ProductionSystem
 
 const Master = preload("res://scripts/economy_master.gd")
 const STATE_SCHEMA := 1
+const MARKET_SCHEDULES := ["phased_v1", "synchronized_v1"]
 const POLICY := {
     "id": "production_v1", "revision": 1, "minimum_equipment": 0.5,
     "self_supply": {
@@ -24,6 +25,16 @@ var _state: Dictionary = {}
 
 
 func configure(master: Master, start_day: Variant, initial_stock: Dictionary) -> Dictionary:
+    return _configure(master, start_day, initial_stock, "")
+
+
+func configure_market(master: Master, start_day: Variant, schedule: String) -> Dictionary:
+    if not schedule in MARKET_SCHEDULES:
+        return _error("unknown market maintenance schedule")
+    return _configure(master, start_day, {}, schedule)
+
+
+func _configure(master: Master, start_day: Variant, initial_stock: Dictionary, schedule: String) -> Dictionary:
     if not _integer(start_day, 0, MAX_DAY - 1):
         return _error("invalid start day")
     var model := _compile(master)
@@ -38,7 +49,7 @@ func configure(master: Master, start_day: Variant, initial_stock: Dictionary) ->
         if rule.period > MAX_DAY - int(start_day):
             return _error("first deadline out of range: " + id)
         maintenance[id] = {
-            "next_due_day": int(start_day) + int(rule.period) - 1, "cycle_started": false,
+            "next_due_day": _first_due(model, rule, int(start_day), schedule), "cycle_started": false,
             "cycle_required": rule.quantity, "cycle_fulfilled": 0.0
         }
     _model = model
@@ -46,8 +57,12 @@ func configure(master: Master, start_day: Variant, initial_stock: Dictionary) ->
         "schema_version": STATE_SCHEMA, "policy_id": POLICY.id, "policy_revision": POLICY.revision,
         "profile_id": model.profile_id, "profile_schema": model.profile_schema,
         "catalog_fingerprint": model.fingerprint, "start_day": int(start_day),
-        "last_day": int(start_day) - 1, "stock": stock.value, "maintenance": maintenance
+        "last_day": int(start_day) - 1, "maintenance": maintenance
     }
+    if schedule.is_empty():
+        _state["stock"] = stock.value
+    else:
+        _state["schedule"] = schedule
     return {"ok": true}
 
 
@@ -64,25 +79,41 @@ func snapshot() -> Dictionary:
 
 
 func restore(master: Master, state: Dictionary) -> Dictionary:
+    return _restore(master, state, "")
+
+
+func restore_market(master: Master, state: Dictionary, schedule: String) -> Dictionary:
+    if not schedule in MARKET_SCHEDULES:
+        return _error("unknown market maintenance schedule")
+    return _restore(master, state, schedule)
+
+
+func _restore(master: Master, state: Dictionary, schedule: String) -> Dictionary:
     var model := _compile(master)
     if model.has("error"):
         return model
-    if not _same_keys(state, [
+    var keys := [
         "schema_version", "policy_id", "policy_revision", "profile_id", "profile_schema",
-        "catalog_fingerprint", "start_day", "last_day", "stock", "maintenance"
-    ]):
+        "catalog_fingerprint", "start_day", "last_day", "maintenance",
+        "stock" if schedule.is_empty() else "schedule"
+    ]
+    if not _same_keys(state, keys):
         return _error("invalid state fields")
+    if not schedule.is_empty() and (not state.schedule is String or state.schedule != schedule):
+        return _error("incompatible maintenance schedule")
     if not _integer(state.schema_version, STATE_SCHEMA, STATE_SCHEMA) or not _integer(
         state.profile_schema, model.profile_schema, model.profile_schema
     ) or not _integer(state.policy_revision, POLICY.revision, POLICY.revision):
         return _error("incompatible state, catalog or policy revision")
-    if state.profile_id != model.profile_id or state.policy_id != POLICY.id or state.catalog_fingerprint != model.fingerprint:
+    if (not state.profile_id is String or state.profile_id != model.profile_id
+        or not state.policy_id is String or state.policy_id != POLICY.id
+        or not state.catalog_fingerprint is String or state.catalog_fingerprint != model.fingerprint):
         return _error("incompatible profile, catalog fingerprint or policy")
     if not _integer(state.start_day, 0, MAX_DAY - 1) or not _integer(state.last_day, int(state.start_day) - 1, MAX_DAY - 1):
         return _error("invalid state days")
     var start_day := int(state.start_day)
     var last_day := int(state.last_day)
-    var stock := _normalize_stock(state.stock, model)
+    var stock := _normalize_stock(state.get("stock", {}), model)
     if not stock.ok:
         return stock
     if not state.maintenance is Dictionary or not _same_keys(state.maintenance, model.maintenance.keys()):
@@ -97,7 +128,7 @@ func restore(master: Master, state: Dictionary) -> Dictionary:
         var period := int(rule.period)
         if period > MAX_DAY - start_day:
             return _error("first deadline out of range: " + id)
-        var first_due := start_day + period - 1
+        var first_due := _first_due(model, rule, start_day, schedule)
         var started := last_day >= first_due
         var next_due := first_due
         if started:
@@ -130,7 +161,8 @@ func restore(master: Master, state: Dictionary) -> Dictionary:
     restored["policy_revision"] = POLICY.revision
     restored["start_day"] = start_day
     restored["last_day"] = last_day
-    restored["stock"] = stock.value
+    if schedule.is_empty():
+        restored["stock"] = stock.value
     restored["maintenance"] = maintenance
     _model = model
     _state = restored
@@ -138,14 +170,34 @@ func restore(master: Master, state: Dictionary) -> Dictionary:
 
 
 func step_day(day: Variant, incoming: Dictionary = {}) -> Dictionary:
-    if _state.is_empty():
-        return _error("production is not configured")
+    if not _state.has("stock"):
+        return _error("standalone production is not configured")
+    return _run_day(day, _state.stock, incoming)
+
+
+# The candidate shares only immutable definitions and starts from a separate state root.
+func prepare_market_day(day: Variant, opening: Dictionary, incoming: Dictionary = {}) -> Dictionary:
+    if not _state.has("schedule"):
+        return _error("market production is not configured")
+    var quantities := _normalize_stock(opening, _model)
+    if not quantities.ok:
+        return quantities
+    var candidate = get_script().new()
+    candidate._model = _model
+    candidate._state = _state.duplicate()
+    var report: Dictionary = candidate._run_day(day, quantities.value, incoming)
+    if not report.ok:
+        return report
+    return {"ok": true, "candidate": candidate, "report": report}
+
+
+func _run_day(day: Variant, opening: Dictionary, incoming: Dictionary) -> Dictionary:
     if not _integer(day, _state.last_day + 1, _state.last_day + 1) or int(day) >= MAX_DAY:
         return _error("expected the next production day")
     var normalized := _normalize_stock(incoming, _model)
     if not normalized.ok:
         return normalized
-    var ledger := Ledger.new(_state.stock)
+    var ledger := Ledger.new(opening)
     if not ledger.apply("incoming", normalized.value):
         return _error(ledger.error)
     var maintenance: Dictionary = _state.maintenance.duplicate(true)
@@ -158,7 +210,10 @@ func step_day(day: Variant, incoming: Dictionary = {}) -> Dictionary:
     if not _produce_base(ledger, result) or not _produce_processing(ledger, result) or not ledger.reconcile():
         return _error(ledger.error)
     _state["last_day"] = int(day)
-    _state["stock"] = ledger.stock
+    if _state.has("stock"):
+        _state["stock"] = ledger.stock
+    else:
+        result["closing_stock"] = ledger.stock
     _state["maintenance"] = maintenance
     result["flows"] = ledger.flows
     result["world"] = ledger.world
@@ -410,6 +465,15 @@ static func _compile(master: Master) -> Dictionary:
                         "nominal": nominal, "share_pct": share.share_pct, "inputs": inputs
                     }
 
+    # Number only placements with actual maintenance requirements, in stable order.
+    var maintenance_placements := {}
+    for rule in model.maintenance.values():
+        maintenance_placements[rule.placement] = true
+    var indices := {}
+    for id in _ordered_keys(maintenance_placements):
+        indices[id] = indices.size()
+    model["maintenance_indices"] = indices
+
     for field in totals:
         for city in totals[field]:
             for pid in totals[field][city]:
@@ -418,6 +482,13 @@ static func _compile(master: Master) -> Dictionary:
                     return _error("invalid nominal %s: %s:%s" % [field, city, pid])
                 _nominal_row(model.nominal, city, pid)[field] = quantity
     return model
+
+
+static func _first_due(model: Dictionary, rule: Dictionary, start_day: int, schedule: String) -> int:
+    var period := int(rule.period)
+    if schedule == "phased_v1":
+        return start_day + int(model.maintenance_indices[rule.placement]) % period
+    return start_day + period - 1
 
 
 static func _nominal_row(nominal: Dictionary, city: String, pid: String) -> Dictionary:
