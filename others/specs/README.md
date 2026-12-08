@@ -120,3 +120,5 @@
 - [O-0 経済観測・結果分析ビューア 仕様書](gom_phase4c_observer_o0_spec_2026-12-08.txt)／[データ・API契約](../../tools/economy_observer/contract.md)／[検証結果](../tests/gom_observer_o0_summary.txt)。
 
 - [定期市（広域交易市）採用方針・後続設計メモ](gom_periodic_trade_fair_policy_2026-12-08.txt)：任意参加・周期カレンダーイベント、実需/貨物/資金、後続設計。
+
+- [D-2b 需給予測・整数注文・既存陸運統合 仕様書](gom_phase4c02c_d2b_land_spec_2026-12-08.txt)：実装前。
