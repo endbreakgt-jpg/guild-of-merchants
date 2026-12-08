@@ -1,6 +1,6 @@
 Guild of Merchants / D-3a 作業進捗・中断再開点
 2026-12-08 / 設計承認済み・実装前
-PR: 作成後に番号を追記
+PR: #61 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/61
 ブランチ: docs/phase4c02c-d3a-game-20261208
 基準SHA: 7ee73511db4a860395fb0fa59fbd2b133af007ec
 仕様: others/specs/gom_phase4c02c_d3a_game_spec_2026-12-08.txt
