@@ -251,6 +251,9 @@ func _context(e: Dictionary) -> Array:
     return [e.city,e.pid,e.qty,Finance.storage_escrow(e)[1]]
 
 func _event(w, e: Dictionary, event: String, qty: int, refund: float = 0.0, receiver: String = "") -> void:
+    if w._has_land_transport():
+        w._land.event("warehouse_" + event, {"storage_id": e.id, "city": e.city, "product": e.pid, "qty": qty,
+            "job_id": e.get("relay_job_id"), "refund": refund, "receiver": receiver})
     if w._trace.active:
         w._trace.row("warehouse_events",[w.day,event,e.id,e.city,e.kind,e.pid,qty,e.size,
             e.owner[0],e.owner[1],e.payer[0],e.payer[1],e.get("job",{}).get("job_id",e.get("relay_job_id")),
@@ -358,7 +361,7 @@ static func parked_carrier(entry: Dictionary) -> Dictionary:
     return {"id":id,"city":entry.city,"dest":job.destination_city,"enroute":true,"arrival_day":job.arrival_day,
         "cap":job.capacity_used,"cargo":{entry.pid:entry.qty},"carrier_job":movement}
 
-static func valid(book_value: Variant, mode: Variant, state: Dictionary, master, check) -> bool:
+static func valid(book_value: Variant, mode: Variant, state: Dictionary, master, check, allow_unregistered: bool = false) -> bool:
     if mode not in ["off","basic_v1"] or not book_value is Dictionary:
         return false
     if not check.integer(book_value.get("next_id"),1) or not book_value.get("entries") is Dictionary:
@@ -436,7 +439,7 @@ static func valid(book_value: Variant, mode: Variant, state: Dictionary, master,
             if e.payer != job.reward_payer or e.owner != Finance.private_account(source) or job.product_id != e.pid:
                 return false
             var parked := parked_carrier(e)
-            if not Mixed.valid_movement(parked,parked.carrier_job, state.stock,master.products,check):
+            if not Mixed.valid_movement(parked,parked.carrier_job, state.stock,master.products,check,allow_unregistered):
                 return false
         else:
             return false

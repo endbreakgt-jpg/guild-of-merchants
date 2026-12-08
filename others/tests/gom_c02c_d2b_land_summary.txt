@@ -1,0 +1,140 @@
+Guild of Merchants / C-02c-1 D-2b 需給予測・整数注文・既存陸運統合
+2026-12-08 / PR #56 / Godot 4.3検証
+基準main 153b1b9171b1853f119c7760a102ad4f4fc52e31
+適用元の仕様head b1e7a48a9f7c9cd3d6d05a95c52239e11fca3adc
+実装と再現ツール 56d1822d6e5e5d216d307a1d09b40144f988b41b
+仕様 gom_phase4c02c_d2b_land_spec_2026-12-08.txt、検証票 gom_phase4c02c_d2b_land_test_2026-12-08.txt。
+観測列とIDの意味は gom_c02c_d2b_observation_contract.txt。
+
+【実装】
+- 入樹前のWorld.select_economy_profile("economy_v1", options)でland_policyを選択。offはD-1/D-2aの既定。observe_v1、direct_v1、mixed_relay_v1はlocal_v1/finite。directは既存dual、mixed_relayはmixed_v1/basic_v1/relay_v2/overlap_v1/wait_v1。その他の価格政策による陸運比較は範囲外。
+- EconomyLandTrial.projectは日終価格でCの通常需要・延期返済を見積もり、定格供給・加工・補助・サービス・期限別維持を使い予測する。生鮮2日・他5日。R/K/A、確定・暫定の予定入荷、floorを区別。OrderSystemのOPEN管理を再利用。見積や在庫目標だけでは市場を登録しない。
+- World.step_land_trial_dayはD-2a core、その日の予測・注文、安定NPC順の既存陸運、完了検算を分離。直送の集荷・到着、既存MixedTransport、倉庫経由と回収、overlap探索・wait待機、利益型の隣接売買を接続。6物流＋3利益、全員容量30、各200G。物流は越境可、利益型は本拠地域内。到着同日の再出発は物流true、利益型false。
+- Financeの既存一括決済、商品代・報酬・倉庫前払の確保金、源市場からの搬出と保管・納品を使用。既存旅費は到着先民間へ、税/tollは到着先公共へ。候補都市ランクの係数を使用。物流全払paid_v1と旧方式legacy_exempt_v1を比較。滞在費・日次還流なし。
+- 動的登録は正当な初回入荷の確定時。D-1定格列、基準中値、入荷時の不足EMA、その日の履歴から開始。到着品は次回coreから使用。既存市場の物流時の中値更新なし。
+- 完了日schema3はcore、予測/注文、NPC/貨物/確保金、倉庫/回収、探索/待機、政策を保存。JSONはFloat64をビット表現、整数を十進文字列で保持。schema1/2は旧形式のまま。core失敗は無変異。core後の失敗では完了通知/保存/再stepを拒否し、前完了日から明示復元する。乱数を使わない安定順のためseedは再現メタデータで、専用乱数状態は不要。
+- 定期市、水運、外部、腐敗、増員、発注方式比較、通常ゲームとsave3の接続は後続。O-1a（PR #57）は独立。観測ビューア本体への差分なし。
+
+【保証指標】
+T1
+- A-01 OK。通常モード、observer、直送、混載・中継。設定値/互換条件と子・通常操作の拒否。独立初期照合は93定義・82通常、738市場、2,232定格。資金はobserve 92,900Gと陸運94,700G。
+- A-02 OK。全日全24×82の予測を独立計算。Bの実消化額・期限、C価格調整希望・既存延期、サービス、予定入荷を照合。整数直下をfloorで切り下げるfixtureを実施。Godot 4.3のJSON表示丸め境界はrawと確定整数の区別を明記。
+- A-03 OK。発行/更新/縮小/取消・安定ID・OPEN/割当と現物入荷予定。未登録への見積は参照のみ。自然走行と強制fixtureで確認。
+- A-04 OK。直送の購入起点/売却起点、別々の商品/報酬確保金、古い見積の拒否と決済直前の失敗、成功納品を確認。強制fixtureで受注後にOPENを消しても確定納品と市場登録が成立。
+- A-05 OK。混載・中継・回収・空荷探索/待機を既存処理で実行。旧回収、R1探索、P2待機の境界fixtureを再実行。自然混載・確保金・実倉庫在庫と予約の区別はT3全日照合。個別の全異常組合せは未網羅。
+- A-06 OK。利益型のask、到着時受入上限・税・未売保持と再販を強制fixtureで確認。通常走行で自己売買3件、動的登録は別の強制納品で確認。
+- A-07 OK。coreの5故障点、core後停止、直前完了日の復元後に同日を一度だけ確定。空荷で現金0.25Gのfixtureでは全額条件が出発拒否、旧免除は0.25Gの部分支払で出発。閉鎖資金を維持。
+- A-08 OK。旧schema1/2復元と新schema3の正確な復元、不正な型/資金/貨物/ID/予測/政策の拒否。Day164別Worldの比較に加え、Day128で実倉庫在庫がある状態を別Godotプロセスへ復元し、以後7日のexactハッシュと乱数一致。
+
+T2
+- B-01 OK。基準mainと新legacyの120日、既定/代表finiteの各121状態と次乱数一致（1430250789 / 1046784844）。旧save3再開、full/reduced/off、同一SceneTreeで陸運の実行/失敗/復元を含む。Aの69fixtureで旧save2を確認。除外はsaved_atとgame_version。
+- B-02 OK。基準mainと新land offはD-1固定、D-2a可変の各360日で同一日次ハッシュ、終状態、乱数。observeの経済部分（注文台帳を除いたcore_digest）はD-2aと120日一致。A/B/C/D-1/D-2a既存fixtureも再実行。
+
+T3
+- C-01〜C-06 OK。標準備蓄・分散、Day119開始、seed40401。localのみ360日、観測のみ120日、直送全払120日、混載・中継の全払/旧免除各360日。全払off・Day164別World復元detailの各360日で、全日ハッシュ・終状態・次乱数197902706が一致。観測イベント拡充後も代表120日（Day164復元を含む）が一致し、新規イベントを独立照合。
+- 独立checkerは全日で価格式、B/C・予測、期中の現物・容量、倉庫残高、資金各legと口座を突き合わせた。core数量の最大残差2.18e-12。輸送の市場/貨物と金融口座再計算の最大は共通で1.05e-11以下（商品単位/G）。許容差1e-6、物量補正上限1e-9。管理口座は非負、境界出入なし。
+- C-07は追加なし。360日で免除が発生せず、旅費不足条件は強制fixtureで識別。T4、Windows実画面、通常ゲームは未実施または対象外。
+
+【PR #56追加レビュー / 直送委託checkpoint】
+- 基準head c8157206eed00b1d6f91da4096d2045e1a94c8e2。実走行で生成した購入起点の直送を対象に、搬出済み貨物を出荷元へ、商品代・報酬の確保金をそれぞれの支払口座へ戻し、数量・積載・確保金を0にした。物量と総資金を保った状態でも、修正前はDay124に復元が成功し、Day125の到着処理で日次が停止して完了checkpointを作れなかった。
+- schema3の直送委託復元に、正の整数数量、出荷元市場、貨物・容量、正しい移動・注文IDと期日、起点別支払口座、正の商品単価、商品代・報酬の確保金整合とS0報酬式を照合する検証を追加。注文がすでにOPEN台帳から外れていても納品でき、入荷前の目的地市場が未登録でも有効。混載用の移動IDで直送確保金の参照先を上書きできない。共通Finance.valid_commercial_job()、決済処理と経済パラメータは変更なし。
+- A-08追加 OK。購入起点・売却起点それぞれで20件の不正checkpointをexact JSON経由で拒否し、復元直前の全状態と通知回数が不変。元の正常checkpointは復元でき、納品と翌日までの状態が連続走行と完全一致。直送120日のDay164復元も、修正前の連続走行と全日ハッシュ・期末・次乱数が一致。
+- 混載・中継の既存倉庫貨物checkpointを別Godotプロセスで復元し、7日分のexactハッシュと次乱数が一致。旧経済は既定・代表finiteをそれぞれ120日再実行し、旧mainと121時点および次乱数が一致。旧mainの基準データと今回の範囲外の対照には上記T2で保存した結果を再利用。
+- 再現は下記のgom_c02c_d2b_land_cases.gd（A-08追加）、直送はland direct-restored direct_v1 paid_v1 120 off restore。同じseedと設定で作成したdirectの連続走行と各日digest/core_digest・末尾final/rngを比較する。
+
+【診断の小集計】
+日数はDay120からの累計。納品は委託の整数商品単位。旅費は物流の実支払のみ。生活未充足は全都市・群・階層の充足単位。混載は複数業務を積んだ出発。
+
+条件                 日数   納品   混載便   中継引取   空荷出発   旅費G    生活未充足
+observe               120      0        0          0          0      0.00      4286.43
+direct 全払           120    496        0          0        208   1561.58      3909.47
+mixed/relay 全払      120    565       66         32        192   1723.14      3886.45
+mixed/relay 全払      360   1857      200        113        574   5392.70     12218.51
+mixed/relay 旧免除    360   1857      200        113        574   5392.70     12218.51
+
+- 360日で観測された免除額は0G。両政策が同じ結果になったのは、この走行で全額を支払えたため。旅費不足時の解決策、持続性、係数の最終判断は後続。全払の出発待機stateは2 NPC日、自然走行で追加市場は0、期末倉庫帳簿2件。最小期末NPC現金200G。
+- 観測のみと陸運は初期資金が1,800G異なる。未充足の差はこの条件下での診断。自然走行の価格・設備・不足・注文の差に合格ラインは設定していない。集計はcheckerのaggregate/（都市商品、群階層、代替、設備）を参照。
+
+【五軸と遊戯性】
+整合性は収支・注文/貨物/確保金・復元・観測同値で判定。合理性は予測と実需、容量・費用・待機の根拠を追跡可能。持続性は閉鎖試験360日時点までの診断。遊戯性は価格・在庫・時間・費用の入力を記録し、仮想プレイヤーの実現利益・商機継続と実試遊は未評価。観測可能性はO-1向けJSONLで確認。観測ビューア機能は独立工程。
+
+【再現】
+Debian 13.7 x86_64、Godot 4.3.stable.official.77dcf97d8、Python 3.12.16。
+公式Linux ZIP SHA256 7de56444b130b10af84d19c7e0cf63cf9e9937ee4ba94364c3b7dd114253ca21。
+別worktree、各走行別XDG_DATA_HOME。歴史CSVの一括importで4.3既知のdouble free、旧シーンのWorldmap.png大小文字・終了時警告あり。隔離作業ツリーで4.3の解析キャッシュを準備し、headless試験を実行。生ログやセーブはコミットしない。
+Godot日次と出力込みの計測では、直送120日236秒・303 MB、代表全払360日455秒・897 MB、旧免除360日486秒・897 MB、代表詳細復元360日544秒・904 MB、off 360日303秒。全払独立検算は約58秒。並走を含む参考値。ピークRSS未取得。
+
+  G=/absolute/path/Godot_v4.3-stable_linux.x86_64
+  BASE=153b1b9171b1853f119c7760a102ad4f4fc52e31
+  O=$(mktemp -d)
+  S=others/tests
+  git worktree add --detach "$O/base" "$BASE"
+  for P in . "$O/base"; do
+    XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path "$P" --editor --import
+  done
+  game() { XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path "$@"; }
+  game . --script "res://$S/gom_c02c_d2b_land_cases.gd" > "$O/t1.log" 2>&1
+  for mode in write resume; do
+    game . --script "res://$S/gom_c02c_d2b_land_process.gd" -- "$mode" "$O/process.json" > "$O/process-$mode.log" 2>&1
+    rg '^checkpoint |^next RNG ' "$O/process-$mode.log" > "$O/process-$mode.comparison"
+  done
+  cmp "$O/process-write.comparison" "$O/process-resume.comparison"
+  for s in gom_c02b2c_carrier_efficiency_cases gom_c02b2b_carrier_search_cases gom_c01b3c2r_recovery_cases; do
+    game . --script "res://$S/$s.gd"
+  done
+
+  python "$S/gom_c02c_a_master_check.py" --fixtures "$O/a-fixtures"
+  python "$S/gom_c02c_b_production_fixtures.py" "$O/b-fixtures"
+  python "$S/gom_c02c_c_household_fixtures.py" "$O/c-fixtures"
+  python "$S/gom_c02c_d1_market_fixtures.py" "$O/d1-fixtures"
+  game "$O/base" --script "res://$S/gom_c02c_d2a_fixed_checkpoint.gd" -- "$O/fixed-fixture.json"
+  game . --script "res://$S/gom_c02c_a_master_cases.gd" -- "$O/a-fixtures/fixtures.json" "$O/a-snapshot.json"
+  python "$S/gom_c02c_a_master_check.py" --snapshot "$O/a-snapshot.json"
+  game . --script "res://$S/gom_c02c_b_production_cases.gd" -- "$O/b-fixtures"
+  game . --script "res://$S/gom_c02c_c_household_cases.gd" -- "$O/c-fixtures"
+  game . --script "res://$S/gom_c02c_d1_market_cases.gd" -- "$O/d1-fixtures"
+  game . --script "res://$S/gom_c02c_d2a_price_cases.gd" -- "$O/d1-fixtures" "$O/fixed-fixture.json"
+
+  legacy() {
+    P=$1
+    runner=$2
+    label=$3
+    shift 3
+    game "$P" --script "res://$S/$runner.gd" -- "$@" "$O/$label.json" "$BASE" "$O/a-fixtures/A05-bad-schema" > "$O/$label.log" 2>&1
+  }
+  A=gom_c02c_a_master_regression
+  D=gom_c02c_d2b_land_regression
+  legacy "$O/base" "$A" base-default default reduced off none
+  legacy "$O/base" "$A" base-finite finite full off write
+  legacy . "$D" new-default default reduced off none
+  legacy . "$D" new-finite finite full off none
+  for mode in full reduced off; do
+    legacy . "$D" "observe-$mode" finite "$mode" observe none
+  done
+  for mode in off observe; do
+    cp "$O/base-finite.json.save" "$O/resume-$mode.json.save"
+    legacy . "$D" "resume-$mode" finite off "$mode" resume
+  done
+  python "$S/gom_c02c_d2b_land_check.py" "$O" --legacy
+
+  for label in base-local local base-fixed fixed; do
+    P=.
+    case $label in base-*) P="$O/base" ;; esac
+    if [[ $label == *fixed ]]; then
+      game "$P" --script "res://$S/gom_c02c_d1_market_run.gd" -- standard phased_v1 off continuous "$O/$label.jsonl" > "$O/$label.log" 2>&1
+    else
+      game "$P" --script "res://$S/gom_c02c_d2a_price_run.gd" -- local_v1 off continuous "$O/$label.jsonl" > "$O/$label.log" 2>&1
+    fi
+  done
+  land() {
+    label=$1
+    shift
+    game . --script "res://$S/gom_c02c_d2b_land_run.gd" -- "$@" "$O/$label.jsonl" > "$O/$label.log" 2>&1
+  }
+  land observe observe_v1 paid_v1 120 core continuous
+  land direct direct_v1 paid_v1 120 core continuous
+  land paid mixed_relay_v1 paid_v1 360 core continuous
+  land exempt mixed_relay_v1 legacy_exempt_v1 360 core continuous
+  land paid-off mixed_relay_v1 paid_v1 360 off continuous
+  land paid-restored mixed_relay_v1 paid_v1 360 detail restore
+  python "$S/gom_c02c_d2b_land_check.py" "$O"

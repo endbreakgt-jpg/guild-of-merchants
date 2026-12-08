@@ -29,7 +29,7 @@ func allocate(city: String, pid: String, side: String, quantity: int) -> int:
         _book.orders.erase(key)
     return assigned
 
-func evaluate(w) -> void:
+func evaluate(w, forecast: Dictionary = {}) -> void:
     if _book.last_day == w.day:
         return
     var incoming: Dictionary = w._classified_incoming_cargo()
@@ -40,23 +40,23 @@ func evaluate(w) -> void:
     var budgets := {}
     for city in w.cities:
         budgets[city] = Finance.available(w, Finance.private_account(city))
-        var industry: Dictionary = w._city_industry_demand(city)
+        var industry: Dictionary = w._city_industry_demand(city) if forecast.is_empty() else {}
         var arrivals: Dictionary = incoming.get(city, {})
-        var keys: Dictionary = w.stock[city].duplicate()
-        keys.merge(industry)
-        keys.merge(w._demand.city_overrides.get(city, {}))
+        var keys: Dictionary = forecast[city] if not forecast.is_empty() else w.stock[city].duplicate()
+        if forecast.is_empty():
+            keys.merge(industry)
+            keys.merge(w._demand.city_overrides.get(city, {}))
         var products := keys.keys()
         products.sort()
         for pid in products:
-            var basis: Dictionary = w._logistics_demand_snapshot(city, pid, industry.get(pid, {}),
-                arrivals.get(pid, {}), month)
+            var basis: Dictionary = forecast[city][pid] if not forecast.is_empty() else w._logistics_demand_snapshot(city, pid, industry.get(pid, {}), arrivals.get(pid, {}), month)
             if not _representable(basis.additional_need) or not _representable(basis.exportable_surplus):
                 push_error("Order quantity outside exact save range: %s/%s" % [city, pid])
                 return
             var buy := floori(basis.additional_need)
             var sell := floori(basis.exportable_surplus)
             var explicit_living: bool = w._demand.city_overrides.get(city, {}).has(pid) and basis.household_daily_average > 0
-            if not basis.registered and not explicit_living and basis.industry_max_input <= 0:
+            if not basis.registered and ((forecast.is_empty() and not explicit_living and basis.industry_max_input <= 0) or (not forecast.is_empty() and basis.P <= 0)):
                 continue
             if buy < 1 and (sell < 1 or not basis.registered):
                 continue
@@ -97,9 +97,18 @@ func evaluate(w) -> void:
                 sells[pid].append(order)
     var lanes := {}
     for buyer in fresh.values():
-        if buyer.order_type == "buy" and buyer.basis.registered:
+        if buyer.order_type == "buy" and (buyer.basis.registered or not forecast.is_empty()):
             for seller in sells.get(buyer.product_id, []):
                 _quote(w, buyer, seller, budgets, lanes)
+    if not forecast.is_empty():
+        for key in _book.orders:
+            if not fresh.has(key):
+                w._land.event("order_cancel", {"order": _book.orders[key]})
+        for key in fresh:
+            var action := "order_issue"
+            if _book.orders.has(key):
+                action = "order_shrink" if fresh[key].desired_qty < _book.orders[key].desired_qty else "order_update"
+            w._land.event(action, {"order": fresh[key]})
     if w._trace.active:
         for key in _book.orders:
             if not fresh.has(key):

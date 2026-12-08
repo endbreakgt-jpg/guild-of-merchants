@@ -84,6 +84,8 @@ func assignment(w, npc: Dictionary) -> Dictionary:
     return {}
 
 func _log(w, entry: Dictionary, phase: String, npc: String, detail: String) -> void:
+    if w._has_land_transport():
+        w._land.event("recovery", {"action": phase, "actor": npc, "job_id": entry.relay_job_id, "city": entry.city, "reason": detail})
     if w._trace.active:
         w._trace.row("relay_recovery",[w.day,entry.relay_job_id,entry.city,npc,phase,detail,w.day-entry.day])
 

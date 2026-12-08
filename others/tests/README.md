@@ -73,3 +73,5 @@
 - [D-2a 価格形成・生活需要価格接続 検証手順](gom_phase4c02c_d2a_price_test_2026-12-08.txt)／[検証結果](gom_c02c_d2a_price_summary.txt)：PR #53検証済み。
 
 - [O-0 経済観測・結果分析ビューア 検証手順](gom_phase4c_observer_o0_test_2026-12-08.txt)／[実データ検証結果](gom_observer_o0_summary.txt)／[再現手順](../../tools/economy_observer/README.md)。
+
+- [D-2b 需給予測・整数注文・既存陸運統合 検証手順](gom_phase4c02c_d2b_land_test_2026-12-08.txt)：未実施。

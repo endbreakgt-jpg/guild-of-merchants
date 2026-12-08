@@ -83,12 +83,12 @@ func prepare(day: int, opening: Dictionary, closing: Dictionary, detail: bool) -
     var key := str(day)
     var expired := str(day - HISTORY_LENGTH)
     var k: float = POLICIES[_policy]
-    for cid in _initial_ema:
+    for cid in _state.rows:
         rows[cid] = {}
         prices[cid] = {}
         if detail:
             observation[cid] = {}
-        for pid in _initial_ema[cid]:
+        for pid in _state.rows[cid]:
             var market: Dictionary = closing[cid][pid]
             var prev: Dictionary = _state.rows[cid][pid]
             var base: float = _base[pid]
@@ -100,6 +100,8 @@ func prepare(day: int, opening: Dictionary, closing: Dictionary, detail: bool) -
             history.erase(expired)
             history[key] = change.mid
             rows[cid][pid] = {"ema": change.ema, "history": history}
+            if prev.has("registered_day"):
+                rows[cid][pid].registered_day = prev.registered_day
             prices[cid][pid] = change.mid
             if detail:
                 change.merge({"opening_mid": opening[cid][pid], "target": market.target, "qty": market.qty})
@@ -107,62 +109,73 @@ func prepare(day: int, opening: Dictionary, closing: Dictionary, detail: bool) -
     return {"state": {"day": day, "rows": rows}, "price": prices, "observation": observation}
 
 
-func prepare_restore(value: Variant, day: int, prices: Dictionary) -> Dictionary:
+func prepare_restore(value: Variant, day: int, prices: Dictionary, markets: Dictionary) -> Dictionary:
     if not value is Dictionary or value.size() != 2 or not number(value.get("day")) or value.day != day:
         return {}
     var rows: Variant = value.get("rows")
     if not rows is Dictionary or rows.size() != _initial_ema.size():
         return {}
     var normalized := {}
-    var first := maxi(_start, day - HISTORY_LENGTH + 1)
-    var keys := []
-    for date in range(first, day + 1):
-        keys.append(str(date))
     for cid in _initial_ema:
         var city: Variant = rows.get(cid)
-        if not city is Dictionary or city.size() != _initial_ema[cid].size():
+        if not city is Dictionary or city.size() != markets[cid].size():
             return {}
         normalized[cid] = {}
-        for pid in _initial_ema[cid]:
+        for pid in markets[cid]:
             var row: Variant = city.get(pid)
             var base: float = _base[pid]
-            if not row is Dictionary or row.size() != 2 or not in_range(row.get("ema"), 0.0, 1.0):
+            var dynamic: bool = not _initial_ema[cid].has(pid)
+            if not row is Dictionary or row.size() != (3 if dynamic else 2) or not in_range(row.get("ema"), 0.0, 1.0):
                 return {}
+            var registered: Variant = row.get("registered_day") if dynamic else _start
+            if not in_range(registered, _start + int(dynamic), day) or floor(registered) != registered:
+                return {}
+            var first := maxi(int(registered), day - HISTORY_LENGTH + 1)
             var history: Variant = row.get("history")
-            if not history is Dictionary or history.size() != keys.size():
+            if not history is Dictionary or history.size() != day - first + 1:
                 return {}
             var canonical := {}
-            for key in keys:
+            for date in range(first, day + 1):
+                var key := str(date)
                 var mid: Variant = history.get(key)
                 if not in_range(mid, MIN_RATIO * base, MAX_RATIO * base):
                     return {}
-                if key == str(_start) and mid != base:
+                if date == registered and mid != base:
                     return {}
                 canonical[key] = float(mid)
-            if day == _start and row.ema != _initial_ema[cid][pid]:
+            if not dynamic and day == _start and row.ema != _initial_ema[cid][pid]:
                 return {}
             normalized[cid][pid] = {"ema": float(row.ema), "history": canonical}
+            if dynamic:
+                normalized[cid][pid].registered_day = int(registered)
     var candidate := {"day": day, "rows": normalized}
     return candidate if matches_latest(candidate, prices) else {}
 
 
 func matches_latest(state: Dictionary, prices: Dictionary) -> bool:
-    if prices.size() != _initial_ema.size():
+    if prices.size() != state.rows.size():
         return false
     var date := str(state.day)
-    for cid in _initial_ema:
+    for cid in state.rows:
         var city: Variant = prices.get(cid)
-        if not city is Dictionary or city.size() != _initial_ema[cid].size():
+        if not city is Dictionary or city.size() != state.rows[cid].size():
             return false
-        for pid in _initial_ema[cid]:
+        for pid in state.rows[cid]:
             var mid: Variant = city.get(pid)
             if not number(mid) or mid != state.rows[cid][pid].history[date]:
                 return false
     return true
 
 
+func register_market(cid: String, pid: String, market: Dictionary) -> float:
+    var base: float = _base[pid]
+    _state.rows[cid][pid] = {"ema": pressure(market.target, market.qty, POLICIES[_policy]).shortage,
+        "history": {str(_state.day): base}, "registered_day": _state.day}
+    return base
+
+
 func info(cid: String, pid: String, day: int, mid: float, market: Dictionary) -> Dictionary:
-    var registered: bool = _initial_ema[cid].has(pid)
+    var registered: bool = _state.rows[cid].has(pid)
     var base: float = _base[pid]
     var result := {"registered": registered, "reference_only": not registered,
         "day": day, "base": base, "mid": mid, "bid": mid, "ask": mid, "class": _classes[pid],
@@ -170,11 +183,12 @@ func info(cid: String, pid: String, day: int, mid: float, market: Dictionary) ->
         "local_target_reference_only": null, "shortage": null}
     if registered:
         var ema: float = _state.rows[cid][pid].ema
+        result["registered_day"] = _state.rows[cid][pid].get("registered_day", _start)
         var s := spread(ema)
         var signal_value := pressure(market.target, market.qty, POLICIES[_policy])
         result.merge({"target": market.target, "qty": market.qty, "ema": ema, "spread": s,
             "ask": quote(mid, s, true), "bid": quote(mid, s, false), "local_target": base * signal_value.ratio,
-            "shortage": signal_value.shortage, "local_target_reference_only": day == _start}, true)
+            "shortage": signal_value.shortage, "local_target_reference_only": day == result.registered_day}, true)
     return result
 
 

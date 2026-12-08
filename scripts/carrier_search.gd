@@ -116,6 +116,8 @@ func blocked(w, npc: Dictionary, city: String, stage: String, include_intents: b
     var observation := occupancy(w,npc,city,include_intents)
     if observation.count < limit(w.carrier_search_mode):
         return false
+    if w._has_land_transport():
+        w._land.event("search_block", {"actor": npc.id, "city": npc.city, "dst": city, "stage": stage, "occupancy": observation})
     if w._trace.active:
         w._trace.row("carrier_search_blocks",[w.day,npc.id,npc.city,stage,city,observation.count,
             observation.incoming_empty,observation.intended,observation.waiting,observation.incoming_loaded])
