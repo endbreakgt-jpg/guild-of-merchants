@@ -1,7 +1,7 @@
 Guild of Merchants / D-3a 通常売買・移動・ゲーム画面 検証結果
 2026-12-08 / PR #61 / Godot 4.3.stable.official.77dcf97d8 / Linux x86_64
 基準main 7ee73511db4a860395fb0fa59fbd2b133af007ec
-実装SHA 1e48a643d91309c3a8ede555c6eb49dc8c2085c4（U1〜U5）
+実装コードSHA 3c539fbc90cea8768df5e313dc802c9cf624f73c（U1〜U5、U6のMAP入力修正を含む）
 試験ごとの実行元・再開点: gom_c02c_d3a_game_work_progress.txt
 Windowsと再現コマンド: gom_c02c_d3a_game_reproduce.md
 
@@ -106,6 +106,6 @@ Windowsと再現コマンド: gom_c02c_d3a_game_reproduce.md
 - D-2cの既存非介入分析は容量30で価格差を走査し、遠隔の受入等を現時点値で照合した仮想評価。Pilton圏の遅延価格条件120日では、出発黒字候補／到着黒字候補がfloor 790／741、reorder_lot 531／448。ここでの容量40の介入回数、実現損益、継続収益とは定義が異なる。
 
 【未実施・後続】
-- Windows実機は未実施。WindowsのPowerShell起動手順と操作を文書化。
+- Windows実機は未実施。WindowsのPowerShell起動手順と操作を文書化し、PowerShellの構文を確認。
 - Linuxはheadless実sceneで確認。実ウィンドウ・物理マウス/キーは未実施。実行環境でXサーバーのlisten socketを作成できなかった。
 - T4はこの変更の必須範囲外。D-3b契約/納品/信用、D-3c腐敗/屋台、D-3d保存、E情報/競合、F/G、O-2は後続。
