@@ -1,5 +1,5 @@
 Guild of Merchants / D-3a 作業進捗・中断再開点
-2026-12-08 / U1〜U6完了 / PRレビュー待ち
+2026-12-08 / U1〜U6完了 / 追加レビュー対応済み
 PR: #61 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/61
 ブランチ: docs/phase4c02c-d3a-game-20261208
 基準SHA: 7ee73511db4a860395fb0fa59fbd2b133af007ec
@@ -16,7 +16,7 @@ U6 回帰・実介入試遊: 完了。A-05〜07の結果・実施範囲はsummar
 A-01: Godot 4.3 Linux headlessでfloor/reorder、legacy通常scene起動、従来floor初期/2日hash一致。Windows実機は未実施。
 既知: PR60はmainマージ済。Windowsで計算・DB生成・Python直接serve・閲覧成功、bat missing_db原因未確定。D-3aでbat変更しない。
 保留: 通常save/load、契約、腐敗、屋台、NPC成長、通貨制度、長期履歴保持、外部交易、水運、情報網/NPC情報制約。試遊は既存7日遅延週報を維持し、通常情報と観測者情報を分離。
-次回再開点: PR #61レビュー。結果は gom_c02c_d3a_game_summary.txt、Windows・再現は gom_c02c_d3a_game_reproduce.md。
+次回再開点: PR #61追加レビュー反映後の再レビュー。結果は gom_c02c_d3a_game_summary.txt、Windows・再現は gom_c02c_d3a_game_reproduce.md。
 U5再現: --headless --script res://others/tests/gom_c02c_d3a_ui_cases.gd。既存WorldMap.pngはGodotのresource importが必要。
 U4再現: --headless --script res://others/tests/gom_c02c_d3a_trade_cases.gd。受入の隣接貨物と未登録は明示fixture。
 U3再現: --headless --script res://others/tests/gom_c02c_d3a_move_cases.gd。3日路は位置/貨物fixture、Pilton内の1/2日は実移動。
@@ -31,3 +31,5 @@ A-06 reorder_lot_v1実介入120日: 実行元52f1739、購入27・売却34・到
 A-06 floor_v1実介入360日: 実行元c7182a4、購入42・売却62・到着158、総資金94700Gと商品別日次収支OK（最大残差1.02e-12）。現金3.653G、未売原価241.422G、次RNG 197902706、原本SHA256 1885ea08c1a716be2a8952a706fe58efe60120aab95ba91b0ea6a1da9721c2e1。次はA-05 観測off・画面閲覧・ターン待機の120日比較。
 A-05 floor実介入120日代表: core＋直接日進行 対 off＋MAP/都市閲覧＋ターン待機。全操作レシート、初期、120日の日次core/land、期末、次RNG197902706一致。候補3c5bf21のoff原本SHA256 6ea0fb41522695161a60d606633c6427a43de6fec7a9948a15ee0920dc292701。
 A-07: Windows手順のPowerShell構文と両policyの同一引数によるLinux headless起動を確認。A-01〜04再実行OK。Windows実機と実画面入力は未実施。仕様・検証票・結果・進捗は索引を更新。
+追加レビュー対応（対象head cf59cf105922a7b69669361f5a8b608ac50fd86c）: 売買画面に単位容量・選択容量と増減・取引後積載を追加。Godot 4.3 Linux headlessでA-01/A-03/A-04 OK。A-04は購入・売却の数量変更、確定後の積載、遅延週報の単位容量と遠隔見積の非表示を確認。
+NPC納品照合: 選択・実行した仕入取引ごとに仕入翌日〜到着日（両端を含む）の同一到着都市・同一商品のcarrier_arrive終点納品を照合。floor120日0/31、reorder_lot120日0/27、floor360日0/42。対象外と日付範囲をsummaryに追記。保存済み原本のchecker再検証のみ。長期経済試験の再実行なし。Windows実機は未確認。

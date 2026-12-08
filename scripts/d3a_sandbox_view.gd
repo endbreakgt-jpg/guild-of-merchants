@@ -215,8 +215,8 @@ func _refresh() -> void:
         ids.sort()
         for pid in ids:
             var item: Dictionary = rows[pid]
-            var index := _market.add_item("%s  在庫 %.3f  購入 %.3fG  売却 %.3fG" % [
-                world.get_product_name(pid), item.qty, item.ask, item.bid])
+            var index := _market.add_item("%s  容量 %d/個  在庫 %.3f  購入 %.3fG  売却 %.3fG" % [
+                world.get_product_name(pid), world.products[pid].size, item.qty, item.ask, item.bid])
             _market.set_item_metadata(index, pid)
             if local and pid == _pid:
                 _market.select(index)
@@ -224,7 +224,8 @@ func _refresh() -> void:
         _market_status.text = "初回週報の配信待ち" if record.status == "first_report_pending" else "遠隔相場は未取得"
     _cargo.clear()
     for pid in world.player.cargo:
-        var label := "%s ×%d" % [world.get_product_name(pid), world.player.cargo[pid]]
+        var label := "%s ×%d  容量 %d/個" % [
+            world.get_product_name(pid), world.player.cargo[pid], world.products[pid].size]
         if not rows.has(pid) and record.status == "known":
             label += "（観測時点で市場未登録）"
         var index := _cargo.add_item(label)
@@ -252,12 +253,19 @@ func _render_quote() -> void:
     elif _confirm.disabled:
         _quote_details.text = str(_quote.get("error", _quote.get("reason", "")))
     else:
-        var total: float = _quote.unit_price * int(_quantity.value)
+        var quantity := int(_quantity.value)
+        var unit_size: int = world.products[_pid].size
+        var selected_size := unit_size * quantity
+        var change := -selected_size if _quote.direction == "sell" else selected_size
+        var used_after := world._cargo_used(world.player) + change
+        var total: float = _quote.unit_price * quantity
         var tax: float = total * _quote.tax_rate
         _quote_details.text = "%s / 上限 %d個 / 単価 %.3fG / 総額 %.3fG / 税 %.3fG / 差引 %.3fG" % [
             world.get_product_name(_pid), _quote.limit, _quote.unit_price, total, tax, total - tax]
         if not _quote.registered:
             _quote_details.text += "（未登録。売却が成立すると登録）"
+        _quote_details.text += "\n容量 %d/個 / 選択 %d個で %d（%+d） / 取引後の積載 %d/%d" % [
+            unit_size, quantity, selected_size, change, used_after, world.player.cap]
 
 
 func _trade() -> void:
