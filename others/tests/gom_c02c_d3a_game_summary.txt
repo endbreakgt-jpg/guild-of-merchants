@@ -1,0 +1,53 @@
+Guild of Merchants / D-3a 通常売買・移動・ゲーム画面 検証結果
+2026-12-08 / PR #61 / Godot 4.3.stable.official.77dcf97d8 / Linux x86_64
+基準main 7ee73511db4a860395fb0fa59fbd2b133af007ec
+実装SHA 1e48a643d91309c3a8ede555c6eb49dc8c2085c4（U1〜U5）
+試験ごとの実行元・再開点: gom_c02c_d3a_game_work_progress.txt
+Windowsと再現コマンド: gom_c02c_d3a_game_reproduce.md
+
+【実装】
+- legacyは従来のmain scene。明示sandboxは res://scenes/d3a_sandbox.tscn。
+- sandboxの既定 floor_v1。reorder_lot_v1 は引数で選びETAはpolicy_default。
+- D-2の有限経済を初期化。Day119、seed40401、RE0001 Durton、500G、容量40。初期総資金94700G。
+- 世界の日次順はcore→予測/注文→NPC陸運→確定→player到着。通常操作は隣接陸路1区間。移動中の売買は拒否。経済が途中停止したら再起動を案内。
+- 店頭購入は現物・容量・資金。売却は自己貨物・D-2受入・都市民間資金。移動と売買は既存Financeで決済。登録市場はD-2のAPIで作成。
+- 既存MAPを再利用。sandbox専用の都市、市場、所持品、移動準備、待機UIを接続。通常Story/HUDと分離。
+- 遠隔相場は週報と訪問の観測記録。最初の週報はDay120観測→127受信。現地売買見積は現在地に限定。
+- 計測は独立のD-3a用JSONL schema1。従来の観測契約やrunner/checkerは維持。経済マスター、地理、NPC条件の変更なし。
+
+【T1】
+- A-01 固定参照監査 93ファイル/9786候補。参照台帳と再生成スクリプトは gom_c02c_d3a_reference_audit.*。
+- A-01 専用scene両方式の初期値、混在と旧処理の拒否、裸headlessの試験入口、legacy通常sceneの起動。
+- A-02 実陸路1/2日、3日fixture、ターン/日/同日再出発、旅費の決済先、古い見積、決済失敗、途中失敗で停止、到着順。
+- A-03 両方式の整数貨物、端数在庫、資金境界、税、受入と入荷控除、価格固定、未登録市場、拒否時の原子性。未登録の強制ケースはfixture。
+- A-04 headless実sceneでMAPの表示・3回切替、購入、移動準備、週報の遅れ、訪問優先、遠隔価格の非漏洩、経済状態と次乱数の不変。物理入力の実画面検証は以下の未実施欄。
+- 再実行時のA-01〜04はすべてOK。既存legacyでファイル名の大小文字や終了時のresource警告を基準側にも確認。
+
+【T2 120日非介入】
+- legacy既定: 基準対候補で日次・期末・次RNG 1430250789一致。経過時間とsave_actionのみ比較から除外。
+- legacy有限: 基準対候補で日次・期末・次RNG 1046784844一致。基準のver.3 Day180を候補で復元して再保存・再読込。破損スロット拒否。
+- floor_v1: 基準D-2・候補D-2・候補sandbox。初期/全120日core・land/期末状態/次RNG 197902706一致。sandbox実行元7e109b7、58.136秒。
+  期末digest 6c0b340fddeaf0ce7f95a4cce61fb537ca02ca6d18dc00de3f8e3845fe9fefcb
+  基準原本SHA256 4b27aaef17d9ac787d88fce11e6da06db912dcb47bd1868f33b94c5d7e7d4614
+  候補headless原本SHA256 8b941c07b5239cf1c39465b0e456c544673a8517fe683d2ba1ffcc006cb9963b
+  sandbox原本SHA256 c856a4d74051677d117a7cef959bf6bdc70e4b431814c7bd4e31eb6e7e0fba0e
+- reorder_lot_v1: 基準D-2・候補D-2・候補sandboxの初期/120日core・land/期末/次RNG 197902706一致。実行元bb776b2、sandbox 122.181秒。
+  期末digest 0b23119ad2449733bb686bd23dfc3838301e1e34fbcaeb3a6be9ef9dfb7c665a
+  基準原本SHA256 ad9b5fa6d65dd49cbb9674f53fe3be80c2001f7c4200dc2163c10768decda17a
+  候補headless原本SHA256 3db9b1d9badaff924df361bfeefdb8a99d89336d8cd8f67944a6fda09775566c
+  sandbox原本SHA256 d71747d92d1990f662ec9bfc44323bb95fa253fb15c0af86630f47f732b4a820
+- 非介入比較から外れる状態は専用UI、週報/訪問スナップショット。比較対象は従来と同じ経済checkpoint。
+- 地理SHA256 a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55
+- 稼働カタログ・需要供給名目値・価格パラメータSHA256 b26a70f7e630cad0a51a0d228f692aaf2046d44be29c1384b16ca671fb732713
+
+【T3 実介入】
+- 通常情報のみを使う操作列。隣接Pilton圏、現在地のask・受信済みbid・税・積載旅費・500G/容量40で最大5個を選択。遠隔の最新相場、在庫、受入、資金、予測は判断材料にしない。
+- 保有分は到着地の現地見積で売る。残貨物を持ち越し、次の旅程を決める。正の候補なしでは週次巡回、積荷ありでは再販巡回。
+- 収益は実売却の差引から売却分の仕入原価と全旅費を控除。期末未売在庫は仕入原価を別掲し、評価益を計上しない。
+- 検算は独立Python。日次の全資金と各口座、商品別B/Cフローと市場/NPC/倉庫/playerの所有在庫、操作ごとの数量と資金の実移転、時系列の日付と到着を突合。
+- NPC実納品は記録する。個別の商機が消えた原因として扱うには、同一商品・都市・期間と実際の受入変化が必要。
+
+【未実施・後続】
+- Windows実機は未実施。WindowsのPowerShell起動手順と操作を文書化。
+- Linuxはheadless実sceneで確認。実ウィンドウ・物理マウス/キーは未実施。実行環境でXサーバーのlisten socketを作成できなかった。
+- T4はこの変更の必須範囲外。D-3b契約/納品/信用、D-3c腐敗/屋台、D-3d保存、E情報/競合、F/G、O-2は後続。
