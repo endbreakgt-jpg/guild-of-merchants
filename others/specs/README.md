@@ -109,3 +109,5 @@
 
 - [C-02c-1 D-3 プレイヤー取引・契約・腐敗・通常保存 詳細設計原案](gom_phase4c02c_d3_game_save_design_2026-12-08.txt)：新経済の通常機能、部分参照監査・保存台帳（先行設計・実装前）。
 - [経済白書外部レビューへの対応方針（ユーザー提示文の要約・反映版）](gom_economy_external_review_response_2026-12-08.txt)／[横断観測・商機評価の工程反映案](gom_phase4c_economy_review_crosscut_plan_2026-12-08.txt)：五軸、三指標、発注点・ロット、観測前倒し、段階的遊戯性評価。
+
+- [Phase 4-C 経済観測基盤・観測者モード 詳細設計原案](gom_phase4c_economy_observer_design_2026-12-08.txt)：D-1既存出力の閲覧、日別/時系列/原因追跡、D-2観測契約、将来Godot内live、非干渉検証（先行設計・実装前）。
