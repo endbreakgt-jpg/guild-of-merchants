@@ -29,7 +29,7 @@ World.step_one_dayは先にday/天候/イベントを進める現行実装。D-1
 市場への新たな供給では旧_add_stock_inflowのbacklog吸収禁止。新profileの市場書込み入口を明示し、未登録/特殊品/不正IDのエラーを返す。D-1の潜在需要は通常stock作成の根拠にしない。
 
 【4. 維持期限分散】
-Bのproduction_v1の係数・維持周期を維持し、統合用schedule policy phased_v1を追加。維持を要求する配置（city:type）を安定昇順で並べ、0始まりindex iを付与。各要求の周期Pについてfirst_due=start_day+(i mod P)、以後P日。現行全30日で151配置・235要求、5～6配置/日（5～10要求/日）、同配置の要求は同期限。初回期限前設備良好、期限後はBの充足ルール。初回整備時期を分散するだけで維持量を変更しない。乱数なし。
+Bのproduction_v1の係数・維持周期を維持し、統合用schedule policy phased_v1を追加。維持を要求する配置（city:type）を安定昇順で並べ、0始まりindex iを付与。各要求の周期Pについてfirst_due=start_day+(i mod P)、以後P日。現行全30日で151配置・235要求、5～6配置/日（正本で5～11要求/日、Day134が11）、同配置の要求は同期限。初回期限前設備良好、期限後はBの充足ルール。初回整備時期を分散するだけで維持量を変更しない。乱数なし。
 比較用 synchronized_v1=従来first_due=start_day+P-1。独立B APIの既定は同期のまま。schedule IDとstate schema/fingerprint/初回期限を復元時に検証。start_dayは最初の処理日。試験360日では現行P30なら各要求12周期、期限日到来数と実消費/不足を区別。
 
 【5. 試験checkpoint・計測】

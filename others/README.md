@@ -100,4 +100,4 @@
 
 - [C-02c-1 C 生活需要仕様](specs/gom_phase4c02c_c_household_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_c_household_test_2026-12-08.txt)／[結果・再現](tests/gom_c02c_c_household_summary.txt)／[代替消費・商人向け攻略情報原案](specs/gom_household_substitution_guide_2026-12-08.txt)：Godot 4.3でT1/T2/T3検証済み。代替の攻略利用に向けて継続保守。
 
-- [C-02c-1 D 統合設計](specs/gom_phase4c02c_d_integration_plan_2026-12-08.txt)／[D-1仕様](specs/gom_phase4c02c_d1_market_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_d1_market_test_2026-12-08.txt)：設計承認済み、実装前。Pilton地区内完結は維持、旧チュートリアル内容の変更可。
+- [C-02c-1 D 統合設計](specs/gom_phase4c02c_d_integration_plan_2026-12-08.txt)／[D-1仕様](specs/gom_phase4c02c_d1_market_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_d1_market_test_2026-12-08.txt)／[検証結果・再現手順](tests/gom_c02c_d1_market_summary.txt)：PR #50。Godot 4.3のD-1実装・T1/T2/T3検証済み。Pilton地区内完結は維持、旧チュートリアル内容の変更可。

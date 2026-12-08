@@ -1,5 +1,5 @@
 Guild of Merchants / C-02c-1 D-1 市場・生産・生活消費統合 検証手順
-2026-12-08 / 仕様段階・未実施
+2026-12-08 / 実施結果・再現手順は gom_c02c_d1_market_summary.txt
 基準main 420e54165c5ba255c9787224a654ae7039768253
 仕様 gom_phase4c02c_d1_market_spec_2026-12-08.txt、D統合設計、A0/第二次明細、A～C仕様・summary・runner、economy_test_policy.txt。
 T1/T2/T3必須、T4はH等。D-1の新profileはheadless/開発用、一般プレイ/通常saveはD-3。

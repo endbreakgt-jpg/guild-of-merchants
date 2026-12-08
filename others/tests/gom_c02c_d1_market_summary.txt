@@ -1,0 +1,106 @@
+Guild of Merchants / Phase 4-C-02c-1 D-1 市場・生産・生活消費統合
+2026-12-08 / PR #50 / Godot 4.3 T1・T2・T3 検証結果
+基準main 420e54165c5ba255c9787224a654ae7039768253
+適用元の仕様head 9cda4541ab82c7802df8892f2fa4099cf8022434
+実装・再現ツール 001247b80019e5f4327c02d45a875a8f35907d7f
+仕様 gom_phase4c02c_d1_market_spec_2026-12-08.txt、検証票 gom_phase4c02c_d1_market_test_2026-12-08.txt。
+
+【実装・試験API】
+- World.select_economy_profile("economy_v1", options) を入樹前に明示する。Worldは res://scripts/world.gd のインスタンスで子なし、headless。external_trade_mode="off"、他の注文/倉庫/中継/採算/探索/財政還流はoff、finance_modeはlegacyまたはfinite。economy_profile_status() で初期化結果を得る。通常シーンは既定legacy。
+- options は start_day、reserve（low/standard/high）、schedule（phased_v1/synchronized_v1）と master_dir/household_dir/service_dir。既定は既存開始暦、standard、phased_v1。D-1試験では119を指定し最初の処理日は120。
+- economy_market_trial.gd がA/B/Cと既存地理、生成service_requirements.csvを読み、基準S/I/H/B/P、固定価格、初期市場を準備する。get_market_trial_nominal() は全2232行。stockはqty/target/prod/consを持ち、prodは基礎定格、consは当日の通常希望（D-1固定価格では基準H）。未登録は参考価格・潜在目標を取得可能。
+- step_market_trial_day(day, incoming={}, detail=true) が prepare_market_trial_day/commit_market_trial_day を一括実行する。準備時はB/Cの独立候補と仮市場を使用。維持→補助→基礎→加工→生活→事業/公共の順で計算し、検証成功でWorld.stockとB/C状態、日付を一括置換。チケットは一度限りで古い候補や準備後の市場変更を拒否。試験用の第四引数fail_atで4段階を故障注入した。
+- 市場在庫があるのはWorldだけ。B統合用stateは産業維持の状態と日付を保持し、従来の独立B APIは同期周期・独立在庫のまま。Cの延期状態は従来通り。D-1には通常セーブや日次タイマー、プレイヤー取引の入口を接続しない。
+- 試験checkpointは make_market_trial_checkpoint()/restore_market_trial_checkpoint()、JSON入出力は make_market_trial_checkpoint_json()/restore_market_trial_checkpoint_json()。Godot 4.3の標準JSON往復で微小な在庫差が代替元別の配分を変えるケースがあったため、JSON APIは各Float64を1つの16桁16進表現に変換して復元する。市場数量は1か所だけに保持。既存SaveManagerと通常save3を変更しない。
+- 統合で見つかったCの端数問題を修正。比例配分で容量上限に達した候補を、そのフェーズの次ラウンドでは再提案しない。在庫台帳の微小残を消去せず、通常の丸め補正だけを記録する。自然走行で発生したDay175の停止を再現テストへ追加した。代替上限・品質・需要パラメータはC仕様どおり。
+
+【T1】
+A-01 OK。既定/明示legacy、明示D-1、未知profile/設定・欠落master/不正サービス、途中切替、通常シーン/Story/タイマー/通常save/既存trace/売買の拒否。Aの69fixtureと旧ver2、B/Cの独立ケースを再実行。PCK検証用最小プロジェクトでサービスCSV同一SHAとA/C読込を確認。新サービスCSVの翻訳生成0。
+A-02 OK。93定義、通常82品、F8/R2/馬1を除外。24都市/30道路/6港/20倉庫、候補rank99・旧rank84。A0とサービス9行から独立再計算。第二次2232明細の最大差 S/I=0、H=1.000000000001e-6、B=6.667e-7、P=3.334e-7個/日。総差は規定の3e-6未満。
+A-03 OK。初期市場738キーすべて一致。735正在庫、Iの3市場は0、519目標<1。目標の基準価額13,525.278458G・容量4,428.655174。未登録は潜在需要と参考価格のみ。備蓄比較は下表。民間84,000G＋公共8,400G＋プレイヤー500G、都市treasury/NPC口座は初期なし。標準/低/高の数量・価額・容量は丸め済み参考値と許容差内。
+A-04 OK。独立B/C準備とWorldコミットの産業/延期state一致、同日加工→生活、加工の再使用防止、共同出力/比例配分、通常/代替/延期後のサービス希望比例。旧補給・輸送・腐敗・イベント・資金移動の回避。戻り値及び入力から市場/B/Cを直接更新できないことを確認。
+A-05 OK。phasedの151配置・235要求は30日に分散（配置5〜6件/日）。要求数は5〜11件/日で、最大11件はDay134。仕様の当初見積5〜10件/日を実測に訂正。分散式は承認どおり。synchronizedはDay149に151配置・235要求が初回。全要求12周期、配置依存の同一期日、マスターCSV逆順で同一。独立B既定周期を再試験。
+A-06 OK。全4段階の故障注入、不正在庫/価格/ID/日付、古い・外部・二重ticketを拒否。World.day/turn・固定口座・stock/price・B/C・信号と次乱数は異常前と同じ。訂正同日成功、明示入荷0.3を収支へ記録。
+A-07 OK。JSONを別Worldへ復元し、Day164の稼働周期中・延期残の後で連続走行と照合。破損JSON、異指紋/異profile・不正周期/延期/日付/定格/口座/余分なキーを原子的に拒否。固定価格と資金も復元。保存には市場在庫1か所。
+A-08 OK。全日商品/世界数量、Bの維持・設備・共同出力・加工とCの充足・品質・代替枠・延期、サービス/固定資金を独立監査。明細ON/OFFで状態一致。Windows新profileは未提供。legacy実画面は未実施。
+
+reserve       initial_qty    capacity       value_G    qty>=1
+low             461.740338   1915.193805    6247.345148      130
+standard        677.846915   2884.205341    9250.571310      160
+high           1175.823389   5124.205859   16091.456250      235
+
+【T2 旧経済120日】
+B-01 OK。旧main対新legacyの既定・代表finite、Day120→240、seed40401。121時点の保存状態・注文・貨物・倉庫・探索・待機と次乱数一致。既定1430250789、代表finite 1046784844。
+B-02 OK。Day120/150/180にA/B/C実行と同一SceneTree上の独立D-1起動/失敗/成功/復元を実施。full/reduced/off、同一プロセスの旧save3再開も一致。旧stateのハッシュ除外は保存時刻とgame_version。6本の計測生データの独立検算で世界資金3.909e-11G、口座1.0e-11G、商品8.48e-12個、finite管理口座最小0G。計測なしの3本は監査済み結果との状態・乱数を比較。旧ver2はA-01。
+- PR49と同条件。需要B、既定legacy、および代表finite rank×1000、external/balanced_v1、公共・還流extended、demand_v1 H5、mixed_v1/basic_v1/relay_v2/overlap_v1/wait_v1、S0。ランナー内約29〜50秒/本、trace21.1〜37.7 MB。新旧に既知Worldmap.pngの大小文字エラーと終了時警告あり。SCRIPT ERRORなし。
+
+【T3 新経済360日】
+C-01/C-02/C-03/C-04 OK。全24都市、Day119初期状態→Day120〜479、seed40401、基準価格固定、追加入荷/外部/水運/NPC/注文/腐敗/売買/救済/金融日次off。4条件＋標準明細off＋標準45日→JSON→別World→315日を実行。
+- 明細ON/OFFとDay164のJSON復元は、標準連続走行と360日分の状態ハッシュ・期末状態・次乱数が完全一致。復元後の代替元/先を含む日次明細も照合。Godot明細ON約134〜138秒/本（並走した条件を含む）、明細OFF約55秒、独立検算約19〜21秒/本、JSONLは明細ON約241〜245 MB/本、OFF約0.64 MB。
+- 120日と360日の集計を再現ツールで出力。360日末の市場数は全条件738。主食（DG01）の未充足は低6,050.70、標準5,955.64、高5,782.59、同期5,930.74充足。分散で維持期限の山は抑えたが、単独で調達不足を解消しない。閉鎖条件では在庫余剰と需要未充足が併存した。
+- 360日末の基準価額/設備係数1未満/停止レシピ枠（正定格のみ）: 低146,705.62G/151/56、標準149,333.22G/151/56、高156,144.58G/150/55、同期155,612.42G/151/56。
+- 最大商品収支残差2.060e-12以下。計測明細を集約して産業/生活/サービスの期待値を独立検算。明細ON/OFFは360日全日状態と次乱数を比較。T4、D-2価格/注文/物流、D-3通常saveやシナリオ、Windows実機は対象外または未実施。
+
+【再現】
+Debian 13 x86_64、Godot 4.3.stable.official.77dcf97d8、Node 24.22.3、Python 3.12.16。
+公式Godot4.3 Linux ZIP SHA256 7de56444b130b10af84d19c7e0cf63cf9e9937ee4ba94364c3b7dd114253ca21。
+別作業ツリー/各走行別XDG_DATA_HOME。4.3の古い計測CSVの既知import障害はPR49と同様に隔離作業ツリーと既存4.3キャッシュを利用。ピークRSS未取得。
+
+  G=/absolute/path/Godot_v4.3-stable_linux.x86_64
+  O=$(mktemp -d)
+  BASE=420e54165c5ba255c9787224a654ae7039768253
+  git worktree add --detach "$O/base" "$BASE"
+  for P in . "$O/base"; do
+    XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path "$P" --editor --import
+  done
+  S=others/tests
+  node "$S/gom_c02c_a_master_generate.mjs" --check
+  python "$S/gom_c02c_c_household_generate.py" --check
+  python "$S/gom_c02c_d1_market_generate.py" --check
+  python "$S/gom_c02c_a_master_check.py" --fixtures "$O/a-fixtures"
+  python "$S/gom_c02c_b_production_fixtures.py" "$O/b-fixtures"
+  python "$S/gom_c02c_c_household_fixtures.py" "$O/c-fixtures"
+  python "$S/gom_c02c_d1_market_fixtures.py" "$O/d1-fixtures"
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script "res://$S/gom_c02c_a_master_cases.gd" -- "$O/a-fixtures/fixtures.json" "$O/a-snapshot.json"
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script "res://$S/gom_c02c_b_production_cases.gd" -- "$O/b-fixtures"
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script "res://$S/gom_c02c_c_household_cases.gd" -- "$O/c-fixtures"
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script "res://$S/gom_c02c_d1_market_cases.gd" -- "$O/d1-fixtures"
+  python "$S/gom_c02c_a_master_check.py" --snapshot "$O/a-snapshot.json"
+
+  legacy() {
+    tree=$1
+    runner=$2
+    label=$3
+    shift 3
+    XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path "$tree" --script "res://$S/$runner.gd" -- "$@" "$O/$label.json" "$BASE" "$O/a-fixtures/A05-bad-schema" > "$O/$label.log" 2>&1
+  }
+  A=gom_c02c_a_master_regression
+  D=gom_c02c_d1_market_regression
+  legacy "$O/base" "$A" base-default default reduced off none
+  legacy "$O/base" "$A" base-finite finite full off write
+  legacy . "$D" new-default default reduced off none
+  legacy . "$D" new-finite finite full off none
+  for mode in full reduced off; do
+    legacy . "$D" "observe-$mode" finite "$mode" observe none
+  done
+  for mode in off observe; do
+    cp "$O/base-finite.json.save" "$O/resume-$mode.json.save"
+    legacy . "$D" "resume-$mode" finite off "$mode" resume
+  done
+  python "$S/gom_c02c_d1_market_check.py" --regression "$O"
+
+  trial() {
+    label=$1
+    shift
+    XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script "res://$S/gom_c02c_d1_market_run.gd" -- "$@" "$O/$label.jsonl" > "$O/$label.log" 2>&1
+  }
+  trial standard standard phased_v1 full continuous
+  trial low low phased_v1 full continuous
+  trial high high phased_v1 full continuous
+  trial synchronized standard synchronized_v1 full continuous
+  trial detail-off standard phased_v1 off continuous
+  trial restored standard phased_v1 full restore
+  python "$S/gom_c02c_d1_market_check.py" --verify "$O"
+
+T3 aggregate/ は120/360日別の都市商品2232行、群階層、代替元と先、配置別設備。定格は日平均、入出力は累計、在庫・延期残は期末。
+PCKはeconomy_v1データとA/B/C/D-1コンポーネントの最小Linux検証プロジェクトを--export-pack。include_filterに economy_v1 と household のmetadata.jsonを加え、別プロジェクトから絶対パスで gom_c02c_d1_market_pack.gd を実行。--以降にPCKパス・元service_requirements.csvのSHA256を渡す。
