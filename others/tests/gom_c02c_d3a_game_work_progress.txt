@@ -1,22 +1,23 @@
 Guild of Merchants / D-3a 作業進捗・中断再開点
-2026-12-08 / U4完了 / U5待ち
+2026-12-08 / U5完了 / U6待ち
 PR: #61 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/61
 ブランチ: docs/phase4c02c-d3a-game-20261208
 基準SHA: 7ee73511db4a860395fb0fa59fbd2b133af007ec
 仕様: others/specs/gom_phase4c02c_d3a_game_spec_2026-12-08.txt
 検証: others/tests/gom_phase4c02c_d3a_game_test_2026-12-08.txt
-検証対象コードSHA: U4の本記録を含むツリー（直前head 1294432）
+検証対象コードSHA: U5の本記録を含むツリー（直前head 54cca64）
 U0 設計・検証票・進捗: 登録
 U1 全件参照監査: 検索と入口台帳完了。gom_c02c_d3a_reference_audit.txt/.py、9786ヒット/93ファイル。
 U2 sandbox起動: 専用scene実装。A-01起動/禁止APIの局所試験OK。
 U3 日付・移動: 完了。A-02 headless実sceneで1/2/3日、到着順・費用・停止を確認。
 U4 市場売買: 完了。A-03両方式で整数/容量/実受入/決済/未登録の局所試験OK。
-U5 UI・週報: 未着手
+U5 UI・週報: 完了。A-04はLinux/Godot 4.3 headless実sceneでMAP開閉3回、売買操作、移動中制御、Day120観測→127受信、訪問優先、遠隔価格の非漏洩と状態・乱数不変を確認。
 U6 回帰・実介入試遊: 未着手
-A-01: Godot 4.3 Linux headlessでfloor/reorder、legacy通常scene起動、従来floor初期/2日hash一致。Windows・A-04〜A-07未実施。
+A-01: Godot 4.3 Linux headlessでfloor/reorder、legacy通常scene起動、従来floor初期/2日hash一致。Windows実機・A-05〜A-07未実施。
 既知: PR60はmainマージ済。Windowsで計算・DB生成・Python直接serve・閲覧成功、bat missing_db原因未確定。D-3aでbat変更しない。
 保留: 通常save/load、契約、腐敗、屋台、NPC成長、通貨制度、長期履歴保持、外部交易、水運、情報網/NPC情報制約。試遊は既存7日遅延週報を維持し、通常情報と観測者情報を分離。
-次回再開点: U5。通常画面と観測済情報のAPI、7日週報の遅延接続。
+次回再開点: U6。A-05互換性とA-06実介入を条件ごとに実行・記録。
+U5再現: --headless --script res://others/tests/gom_c02c_d3a_ui_cases.gd。既存WorldMap.pngはGodotのresource importが必要。
 U4再現: --headless --script res://others/tests/gom_c02c_d3a_trade_cases.gd。受入の隣接貨物と未登録は明示fixture。
 U3再現: --headless --script res://others/tests/gom_c02c_d3a_move_cases.gd。3日路は位置/貨物fixture、Pilton内の1/2日は実移動。
 U2再現: --headless --script res://others/tests/gom_c02c_d3a_start_cases.gd。専用scene res://scenes/d3a_sandbox.tscn。原則直列、単位/試験条件ごとに実施済/途中/未着手・SHA・結果/理由/再現/残課題/次手順を追記しcommitを確認。mainはユーザーがマージ。

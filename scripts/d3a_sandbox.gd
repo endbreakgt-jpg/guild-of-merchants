@@ -32,7 +32,11 @@ func _ready() -> void:
         return
     world = candidate
     order_policy = policy
-    status.text = "D-3a sandbox / Day %d / %s / 保存未対応" % [world.day, policy]
+    status.hide()
+    var ui := preload("res://scripts/d3a_sandbox_view.gd").new()
+    ui.name = "SandboxView"
+    ui.world = world
+    add_child(ui)
 
 
 func _fail(reason: String) -> void:

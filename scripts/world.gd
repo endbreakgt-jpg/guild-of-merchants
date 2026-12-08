@@ -674,6 +674,7 @@ var _d3a_owner: Node
 var _d3a_day_active := false
 var _d3a_stop_reason := ""
 var _d3a_action_revision := 0
+var _d3a_intel := preload("res://scripts/d3a_market_intel.gd").new()
 
 
 
@@ -943,6 +944,8 @@ func _ready_market_trial() -> void:
                 for dst in adj[cid]:
                     _master.route_days[cid][dst] = _route_days(cid, dst)
         _land.configure(self, _market_trial_options)
+    if is_d3a_sandbox():
+        _d3a_intel.visit(self)
     world_updated.emit()
 
 
@@ -6705,18 +6708,26 @@ func d3a_step_day(level: String = "off", fail_at: String = "") -> Dictionary:
         _d3a_day_active = false
         world_updated.emit()
         return MarketTrial.failure(_d3a_stop_reason)
+    _d3a_intel.completed_day(self)
     if player.enroute and player.arrival_day == day:
         player.city = player.dest
         player.dest = ""
         player.enroute = false
         player.last_arrival_day = day
         player.arrival_day_base = 0
+        _d3a_intel.visit(self)
         _world_message("%sに到着した。" % get_city_name(player.city))
         player_arrived.emit(player.city)
     day_advanced.emit(day)
     _d3a_day_active = false
     world_updated.emit()
     return result
+
+
+func d3a_market_observation(city: String) -> Dictionary:
+    if not is_d3a_sandbox() or _land == null:
+        return {"status": "unavailable"}
+    return _d3a_intel.market(self, city)
 
 
 func d3a_quote_move(dest: String) -> Dictionary:
@@ -6746,6 +6757,7 @@ func d3a_depart(quote: Dictionary) -> Dictionary:
     var legs := _travel_legs(Finance.actor(player, true), current.dest, current.breakdown, "player_travel")
     if not _real_settle(legs, [current.src, "", 0, current.dest]):
         return MarketTrial.failure("旅費決済が成立しません")
+    _d3a_intel.visit(self)
     player.dest = current.dest
     player.departure_day = day
     player.arrival_day = day + current.days
