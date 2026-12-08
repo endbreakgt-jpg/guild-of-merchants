@@ -1,5 +1,5 @@
 Guild of Merchants / D-3a 作業進捗・中断再開点
-2026-12-08 / U6進行中 / A-06 reorder_lot_v1 120日完了
+2026-12-08 / U6進行中 / A-06 floor_v1 360日完了
 PR: #61 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/61
 ブランチ: docs/phase4c02c-d3a-game-20261208
 基準SHA: 7ee73511db4a860395fb0fa59fbd2b133af007ec
@@ -16,7 +16,7 @@ U6 回帰・実介入試遊: 進行中。
 A-01: Godot 4.3 Linux headlessでfloor/reorder、legacy通常scene起動、従来floor初期/2日hash一致。Windows実機は未実施。
 既知: PR60はmainマージ済。Windowsで計算・DB生成・Python直接serve・閲覧成功、bat missing_db原因未確定。D-3aでbat変更しない。
 保留: 通常save/load、契約、腐敗、屋台、NPC成長、通貨制度、長期履歴保持、外部交易、水運、情報網/NPC情報制約。試遊は既存7日遅延週報を維持し、通常情報と観測者情報を分離。
-次回再開点: floor_v1代表360日の実介入。
+次回再開点: A-05 観測off・画面閲覧・ターン待機の120日比較。
 U5再現: --headless --script res://others/tests/gom_c02c_d3a_ui_cases.gd。既存WorldMap.pngはGodotのresource importが必要。
 U4再現: --headless --script res://others/tests/gom_c02c_d3a_trade_cases.gd。受入の隣接貨物と未登録は明示fixture。
 U3再現: --headless --script res://others/tests/gom_c02c_d3a_move_cases.gd。3日路は位置/貨物fixture、Pilton内の1/2日は実移動。
@@ -28,3 +28,4 @@ A-05 reorder_lot_v1非介入120日: 基準7ee7351／候補bb776b2従来headless�
 A-05 旧ver.2／D-2別プロセス復元: e9e087e実出力を基準7ee7351と候補49df959で読込→ver.3へ再保存。抽出digest c49362bf3ebbcb08092a6dda053ffa225ee08a2c228e799a2aface8112b8672c一致、入力原本は不変。D-2 reorder_lotのDay128を別プロセス復元、Day129〜135と次RNG197902706一致。A-04追加: 既存MAPの指し先選択、Escとフォーカス復帰、到着後の選択起点更新をheadlessイベント注入で確認。次はA-06 floor120日。
 A-06 floor_v1実介入120日: 実行元3c539fb、購入31・売却45・到着108、総資金94700Gと商品別日次収支OK（最大残差9.95e-13）。現金115.686G、未売原価228.822G、次RNG 197902706、原本SHA256 1272edbb938fa35ad73f1d220bc2dcc960b53fd3f8a805aab267e7938556669f。次はA-06 reorder_lot_v1 120日の実介入。
 A-06 reorder_lot_v1実介入120日: 実行元52f1739、購入27・売却34・到着100、総資金94700Gと商品別日次収支OK（最大残差1.02e-12）。現金1.525G、未売原価261.493G、次RNG 197902706、原本SHA256 95e5003733fd734a4cdfa5b2372b4ece99371326f62a3d297e4028d080437106。次はfloor_v1代表360日の実介入。
+A-06 floor_v1実介入360日: 実行元c7182a4、購入42・売却62・到着158、総資金94700Gと商品別日次収支OK（最大残差1.02e-12）。現金3.653G、未売原価241.422G、次RNG 197902706、原本SHA256 1885ea08c1a716be2a8952a706fe58efe60120aab95ba91b0ea6a1da9721c2e1。次はA-05 観測off・画面閲覧・ターン待機の120日比較。
