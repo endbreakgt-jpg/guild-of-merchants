@@ -95,3 +95,5 @@
 - [C-02c-1 A0 統合設定正本](specs/gom_phase4c02c_master_canonical_2026-12-07.txt)／[列定義・照合・保留・A計画](specs/gom_phase4c02c_master_integration_2026-12-07.txt)：最新27表、2232明細再現、生成/検算ツール others/tests/gom_c02c_a0_master_check.mjs。設計正本。Aは9表を採用。
 
 - [C-02c-1 A マスター基盤仕様](specs/gom_phase4c02c_a_master_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_a_master_test_2026-12-08.txt)／[検証結果・再現手順](tests/gom_c02c_a_master_summary.txt)：PR #47。独立カタログとA0生成・照合、Godot 4.3の120日回帰・旧セーブ検証済み。
+
+- [C-02c-1 B 生産基盤仕様](specs/gom_phase4c02c_b_production_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_b_production_test_2026-12-08.txt)／[検証結果・再現手順](tests/gom_c02c_b_production_summary.txt)：PR #48。独立生産・試験在庫、全2232定格明細とGodot 4.3 T1/T2/T3を確認。
