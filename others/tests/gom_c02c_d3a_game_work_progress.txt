@@ -1,5 +1,5 @@
 Guild of Merchants / D-3a 作業進捗・中断再開点
-2026-12-08 / U6進行中 / A-06 floor_v1 360日完了
+2026-12-08 / U6進行中 / A-05 観測切替とUI比較完了
 PR: #61 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/61
 ブランチ: docs/phase4c02c-d3a-game-20261208
 基準SHA: 7ee73511db4a860395fb0fa59fbd2b133af007ec
@@ -16,7 +16,7 @@ U6 回帰・実介入試遊: 進行中。
 A-01: Godot 4.3 Linux headlessでfloor/reorder、legacy通常scene起動、従来floor初期/2日hash一致。Windows実機は未実施。
 既知: PR60はmainマージ済。Windowsで計算・DB生成・Python直接serve・閲覧成功、bat missing_db原因未確定。D-3aでbat変更しない。
 保留: 通常save/load、契約、腐敗、屋台、NPC成長、通貨制度、長期履歴保持、外部交易、水運、情報網/NPC情報制約。試遊は既存7日遅延週報を維持し、通常情報と観測者情報を分離。
-次回再開点: A-05 観測off・画面閲覧・ターン待機の120日比較。
+次回再開点: A-07の起動確認、索引・引継の反映。
 U5再現: --headless --script res://others/tests/gom_c02c_d3a_ui_cases.gd。既存WorldMap.pngはGodotのresource importが必要。
 U4再現: --headless --script res://others/tests/gom_c02c_d3a_trade_cases.gd。受入の隣接貨物と未登録は明示fixture。
 U3再現: --headless --script res://others/tests/gom_c02c_d3a_move_cases.gd。3日路は位置/貨物fixture、Pilton内の1/2日は実移動。
@@ -29,3 +29,4 @@ A-05 旧ver.2／D-2別プロセス復元: e9e087e実出力を基準7ee7351と候
 A-06 floor_v1実介入120日: 実行元3c539fb、購入31・売却45・到着108、総資金94700Gと商品別日次収支OK（最大残差9.95e-13）。現金115.686G、未売原価228.822G、次RNG 197902706、原本SHA256 1272edbb938fa35ad73f1d220bc2dcc960b53fd3f8a805aab267e7938556669f。次はA-06 reorder_lot_v1 120日の実介入。
 A-06 reorder_lot_v1実介入120日: 実行元52f1739、購入27・売却34・到着100、総資金94700Gと商品別日次収支OK（最大残差1.02e-12）。現金1.525G、未売原価261.493G、次RNG 197902706、原本SHA256 95e5003733fd734a4cdfa5b2372b4ece99371326f62a3d297e4028d080437106。次はfloor_v1代表360日の実介入。
 A-06 floor_v1実介入360日: 実行元c7182a4、購入42・売却62・到着158、総資金94700Gと商品別日次収支OK（最大残差1.02e-12）。現金3.653G、未売原価241.422G、次RNG 197902706、原本SHA256 1885ea08c1a716be2a8952a706fe58efe60120aab95ba91b0ea6a1da9721c2e1。次はA-05 観測off・画面閲覧・ターン待機の120日比較。
+A-05 floor実介入120日代表: core＋直接日進行 対 off＋MAP/都市閲覧＋ターン待機。全操作レシート、初期、120日の日次core/land、期末、次RNG197902706一致。候補3c5bf21のoff原本SHA256 6ea0fb41522695161a60d606633c6427a43de6fec7a9948a15ee0920dc292701。
