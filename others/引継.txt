@@ -118,4 +118,6 @@ E. UI・デバッグ
 
 - D-2bはPR #56（レビュー合格・mainマージ済み）。local_v1/nominal/floor、6物流＋3利益・容量30、直送→既存混載/中継/探索/待機、有限資金、実入荷による市場登録、完了日schema3を接続。Godot 4.3でT1/T2/T3を確認。結果・再現は tests/gom_c02c_d2b_land_summary.txt、O-1契約は tests/gom_c02c_d2b_observation_contract.txt。360日試験は全払/旧免除で同じ結果、資金不足時の差は強制fixtureで確認。定期市・通常save・Windows実画面は未接続または未実施。追加レビューで直送数量0の不正復元を再現・修正し、購入/売却起点計40異常を拒否、状態/通知不変、正常納品と120日復元・旧回帰一致（head 183ca34）。
 - O-1a（PR #57）はレビュー合格・mainマージ済み。D-2a full/off/集計をSQLite schema2・価格MAP/時系列/二時点で表示。旧DB schema1読み取り互換。Godot 4.3とLinuxブラウザで検証、Windows未実施。結果 tests/gom_observer_o1a_summary.txt、tools/economy_observer/README.md・contract.md。
-- D-2c発注方式比較・商機評価はPR #58で実装。floor既定/schema3、非floorの試験schema4、5方式とETA分離対照、非変異日付予測、Pilton/全国の非介入商機と観測schema3。結果・再現は tests/gom_c02c_d2c_order_summary.txt、契約は tests/gom_c02c_d2c_observation_contract.txt。恒久採用はレビュー後。ユーザー指示でD-2cレビュー・マージ→O-1b（実測契約から正式仕様）→D-3の順。
+- D-2c発注方式比較・商機評価はPR #58で実装・レビュー合格・mainマージ済み。floor既定/schema3、非floorの試験schema4、5方式とETA分離対照、非変異日付予測、Pilton/全国の非介入商機と観測schema3。結果・再現は tests/gom_c02c_d2c_order_summary.txt、契約は tests/gom_c02c_d2c_observation_contract.txt。既定floor維持、恒久採用は後続E等の実測を含め再評価。ユーザー指示でD-2cレビュー・マージ→O-1b（実測契約から正式仕様）→D-3の順。
+- PR #59 mainマージ済み。はじめに.txt/経済テスト運用の中断対策適用、原則直列、工程内小単位でコミット・進捗保存。
+- O-1b設計承認済みの具体化。specs/gom_phase4c_observer_o1b_spec_2026-12-08.txt、tests/gom_phase4c_observer_o1b_test_2026-12-08.txt、tests/gom_observer_o1b_work_progress.txt。D-2b schema2/D-2c schema3、core/detail物流MAP・注文・資金、summaryの軽量比較、既存DB互換、Windows bat起動支援。文書のみ・実装前。D-2c結果を再利用可。O-2 live/通常ゲームは後続。

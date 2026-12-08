@@ -1,0 +1,130 @@
+Guild of Merchants / Phase 4-C 横断工程 O-1b 物流・注文・NPC観測 仕様書
+2026-12-08 / 基準main 53895c518a3e2ca36bb3495a0d97a593fc5a02c7（PR58/59マージ後）
+参照: others/はじめに.txt、引継.txt、憲法、tests/economy_test_policy.txt、
+specs/gom_phase4c_economy_observer_design_2026-12-08.txt、gom_phase4c_observer_o0_spec_2026-12-08.txt、
+gom_phase4c_observer_o1a_spec_2026-12-08.txt、tests/gom_c02c_d2b_observation_contract.txt、
+tests/gom_c02c_d2c_observation_contract.txt、tests/gom_c02c_d2c_order_summary.txt、tests/gom_observer_o1a_summary.txt、
+tools/economy_observer/README.md・contract.md、既存runner/checker/opportunity.py。
+承認範囲: D-2c/O-1b設計承認済み、ユーザー指定により直列、O-1bはD-2cマージ後。中断対策PR59適用。
+目的: 経済の原因分析と、自律した物流・地域の変化を地図で眺める楽しさ。開発用offline記録再生。
+経済本体、ゲーム既定、発注方式・係数、Godot live、通常save/プレイ、D-3/E/F/Gは変更しない。
+
+【1. 中断可能な工程】
+同一PRで直列。others/tests/gom_observer_o1b_work_progress.txtを各単位完了時に更新・コミットしhead確認。
+U1: 入力契約/land adapter・DB・検証fixture、旧DB読取回帰。
+U2: read-only API・MAP/日付/価格と最終在庫・NPCの移動/一覧。ここで単一runの基本観測を成立。
+U3: 注文/予測・貨物/倉庫/イベント/資金・原因追跡、時系列/経路集計。
+U4: 複数run・商機分析結果の比較（既存分析器利用）、欠損/条件差表示。
+U5: Windows起動支援・README・操作確認、検証結果統合。
+U6: 最終回帰・実ログ照合・性能測定・レビュー用報告。
+各単位の局所テストを先送りせず、途中で停止しても同じPRから再開。巨大rawの所在だけで永続保存を保証しない。
+追加分割は可。未完成単位は未完成と明記し、全必須機能完了まではmainマージしない。
+
+【2. 入力/変換】
+Python 3.12標準ライブラリ/SQLite/ローカルブラウザのみ。既存tools/economy_observer内にland専用adapterを追加し、
+旧D-1/D-2a import/aggregate/readを維持。新DB user_version=3 / observer_schema=3候補、旧schema1/2はread-only、
+自動移行や上書きなし。source observation schema、試験checkpoint schema、DB schemaを混同しない。
+D-2b source_kind=land_trial/schema2、D-2c schema3。後者はfloor checkpoint3、非floor checkpoint4。
+初期/期末の入れ子coreは価格checkpoint2。動的市場登録・可変期間(1〜360日)を許容し、
+旧adapterの固定738市場、固定口座、Day479必須を流用して正常land入力を拒否しない。
+header start_day/daysと連続日、実footer/初期期末整合、schema/phase/設定/ID/有限数/型/単位を検証。
+初期738は現モデルの確認値で、日末市場は実登録に従う。market_finalとcore.pricesを別保存。
+価格形成qty/日初midと最終qty/取引気配、初回登録価格baseを区別。core行が無い新市場の当日価格形成欄は未取得。
+D-2c forecast.buy_qtyが実希望（floorはbuy_floor）、R_base/K_base/A_baseと最終K/A、ROP/U/safe/L/W、
+長期適格・raw_need/end_cap/ETA/理由を原本通り保存。予測profileの疎なoffset表は行別選択時に読み出す。
+記録済み整数判断を丸めJSONから再推定しない。
+入力level:
+- schema2 core/detail、schema3 core/detail: 全NPC/注文/予測/価格/資金/倉庫/イベント/生活/工房の日次詳細。
+- schema3 summary: 最終市場とA、日末入荷、利益型NPCの限定位置、群×階層の世界集計、counts/reasons/rejects。
+  都市別群充足/工房詳細/全物流NPC/注文個票/決済legsは未取得。confirmed arrival.actor等から貨物所在の参照は可、
+  物流NPCの移動中座標/出発日/全積荷/空荷を推測しない。summaryの最小MAPは市場/入荷・取得済み利益型位置。
+- off: 日別口座/digestと初期・期末の取得済状態のみ。途中のNPC/市場等を推定しない。
+- 旧D-1/D-2a aggregate: 既存機能維持。landのaggregate専用importは今回は不要。
+  summaryは日次記録でありaggregateではない。未取得・未接続・対象外・ゼロ・登録不明・未登録を区別。
+manifest: run_id、source_kind/schema、level、設定、start/last_complete_day、source hash、元SHA/基準SHA、
+master/地理/価格指紋、map hash、変換版、availability、検算有無、complete/partial。source_shaは自己申告。
+PR58の過去実測は親SHA+dirty補正ありと報告されたため、利用時は実行元と対応範囲を明示し、クリーン実行と呼ばない。
+監査報告は対応する原本hashが一致したときだけ監査済表示。ない場合未確認。adapter照合は経済独立検算の代替ではない。
+原本read-only、JSONL逐次読込、複製巨大rawをDBへ無条件格納しない。必要な行/索引/原本行・sequenceを保存。
+新DBは一時作成→検証完了後公開。既存DBのreplace明示、raw/DB同一ファイル拒否、失敗時旧DB不変。
+allow-partialは既存の認識可能末尾切断/連続完全日まで。壊れた中間日、未知schema、footer後追加行は拒否。
+一日単位の展開を許容するが全raw一括メモリ読込・全日分API返却は禁止。長期集約の単位/極値を保持。
+
+【3. DB/API】
+既存nominal/market/price_day/city_day等を活用し、land日次・forecast・actor・order・arrival・warehouse・event・settlement・
+reason・route集計を適切な索引付きで追加（物理テーブル名は実装時contract.mdに記録）。
+注文/業務/移動/倉庫IDはrun内で名前空間分離。イベント主キー(run,day,phase,sequence)、
+直接委託movement_id欠落時はactor@departure、混載jobはjob:<job_id>、倉庫warehouse:<id>。
+同じjobが中継脚をまたいでも業務数と脚数は分け、貨物のreservation/relayを重複計上しない。
+APIはGET/127.0.0.1/host検証/SQLite mode=ro/パラメータSQL/静的資産/外部CDN無しの従来境界を維持。
+旧/api/meta、day、seriesの互換（旧単一run起動も維持）。追加APIはrun・日・都市・商品・actor・order/job等の選択範囲限定。
+イベント一覧は件数制限/ページング、許可ID・パラメータ・期間・重複query検証、任意path/SQL/POST拒否。
+古い非同期応答で別run/日付/選択の画面を上書きしない。DBファイルのすり替えを検知し停止。
+各列のphase/単位/由来、recorded/derived/not_recorded/not_connected/not_applicableを契約に記載。
+
+【4. UI（O-0/O-1aの既存MAPと操作を継承）】
+日本語。現在の実MAP PNG・24都市座標・30道路・6港を使用。地理・画像hash照合。不一致は比較/重畳を止める。
+上部: run・policy・seed・記録範囲/level・日付slider・前後日・再生/停止・速度選択・比較run。
+中央MAPは既存zoom/panを保持。都市在庫/価格/群充足/設備に加え購入希望/売却希望/入荷/輸送経路を選択。
+NPCを独立overlayで表示切替。物流/利益型、貨物有/空荷、待機/停留を形と色/凡例で区別。
+移動中は出発日・到着日・実脚のsrc/dstが記録される場合のみ日次進捗を計算し道路上に描く。
+actor.cityが出発地であることを確認し、最終目的地と中継先を混同しない。日末snapshotを正本。
+日付再生でマーカーの見た目を移動させる表示用補間は可、連続する同一脚に限定。
+脚変更/到着/出発/記録欠損時に存在しない道を直線移動しない。経済状態や日中時刻の推定ではないと表示。
+停留NPCが重なる場合は集約/ずらし/一覧から選べる。地図/都市/商品/NPC/route選択を同期。
+経路の当日出発脚実積載cap、期間累計cap、容量日(cap×脚days)、空荷脚、実払運賃を別指標。
+途中日を毎日出発扱いしない。同一経路の方向、委託/自己売買の範囲を明示。
+詳細: NPC id/role/現在地/実脚/予定日/cap/貨物個数と使用cap/cash/状態・業務・受取報酬/旅費（記録有のみ）。
+都市: 商品別注文/未受注/配分/希望・確定・納品、実現可能診断、予測と価格基準、確定/暫定/ETA不明/最早参考。
+倉庫: 物理relay貨物と予約枠/前払、保管料・期限・所属job。所持と所有、現物と確保金を区別。
+資金: 都市民間/公共/NPC/player/escrow、輸送前/日末とsettlement legs、支払先/受取先/理由/金額。
+日次総資金の実測値、収支残差は記録/検算根拠がある場合のみ表示。
+イベント/時系列: order_issue/update/shrink/cancel/allocate、carrier_depart/arrive、profit_depart/sale/arrive、
+market_inflow/register、warehouse_*、wait/search/recovery/reject、settlement等を順序と原本行で参照。
+業務ID・注文ID・storage_idで関連づけ、終了注文がOPEN台帳から消えても過去イベントで追跡。
+IDなしの関連は同日/actor/都市商品など関連候補と明示、原因確定しない。拒否集計は再評価回数を含む。
+detail拒否標本最大128件/日、全件reason集計と区別。旧schema2やfloorに新方式のPROFIT理由がない場合は未取得。
+生活/工房不足→商品→forecast/注文→供給候補/入荷/物流・決済の一例を追跡できること。
+少なくとも選択日・経路/NPC/商品・都市の絞込、日付再生/停止、時系列、原本参照、表表示を必須。
+装飾の完成版やGodot風のアセット新規作成は不要。実データの読みやすさ、動きの理解を優先。
+
+【5. 複数run・商機】
+既存serve DB単体を保ち、明示指定した複数DB（例 serve A.sqlite --compare B.sqlite）を読み取り専用で登録。
+run_id一意、最大2runを初期必須。任意ファイル選択をHTTPに持ち込まない。異なるrunを混在保存しない。
+MAPは一方を主表示、比較runの対応値/差分/時系列の2系列を併設。両runのstart+経過日を対応、
+暦日も表示、共通範囲外は未取得、欠損差分を0にしない。地理/master/単位の一致が確認できない指標は比較不可。
+policy/seed/期間/資金/level/指紋差を表示。同条件と主張できない場合は「条件差あり」。
+同じ群・階層の希望重み付き充足、同一期間の注文数/納品job数/容量日/空荷/実払G/市場数/価格/資金等。
+異品目個数を世界の充足率として足さない。summaryの世界群集計を都市値にしない。観測範囲が異なる場合は差分不可。
+商機は既存gom_c02c_d2c_opportunity.pyを独立分析器として再利用し、ビューアに経済判断ロジックを複製しない。
+同一runのraw hash・source schema/期間/分析器版と対応する集計/必要な明細CSVを取り込む（明示オプション）。
+全国/Pilton両端、current_500/delayed_500/npc_200、出発黒字/到着時現金収支正、完売/部分/未売原価、
+継続・反復候補日、記録範囲外を区別。出発日/経路/商品で選べる明細があれば表示。
+同日独立候補の利益合算禁止。実NPC売買と仮想評価を別表示。到着時推定は非介入、プレイヤー実利益ではない。
+分析結果が無いrunは未取得。O-1b自身はシミュレーション/再分析を閲覧操作から開始しない。
+
+【6. Windows起動支援】
+READMEに初回セットアップから実データ閲覧まで、Windows PowerShellとbat例を記載。
+Godot4.3 console executable（ユーザー指定、絶対path）、Python3.12（py -3.12等）、git checkout/ルート、
+Godot import、分離XDG_DATA_HOME等の試験保存先、既存D-2c runner引数7個とsource SHA、DB変換、serve、停止。
+既存ログを再利用する場合はGodot不要。初回体験用はfloorまたはreorder_lotのcore 30日を推奨、
+120日・360日を選択可。summaryは比較向けで全物流MAP不可と明示。
+tools/economy_observer/launch_observer.bat（名称は実装時記載）で初回設定後に既存DB選択/引数を受けて起動、
+127.0.0.1の実際のportへブラウザを開く。起動失敗/port競合/Pythonなし/DBなしの案内。停止Ctrl+C。
+パスの空白・日本語、任意のカレントディレクトリを考慮。DBの自動削除/再生成/上書き、外部通信、管理者権限不要。
+生成/変換は別の明示操作（補助script可）、新規出力先・実行元SHA・条件を確認、元rawを上書きしない。
+Windows実機未実施の場合はREADMEに未確認と明記、ユーザーが操作できる手順を提示。
+
+【7. 検証・完了】
+本体コード/既存runner/checker/マスターを変更しないため経済本体の全T2/T3再走行は対象外。
+既存実測ログを利用可能ならhash・条件を照合し再利用。取得不能なら現mainの既存runnerをコミット済み状態で再現。
+代表core実ログはschema2/3それぞれ。30日以上のcoreを目安（既存120/360利用可）、detail短期、summary比較120日2方式、
+off短期。全比較の360日再生成は不要。実ログで出ない中継/拒否/不正値等は小fixtureを追加。
+既存DB schema1/2・D-1/D-2a full/off/aggregateの互換を実データまたは既存fixtureで確認。
+変換全行の原本照合（選択期間の全日・観測対象）、初期/期末、貨物/注文/金額/イベント順序/表示値。
+独立経済監査済と表示する場合は既存checker報告とhash一致。未確認runのimportを監査OKにしない。
+負荷: 変換時間・DB/raw bytes・ピークRSS（可能なら）・選択/時系列/比較/API応答・ブラウザ操作を記録。
+Windows確認は別記。原本/旧DB/ゲームファイル非変異、HTTP境界、欠損、partial、不正参照をテスト。
+必要な検証を実施できない場合は未実施・理由・残リスク・再開点を明記し、保証の不足を黙って合格にしない。
+成果物: README/contract/検証コード/再現コマンド/gom_observer_o1b_summary.txt/進捗/引継・索引。
+ビューア実装と検証のPR更新まで。mainマージはユーザー。次工程D-3、liveはO-2。

@@ -1,0 +1,21 @@
+Guild of Merchants / O-1b 作業進捗・中断再開点
+2026-12-08 / 設計文書登録段階
+ブランチ: docs/phase4c-observer-o1b-20261208
+PR: 上記ブランチからmainへのPR（番号・最新headはGitHubで確認）
+基準SHA: 53895c518a3e2ca36bb3495a0d97a593fc5a02c7
+仕様: others/specs/gom_phase4c_observer_o1b_spec_2026-12-08.txt
+検証票: others/tests/gom_phase4c_observer_o1b_test_2026-12-08.txt
+検証対象コードSHA: 未実装（文書のみ）
+U0 設計文書・進捗: 完了（PRの実際のhead確認）
+U1 adapter/DB/旧互換: 未着手 / A-01,A-02 未実施
+U2 API/物流MAP: 未着手 / A-03 未実施
+U3 注文/貨物/資金/原因追跡: 未着手 / A-04 未実施
+U4 複数run・商機: 未着手 / A-05 未実施
+U5 Windows起動・README: 未着手 / A-06 未実施
+U6 最終照合・性能・回帰: 未着手 / A-07 未実施
+既知の制約: D-2c summaryは全物流NPC・注文個票・決済legsを未記録。core/detailが必要。
+原本: 実ログ未取得（先行試験の保存環境は不明）。既存ログの利用可否を確認し、必要条件だけ再現。
+実行環境/設定/コマンド/成果物hash/試験結果: 未実施。各作業単位で追記する。
+次回再開点: U1。最新PR head確認→既存importer/contract/price_adapter/viewerを確認→land schema2/3 adapter/DBの実装と局所テスト。
+各単位の終了時に成果・残課題・検証対象コードSHA・次の具体作業を記録し、コミット成功を確認。
+mainマージはユーザー。実装途中の状態を完成扱いしない。
