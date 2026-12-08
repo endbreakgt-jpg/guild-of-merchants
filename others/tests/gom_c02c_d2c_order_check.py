@@ -161,19 +161,19 @@ def compare_forecasts(model, report, core_stock, mids, household, production, du
                 eta = scheduled["eta"]
                 if eta is not None:
                     dates[eta] += scheduled["qty"]
-                if eta is None or eta <= date:
+                if eta is None or eta < date:
                     unknown += scheduled["qty"]
             expected_dated = {str(k): v for k, v in dates.items()}
             assert obs["confirmed_dated"] == expected_dated and obs["unknown_or_overdue"] == unknown
             outside = sum(q for k, q in dates.items() if k > date + L + W)
-            assert obs["outside_window"] == outside
+            assert obs["outside_window"] == outside and obs["today_ending"] == dates[date]
             if settings["arrival_policy"] == "legacy_total":
                 projected = [v - row["incoming_total"] for v in cumulative]
                 ending = row["incoming_total"]
             else:
-                projected = [v - sum(q for k, q in dates.items() if date < k < date + t)
+                projected = [v - sum(q for k, q in dates.items() if date <= k < date + t)
                              for t, v in enumerate(cumulative, 1)]
-                ending = sum(q for k, q in dates.items() if date < k <= date + L + W) + unknown
+                ending = sum(q for k, q in dates.items() if date <= k <= date + L + W) + unknown
                 incoming_limit = row["incoming_confirmed"]
             trigger = safety + max(0, *projected[:L])
             reached = target > safety and row["stock"] <= trigger
@@ -203,9 +203,9 @@ def audit(path):
     initial = header["initial"]
     core = initial["core"]
     # Ports/depots are unchanged parts of the reference model.
-    check_header = dict(header, initial=core,
-                        ports={c: {"port_level": int(row["port_level"])} for c, row in model.ports.items()},
-                        warehouses={c: {"capacity": int(row["capacity"])} for c, row in model.warehouse.items()})
+    ports = {c: {"port_level": int(row["port_level"])} for c, row in model.ports.items()}
+    warehouses = {c: {"capacity": int(row["capacity"])} for c, row in model.warehouse.items()}
+    check_header = dict(header, initial=core, ports=header.get("ports", ports), warehouses=header.get("warehouses", warehouses))
     market.initial_audit(model, check_header, schema=2)
     dist = distances(header)
     mids = flat(core["price"])
@@ -359,12 +359,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("audit", "compare", "summary", "opportunity"))
     parser.add_argument("paths", type=Path, nargs="+")
+    parser.add_argument("--days", type=int, help="prefix limit for the opportunity analysis")
     args = parser.parse_args()
     fixture()
+    if args.days is not None and args.mode != "opportunity":
+        parser.error("--days applies to opportunity analysis")
     if args.mode == "compare":
         result = compare_states(args.paths)
+    elif args.mode == "opportunity":
+        result = {path.stem: analyze(path, days=args.days) for path in args.paths}
     else:
-        runner = {"audit": audit, "summary": summary, "opportunity": analyze}[args.mode]
+        runner = audit if args.mode == "audit" else summary
         result = {path.stem: runner(path) for path in args.paths}
     print(json.dumps(result, ensure_ascii=False))
 

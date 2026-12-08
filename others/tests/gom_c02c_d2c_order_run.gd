@@ -20,7 +20,12 @@ func run() -> void:
         "geography_sha256": geography.sha256_text(), "settings": settings, "level": args[3],
         "run_kind": args[4], "days": count, "initial": world.make_market_trial_checkpoint(),
         "nominal": world.get_market_trial_nominal(), "products": world.products, "cities": world.cities,
-        "routes": world.routes, "price_parameters": world.get_market_trial_price_parameters(),
+        "routes": world.routes, "ports": world.city_ports, "warehouses": world._warehouse.definitions,
+        "price_parameters": world.get_market_trial_price_parameters(),
+        "execution": {"forecast": "nominal", "finance": world.finance_mode, "order_mode": world.order_mode,
+            "warehouse_mode": world.warehouse_mode, "relay_mode": world.relay_mode, "search_mode": world.carrier_search_mode,
+            "wait_mode": world.carrier_efficiency_mode, "reward_fixed_G": world.logistics_reward_base,
+            "reward_per_capacity_day_G": world.logistics_reward_per_cap_day},
         "quotes": quotes(world), "units": {"money": "G", "qty": "product_unit", "cap": "capacity", "time": "day"}})
     var started := Time.get_ticks_usec()
     for offset in range(count):

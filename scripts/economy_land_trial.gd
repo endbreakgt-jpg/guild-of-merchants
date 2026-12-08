@@ -59,7 +59,11 @@ func reject(reason: String, candidate: Dictionary = {}) -> void:
         rejects[reason] = rejects.get(reason, 0) + 1
         if level == "detail" and not candidate.is_empty() and reject_samples < 128:
             reject_samples += 1
-            event("candidate_reject", candidate.merged({"reason": reason}))
+            var sample := candidate.merged({"reason": reason})
+            if comparison != null:
+                sample.merge({"stage": null, "actor": null, "src": null, "dst": null, "product": null,
+                    "order_id": null, "job_id": null})
+            event("candidate_reject", sample)
 
 
 func record_allocation(job: Dictionary, buy: int, sell: int) -> void:

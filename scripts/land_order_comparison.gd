@@ -156,6 +156,7 @@ func update(row: Dictionary, planned: Dictionary) -> void:
     var unknown: Variant = null
     var after_window: Variant = null
     var dated: Variant = null
+    var today: Variant = null
     var lot_incoming: int = row.incoming_total
     if reorders():
         var lead_days: int = basis.lead.L
@@ -164,16 +165,22 @@ func update(row: Dictionary, planned: Dictionary) -> void:
         dated = planned.get("dated", {})
         unknown = planned.get("unknown", 0)
         var offsets := {}
+        today = 0
         after_window = 0
         for date in dated:
             var offset: int = int(date) - int(basis.profile.day)
-            if offset <= 0:
+            if offset < 0:
                 unknown += dated[date]
+            elif offset == 0:
+                today += dated[date]
             elif offset > end:
                 after_window += dated[date]
             else:
                 offsets[str(offset)] = dated[date]
-        var peaks := _peaks(basis.profile, lead_days, end, offsets if eta_mode == "policy_default" else {}, total)
+        # A due-today receipt follows today's core, so it is available
+        # for the first future core and is counted once in the ending position.
+        var peaks := _peaks(basis.profile, lead_days, end, offsets if eta_mode == "policy_default" else {},
+            int(today) if eta_mode == "policy_default" else total)
         reached = basis.U > basis.safe and row.stock <= basis.safe + peaks.lead
         raw_need = maxf(0.0, basis.safe + peaks.end - row.stock) if reached else 0.0
         cap = maxf(0.0, basis.U - row.stock - peaks.arrived - (unknown if eta_mode == "policy_default" else 0))
@@ -194,7 +201,7 @@ func update(row: Dictionary, planned: Dictionary) -> void:
         reason = "below_integer" if need > 0.0 else "no_need"
     basis["decision"] = {
         "raw_need": raw_need, "end_cap": cap, "reached": reached, "confirmed_dated": dated,
-        "unknown_or_overdue": unknown, "outside_window": after_window,
+        "today_ending": today, "unknown_or_overdue": unknown, "outside_window": after_window,
         "need": need, "buy_qty": row.buy_qty, "sell_qty": row.sell_floor, "reason": reason,
     }
 
@@ -267,7 +274,7 @@ func valid(w, forecast: Dictionary, city: String, product: String, row: Dictiona
                 or not Trial.integer_valid(dates[key], 1, row.incoming_confirmed):
                 return false
             dated_sum += int(dates[key])
-            if int(key) <= day:
+            if int(key) < day:
                 overdue += int(dates[key])
         if unknown < overdue or dated_sum + int(unknown) - overdue != row.incoming_confirmed:
             return false

@@ -131,13 +131,13 @@ FIELDS = ("day region comparison src dst product arrival_day qty ask departure_b
 
 
 class Analysis:
-    def __init__(self, header, writer):
+    def __init__(self, header, writer, days):
         assert header["source_kind"] == "land_trial" and header["level"] != "off"
         self.roads = roads(header)
         self.products = tuple((pid, row["size"]) for pid, row in header["products"].items())
         self.cities = header["cities"]
         self.lookback = max(road.days for road in self.roads)
-        self.end = header["settings"]["start_day"] + header["days"]
+        self.end = header["settings"]["start_day"] + days
         self.states = {}
         self.pending = defaultdict(list)
         self.summary = defaultdict(Counter)
@@ -236,19 +236,24 @@ class Analysis:
         return dict(self.summary)
 
 
-def analyze(path, details=None):
+def analyze(path, details=None, days=None):
     with path.open(encoding="utf-8") as stream:
         header = json.loads(next(stream))
         writer = csv.DictWriter(details, fieldnames=FIELDS) if details else None
         if writer:
             writer.writeheader()
-        analysis = Analysis(header, writer)
+        recorded_days = header["days"]
+        days = recorded_days if days is None else days
+        if not 1 <= days <= recorded_days:
+            raise ValueError("analysis window is outside the source trace")
+        analysis = Analysis(header, writer, days)
         for day in range(header["settings"]["start_day"] + 1, analysis.end + 1):
             row = json.loads(next(stream))
             assert row["phase"] == "after_land_commit" and row["day"] == day
             analysis.day(row)
-        assert "final" in json.loads(next(stream))
-        assert next(stream, None) is None
+        if days == recorded_days:
+            assert "final" in json.loads(next(stream))
+            assert next(stream, None) is None
     return analysis.result()
 
 
@@ -256,14 +261,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source", type=Path, nargs="?")
     parser.add_argument("--details", type=Path)
+    parser.add_argument("--days", type=int, help="limit analysis and arrival visibility to this prefix")
     args = parser.parse_args()
     fixture()
     if args.source:
         if args.details:
-            with args.details.open("w", newline="", encoding="utf-8") as output:
-                result = analyze(args.source, output)
+            if args.details.resolve() == args.source.resolve() or (
+                    args.details.exists() and args.details.samefile(args.source)):
+                parser.error("--details must differ from the source trace")
+            with args.details.open("x", newline="", encoding="utf-8") as output:
+                result = analyze(args.source, output, args.days)
         else:
-            result = analyze(args.source)
+            result = analyze(args.source, days=args.days)
         print(json.dumps(result, ensure_ascii=False, indent=2))
     else:
         print("Opportunity fixtures OK")
