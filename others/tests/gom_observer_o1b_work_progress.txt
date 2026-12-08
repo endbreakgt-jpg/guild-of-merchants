@@ -1,14 +1,14 @@
 Guild of Merchants / O-1b 作業進捗・中断再開点
-2026-12-08 / U1完了・U2待ち
+2026-12-08 / U2完了・U3待ち
 ブランチ: docs/phase4c-observer-o1b-20261208
 PR: #60 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/60（最新headはGitHubで確認）
 基準SHA: 53895c518a3e2ca36bb3495a0d97a593fc5a02c7
 仕様: others/specs/gom_phase4c_observer_o1b_spec_2026-12-08.txt
 検証票: others/tests/gom_phase4c_observer_o1b_test_2026-12-08.txt
-検証対象コード: U1の本記録を含むコミットのツリー（開始head 3c16746）
+検証対象コード: U2の本記録を含むコミットのツリー（直前head fb614c3）
 U0 設計文書・進捗: 完了（PRの実際のhead確認）
-U1 adapter/DB/旧互換: 実装済み / A-01 実ログ変換・短期全行OK、長期全行照合はU6へ / A-02 16ケース・旧DB読取OK
-U2 API/物流MAP: 未着手 / A-03 未実施
+U1 adapter/DB/旧互換: 実装済み / A-01 実ログ変換・360日各coreと各summary/offの全対象日照合OK / A-02 16ケース・旧DB読取OK
+U2 API/物流MAP: 実装済み / A-03 HTTP・Chromium局所OK
 U3 注文/貨物/資金/原因追跡: 未着手 / A-04 未実施
 U4 複数run・商機: 未着手 / A-05 未実施
 U5 Windows起動・README: 未着手 / A-06 未実施
@@ -21,7 +21,10 @@ raw/SQLiteは作業環境の d2c/、o1b/ にあり、消失時は既存runnerで
 局所再現: Python3.12.16/SQLite、 observer.py import <raw> <db> --run-id <id> --base-sha <base> --implementation-sha <source>。
 verify_land.py contract-smoke.jsonl detail.sqlite --faults: 2日1476市場・3936予測・1110イベント・1476価格形成、16異常試験OK。
 D-1/D-2a offを既存runnerで再生成・schema2の市場/時系列を確認。旧df6e322 importer作成のschema1も読取・hash不変。
-独立監査の報告と原本が紐づいていないrunは未確認。表示/HTTPはU2以降。
-次回再開点: U2。viewerのland市場/日次投影と、記録された実脚だけを使うNPC MAPを実装。局所HTTP/画面テスト。
+独立監査の報告と原本が紐づいていないrunは未確認。U2: verify_land_http.py detail.sqlite OK（GET/Host/POST/未知ID/重複query/任意path/DB差替えと再起動指示）。
+Chrome for Testing 149.0.7827.55 Linuxで24都市・30道路・6港、Day120→121、NPC01 50%進捗、
+選択・overlay切替・再生停止・ズーム/全域を実操作。旧DBとsummary/offの選択日をPythonで照合。
+Day120 Durton 丸太は価格形成16.4632個・最終13.4632個。補間は日次進捗のみ、未取得脚は位置を描かない。
+次回再開点: U3。注文/資金/倉庫/イベントの絞込APIと関連追跡、方向別実脚集計を追加し検証。
 各単位の終了時に成果・残課題・検証対象コードSHA・次の具体作業を記録し、コミット成功を確認。
 mainマージはユーザー。実装途中の状態を完成扱いしない。

@@ -6,8 +6,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from contract import CLASSES, IMAGE, LOTS, READABLE_SCHEMAS, digest, dump, require
+from contract import CLASSES, IMAGE, LOTS, READABLE_SCHEMAS, digest, dump, geography, require
 from importer import file_identity, read_db
+from land_view import actor_day, named_funds, prices as land_prices
 
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -76,7 +77,7 @@ def price_projection(base, row, *, fixed=None, category=None, minimum=None):
 
 
 def price_rows(db, meta, day, city, product):
-    if meta["source_kind"] != "d2a":
+    if meta["source_kind"] not in ("d2a", "land_trial"):
         return {}
     if meta["kind"] == "aggregate":
         query = """SELECT city,key AS product,line,body,'aggregate' AS phase FROM aggregate
@@ -90,6 +91,7 @@ def price_rows(db, meta, day, city, product):
 
 def market_rows(db, meta, day, city, product):
     aggregate = meta["kind"] == "aggregate"
+    land = meta["source_kind"] == "land_trial"
     variable = meta["source_kind"] == "d2a"
     prices = price_rows(db, meta, day, city, product)
     params = meta.get("price_parameters", {})
@@ -99,6 +101,7 @@ def market_rows(db, meta, day, city, product):
                  LEFT JOIN market m ON m.day=? AND m.city=n.city AND m.product=n.product
                  LEFT JOIN aggregate a ON a.kind='markets' AND a.city=n.city AND a.key=n.product
                 WHERE n.city=? OR n.product=? ORDER BY n.city,n.product"""
+    day_record = one(db, "SELECT line FROM days WHERE day=?", (day,)) if land else None
     for record in db.execute(query, (day, city, product)):
         row = dict(record)
         pid = row["product"]
@@ -117,7 +120,20 @@ def market_rows(db, meta, day, city, product):
         row["reference"] = row["price"] if row["price"] is not None else (
             info["base"] if row["market_status"] not in ("非流通",) else None)
         row["reference_status"] = "固定相場" if row["price"] is not None else "マスター参考"
-        if variable:
+        if land:
+            known_day = day == meta["start"] or (meta["complete"] and day == meta["end"]) or meta["kind"] != "off"
+            row["market_status"] = ("非流通" if row["market_status"] == "非流通" else
+                                    "登録済み" if row["observed"] else "未登録" if known_day else "不明")
+            row["qty_status"] = "観測" if row["observed"] else ("対象外" if known_day or row["market_status"] == "非流通" else "未取得")
+            record = prices.get((row["city"], pid))
+            phase = "initial_checkpoint" if day == meta["start"] else ("final_checkpoint" if meta["kind"] == "off" else "after_land_commit")
+            row["price_info"] = land_prices(row["observed"], json.loads(record["body"]) if record else None,
+                                             info["base"], day_record["line"], phase)
+            row["price"] = row["price_info"].get("mid")
+            row["reference"], row["reference_status"] = info["base"], "基準価格"
+            if record:
+                row["observed"].update(row["price_info"]["flow"])
+        elif variable:
             info = price_projection(info["base"], prices.get((row["city"], pid)),
                                     category=params["classes"].get(pid), minimum=params["min_ratio"])
             row.update(price_info=info, price=info.get("mid"))
@@ -151,6 +167,13 @@ def snapshot(db, meta, day, city, product, group):
 
     record = one(db, "SELECT line,digest,funds,residual FROM days WHERE day=?", (day,))
     result["source"] = dict(record, funds=json.loads(record["funds"]))
+    if meta["source_kind"] == "land_trial":
+        accounts = result["source"]["funds"]
+        result["source"].update(funds=named_funds(accounts), accounts=accounts, phase="after_land_commit")
+        saved = one(db, "SELECT core_digest,body FROM land_day WHERE day=?", (day,))
+        land = json.loads(saved["body"]) if saved else {}
+        result["land"] = dict(actors=list(actor_day(db, meta, day, land)))
+        result["source"]["core_digest"] = saved["core_digest"] if saved else None
     if meta["source_kind"] == "d2a" and day > meta["start"]:
         result["source"]["phase"] = meta["price_phase"]
     selected = one(db, "SELECT line,body FROM checkpoints WHERE day=?", (day,))
@@ -181,25 +204,36 @@ def snapshot(db, meta, day, city, product, group):
 def series(db, meta, city, product, group, placement):
     if meta["kind"] == "aggregate":
         return []
+    land = meta["source_kind"] == "land_trial"
     result = {}
-    for row in db.execute("""SELECT d.day,d.line,m.qty,d.funds FROM days d
+    for row in db.execute("""SELECT d.day,d.line,m.qty,d.funds,m.body FROM days d
                              LEFT JOIN market m ON m.day=d.day AND m.city=? AND m.product=? ORDER BY d.day""",
                           (city, product)):
         funds = json.loads(row["funds"])
+        if land:
+            funds = named_funds(funds)
         result[row["day"]] = dict(day=row["day"], line=row["line"], qty=row["qty"],
                                   public=funds["public"][city], private=funds["private"][city],
                                   group=None, equipment=None)
+        if land:
+            result[row["day"]]["market"] = json.loads(row["body"]) if row["body"] else None
     product_base = meta["products"][product]["base"]
     nominal = one(db, "SELECT price,body FROM nominal WHERE city=? AND product=?", (city, product))
     variable = meta["source_kind"] == "d2a"
     recorded = {}
-    if variable:
+    if variable or land:
         recorded = {row["day"]: row for row in db.execute(
             "SELECT day,line,phase,body FROM price_day WHERE city=? AND product=?", (city, product))}
     target = json.loads(nominal["body"])["target"]
     for day, point in result.items():
-        info = price_projection(product_base, recorded.get(day), fixed=None if variable else nominal["price"],
-                                minimum=meta.get("price_parameters", {}).get("min_ratio"))
+        if land:
+            record = recorded.get(day)
+            phase = "initial_checkpoint" if day == meta["start"] else ("final_checkpoint" if meta["kind"] == "off" else "after_land_commit")
+            info = land_prices(point.pop("market"), json.loads(record["body"]) if record else None, product_base, point["line"], phase)
+            point["pricing_qty"] = info.get("pricing_qty")
+        else:
+            info = price_projection(product_base, recorded.get(day), fixed=None if variable else nominal["price"],
+                                    minimum=meta.get("price_parameters", {}).get("min_ratio"))
         point.update({key: info.get(key) for key in ("base", "mid", "opening_mid", "bid", "ask", "local_target", "ratio")})
         point["target"] = target
         point["price_phase"] = info.get("phase")
@@ -230,6 +264,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             require(self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}", "Host が不正です")
+            if self.server.db and file_identity(self.server.db) != self.server.db_identity:
+                raise OSError("Server DB changed")
             path = urlsplit(self.path)
             require(not path.scheme and not path.netloc and not path.fragment, "URL が不正です")
             if path.path in ASSETS and not path.query:
@@ -267,7 +303,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise OSError("Server DB changed")
             if is_day:
                 date = values["day"]
-                require(date.isascii() and date.isdecimal() and len(date) == 3, "日付が不正です")
+                require(date.isascii() and date.isdecimal() and (1 <= len(date) <= 6 if meta["source_kind"] == "land_trial" else len(date) == 3), "日付が不正です")
                 day = int(date)
                 require(meta["start"] <= day <= meta["end"]
                         and (meta["kind"] != "aggregate" or day == meta["end"]), "範囲外の日付")
@@ -290,7 +326,7 @@ class Handler(BaseHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     def __init__(self, db, port):
-        require(1 <= port <= 65535, "port は 1～65535")
+        require(0 <= port <= 65535, "port は 0～65535")
         self.db = db.resolve() if db else None
         self.meta = None
         self.image = None
@@ -299,6 +335,10 @@ class Server(ThreadingHTTPServer):
             with closing(read_db(self.db)) as connection:
                 self.meta = metadata(connection)
             require(digest(IMAGE) == self.meta["map"]["image_sha256"], "WorldMap.png の SHA256 不一致")
+            if self.meta["source_kind"] == "land_trial":
+                current = geography(self.meta["base_sha"])
+                for key in ("positions", "waypoints", "script_sha256", "scene_sha256"):
+                    require(current[key] == self.meta["map"][key], "MAP の地理指紋不一致")
             self.image = IMAGE.read_bytes()
             require(file_identity(self.db) == self.db_identity, "起動中に DB が変更されました")
         super().__init__(("127.0.0.1", port), Handler)
@@ -306,7 +346,7 @@ class Server(ThreadingHTTPServer):
 
 def serve(db, port):
     with Server(db, port) as server:
-        print(f"http://127.0.0.1:{port}/  (停止: Ctrl+C)", flush=True)
+        print(f"http://127.0.0.1:{server.server_port}/  (停止: Ctrl+C)", flush=True)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

@@ -47,9 +47,11 @@
         </div>
         <svg id="map" aria-label="既存MAP。都市選択は都市一覧からも操作できます"></svg>
         <p id="legend"></p>
+        <label id="npc-toggle" hidden><input type="checkbox" id="show-npc" checked> NPCを地図に表示</label>
       </section>
       <section class="quick"><h2 id="focus"></h2><div id="quick-body"></div><div id="compare-body"></div></section>
     </div>
+    <section id="npc-panel" hidden><h2>NPCの日末状態</h2><div id="npc-body"></div></section>
     <section><h2>時系列</h2>
       <label>指標 <select id="series">
         <option value="qty">在庫と基準在庫（個）</option><option value="mid">価格（G/個）</option><option value="group">生活群現在充足率（%）</option>

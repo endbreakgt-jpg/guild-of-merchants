@@ -2,14 +2,15 @@
 
 const by = (id) => document.getElementById(id);
 const NA = "未取得";
-const variablePrice = () => meta.source_kind === "d2a";
+const landMode = () => meta.source_kind === "land_trial";
+const variablePrice = () => landMode() || meta.source_kind === "d2a";
 const nf = new Intl.NumberFormat("ja-JP", {maximumFractionDigits: 6});
 const decimal = (value) => value === 0 || Math.abs(value) >= 0.000001 ? nf.format(value) : value.toExponential(3);
 const shown = (value) => value == null ? NA : typeof value === "number" ? decimal(value) : String(value);
 const value = (key) => by(key).value;
 const percent = (ratio) => ratio == null ? NA : `${shown(100 * ratio)}%`;
 const svgNS = "http://www.w3.org/2000/svg";
-let meta, data, comparison, day, camera, drag;
+let meta, data, comparison, day, camera, drag, selectedActor;
 let generation = 0, seriesGeneration = 0, timer = null, playing = false;
 
 function element(tag, content) {
@@ -169,7 +170,9 @@ async function loadDay() {
     render();
     const warning = meta.complete ? "" : `部分記録。Day ${meta.end + 1}～${meta.expected_end}または期末情報は未取得。 `;
     const priceMode = variablePrice() ? "D-2a 閉鎖試験・可変価格" : (meta.price_policy ? "D-1 固定価格" : "4表集計・価格政策不明");
-    by("notice").textContent = warning + priceMode + "・固定資金。NPC・注文・輸送・水運・外部交易・実決済は未接続。開発観測用。";
+    by("notice").textContent = warning + (landMode() ?
+      "確定日記録の再生。価格形成時点と輸送後の在庫を別表示。水運・外部交易は対象外。" :
+      priceMode + "・固定資金。NPC・注文・輸送・水運・外部交易・実決済は未接続。開発観測用。");
   } catch (error) {
     if (token !== generation) return;
     pause();
@@ -251,7 +254,9 @@ function renderMap() {
   const phase = layer === "price" || layer === "ratio" ?
     (meta.kind === "aggregate" ? "期末" : data.day === meta.start ? "初期" : "日終") + " · " : "";
   by("legend").textContent = phase + unit + " · " + legend +
-    "。灰＝未取得・対象外・市場なし。青枠＝港。道路は地理情報（輸送は未接続）。";
+    "。灰＝未取得・対象外・市場なし。青枠＝港。" + (landMode() ?
+      " NPCは円＝物流、ひし形＝利益型、塗りなし＝空荷、破線＝待機。記録済み実脚の日次位置を地図上で表示します。" :
+      " 道路は地理情報（輸送は未接続）。");
   for (const city of Object.keys(positions)) {
     const [cx, cy] = positions[city];
     const record = metric(city);
@@ -268,6 +273,81 @@ function renderMap() {
     name.textContent = cityName(city);
     metricLabel.textContent = label;
     map.append(marker, name, metricLabel);
+  }
+  if (landMode() && by("show-npc").checked) renderActorMarkers(map);
+}
+
+function actorPosition(row) {
+  const {positions, waypoints} = meta.map;
+  if (!row.enroute) return positions[row.city];
+  if (!row.leg) return null;
+  const {src, dst, route, progress} = row.leg;
+  const road = meta.routes.find((candidate) => candidate.route_id === route);
+  const bends = waypoints[route] ?? [];
+  const path = [positions[src], ...(road.from === src ? bends : [...bends].reverse()), positions[dst]];
+  const lengths = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
+  let offset = progress * lengths.reduce((sum, length) => sum + length, 0);
+  for (let i = 0; i < lengths.length; i++) {
+    if (!lengths[i]) continue;
+    if (offset <= lengths[i]) return path[i].map((v, j) => v + (path[i + 1][j] - v) * offset / lengths[i]);
+    offset -= lengths[i];
+  }
+  return positions[dst];
+}
+
+function selectActor(row) {
+  selectedActor = row.id;
+  if (!row.enroute && row.city !== value("city")) choose("city", row.city);
+  else { renderMap(); renderActors(); }
+}
+
+function renderActorMarkers(map) {
+  const colocated = new Map();
+  for (const row of data.land.actors) {
+    const position = actorPosition(row);
+    if (!position) continue;
+    const key = position.join(",");
+    const count = colocated.get(key) ?? 0;
+    colocated.set(key, count + 1);
+    const [x, y] = row.enroute ? position : [position[0] - 55 + (count % 4) * 87, position[1] - 92 - Math.floor(count / 4) * 87];
+    const marker = row.role === "profit" ? svg("polygon", {points: `${x},${y-37} ${x+37},${y} ${x},${y+37} ${x-37},${y}`}) :
+      svg("circle", {cx: x, cy: y, r: 38});
+    marker.setAttribute("class", `npc-marker ${row.role} ${row.state} ${row.used === 0 ? "empty" : ""} ${row.id === selectedActor ? "chosen" : ""}`);
+    marker.dataset.actor = row.id;
+    marker.setAttribute("tabindex", "0");
+    marker.setAttribute("role", "button");
+    marker.setAttribute("aria-label", row.id);
+    const caption = svg("title");
+    caption.textContent = `${row.id} · ${row.leg ? cityName(row.leg.src) + " → " + cityName(row.leg.dst) : cityName(row.city)}`;
+    marker.append(caption);
+    marker.addEventListener("click", () => { if (!drag?.moved) selectActor(row); });
+    marker.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectActor(row); }
+    });
+    map.append(marker);
+  }
+}
+
+function renderActors() {
+  if (!landMode()) return;
+  const panel = by("npc-body"), rows = data.land.actors;
+  panel.replaceChildren(element("p", rows[0]?.coverage === "all" ? "全NPCの記録" :
+    rows.length ? "利益型の限定位置 (summary)。全物流NPCと未記録の実脚は未取得。" : "この日のNPC状態は未取得。"));
+  if (!rows.length) return;
+  table(panel, [["id", "NPC"], ["role", "種別"], ["city", "所在 / 出発地"], ["leg", "実脚・進捗"],
+    ["state", "状態"], ["used", "使用容量"], ["cap", "容量上限"], ["cash", "現金（G）"]], rows, (row, key) => {
+    if (key === "id") return link(row.id, () => selectActor(row));
+    if (key === "role") return row.role === "logistics" ? "物流" : "利益型";
+    if (key === "city") return cityName(row.city);
+    if (key === "leg") return row.leg ? `${cityName(row.leg.src)} → ${cityName(row.leg.dst)} / Day ${row.leg.departure}–${row.leg.arrival} / ${percent(row.leg.progress)}` :
+      row.enroute ? NA : "対象外";
+    if (key === "state") return {travel: "移動中", stationary: "停留", waiting: "待機"}[row.state];
+    return row[key];
+  }, (row) => row.id === selectedActor);
+  const chosen = rows.find((row) => row.id === selectedActor);
+  if (chosen) {
+    detailsTable(panel, `${chosen.id} 貨物（商品単位）`, chosen.cargo ?? {状態: NA}).open = true;
+    if (chosen.carrier_job) detailsTable(panel, "記録された業務・実脚", chosen.carrier_job);
   }
 }
 
@@ -359,8 +439,9 @@ function renderPriceDetails(panel, price, status) {
     return;
   }
   const descriptions = {
-    initial_checkpoint: "初期チェックポイント（気配値・幅はEMAから導出）",
-    final_checkpoint: "期末チェックポイント（中値・EMA）",
+    initial_checkpoint: landMode() ? "初期チェックポイントの中値" : "初期チェックポイント（気配値・幅はEMAから導出）",
+    final_checkpoint: landMode() ? "期末チェックポイントの中値" : "期末チェックポイント（中値・EMA）",
+    after_land_commit: "輸送後の市場記録。価格形成時点の行は未取得。",
     after_core_commit: "当日記録（日初中値は生活需要の価格入力）",
     aggregate: "集計期末（中値は期末倍率×基準価格で導出）",
   };
@@ -416,7 +497,7 @@ function renderMarkets() {
     const total = active.reduce((sum, r) => sum + r.qty, 0);
     productPanel.append(element("p", `取得行の同一商品合計 ${shown(total)} 個 · 基準評価 ${shown(total * item.base)} G · 容量 ${item.size == null ? "対象外" : shown(total * item.size)}`));
   }
-  const unit = meta.kind === "aggregate" ? "期間累計・期末在庫（個）" : "当日実績・終値（個）";
+  const unit = meta.kind === "aggregate" ? "期間累計・期末在庫（個）" : landMode() ? "当日輸送前の物量（個）" : "当日実績・終値（個）";
   productPanel.append(element("p", `定格 S供給 / I原料 / H生活 / B事業・維持・補助 / P公共（個/日）。${unit}。`));
   if (variablePrice()) productPanel.append(element("p", "価格はG/個。売却・購入は観測気配。局所目標下限と平滑後の中値下限は別々に表示します。"));
   const columns = [["market_status", "市場"], ["qty", "在庫"], ["target", "基準在庫"], ["delta", "在庫偏差"],
@@ -659,6 +740,7 @@ function render() {
   renderMarkets();
   renderHousehold();
   renderIndustry();
+  renderActors();
   renderSeries();
 }
 
@@ -679,7 +761,7 @@ async function initialize() {
     }
     day = meta.kind === "aggregate" ? meta.end : meta.start;
     by("run").textContent = [
-      meta.run_id, meta.kind, meta.profile, meta.price_policy ?? "価格政策不明", meta.reserve ?? "備蓄条件不明", meta.schedule ?? "維持条件不明",
+      meta.run_id, meta.kind, meta.settings?.order_quantity_policy ?? (landMode() ? "floor_v1" : null), meta.profile, meta.price_policy ?? "価格政策不明", meta.reserve ?? "備蓄条件不明", meta.schedule ?? "維持条件不明",
       `seed ${meta.seed ?? "不明"}`,
       `復元 ${meta.restore == null ? "不明" : meta.restore ? "あり" : "なし"}`,
       `独立検算 ${meta.checker}`,
@@ -695,6 +777,8 @@ async function initialize() {
     const dates = Array.from({length: meta.end - meta.start + 1}, (_, i) => meta.start + i);
     selectOptions(by("compare"), [["", "なし"], ...dates.map((date) => [String(date), `Day ${date}`])]);
     by("viewer").hidden = false;
+    by("npc-panel").hidden = by("npc-toggle").hidden = !landMode();
+    by("show-npc").onchange = renderMap;
     resetCamera();
     for (const id of ["city", "product", "group", "compare"]) by(id).addEventListener("change", loadDay);
     by("search").addEventListener("input", filterProducts);
