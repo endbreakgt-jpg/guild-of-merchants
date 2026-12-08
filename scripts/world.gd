@@ -747,7 +747,7 @@ func select_economy_profile(profile: String, options: Dictionary = {}) -> Dictio
     if DisplayServer.get_name() != "headless" or get_child_count() != 0:
         return MarketTrial.failure("D-1 requires a bare headless World")
     var defaults := {"start_day": _calc_day_index_for_start(start_month, start_dom), "reserve": "standard",
-        "schedule": "phased_v1", "master_dir": "res://data/economy_v1/",
+        "schedule": "phased_v1", "price_policy": MarketTrial.MarketPrice.FIXED, "master_dir": "res://data/economy_v1/",
         "household_dir": "res://data/economy_v1/household/", "service_dir": "res://data/economy_v1/"}
     for key in options:
         if not defaults.has(key):
@@ -759,6 +759,8 @@ func select_economy_profile(profile: String, options: Dictionary = {}) -> Dictio
         return MarketTrial.failure("unknown trial reserve policy")
     if not defaults.schedule is String or not defaults.schedule in ["phased_v1", "synchronized_v1"]:
         return MarketTrial.failure("unknown trial maintenance schedule")
+    if not defaults.price_policy is String or not MarketTrial.MarketPrice.POLICIES.has(defaults.price_policy):
+        return MarketTrial.failure("unknown trial price policy")
     for key in ["master_dir", "household_dir", "service_dir"]:
         if not defaults[key] is String or defaults[key].is_empty():
             return MarketTrial.failure("invalid D-1 data directory: " + key)
@@ -900,6 +902,20 @@ func get_market_trial_catalog() -> Dictionary:
     return _market_trial.get_catalog() if _market_trial != null else {}
 
 
+func get_market_trial_price_info(cid: String, pid: String) -> Dictionary:
+    if _market_trial == null or not cities.has(cid) or not products.has(pid):
+        return {}
+    return _market_trial.price_info(cid, pid, day, products[pid].base, get_mid_price(cid, pid), stock[cid].get(pid, {}))
+
+
+func get_market_trial_price_history(cid: String, pid: String) -> Dictionary:
+    return {} if _market_trial == null else _market_trial.price_history(cid, pid)
+
+
+func get_market_trial_price_parameters() -> Dictionary:
+    return {} if _market_trial == null else _market_trial.price_parameters()
+
+
 func _market_trial_funds() -> Dictionary:
     var public := {}
     var treasury := {}
@@ -938,6 +954,8 @@ func commit_market_trial_day(ticket: RefCounted) -> Dictionary:
         return MarketTrial.failure("injected failure before commit")
     var candidate: Dictionary = pending.candidate
     stock = candidate.stock
+    if candidate.has("price"):
+        price = candidate.price
     _market_trial.adopt(candidate)
     day = candidate.report.day
     turn = 0
@@ -2984,14 +3002,14 @@ func get_mid_price(c: String, pid: String) -> float:
 func get_ask_price(c: String, pid: String) -> float:
     var mid: float = get_mid_price(c, pid)
     if _is_market_trial():
-        return mid
+        return mid if _market_trial == null else _market_trial.price_quote(c, pid, mid, true)
     var sp: float = _spread_for(c, pid)
     return max(1.0, mid * (1.0 + sp * 0.5))
 
 func get_bid_price(c: String, pid: String) -> float:
     var mid: float = get_mid_price(c, pid)
     if _is_market_trial():
-        return mid
+        return mid if _market_trial == null else _market_trial.price_quote(c, pid, mid, false)
     var sp: float = _spread_for(c, pid)
     return max(1.0, mid * (1.0 - sp * 0.5))
 
