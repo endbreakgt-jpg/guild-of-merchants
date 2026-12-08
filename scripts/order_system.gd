@@ -53,10 +53,10 @@ func evaluate(w, forecast: Dictionary = {}) -> void:
             if not _representable(basis.additional_need) or not _representable(basis.exportable_surplus):
                 push_error("Order quantity outside exact save range: %s/%s" % [city, pid])
                 return
-            var buy := floori(basis.additional_need)
+            var buy := int(basis.get("buy_qty", floori(basis.additional_need)))
             var sell := floori(basis.exportable_surplus)
             var explicit_living: bool = w._demand.city_overrides.get(city, {}).has(pid) and basis.household_daily_average > 0
-            if not basis.registered and ((forecast.is_empty() and not explicit_living and basis.industry_max_input <= 0) or (not forecast.is_empty() and basis.P <= 0)):
+            if not basis.registered and ((forecast.is_empty() and not explicit_living and basis.industry_max_input <= 0) or (not forecast.is_empty() and basis.P <= 0 and not basis.has("comparison"))):
                 continue
             if buy < 1 and (sell < 1 or not basis.registered):
                 continue
@@ -202,7 +202,7 @@ func _event(w, event: String, o: Dictionary) -> void:
         o.adjacent_qty, o.remote_qty, o.partners, o.route_blocks, o.capacity_blocks,
         o.funds_blocks, o.margin_blocks, int(o.conflict)])
 
-static func valid(mode: Variant, book: Variant, day: int, master, reader) -> bool:
+static func valid(mode: Variant, book: Variant, day: int, master, reader, dated_forecast: Dictionary = {}) -> bool:
     if mode not in MODES or not book is Dictionary or not book.get("orders") is Dictionary:
         return false
     if not reader.integer(book.get("last_day"), -1) or book.last_day > day:
@@ -246,6 +246,12 @@ static func valid(mode: Variant, book: Variant, day: int, master, reader) -> boo
             if not reader.number(o.basis.get(field)) or o.basis[field] < 0:
                 return false
         var expected: float = o.basis.additional_need if o.order_type == "buy" else o.basis.exportable_surplus
+        if not dated_forecast.is_empty():
+            var forecast: Dictionary = dated_forecast[o.city_id][o.product_id]
+            if o.basis != forecast:
+                return false
+            if o.order_type == "buy":
+                expected = forecast.buy_qty
         if floor(expected) != o.desired_qty or (o.order_type == "sell" and not o.basis.registered):
             return false
         for reason in o.reasons:

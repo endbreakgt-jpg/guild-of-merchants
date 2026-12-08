@@ -565,3 +565,28 @@ func land_repayment(projection: Dictionary) -> Dictionary:
                     if date < 2 or not _catalog.items_fresh.has(pid):
                         _add(result, plan.city_id, pid, repaid * cost.shares[pid] / group.products[pid].fulfillment_per_unit)
     return result
+
+
+# Project repayment without booking new arrears or consuming inventory.
+func land_dated_repayment(projection: Dictionary, horizon: int) -> Dictionary:
+    var result := {}
+    for address in projection.classes:
+        var plan: Dictionary = _catalog.plans[address]
+        var group: Dictionary = _catalog.groups[plan.group_id]
+        for tier in Catalog.CLASSES:
+            var cost: Dictionary = projection.classes[address][tier]
+            var remaining: float = _state.deferred.get(address + ":" + tier, 0.0)
+            if remaining <= 0.0:
+                continue
+            var cap: float = cost.u0 * group.policy.cap_days
+            for offset in range(1, horizon + 1):
+                remaining = minf(cap, remaining - remaining * group.policy.decay_daily)
+                var repaid := minf(remaining, cost.u * group.policy.repay_daily_ratio)
+                if repaid <= 0.0:
+                    break
+                remaining -= repaid
+                var date := str(offset)
+                for pid in cost.shares:
+                    var offsets: Dictionary = result.get_or_add(plan.city_id, {}).get_or_add(pid, {})
+                    offsets[date] = offsets.get(date, 0.0) + repaid * cost.shares[pid] / group.products[pid].fulfillment_per_unit
+    return result

@@ -752,7 +752,8 @@ func select_economy_profile(profile: String, options: Dictionary = {}) -> Dictio
         return MarketTrial.failure("D-1 requires a bare headless World")
     var defaults := {"start_day": _calc_day_index_for_start(start_month, start_dom), "reserve": "standard",
         "schedule": "phased_v1", "price_policy": MarketTrial.MarketPrice.FIXED, "land_policy": "off",
-        "carrier_cost_policy": "paid_v1", "land_seed": 40401, "master_dir": "res://data/economy_v1/",
+        "carrier_cost_policy": "paid_v1", "land_seed": 40401, "order_quantity_policy": "floor_v1",
+        "arrival_policy": "policy_default", "master_dir": "res://data/economy_v1/",
         "household_dir": "res://data/economy_v1/household/", "service_dir": "res://data/economy_v1/"}
     for key in options:
         if not defaults.has(key):
@@ -774,6 +775,12 @@ func select_economy_profile(profile: String, options: Dictionary = {}) -> Dictio
         return MarketTrial.failure("invalid land seed")
     defaults.land_seed = int(defaults.land_seed)
     var transports: bool = defaults.land_policy in ["direct_v1", "mixed_relay_v1"]
+    if not defaults.order_quantity_policy is String or not defaults.order_quantity_policy in LandTrial.Comparison.POLICIES \
+        or not defaults.arrival_policy is String or not defaults.arrival_policy in LandTrial.Comparison.ARRIVALS:
+        return MarketTrial.failure("invalid quantity/arrival policy")
+    if (defaults.order_quantity_policy != "floor_v1" and (not transports or defaults.start_day > 9007199254730991)) \
+        or (defaults.arrival_policy == "legacy_total" and defaults.order_quantity_policy != "reorder_lot_v1"):
+        return MarketTrial.failure("quantity/arrival policy is incompatible with the land trial")
     if (defaults.land_policy != "off" and (defaults.price_policy != "local_v1" or finance_mode != "finite")) or (not transports and defaults.carrier_cost_policy != "paid_v1"):
         return MarketTrial.failure("land profiles require local_v1/finite and a compatible cost policy")
     if transports and (not enable_commission_logistics or not logistics_unlock_cross_province):
@@ -4456,6 +4463,9 @@ func _classified_incoming_cargo() -> Dictionary:
         if not incoming[dest].has(e.pid):
             incoming[dest][e.pid] = {"confirmed":0,"provisional":0}
         incoming[dest][e.pid].confirmed += e.qty
+    if _land != null and _land.comparison != null and _land.comparison.reorders():
+        for arrival in _land.arrivals(self):
+            LandTrial.Comparison.add_arrival(incoming, arrival)
     return incoming
 
 func _commission_incoming() -> Dictionary:
@@ -4512,6 +4522,8 @@ func _logistics_projection(cid: String, pid: String, industry: Dictionary, month
 func get_logistics_demand(cid: String, pid: String) -> Dictionary:
     if not cities.has(cid) or not products.has(pid):
         return {}
+    if _land != null and _land.comparison != null and _land.forecast.has(cid):
+        return _land.basis(self, cid, pid, _classified_incoming_cargo())
     var by_product := _city_industry_demand(cid)
     var incoming := _classified_incoming_cargo()
     return _logistics_demand_snapshot(cid, pid, by_product.get(pid, {}),
@@ -4570,7 +4582,7 @@ func _commission_offer(t: Dictionary, src: String, dst: String, pid: String, inc
         var destination: Dictionary = _land.basis(self, dst, pid, incoming)
         var size := maxi(1, int(products[pid].size))
         var days := maxi(1, _route_days(src, dst))
-        var qty: int = mini(limit, mini(floori(float(free) / size), mini(source.sell_floor, destination.buy_floor)))
+        var qty: int = mini(limit, mini(floori(float(free) / size), mini(source.sell_floor, int(destination.get("buy_qty", destination.buy_floor)))))
         if qty < 1:
             return _commission_reject(t, stage, "NO_INTEGER_SURPLUS_OR_NEED", src)
         if dst in adj.get(src, []) and _land.cost == "paid_v1":
@@ -5107,12 +5119,15 @@ func _best_trade_profit_from(city: String, t: Dictionary) -> Dictionary:
     var home_prov: String = String(t.get("home_province", ""))
     var lock_prov: bool = bool(t.get("province_lock", false)) and home_prov != ""
 
+    var observing := _land != null and _land.comparison != null and _land.level != "off"
     for nb_any in (adj[city] as Array):
         var nb: String = String(nb_any)
 
         if lock_prov and String(cities.get(nb, {}).get("province", "")) != home_prov:
             if _trace.active:
                 _trace.reject(t,"route","PROVINCE_LOCK")
+            if observing:
+                _land.reject("PROFIT_REGION", {"actor": t.id, "src": city, "dst": nb, "stage": "route"})
             continue
 
         var days: int = _route_days(city, nb)
@@ -5125,6 +5140,8 @@ func _best_trade_profit_from(city: String, t: Dictionary) -> Dictionary:
             if not stock.has(city) or not stock[city].has(pid):
                 if _trace.active:
                     _trace.reject(t,"candidate","NO_SOURCE_RECORD")
+                if observing:
+                    _land.reject("PROFIT_NO_SOURCE", {"actor": t.id, "src": city, "dst": nb, "product": pid, "stage": "candidate"})
                 continue
 
             var ask: float = get_ask_price(city, pid)
@@ -5133,6 +5150,8 @@ func _best_trade_profit_from(city: String, t: Dictionary) -> Dictionary:
             if unit_gain <= 0.0:
                 if _trace.active:
                     _trace.reject(t,"candidate","NO_PROFIT")
+                if observing:
+                    _land.reject("PROFIT_PRICE_GAP", {"actor": t.id, "src": city, "dst": nb, "product": pid, "stage": "candidate"})
                 continue
 
             var unit_size: int = int(products[pid].get("size", 1))
@@ -5143,6 +5162,8 @@ func _best_trade_profit_from(city: String, t: Dictionary) -> Dictionary:
             if q <= 0:
                 if _trace.active:
                     _trace.reject(t,"candidate","NO_SURPLUS" if avail <= 0 else ("NO_CAPACITY" if max_by_cap <= 0 else "NO_CASH"))
+                if observing:
+                    _land.reject("PROFIT_STOCK" if avail <= 0 else ("PROFIT_CAPACITY" if max_by_cap <= 0 else "PROFIT_BUY_FUNDS"), {"actor": t.id, "src": city, "dst": nb, "product": pid, "stage": "candidate"})
                 continue
 
             if finance_mode == "finite":
@@ -5151,17 +5172,26 @@ func _best_trade_profit_from(city: String, t: Dictionary) -> Dictionary:
                 _finite_diagnostic("npc_departure", "candidate", market, nb, pid, q, payable, 0, bid, 0.0, t.id)
                 q = payable
                 if q == 0:
+                    if observing:
+                        _land.reject("PROFIT_CITY_FUNDS", {"actor": t.id, "src": city, "dst": nb, "product": pid, "stage": "candidate"})
                     continue
             var profit: float = unit_gain * float(q) - (travel + toll)
 
             if _has_land_transport():
                 q = mini(q, _land.acceptance(self, nb, pid))
+                if observing and q <= 0:
+                    _land.reject("PROFIT_ACCEPTANCE", {"actor": t.id, "src": city, "dst": nb, "product": pid, "stage": "candidate"})
+                var has_acceptance := q > 0
                 while q > 0 and q * ask + _calc_edge_travel_cost(city, nb, q * unit_size).total > t.cash:
                     q -= 1
                 if q <= 0:
+                    if observing and has_acceptance:
+                        _land.reject("PROFIT_TRAVEL_BUDGET", {"actor": t.id, "src": city, "dst": nb, "product": pid, "stage": "candidate"})
                     continue
                 profit = (bid * (1.0 - get_trade_tax_rate(nb)) - ask) * q - _calc_edge_travel_cost(city, nb, q * unit_size).total
                 if profit <= 0.0:
+                    if observing:
+                        _land.reject("PROFIT_COST", {"actor": t.id, "src": city, "dst": nb, "product": pid, "stage": "candidate"})
                     continue
 
             # 強欲度に応じた最低相対利幅（2%～10%）を要求
@@ -5169,6 +5199,8 @@ func _best_trade_profit_from(city: String, t: Dictionary) -> Dictionary:
             if (unit_gain / max(1.0, ask)) < min_rel:
                 if _trace.active:
                     _trace.reject(t,"candidate","NO_PROFIT")
+                if observing:
+                    _land.reject("PROFIT_MARGIN", {"actor": t.id, "src": city, "dst": nb, "product": pid, "stage": "candidate"})
                 continue
 
             if profit > float(best.get("profit", -1e20)):
