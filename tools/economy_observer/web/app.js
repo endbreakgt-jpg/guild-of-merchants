@@ -565,7 +565,10 @@ function renderQuick() {
   );
   if (variablePrice()) renderPriceDetails(panel, price, selected.market_status);
   if (data.source) {
-    panel.append(element("p", `原本 ${meta.sources[0].file}:${data.source.line} · 最大収支残差 ${shown(data.source.residual)} 個`));
+    const origin = `${meta.sources[0].file}:${data.source.line}`;
+    const sourceLabel = landMode() && data.source.phase === "after_land_commit" ? "日次資金・状態の原本" : "原本";
+    panel.append(element("p", `${sourceLabel} ${origin} · 最大収支残差 ${shown(data.source.residual)} 個`));
+    if (selected.market_line != null) panel.append(element("p", `在庫の原本行 ${selected.market_line}`));
     if (data.source.digest) disclosure(panel, "日次状態 digest", element("pre", data.source.digest));
   }
   if (data.checkpoint) panel.append(element("p", `チェックポイント原本行 ${data.checkpoint.line}`));
@@ -910,7 +913,10 @@ async function renderSeries() {
     panel.replaceChildren(element("p", `取得 ${values.length}/${records.length}日 · 最小 ${shown(Math.min(...values))} / 最大 ${shown(Math.max(...values))}`),
       legend, plotSeries(records, keys));
     const raw = element("div");
-    const proof = key === "mid" ? [["price_phase", "価格時点"], ["price_line", "価格原本行"]] : [["line", "原本行"]];
+    const proof = key === "mid" ? [["price_phase", "価格時点"], ["price_line", "価格原本行"]] :
+      landMode() && key === "qty" ? [["market_line", "在庫原本行"]] :
+      landMode() && key === "pricing_qty" ? [["price_line", "価格原本行"]] :
+      [["line", landMode() && ["private", "public"].includes(key) ? "資金原本行" : "原本行"]];
     table(raw, [["day", "日"], ...keys.map((field) => [field, labelFor(field)]), ...proof], records,
       (row, column) => column === "day" ? link("Day " + row.day, () => selectDay(row.day)) : row[column]);
     disclosure(panel, "日付・値・原本行", raw);

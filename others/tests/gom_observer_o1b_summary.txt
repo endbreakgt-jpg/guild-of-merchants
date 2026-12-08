@@ -78,3 +78,17 @@ HTTP計測はダイレクトにGETしステータス確認とbody受信までを
 【未実施・対象外】
 Windowsのbat/実ブラウザ、Python未導入Windowsでの案内、720日以上、通常ゲーム/O-2/live、経済T2/T3本体の全再走行。
 原本・SQLite・セーブはコミット外。観測DBを他環境で作り直す場合は上記再現とREADMEを使用する。
+
+【追加レビュー対応】
+対象head c88bf137f60ecf6c87ace95ff199035e2b3d60f1、PR #60 の独立静的レビュー2件。
+Windows手順は新規生成・既存JSONL変換・別cwdでの既存DB起動を独立したコード例にし、Join-Pathで
+実行パスを構築。LinuxのPowerShell 7.4.7でREADMEの実際の3例をパースし、分離したC:ドライブと
+模擬Godot/Python/batでパス・引数・環境の復元を検証。Windows実機は未実施。
+land off実ログ120日のDay239は、在庫・中値の参照元がfooter 122行、日次資金・digestが121行。
+既存DBを再変換せずにChromiumで在庫・価格の原本行と時系列の資金行を確認。初期は1行、
+途中日およびfooterなしの最終完全日は在庫・価格とその出典を未取得のまま保持。
+局所fixtureはland off完了/部分・summary・core/detailを照合。既存HTTP、比較、起動、旧DBと
+D-2a部分記録/集計のChromium回帰も実施。経済試験の再走行なし。
+
+  pwsh -NoProfile -NonInteractive -File tools/economy_observer/verify_windows_readme.ps1
+  python3 tools/economy_observer/verify_land_sources.py "$LAND_OFF_RAW" "$LAND_SUMMARY_RAW" "$LAND_DETAIL_RAW"

@@ -92,6 +92,14 @@ def price_rows(db, meta, day, city, product):
     return {(row["city"], row["product"]): row for row in db.execute(query, parameters)}
 
 
+def land_market_source(meta, day, daily_line, checkpoint_line):
+    if day == meta["start"]:
+        return checkpoint_line, "initial_checkpoint"
+    if meta["kind"] == "off":
+        return (checkpoint_line, "final_checkpoint") if checkpoint_line is not None else (None, None)
+    return daily_line, "after_land_commit"
+
+
 def market_rows(db, meta, day, city, product):
     aggregate = meta["kind"] == "aggregate"
     land = meta["source_kind"] == "land_trial"
@@ -104,7 +112,10 @@ def market_rows(db, meta, day, city, product):
                  LEFT JOIN market m ON m.day=? AND m.city=n.city AND m.product=n.product
                  LEFT JOIN aggregate a ON a.kind='markets' AND a.city=n.city AND a.key=n.product
                 WHERE n.city=? OR n.product=? ORDER BY n.city,n.product"""
-    day_record = one(db, "SELECT line FROM days WHERE day=?", (day,)) if land else None
+    if land:
+        lines = one(db, """SELECT d.line, c.line AS checkpoint_line FROM days d
+                            LEFT JOIN checkpoints c USING(day) WHERE d.day=?""", (day,))
+        market_line, phase = land_market_source(meta, day, lines["line"], lines["checkpoint_line"])
     for record in db.execute(query, (day, city, product)):
         row = dict(record)
         pid = row["product"]
@@ -129,9 +140,9 @@ def market_rows(db, meta, day, city, product):
                                     "登録済み" if row["observed"] else "未登録" if known_day else "不明")
             row["qty_status"] = "観測" if row["observed"] else ("対象外" if known_day or row["market_status"] == "非流通" else "未取得")
             record = prices.get((row["city"], pid))
-            phase = "initial_checkpoint" if day == meta["start"] else ("final_checkpoint" if meta["kind"] == "off" else "after_land_commit")
+            row["market_line"] = market_line if row["observed"] is not None else None
             row["price_info"] = land_prices(row["observed"], json.loads(record["body"]) if record else None,
-                                             info["base"], day_record["line"], phase)
+                                             info["base"], record["line"] if record else row["market_line"], phase)
             row["price"] = row["price_info"].get("mid")
             row["reference"], row["reference_status"] = info["base"], "基準価格"
             if record:
@@ -212,8 +223,9 @@ def series(db, meta, city, product, group, placement):
         return []
     land = meta["source_kind"] == "land_trial"
     result = {}
-    for row in db.execute("""SELECT d.day,d.line,m.qty,d.funds,m.body FROM days d
-                             LEFT JOIN market m ON m.day=d.day AND m.city=? AND m.product=? ORDER BY d.day""",
+    for row in db.execute("""SELECT d.day,d.line,m.qty,d.funds,m.body,c.line AS checkpoint_line FROM days d
+                             LEFT JOIN market m ON m.day=d.day AND m.city=? AND m.product=?
+                             LEFT JOIN checkpoints c ON c.day=d.day ORDER BY d.day""",
                           (city, product)):
         funds = json.loads(row["funds"])
         if land:
@@ -222,7 +234,11 @@ def series(db, meta, city, product, group, placement):
                                   public=funds["public"][city], private=funds["private"][city],
                                   group=None, equipment=None)
         if land:
-            result[row["day"]]["market"] = json.loads(row["body"]) if row["body"] else None
+            point = result[row["day"]]
+            point["market"] = json.loads(row["body"]) if row["body"] else None
+            market_line, phase = land_market_source(meta, row["day"], row["line"], row["checkpoint_line"])
+            point["market_line"] = market_line if point["market"] is not None else None
+            point["market_phase"] = phase
     product_base = meta["products"][product]["base"]
     nominal = one(db, "SELECT price,body FROM nominal WHERE city=? AND product=?", (city, product))
     variable = meta["source_kind"] == "d2a"
@@ -234,8 +250,8 @@ def series(db, meta, city, product, group, placement):
     for day, point in result.items():
         if land:
             record = recorded.get(day)
-            phase = "initial_checkpoint" if day == meta["start"] else ("final_checkpoint" if meta["kind"] == "off" else "after_land_commit")
-            info = land_prices(point.pop("market"), json.loads(record["body"]) if record else None, product_base, point["line"], phase)
+            info = land_prices(point.pop("market"), json.loads(record["body"]) if record else None,
+                               product_base, record["line"] if record else point["market_line"], point.pop("market_phase"))
             point["pricing_qty"] = info.get("pricing_qty")
         else:
             info = price_projection(product_base, recorded.get(day), fixed=None if variable else nominal["price"],

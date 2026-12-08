@@ -43,3 +43,9 @@ D-2a部分記録/集計とO-1bを回帰。期末帳票・資金と原本同一�
 次回再開点: PR #60レビュー。Windows確認や修正が必要なら同じPR。ユーザーのmainマージ後はD-3。
 各単位の終了時に成果・残課題・検証対象コードSHA・次の具体作業を記録し、コミット成功を確認。
 mainマージはユーザー。実装途中の状態を完成扱いしない。
+
+追加レビュー対応（対象head c88bf137f60ecf6c87ace95ff199035e2b3d60f1）: 2件修正・局所検証/回帰OK。
+READMEのWindows 3例はJoin-Pathを使い、Linux PowerShell 7.4.7のfixtureで構文とパス/引数を確認。
+land off Day239は市場/中値footer 122行、日次資金/digest 121行。初期/途中/partial/summary/coreの
+照合、既存DBのChromium、HTTP/比較/旧DB/起動回帰OK。Windows実機未実施。詳細はsummary。
+再開点: 同一PRで追加レビュー。ユーザーがmainマージ。

@@ -16,19 +16,25 @@ land SQLiteはschema 3。既存のDB schema 1/2はそのまま読み取れます
 ### Windows 初回準備
 
 1. [O-1bの作業ブランチ](https://github.com/endbreakgt-jpg/guild-of-merchants/pull/60) をチェックアウトし、PowerShellでリポジトリのルートに移動します。
-2. Python 3.12を用意し、`py -3.12 --version` を確認します。既存JSONLを変換する場合は、下のDB作成コマンドから始めます。
+2. Python 3.12を用意し、`py -3.12 --version` を確認します。既存JSONLがある場合は「既存ログからDBを作成」へ進みます。
 3. JSONLが無い場合はGodot 4.3のconsole実行ファイルを用意し、次の例で30日coreを生成します。出力は新規の作業フォルダへ保存されます。
 
 ~~~powershell
-$Godot = 'C:GodotGodot_v4.3-stable_win64_console.exe' # ご自身の絶対パスに変更
+$GodotDir = 'C:/Godot' # Godotのconsole実行ファイルがあるフォルダに変更
+$Godot = Join-Path $GodotDir 'Godot_v4.3-stable_win64_console.exe'
 $Repo = (Get-Location).Path
-$Tool = Join-Path $Repo 'toolseconomy_observer'
+$Tool = Join-Path (Join-Path $Repo 'tools') 'economy_observer'
+$Observer = Join-Path $Tool 'observer.py'
+$Launcher = Join-Path $Tool 'launch_observer.bat'
+if (-not (Test-Path -LiteralPath $Godot -PathType Leaf)) { throw "Godotが見つかりません: $Godot" }
+if (-not (Test-Path -LiteralPath $Observer -PathType Leaf)) { throw 'リポジトリのルートで実行してください' }
 $Out = Join-Path ([IO.Path]::GetTempPath()) ('gom-observer-' + [guid]::NewGuid().ToString('N'))
 $Trial = Join-Path $Out 'isolated-user-data'
 New-Item -ItemType Directory -Path $Trial -Force | Out-Null
 $Raw = Join-Path $Out 'reorder-lot-30.jsonl'
 $Db = Join-Path $Out 'reorder-lot-30.sqlite'
-$SourceSha = (git rev-parse HEAD).Trim()
+$SourceSha = git -C $Repo rev-parse HEAD
+if ($LASTEXITCODE -ne 0) { throw '実行元のGit SHAを取得できません' }
 $Base = '53895c518a3e2ca36bb3495a0d97a593fc5a02c7'
 $OldAppData = $env:APPDATA
 $OldXdg = $env:XDG_DATA_HOME
@@ -43,16 +49,42 @@ try {
     $env:APPDATA = $OldAppData
     $env:XDG_DATA_HOME = $OldXdg
 }
-py -3.12 "$Toolobserver.py" import $Raw $Db --run-id reorder-lot-30 --base-sha $Base --implementation-sha $SourceSha
+py -3.12 $Observer import $Raw $Db --run-id reorder-lot-30 --base-sha $Base --implementation-sha $SourceSha
 if ($LASTEXITCODE -ne 0) { throw '観測DBの変換に失敗' }
-& "$Toollaunch_observer.bat" $Db
+& $Launcher $Db
 ~~~
 
-既存ログの場合は `$Raw` をそのパス、`$Db` を新規出力先、`$SourceSha` を実行元のSHAに設定して変換します。PR #58の補正済み作業ツリー由来などは `--source-note "…"` で記録します。DBが既にあれば、変換せず次のいずれかで開けます。
+#### 既存ログからDBを作成
 
-- エクスプローラーで `launch_observer.bat` をダブルクリックしてSQLiteのパスを入力するか、SQLiteをbatにドラッグします。
-- PowerShell／任意のカレントディレクトリから `& 'C:
-epo	oolseconomy_observerlaunch_observer.bat' 'C:観測結果試験 1.sqlite'`。固定ポートを指定する場合は第2引数、比較DBは第3引数です。第2引数の `0` は空きポートの自動選択です。
+リポジトリのルートで、`$Raw`、`$Db`、`$SourceSha` を手元の値に変更します。PR #58の補正済み作業ツリー由来などは `--source-note "…"` で記録できます。
+
+~~~powershell
+$Repo = (Get-Location).Path
+$Tool = Join-Path (Join-Path $Repo 'tools') 'economy_observer'
+$Observer = Join-Path $Tool 'observer.py'
+$Launcher = Join-Path $Tool 'launch_observer.bat'
+$Raw = Join-Path 'C:/観測結果' '試験 1.jsonl'
+$Db = Join-Path 'C:/観測結果' '試験 1.sqlite'
+$SourceSha = '53895c518a3e2ca36bb3495a0d97a593fc5a02c7' # ログを生成した40桁のSHAに変更
+$Base = '53895c518a3e2ca36bb3495a0d97a593fc5a02c7'
+py -3.12 $Observer import $Raw $Db --run-id land-existing --base-sha $Base --implementation-sha $SourceSha
+if ($LASTEXITCODE -ne 0) { throw '観測DBの変換に失敗' }
+& $Launcher $Db
+~~~
+
+#### 既存DBを任意の作業フォルダから開く
+
+エクスプローラーでは `launch_observer.bat` をダブルクリックしてSQLiteのパスを入力するか、SQLiteをbatにドラッグします。PowerShellではリポジトリとSQLiteのパスを手元の値に変更します。
+
+~~~powershell
+$Repo = 'C:/work/guild-of-merchants'
+$Tool = Join-Path (Join-Path $Repo 'tools') 'economy_observer'
+$Launcher = Join-Path $Tool 'launch_observer.bat'
+$Db = Join-Path 'C:/観測結果' '試験 1.sqlite'
+& $Launcher $Db
+~~~
+
+- 固定ポートを指定する場合は第2引数、比較DBは第3引数です。第2引数の `0` は空きポートの自動選択です。
 - 繰り返し同じDBを開く場合は `GOM_OBSERVER_DB` を設定します。明示した第1引数が優先です。
 - 当日の実出発は地図レイヤ「物流の当日出発脚」、注文や決済は「注文・物流・資金」で選びます。終了はサーバー端末の **Ctrl+C** です。
 

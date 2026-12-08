@@ -69,3 +69,8 @@ source_shaは自己申告、別に入力SHA256を置く。未コミット補正�
 `serve A.sqlite --compare B.sqlite` はland DBを最大2件ロードする。差分は共通の経過日、地理・画像・マスター・単位が合うときだけ。条件差は別表示。異なるrun IDが必要。 `/api/runs` は登録済みmanifestのみ、`/api/compare` は `run,other,elapsed,group,tier` の固定項目。群の率は同一群階層の希望で重み付け、比較の集計開始は両方の初日翌日。coreの件数は原イベントから導出、summaryは記録件数。異品目の個数は加算して世界の充足率にしない。
 
 商機の別出力は `opportunity_cache.py` が既存分析器の集計を原本・分析器SHA256・観測schema・期間と組にする。 `import --opportunity` はその照合に成功した完全runへ追加保存する。明細CSVは `--opportunity-details`、記録がある際のみ `land_opportunity` に `day,product,CSV行` で保存。 `/api/opportunities` は `run,day,product,src,dst,after` で最大50件。経済判断の再実行は閲覧から行わない。
+
+landの `/api/day` の市場行と `/api/series` の各日には `market_line`（在庫の原本行）を付ける。
+価格の出典は `price_info.line` / `price_line`、日次資金・digestの出典は `source.line` / 時系列の `line`。
+offの初期はheader、完了runの期末市場・中値はfooterの `checkpoints.line`。同日の資金・digestは日次行。
+市場が未取得の日は市場・価格の原本行もnull。footerなしの部分runは最終完全日の市場を補わない。
