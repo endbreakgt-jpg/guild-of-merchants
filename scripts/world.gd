@@ -1048,7 +1048,7 @@ func step_land_trial_day(candidate_day: Variant, level: String = "core", fail_at
     _adopt_market_day(core)
     _land.event_day = day
     var opening_arrivals := _land.arrivals(self) if level != "off" else []
-    var mass := LandTrial.quantities(self)
+    var mass := d3a_quantities() if is_d3a_sandbox() else LandTrial.quantities(self)
     var opening := LandTrial.funds(self)
     var projection := {} if fail_at == "land_after_core" else _land.project(self)
     var completed: bool = projection.get("ok", false)
@@ -1057,7 +1057,7 @@ func step_land_trial_day(candidate_day: Variant, level: String = "core", fail_at
         completed = fail_at != "land_settlement" and (not _has_land_transport() or _run_land_actors())
     completed = completed and is_finite(LandTrial.total(LandTrial.funds(self))) \
         and absf(current_funds - LandTrial.total(LandTrial.funds(self))) <= MarketTrial.EPSILON \
-        and LandTrial.same_mass(mass, LandTrial.quantities(self))
+        and LandTrial.same_mass(mass, d3a_quantities() if is_d3a_sandbox() else LandTrial.quantities(self))
     _land.phase = "complete" if completed else "failed"
     if not completed:
         _land_stepping = false
@@ -7073,7 +7073,102 @@ func player_move_via(dest: String, path: Array[String], escort_level: int = 0) -
     return true
 
 
+func d3a_quantities() -> Dictionary:
+    var quantities := LandTrial.quantities(self)
+    for pid in player.cargo:
+        quantities[pid] = quantities.get(pid, 0.0) + player.cargo[pid]
+    return quantities
+
+
+func _d3a_trade_quote(direction: String, pid: String) -> Dictionary:
+    if not _d3a_ready_for_action() or player.enroute:
+        return MarketTrial.failure("移動中または停止中は売買できません")
+    if not direction in ["buy", "sell"] or not products.has(pid):
+        return MarketTrial.failure("取引方向または商品が対象外です")
+    var city: String = player.city
+    var market: Dictionary = stock[city].get(pid, {})
+    var registered := not market.is_empty()
+    var selling := direction == "sell"
+    var current_stock: float = market.get("qty", 0.0)
+    var carry: int = player.cargo.get(pid, 0)
+    var reserved_in_market := 0 # D-2 removes entrusted goods at pickup; relay reservations are warehouse space.
+    var present := maxi(0, floori(current_stock) - reserved_in_market)
+    var room := maxi(0, int(player.cap) - _cargo_used(player))
+    var capacity := floori(float(room) / int(products[pid].size))
+    var acceptance := 0
+    var basis: Dictionary = {}
+    if selling:
+        if not _land.forecast.get(city, {}).has(pid):
+            return MarketTrial.failure("有効な受入予測がありません。最初の完了日まで待機してください")
+        basis = _land.basis(self, city, pid, _classified_incoming_cargo())
+        acceptance = _land.acceptance(self, city, pid)
+    elif not registered:
+        return MarketTrial.failure("市場未登録のため購入できません")
+    var price_unit := get_bid_price(city, pid) if selling else get_ask_price(city, pid)
+    if not MarketTrial.quantity_valid(price_unit) or price_unit <= 0.0:
+        return MarketTrial.failure("有効な相場がありません")
+    var rate := get_trade_tax_rate(city) if selling else 0.0
+    var payer := Finance.private_account(city) if selling else Finance.actor(player, true)
+    var funds := Finance.available(self, payer)
+    var physical := mini(carry, acceptance) if selling else mini(present, capacity)
+    var limit := Finance.affordable_quantity(funds, 0.0, price_unit, physical)
+    var reason := ""
+    if limit == 0:
+        if selling:
+            reason = "貨物がありません" if carry == 0 else ("市場の受入枠がありません" if acceptance == 0 else "都市民間資金が不足しています")
+        else:
+            reason = "販売できる現物がありません" if present == 0 else ("積載枠がありません" if capacity == 0 else "所持金が不足しています")
+    var gross := price_unit * limit
+    return {"ok": true, "direction": direction, "city": city, "pid": pid, "day": day, "turn": turn,
+        "revision": _d3a_action_revision, "registered": registered, "limit": limit, "physical": physical,
+        "qty_market": current_stock, "present": present, "reserved_in_market": reserved_in_market,
+        "capacity_limit": capacity, "carry": carry, "acceptance": acceptance if selling else null,
+        "acceptance_target": basis.get("acceptance_target"), "confirmed": basis.get("incoming_confirmed"),
+        "provisional": basis.get("incoming_provisional"), "unit_price": price_unit,
+        "tax_rate": rate, "funds": funds, "gross": gross, "tax": gross * rate, "net": gross * (1.0 - rate),
+        "reason": reason}
+
+
+func d3a_trade(direction: String, pid: String, quantity: Variant, quote: Dictionary) -> Dictionary:
+    var current := _d3a_trade_quote(direction, pid)
+    if not current.ok:
+        return current
+    if current != quote:
+        return MarketTrial.failure("見積が古くなりました。売買条件を取得し直してください")
+    if not quantity is int or quantity <= 0 or quantity > current.limit:
+        return MarketTrial.failure(str(current.reason) if not current.reason.is_empty() else "数量は見積上限以内の正の整数にしてください")
+    var qty: int = quantity
+    var city: String = current.city
+    var selling := direction == "sell"
+    var next_stock: float = current.qty_market + (qty if selling else -qty)
+    var next_carry: int = current.carry + (-qty if selling else qty)
+    if not MarketTrial.quantity_valid(next_stock) or next_carry < 0:
+        return MarketTrial.failure("取引後の数量が不正です")
+    var gross: float = current.unit_price * qty
+    var tax: float = gross * current.tax_rate
+    var legs := _market_sale_legs(player, city, gross, tax) if selling else [
+        Finance.leg(Finance.actor(player, true), Finance.private_account(city), gross, "market_purchase")]
+    if not _real_settle(legs, [city, pid, qty]):
+        return MarketTrial.failure("売買決済が成立しません")
+    # All remaining updates act on validated native dictionaries and catalog rows.
+    if next_carry == 0:
+        player.cargo.erase(pid)
+    else:
+        player.cargo[pid] = next_carry
+    if current.registered:
+        stock[city][pid].qty = next_stock
+    else:
+        _market_trial.register_market(city, pid, next_stock, stock, price)
+    _d3a_action_revision += 1
+    _world_message("%s %s %d個" % ["売却" if selling else "購入", get_product_name(pid), qty])
+    player_trade_completed.emit(direction, city, pid, qty)
+    world_updated.emit()
+    return {"ok": true, "gross": gross, "tax": tax, "net": gross - tax, "qty": qty, "legs": legs}
+
+
 func quote_player_trade(direction: String, pid: String) -> Dictionary:
+    if is_d3a_sandbox():
+        return _d3a_trade_quote(direction, pid)
     if _is_market_trial():
         return {"ok": false, "reason": "D-1試験プロファイルでは売買できません"}
     var city: String = player.get("city", "")
@@ -7117,6 +7212,8 @@ func _check_finite_player_trade(direction: String, pid: String, qty: int, quoted
     return true
 
 func player_buy(pid: String, qty: int, quoted: Dictionary = {}) -> bool:
+    if is_d3a_sandbox():
+        return d3a_trade("buy", pid, qty, quoted).ok
     if _is_market_trial():
         return false
     if finance_mode == "finite" and not _check_finite_player_trade("buy",pid,qty,quoted):
@@ -7152,6 +7249,8 @@ func player_buy(pid: String, qty: int, quoted: Dictionary = {}) -> bool:
     return true
 
 func player_sell(pid: String, qty: int, quoted: Dictionary = {}) -> bool:
+    if is_d3a_sandbox():
+        return d3a_trade("sell", pid, qty, quoted).ok
     if _is_market_trial():
         return false
     if finance_mode == "finite" and not _check_finite_player_trade("sell",pid,qty,quoted):
