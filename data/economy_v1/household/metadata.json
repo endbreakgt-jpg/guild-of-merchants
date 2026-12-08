@@ -1,0 +1,9 @@
+{
+  "profile_id": "economy_v1",
+  "household_schema": 1,
+  "policy_id": "household_v1",
+  "revision": 1,
+  "source_design_sha": "ec5fb0cee357a6a4ccaef703103f2da05fb9044b",
+  "source_design_path": "others/specs/gom_phase4c02c_master_canonical_2026-12-07.txt",
+  "policy_source": "others/specs/gom_phase4c02c_c_household_spec_2026-12-08.txt"
+}

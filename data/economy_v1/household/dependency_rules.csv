@@ -1,0 +1,10 @@
+dependency,formula
+staple,d
+food,min(.95;d+.05)
+season,.80+(d-.4)*.15/.55
+drink,.60+(d-.4)*.35/.55
+cloth,.70+(d-.4)*.25/.55
+hygiene,.90+(d-.4)*.05/.55
+fuel,.50+(d-.4)*.45/.55
+home,.80+(d-.4)*.15/.55
+lux,1
