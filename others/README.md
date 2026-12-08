@@ -120,3 +120,5 @@
 - [O-0 経済観測・結果分析ビューア 仕様](specs/gom_phase4c_observer_o0_spec_2026-12-08.txt)／[検証票](tests/gom_phase4c_observer_o0_test_2026-12-08.txt)／[起動・再現](../tools/economy_observer/README.md)／[検証結果](tests/gom_observer_o0_summary.txt)。
 
 - [定期市（広域交易市）採用方針](specs/gom_periodic_trade_fair_policy_2026-12-08.txt)：ゲーム部分で詳細設計、現経済はoff。
+
+- [D-2b 需給予測・整数注文・既存陸運統合](specs/gom_phase4c02c_d2b_land_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_d2b_land_test_2026-12-08.txt)：実装前。
