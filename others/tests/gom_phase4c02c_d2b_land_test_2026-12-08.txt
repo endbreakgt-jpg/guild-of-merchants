@@ -2,6 +2,8 @@ Guild of Merchants / C-02c-1 D-2b 需給予測・注文・既存陸運統合 検
 2026-12-08 / 基準main 153b1b9171b1853f119c7760a102ad4f4fc52e31
 仕様: others/specs/gom_phase4c02c_d2b_land_spec_2026-12-08.txt。経済テスト運用、D-2a summary、既存注文/混載/中継/探索/採算の検証票を参照。Godot4.3、seed40401、Day119→120開始、標準備蓄/分散、別worktree/XDG_DATA_HOME。基準/実装SHA/全設定/実行コマンド/時間/bytes/RSS、未実施理由を記録。
 
+実測結果と再現コマンドは gom_c02c_d2b_land_summary.txt。観測契約は gom_c02c_d2b_observation_contract.txt。
+
 T1:
 A-01 off/observe/direct/mixed_relayの依存・禁止機能・未知型、初期738市場/93定義82通常/2232定格、固定と可変の旧state互換、NPC6+3・cap30・配置/資金94,700G（off/observe92,900）、既定不変。
 A-02 予測の独立計算。h5/H2、日終価格C希望、実消費0でも要求保持、定格供給、補助/サービス、維持期限前/翌日期替/複数周期/残の重複なし、C群別減衰/上限/配分/未充足追加なし、R/K/A/T、未登録潜在、極小/0、整数床、確保/予定の重複・ETA記録。価格計算時点と最終qty。通常 floorのみ、5方式比較は次。

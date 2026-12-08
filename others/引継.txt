@@ -116,4 +116,4 @@ E. UI・デバッグ
 
 - 定期市は採用方針承認（ユーザー2026-12-08）：各地で周期開催・任意参加の広域交易イベント、旅程の行動指針。specs/gom_periodic_trade_fair_policy_2026-12-08.txt。出店/集荷/商人間売買/NPC参加方式は未定。D-2/O-0変更なし、通常経済はoffで構築し、D-3/E/金融等の関連設計・ゲーム部分で再検討。
 
-- PR55はmainマージ済み。D-2b仕様 specs/gom_phase4c02c_d2b_land_spec_2026-12-08.txt、検証 tests/gom_phase4c02c_d2b_land_test_2026-12-08.txt。local_v1/nominal/floor、6物流+3利益 cap30、直送→既存混載/中継/探索/待機、有限資金・動的市場・日次完了checkpoint・O-1経済出力、旅費全払/従来免除比較。定期市off。実装・検証待ち。O-1aはD-2a価格観測の独立並行工程（固有文書とtoolsのみ編集、共通索引/引継はD-2b側が担当）。O-1bはD-2b実出力契約確認後、D-2cで発注5方式/商機評価。両PRマージ後にO-1a索引・引継を統合。
+- D-2bはPR #56。local_v1/nominal/floor、6物流＋3利益・容量30、直送→既存混載/中継/探索/待機、有限資金、実入荷による市場登録、完了日schema3を接続。Godot 4.3でT1/T2/T3を確認。結果・再現は tests/gom_c02c_d2b_land_summary.txt、O-1契約は tests/gom_c02c_d2b_observation_contract.txt。360日試験は全払/旧免除で同じ結果、資金不足時の差は強制fixtureで確認。定期市・通常save・Windows実画面は未接続または未実施。次はD-2cの発注方式・商機評価とO-1bの物流観測。O-1a（PR #57）はD-2a価格観測の独立工程。

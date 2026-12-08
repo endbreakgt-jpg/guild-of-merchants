@@ -121,4 +121,4 @@
 
 - [定期市（広域交易市）採用方針](specs/gom_periodic_trade_fair_policy_2026-12-08.txt)：ゲーム部分で詳細設計、現経済はoff。
 
-- [D-2b 需給予測・整数注文・既存陸運統合](specs/gom_phase4c02c_d2b_land_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_d2b_land_test_2026-12-08.txt)：実装前。
+- [D-2b 需給予測・整数注文・既存陸運統合](specs/gom_phase4c02c_d2b_land_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_d2b_land_test_2026-12-08.txt)／[検証結果・再現](tests/gom_c02c_d2b_land_summary.txt)／[O-1観測データ契約](tests/gom_c02c_d2b_observation_contract.txt)。PR #56、nominal/floor・有限資金・既存陸運・完了日checkpoint。O-1a（PR #57）は独立。
