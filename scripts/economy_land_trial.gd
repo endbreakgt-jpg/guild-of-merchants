@@ -246,7 +246,7 @@ func _valid_state(w, state: Dictionary, core: Dictionary) -> bool:
     for i in range(state.actors.size()):
         var npc: Variant = state.actors[i]
         var live: Dictionary = w.traders[i]
-        if not npc is Dictionary or not _valid_actor(w, npc, live, day, core.stock, custody, state.next_job_id):
+        if not npc is Dictionary or not _valid_actor(w, npc, live, day, core.stock, custody, state.next_job_id, book.next_id):
             return false
         actors[npc.id] = npc
         money += npc.cash
@@ -342,7 +342,8 @@ func _valid_forecast(w, data: Dictionary, started: bool) -> bool:
     return true
 
 
-func _valid_actor(w, npc: Dictionary, live: Dictionary, day: int, stock: Dictionary, custody: Dictionary, next_id: int) -> bool:
+func _valid_actor(w, npc: Dictionary, live: Dictionary, day: int, stock: Dictionary,
+        custody: Dictionary, next_job_id: int, next_order_id: int) -> bool:
     for field in ["id", "role", "cap", "home_province", "province_lock", "greedy", "risk", "explore"]:
         if npc.get(field) != live[field]:
             return false
@@ -380,20 +381,55 @@ func _valid_actor(w, npc: Dictionary, live: Dictionary, day: int, stock: Diction
             if not w.MixedTransport.valid_movement(npc, movement, stock, w.products, w._save, true):
                 return false
             for job in movement.jobs:
-                if not _claim_job(job, custody, next_id):
+                if not _claim_job(job, custody, next_job_id):
                     return false
             return true
         "commission":
-            return policy == "direct_v1" and Finance.valid_commercial_job(movement) \
-                and _claim_job(movement, custody, next_id) and w.products.has(movement.get("product_id")) \
-                and npc.cargo.get(movement.product_id) == movement.quantity and used == movement.quantity * w.products[movement.product_id].size
+            return policy == "direct_v1" and _valid_direct_commission(w, npc, movement, stock, used, next_order_id) \
+                and _claim_job(movement, custody, next_job_id)
     return false
 
 
-func _claim_job(job: Dictionary, custody: Dictionary, next_id: int) -> bool:
-    if not Trial.integer_valid(job.get("job_id"), 1, next_id - 1) or custody.has(job.job_id):
+func _valid_direct_commission(w, npc: Dictionary, job: Dictionary, stock: Dictionary,
+        used: int, next_order_id: int) -> bool:
+    # Direct escrow is keyed by actor and departure day, not a mixed movement ID.
+    if job.has("movement_id") or job.has("hub") or job.has("jobs"):
         return false
-    custody[job.job_id] = true
+    var pid: Variant = job.get("product_id")
+    var qty: Variant = job.get("quantity")
+    if not w.products.has(pid) or not stock[npc.city].has(pid) or not Trial.integer_valid(qty, 1, npc.cap):
+        return false
+    var size: int = w.products[pid].size
+    if npc.cargo.get(pid) != qty or used != qty * size or job.get("capacity_used") != used \
+        or not Trial.integer_valid(job.get("planned_qty"), int(qty), npc.cap / size):
+        return false
+
+    var origin: Variant = job.get("order_origin")
+    if not origin in ["purchase", "sale"] or job.get("accepted_day") != job.departure_day \
+        or not Trial.integer_valid(job.get("order_created_day"), 0, job.departure_day):
+        return false
+    var primary := "buy_order_id" if origin == "purchase" else "sell_order_id"
+    if not job.has(primary):
+        return false
+    for field in ["buy_order_id", "sell_order_id"]:
+        if job.has(field) and not Trial.integer_valid(job[field], 1, next_order_id - 1):
+            return false
+    if job.has("buy_order_id") and job.get("sell_order_id") == job.buy_order_id:
+        return false
+
+    var reward_city: String = npc.city if origin == "sale" else npc.dest
+    if not Finance.valid_commercial_job(job) or job.goods_unit_price <= 0.0 \
+        or job.get("goods_payer") != Finance.private_account(npc.dest) \
+        or job.get("reward_payer") != Finance.private_account(reward_city):
+        return false
+    return job.reward == w.logistics_reward_base + qty * (w.logistics_reward_per_cap_day * size * job.days)
+
+
+func _claim_job(job: Dictionary, custody: Dictionary, next_id: int) -> bool:
+    var id: Variant = job.get("job_id")
+    if not Trial.integer_valid(id, 1, next_id - 1) or custody.has(int(id)):
+        return false
+    custody[int(id)] = true
     return true
 
 

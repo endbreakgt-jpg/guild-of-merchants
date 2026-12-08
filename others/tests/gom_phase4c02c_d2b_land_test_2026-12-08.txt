@@ -13,6 +13,7 @@ A-05 mixed/relay: 混載複数商品/負担口座、固定料/容量/区間日�
 A-06 利益型ask購入・A受入・他の入荷控除、自分の予定除外、税・旅費・資金・容量、売れ残りretry、未登録実入荷時のみmarket/price/history/EMA。買い直し無限利益なし。既存市場に物流即時価格変更なし。到着品は翌日消費。
 A-07 paid/exempt費用、実際の既存免除条件・見積/実支払、空荷にも適用、全資金の出所/帰属・非負。個別取引の故障注入、coreの既存5段階+commit、core後故障停止・再step/通常save拒否、完了checkpointから再開し二重生産なし。
 A-08 schema3 exact JSON、動的市場登録日/履歴、混載中/倉庫中/回送/待機/未売/escrow/注文/専用RNG含む復元、異常値/異schema/政策/ID/参照/負/容量/日付/重複拒否、失敗不変。旧schema1/2保持。観測off/core/detail、snapshot改変非干渉、同条件日次digest/次RNG一致。O-1 contractのphase/単位/入荷・貨物・金融IDを独立照合。
+A-08追加（PR #56レビュー） 購入起点の直送で現物と確保金を返却し、数量0・積載0、総物量・総資金を保持した不正checkpointを拒否する。購入・売却両起点の直送で数量、ID/期日、商品・経路、貨物/容量、支払元と確保金の異常を試す。復元の失敗前後でexact JSON・通知回数が同値。正規checkpointの納品と翌日の状態を連続走行と比較する。
 T2:
 B-01 基準main vs 新legacy既定/代表finite120日、121状態/次乱数（D-2aの代表設定・除外を維持）、旧save2/3、計測差と同一SceneTreeにおけるland専用RNG非干渉。
 B-02 基準D-2a local_v1 vs land off 360日（実データの既存検算結果を再利用可、同条件・SHA/ハッシュ証拠）、fixedの既存360日または120日回帰＋旧schema1/2復元。observe vs local_v1の経済部分120日一致（注文台帳除外、明示）。A/B/C/D-1/D-2aの関連fixture回帰。
