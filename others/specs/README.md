@@ -121,4 +121,8 @@
 
 - [定期市（広域交易市）採用方針・後続設計メモ](gom_periodic_trade_fair_policy_2026-12-08.txt)：任意参加・周期カレンダーイベント、実需/貨物/資金、後続設計。
 
-- [D-2b 需給予測・整数注文・既存陸運統合 仕様書](gom_phase4c02c_d2b_land_spec_2026-12-08.txt)：実装前。
+- [D-2b 需給予測・整数注文・既存陸運統合 仕様書](gom_phase4c02c_d2b_land_spec_2026-12-08.txt)：PR #56マージ済み。
+
+- [O-1a 可変価格観測 仕様書](gom_phase4c_observer_o1a_spec_2026-12-08.txt)：PR #57マージ済み。
+
+- [D-2c 発注方式比較・商機評価 仕様書](gom_phase4c02c_d2c_order_comparison_spec_2026-12-08.txt)／[検証結果](../tests/gom_c02c_d2c_order_summary.txt)／[観測契約](../tests/gom_c02c_d2c_observation_contract.txt)。O-1bは後続。

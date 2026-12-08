@@ -1,0 +1,55 @@
+Guild of Merchants / D-2c 発注方式比較・商機評価の観測契約
+2026-12-08 / source_kind=land_trial / observation_schema=3 / UTF-8 JSONL
+出力元 gom_c02c_d2c_order_run.gd。D-2b schema2（gom_c02c_d2b_observation_contract.txt）と別入口。
+観測schemaと保存schemaは独立。旧floorは試験checkpoint schema3、新方式はschema4。保存は従来exact JSON API。
+
+【境界】
+header settingsにorder_quantity_policy、arrival_policy。source_shaは実行者が指定したソースの識別子。
+geography_sha256は[cities,routes,city_ports,warehouses]のGodot精密・ソートJSONのSHA256。初期core.fingerprint
+（または製造・生活のcatalog_fingerprint）とprice_fingerprintを原本の指紋として保持。nominalは24×93。
+quotes.roadsは片方向キー src/dst。days、travel_G（都市rank補正済）、toll_G、rank_multiplier、tax_multiplier、
+cap30_GはWorldの非変異見積。travel_per_dayとtravel_tax_per_capacity、rank_multipliers、toll_on_departで独立照合可。
+quotes.sale_taxは都市別の適用売却税率。trade_tax/rank_tax_kで独立照合可。滞在費は対象外。
+日次行 day は120から、phase=after_land_commit。core.prices.qtyはcore直後の価格用在庫、market_final.qtyは納品・
+搬出・自己売買後の在庫。core内価格は輸送で再計算しない。初回実入荷で登録された品のmidは初期base。
+digest / core_digestは従来と同じ確定状態のソート付き精密JSONのSHA256。
+footerはfinal、rng、elapsed_usec。未完了ファイルには正常footerなし。rawの丸めは整数判断式に逆適用しない。
+
+【レベル】
+off: day/phase/digest/core_digest/資金を記録。制御用forecastと貨物は同じ内容で保存。
+summary: 追加で市場終値、当日A、日末予定入荷、利益型NPCの日末位置、群×階層集計とcounts/reasons/rejects。
+countsのbuy_pairs/sell_pairs/lotsは計算時点の都市商品ペア、job_departは初回受注の輸送脚、job_deliverは
+最終到着した仕事数。capacity_daysは委託実容量×各輸送脚日数、paid_Gは支払運賃。profit_depart/saleは実イベント数。
+core: D-2bの詳細core/forecast/市場/口座/注文/移動/倉庫/探索/待機/イベント/予定入荷を保持。
+detail: core＋候補拒否標本（既存上限128件/日）。原因別rejectsは全件数。利益型の段階別理由を新方式で取得。
+新方式の候補標本はactor/src/dst/product/stage/order_id/job_id。未取得項目はnull。jobまたはorderが既に成立する場合は各イベントによる。
+profit_actorsは輸送終了後のスナップショット。商機の200G比較に使う配置と、当日実NPCの判断・取引結果は別。
+summaryにない個別資金legs/数量フローは未取得。現金残高、数量、容量日、期日は単位を分ける。
+
+【forecast】
+旧中核欄に h/P/S/T/N/R/K/A、需要成分、core直後のstock、incoming_confirmed/provisional/totalを保持。
+replenishment_targetはD-2bのR（既存見積の参照値）、source_protection_targetは最終K、acceptance_targetは従来A。
+buy_floorは生のneedを切り下げた結果。新方式のbuy_qtyが実際に発行/再見積に使う整数（少量1個を含む）。
+sell_floorは最終Kによる整数売却希望。注文・業務のIDや割当は既存のevents/actors/warehouseで追跡する。
+floorにはcomparisonとbuy_qtyが無い。新方式のcomparison:
+- R_base、K_base、A_base。lot_days/long_net/lot_eligible（非Hの長期適格）。未計算はnull。
+- profile: 日付の原点day、算出範囲horizon、定常daily_demand/daily_supply（個/日）。
+  maintenance/repaymentは day+offset の疎な要求表。キーは十進文字列、欠落日は当該成分0。一日要求は
+  daily_demand+maintenance[offset]+repayment[offset]。供給は日別一定。長期正味は途中で0に切らない。
+- lead: L、kind=stock/structural/unknown、source（都市ID）、days（実道路の最短日数）、W、安全在庫safe、ROP、U。
+  発注点を用いない方式はnull。Lは参考日数。確定jobのETAではない。
+- decision: raw_need/期末上限end_cap/reached、confirmed_dated（確定の暦Day→数量）、today_ending、
+  unknown_or_overdue、
+  outside_window、need、buy_qty、sell_qty、reason。非発注点方式のETA・閾値列はnull。legacy_totalは暫定を
+  含む全予定を各時点で控除する対照。policy_defaultは各予測日のcoreより前に到着する数量だけで時点不足を抑制。
+  当日分（t=0）は今日のcore後に到着し、翌日coreと期末位置に一度だけ算入。t<0は超過として期末上限のみ。
+  late_incomingは時点不足に期末上限が作用したケース、durable_lotは整数floor=0に対する1個。
+arrivals_before/arrivalsは旧D-2b同様。confirmedのみjob_idを持つ。倉庫reservationは保管枠で現物ではない。
+relayの物理現物は倉庫に所在しeta=nullのことがある。earliest_etaは参考値。搬入後の現物は予定入荷に残らない。
+
+【商機の別出力】
+gom_c02c_d2c_opportunity.py が記録から分析。全国とPilton両端を別集計し、同日の候補利益は合算しない。
+出発時見積は最終市場のask/bid、現物、容量、受入目標−予定入荷、相手口座と買付/移動費の制約。記録範囲外
+の到着は未観測。到着日売却は同じ出発数量のまま受入と民間資金を再評価。未売原価と現金収支、完売利益を区別。
+delayed_500はd日前の目的地bidと現時点の受入・資金制約。未記録価格はunknown。npc_200は日末の非移動NPCの
+所在地・所属制限と最低相対利幅を使う仮想条件。実取引はprofit_depart/profit_saleでのみ数える。

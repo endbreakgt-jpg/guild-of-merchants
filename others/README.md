@@ -121,4 +121,8 @@
 
 - [定期市（広域交易市）採用方針](specs/gom_periodic_trade_fair_policy_2026-12-08.txt)：ゲーム部分で詳細設計、現経済はoff。
 
-- [D-2b 需給予測・整数注文・既存陸運統合](specs/gom_phase4c02c_d2b_land_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_d2b_land_test_2026-12-08.txt)／[検証結果・再現](tests/gom_c02c_d2b_land_summary.txt)／[O-1観測データ契約](tests/gom_c02c_d2b_observation_contract.txt)。PR #56、nominal/floor・有限資金・既存陸運・完了日checkpoint。O-1a（PR #57）は独立。
+- [D-2b 需給予測・整数注文・既存陸運統合](specs/gom_phase4c02c_d2b_land_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_d2b_land_test_2026-12-08.txt)／[検証結果・再現](tests/gom_c02c_d2b_land_summary.txt)／[O-1観測データ契約](tests/gom_c02c_d2b_observation_contract.txt)。PR #56マージ済み、nominal/floor・有限資金・既存陸運・完了日checkpoint、追加復元検証済み。
+
+- [O-1a 可変価格観測 仕様](specs/gom_phase4c_observer_o1a_spec_2026-12-08.txt)／[検証票](tests/gom_phase4c_observer_o1a_test_2026-12-08.txt)／[結果](tests/gom_observer_o1a_summary.txt)：PR #57マージ済み。
+
+- [D-2c 発注方式比較・商機評価](specs/gom_phase4c02c_d2c_order_comparison_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_d2c_order_comparison_test_2026-12-08.txt)／[検証結果](tests/gom_c02c_d2c_order_summary.txt)／[観測契約](tests/gom_c02c_d2c_observation_contract.txt)。PR #58で実装。O-1bはD-2cのマージ後に直列実施。

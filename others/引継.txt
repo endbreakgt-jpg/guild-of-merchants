@@ -116,4 +116,6 @@ E. UI・デバッグ
 
 - 定期市は採用方針承認（ユーザー2026-12-08）：各地で周期開催・任意参加の広域交易イベント、旅程の行動指針。specs/gom_periodic_trade_fair_policy_2026-12-08.txt。出店/集荷/商人間売買/NPC参加方式は未定。D-2/O-0変更なし、通常経済はoffで構築し、D-3/E/金融等の関連設計・ゲーム部分で再検討。
 
-- D-2bはPR #56。local_v1/nominal/floor、6物流＋3利益・容量30、直送→既存混載/中継/探索/待機、有限資金、実入荷による市場登録、完了日schema3を接続。Godot 4.3でT1/T2/T3を確認。結果・再現は tests/gom_c02c_d2b_land_summary.txt、O-1契約は tests/gom_c02c_d2b_observation_contract.txt。360日試験は全払/旧免除で同じ結果、資金不足時の差は強制fixtureで確認。定期市・通常save・Windows実画面は未接続または未実施。次はD-2cの発注方式・商機評価とO-1bの物流観測。O-1a（PR #57）はD-2a価格観測の独立工程。
+- D-2bはPR #56（レビュー合格・mainマージ済み）。local_v1/nominal/floor、6物流＋3利益・容量30、直送→既存混載/中継/探索/待機、有限資金、実入荷による市場登録、完了日schema3を接続。Godot 4.3でT1/T2/T3を確認。結果・再現は tests/gom_c02c_d2b_land_summary.txt、O-1契約は tests/gom_c02c_d2b_observation_contract.txt。360日試験は全払/旧免除で同じ結果、資金不足時の差は強制fixtureで確認。定期市・通常save・Windows実画面は未接続または未実施。追加レビューで直送数量0の不正復元を再現・修正し、購入/売却起点計40異常を拒否、状態/通知不変、正常納品と120日復元・旧回帰一致（head 183ca34）。
+- O-1a（PR #57）はレビュー合格・mainマージ済み。D-2a full/off/集計をSQLite schema2・価格MAP/時系列/二時点で表示。旧DB schema1読み取り互換。Godot 4.3とLinuxブラウザで検証、Windows未実施。結果 tests/gom_observer_o1a_summary.txt、tools/economy_observer/README.md・contract.md。
+- D-2c発注方式比較・商機評価はPR #58で実装。floor既定/schema3、非floorの試験schema4、5方式とETA分離対照、非変異日付予測、Pilton/全国の非介入商機と観測schema3。結果・再現は tests/gom_c02c_d2c_order_summary.txt、契約は tests/gom_c02c_d2c_observation_contract.txt。恒久採用はレビュー後。ユーザー指示でD-2cレビュー・マージ→O-1b（実測契約から正式仕様）→D-3の順。

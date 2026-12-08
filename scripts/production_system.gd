@@ -657,3 +657,19 @@ func land_maintenance(day: int) -> Dictionary:
                 quantity += rule.quantity
         _accumulate(result, rule.city_id, rule.product_id, quantity)
     return result
+
+
+# Sparse requirements by offset from the committed core day.
+func land_dated_maintenance(day: int, horizon: int) -> Dictionary:
+    var result := {}
+    for id in _model.maintenance:
+        var rule: Dictionary = _model.maintenance[id]
+        var state: Dictionary = _state.maintenance[id]
+        var offsets: Dictionary = result.get_or_add(rule.city_id, {}).get_or_add(rule.product_id, {})
+        if state.cycle_started and state.next_due_day > day + 1:
+            var remaining := maxf(0.0, state.cycle_required - state.cycle_fulfilled)
+            offsets["1"] = offsets.get("1", 0.0) + remaining
+        for date in range(int(state.next_due_day), day + horizon + 1, int(rule.period)):
+            var offset := str(date - day)
+            offsets[offset] = offsets.get(offset, 0.0) + rule.quantity
+    return result

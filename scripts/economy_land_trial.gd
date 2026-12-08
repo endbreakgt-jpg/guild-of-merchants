@@ -3,6 +3,8 @@ extends RefCounted
 const Finance = preload("res://scripts/finance_system.gd")
 const Trial = preload("res://scripts/economy_market_trial.gd")
 const SCHEMA := 3
+const COMPARISON_SCHEMA := 4
+const Comparison = preload("res://scripts/land_order_comparison.gd")
 const POLICIES := ["off", "observe_v1", "direct_v1", "mixed_relay_v1"]
 const COST := ["paid_v1", "legacy_exempt_v1"]
 const LEVELS := ["off", "core", "detail"]
@@ -19,12 +21,15 @@ var event_day := -1
 var reject_samples := 0
 var block_settlement_for_fixture := false
 var profile_signature := ""
+var comparison: Comparison
 
 
 func configure(w, opts: Dictionary) -> void:
     policy = opts.land_policy
     cost = opts.carrier_cost_policy
     seed_value = opts.land_seed
+    if opts.order_quantity_policy != "floor_v1":
+        comparison = Comparison.new(w, opts.order_quantity_policy, opts.arrival_policy)
     profile_signature = signature(w)
 
 
@@ -33,11 +38,14 @@ func transports() -> bool:
 
 
 func signature(w) -> String:
-    return JSON.stringify([policy, cost, seed_value, w.finance_mode, w.order_mode, w.warehouse_mode,
+    var values := [policy, cost, seed_value, w.finance_mode, w.order_mode, w.warehouse_mode,
         w.relay_mode, w.carrier_search_mode, w.carrier_efficiency_mode, w.logistics_reward_base,
         w.logistics_reward_per_cap_day, w.travel_cost_per_day, w.travel_tax_per_cap,
         w.pay_toll_on_depart, w.rank_travel_multipliers, w.trade_tax_rate, w.rank_tax_k, w.depart_same_day, w.logistics_depart_same_day,
-        w.logistics_allow_empty_move, w.logistics_unlock_cross_province, w.enable_commission_logistics], "", true, true).sha256_text()
+        w.logistics_allow_empty_move, w.logistics_unlock_cross_province, w.enable_commission_logistics]
+    if comparison != null:
+        values.append_array([COMPARISON_SCHEMA, comparison.mode, comparison.eta_mode])
+    return JSON.stringify(values, "", true, true).sha256_text()
 
 
 func event(kind: String, row: Dictionary) -> void:
@@ -51,7 +59,11 @@ func reject(reason: String, candidate: Dictionary = {}) -> void:
         rejects[reason] = rejects.get(reason, 0) + 1
         if level == "detail" and not candidate.is_empty() and reject_samples < 128:
             reject_samples += 1
-            event("candidate_reject", candidate.merged({"reason": reason}))
+            var sample := candidate.merged({"reason": reason})
+            if comparison != null:
+                sample.merge({"stage": null, "actor": null, "src": null, "dst": null, "product": null,
+                    "order_id": null, "job_id": null})
+            event("candidate_reject", sample)
 
 
 func record_allocation(job: Dictionary, buy: int, sell: int) -> void:
@@ -90,12 +102,14 @@ func project(w) -> Dictionary:
             if not Trial.quantity_valid(use) or not Trial.quantity_valid(supply) or row.additional_need >= 9007199254740992.0 or row.exportable_surplus >= 9007199254740992.0:
                 return Trial.failure("invalid land forecast: %s/%s" % [cid,pid])
             result[cid][pid] = row
+    if comparison != null and not comparison.attach(w, result, arrivals):
+        return Trial.failure("invalid dated order forecast")
     forecast = result
     return {"ok": true}
 
 
 func basis(w, cid: String, pid: String, incoming: Dictionary) -> Dictionary:
-    var row: Dictionary = forecast[cid][pid].duplicate()
+    var row: Dictionary = forecast[cid][pid].duplicate(comparison != null)
     _update_basis(w, cid, pid, row, incoming)
     return row
 
@@ -112,6 +126,8 @@ func _update_basis(w, cid: String, pid: String, row: Dictionary, arrivals: Dicti
     row.exportable_surplus = maxf(0.0, quantity - row.source_protection_target)
     row.buy_floor = floori(row.additional_need)
     row.sell_floor = floori(row.exportable_surplus)
+    if row.has("comparison"):
+        comparison.update(row, planned)
 
 
 func acceptance(w, cid: String, pid: String) -> int:
@@ -202,18 +218,25 @@ func arrivals(w) -> Array:
 
 
 func checkpoint(w) -> Dictionary:
-    return {"schema": SCHEMA, "phase": "complete", "land_policy": policy, "cost_policy": cost,
+    var state := {"schema": SCHEMA, "phase": "complete", "land_policy": policy, "cost_policy": cost,
         "seed": seed_value, "signature": profile_signature,
         "core": w._market_trial.checkpoint(w.day, w.turn, w.stock, w.price, w._market_trial_funds()),
         "orders": w._orders.snapshot(), "forecast": forecast.duplicate(true), "actors": w.traders.duplicate(true),
         "warehouse": w._warehouse.book.duplicate(true), "next_job_id": w._next_order_job_id,
         "search": w._carrier_search.snapshot(), "waits": w._carrier_efficiency.waits.duplicate(true)}
+    if comparison != null:
+        state.merge({"schema": COMPARISON_SCHEMA, "order_quantity_policy": comparison.mode,
+            "arrival_policy": comparison.eta_mode}, true)
+    return state
 
 
 func prepare_restore(w, state: Dictionary) -> Dictionary:
-    if state.size() != 14 or state.get("schema") != SCHEMA or state.get("phase") != "complete" or state.get("signature") != profile_signature \
+    var expected_schema := SCHEMA if comparison == null else COMPARISON_SCHEMA
+    if state.size() != (14 if comparison == null else 16) or state.get("schema") != expected_schema or state.get("phase") != "complete" or state.get("signature") != profile_signature \
         or state.get("land_policy") != policy or state.get("cost_policy") != cost or state.get("seed") != seed_value:
         return Trial.failure("incompatible land checkpoint")
+    if comparison != null and (state.get("order_quantity_policy") != comparison.mode or state.get("arrival_policy") != comparison.eta_mode):
+        return Trial.failure("incompatible quantity/arrival policy")
     for key in ["core", "orders", "forecast", "warehouse", "search", "waits"]:
         if not state.get(key) is Dictionary:
             return Trial.failure("invalid land checkpoint field: " + key)
@@ -232,11 +255,12 @@ func _valid_state(w, state: Dictionary, core: Dictionary) -> bool:
     var started: bool = day > state.core.start_day
     var master = w._master
     var validation_master := {"city_ranks": w.cities, "products": w.products}
-    if not w.OrderSystem.valid(w.order_mode if transports() else "observe_v1", book, day, validation_master, w._save):
+    if not _valid_forecast(w, state.forecast, started, day):
+        return false
+    var dated: Dictionary = state.forecast if comparison != null else {}
+    if not w.OrderSystem.valid(w.order_mode if transports() else "observe_v1", book, day, validation_master, w._save, dated):
         return false
     if book.last_day != (day if started else -1) or not w._save.integer(state.get("next_job_id"), 1):
-        return false
-    if not _valid_forecast(w, state.forecast, started):
         return false
     if not state.get("actors") is Array or state.actors.size() != w.traders.size():
         return false
@@ -310,7 +334,7 @@ func _valid_city_funds(w, balances: Dictionary) -> float:
     return money
 
 
-func _valid_forecast(w, data: Dictionary, started: bool) -> bool:
+func _valid_forecast(w, data: Dictionary, started: bool, day: int) -> bool:
     if not started:
         return data.is_empty()
     if data.size() != w.cities.size():
@@ -331,6 +355,12 @@ func _valid_forecast(w, data: Dictionary, started: bool) -> bool:
             if row.h != (2 if w.products[pid].decay_review == "H" else 5) or row.T != w._market_trial._nominal[cid][pid].target:
                 return false
             var net: float = maxf(0.0, row.P - row.S)
+            if comparison != null:
+                if row.N != net or row.net_requirement != net:
+                    return false
+                continue
+            if row.has("comparison") or row.has("buy_qty"):
+                return false
             if row.N != net or row.net_requirement != net or row.source_protection_target != maxf(row.T, net) \
                 or row.acceptance_target != row.source_protection_target or row.replenishment_target != maxf(0.8 * row.T, net):
                 return false
@@ -339,6 +369,11 @@ func _valid_forecast(w, data: Dictionary, started: bool) -> bool:
                 or row.exportable_surplus != maxf(0.0, row.stock - row.source_protection_target) \
                 or row.buy_floor != floor(row.additional_need) or row.sell_floor != floor(row.exportable_surplus):
                 return false
+    if comparison != null:
+        for cid in w.cities:
+            for pid in w.products:
+                if not comparison.valid(w, data, cid, pid, data[cid][pid], day):
+                    return false
     return true
 
 

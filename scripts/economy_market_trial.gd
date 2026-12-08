@@ -517,3 +517,13 @@ class ServiceReader extends Master.ProfileReader:
     func bad_reference(key: String) -> Dictionary:
         _invalid(TABLE, key, "product_id", "expected a normal market product")
         return errors.back()
+
+
+func land_dated_requirements(day: int, prices: Dictionary, horizon: int) -> Dictionary:
+    if day != _production._state.last_day or not integer_valid(horizon, 1, 10000) or day > 9007199254740991 - horizon:
+        return failure("invalid dated land forecast horizon/day")
+    var projection := _household.get_price_projection(prices)
+    if not projection.ok:
+        return projection
+    return {"ok": true, "maintenance": _production.land_dated_maintenance(day, horizon),
+        "repayment": _household.land_dated_repayment(projection, horizon)}
