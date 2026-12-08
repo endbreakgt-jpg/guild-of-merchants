@@ -125,4 +125,4 @@
 
 - [O-1a 可変価格観測 仕様](specs/gom_phase4c_observer_o1a_spec_2026-12-08.txt)／[検証票](tests/gom_phase4c_observer_o1a_test_2026-12-08.txt)／[結果](tests/gom_observer_o1a_summary.txt)：PR #57マージ済み。
 
-- [D-2c 発注方式比較・商機評価](specs/gom_phase4c02c_d2c_order_comparison_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_d2c_order_comparison_test_2026-12-08.txt)：設計承認済み、実装前。O-1bはD-2cのマージ後に直列実施。
+- [D-2c 発注方式比較・商機評価](specs/gom_phase4c02c_d2c_order_comparison_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_d2c_order_comparison_test_2026-12-08.txt)／[検証結果](tests/gom_c02c_d2c_order_summary.txt)／[観測契約](tests/gom_c02c_d2c_observation_contract.txt)。PR #58で実装。O-1bはD-2cのマージ後に直列実施。

@@ -78,4 +78,4 @@
 
 - [O-1a 可変価格観測 検証票](gom_phase4c_observer_o1a_test_2026-12-08.txt)／[結果](gom_observer_o1a_summary.txt)：PR #57マージ済み。
 
-- [D-2c 発注方式比較・商機評価 検証手順](gom_phase4c02c_d2c_order_comparison_test_2026-12-08.txt)：未実施。
+- [D-2c 発注方式比較・商機評価 検証手順](gom_phase4c02c_d2c_order_comparison_test_2026-12-08.txt)／[検証結果・再現](gom_c02c_d2c_order_summary.txt)／[観測契約](gom_c02c_d2c_observation_contract.txt)。

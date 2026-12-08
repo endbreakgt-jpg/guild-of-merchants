@@ -276,6 +276,13 @@ def audit(path):
 def compare_states(paths):
     streams = [price.read_trace(p) for p in paths]
     headers = [next(s) for s in streams]
+    reference = headers[0]
+    reference_settings = {"order_quantity_policy": "floor_v1", "arrival_policy": "policy_default", **reference["settings"]}
+    for header in headers[1:]:
+        settings = {"order_quantity_policy": "floor_v1", "arrival_policy": "policy_default", **header["settings"]}
+        assert settings == reference_settings
+        for field in ("source_kind", "products", "cities", "routes", "nominal", "price_parameters", "initial"):
+            assert header[field] == reference[field], field
     count = min(h["days"] for h in headers)
     for day in range(120, 120 + count):
         rows = [next(s) for s in streams]
@@ -288,10 +295,10 @@ def compare_states(paths):
             next(stream)
         footers.append(next(stream))
         assert next(stream, None) is None
-    assert all(row["rng"] == footers[0]["rng"] for row in footers)
-    comparable = [footer["final"] for header, footer in zip(headers, footers, strict=True) if header["days"] == count]
-    assert all(state == comparable[0] for state in comparable)
-    return dict(days=count, rng=footers[0]["rng"], identical_final_states=len(comparable))
+    comparable = [footer for header, footer in zip(headers, footers, strict=True) if header["days"] == count]
+    assert all(row["rng"] == comparable[0]["rng"] for row in comparable)
+    assert all(row["final"] == comparable[0]["final"] for row in comparable)
+    return dict(days=count, rng=comparable[0]["rng"], identical_final_states=len(comparable))
 
 
 def detail_counts(header, row):
@@ -355,9 +362,73 @@ def summary(path):
     return dict(bytes=path.stat().st_size, windows=report, engine_s=end["elapsed_usec"] / 1e6, rng=end["rng"])
 
 
+def diagnostics(path):
+    """Count recorded workload and market indicators by cumulative run window."""
+    rows = price.read_trace(path)
+    header = next(rows)
+    assert header["level"] in ("core", "detail")
+    parameters = header["price_parameters"]
+    counts, jobs_by_delay, lead_kinds = Counter(), Counter(), Counter()
+    report, stock_streak = {}, {}
+    previous_equipment = None
+    for day in range(120, 120 + header["days"]):
+        row = next(rows)
+        assert row["day"] == day
+        core = row["core"]
+        equipment = core["industry"]["equipment"]
+        if previous_equipment is not None:
+            counts["equipment_recovered_days"] += sum(val > previous_equipment[key] + TOL for key, val in equipment.items())
+            counts["equipment_declined_days"] += sum(val < previous_equipment[key] - TOL for key, val in equipment.items())
+        previous_equipment = equipment
+        counts["substituted_lot_records"] += sum(lot[4] != lot[5] for lot in core["household"]["lots"])
+        counts["repayment_product_days"] += len(flat(core["household"]["repayment"]))
+        for arrival in row["arrivals"]:
+            counts[arrival["kind"] + "_record_days"] += 1
+            counts["undated_confirmed_record_days"] += arrival["kind"] == "confirmed" and arrival["eta"] is None
+        for order in row["orders"]["orders"].values():
+            if order["state"] == "OPEN":
+                counts["open_order_days"] += 1
+                counts["open_age_days_sum"] += day - order["created_day"]
+                counts["open_with_funds_blocks_days"] += order["funds_blocks"] > 0
+        for pair, forecast in flat(row["forecast"]).items():
+            comparison = forecast.get("comparison")
+            if comparison and comparison["lead"]:
+                lead_kinds[comparison["lead"]["kind"]] += 1
+            if comparison and comparison["lot_eligible"] and forecast["stock"] < 1 - TOL:
+                stock_streak[pair] = stock_streak.get(pair, 0) + 1
+                counts["longest_eligible_below_one"] = max(counts["longest_eligible_below_one"], stock_streak[pair])
+            else:
+                stock_streak.pop(pair, None)
+        for (_, product), price_row in flat(core["prices"]).items():
+            base = header["products"][product]["base"]
+            counts["mid_changed_days"] += abs(price_row["mid"] - price_row["opening_mid"]) > TOL
+            counts["mid_on_bound_days"] += any(abs(price_row["mid"] - base * parameters[key]) <= TOL
+                                               for key in ("min_ratio", "max_ratio"))
+        inflows, departures = set(), set()
+        for event in row["events"]:
+            kind = event["type"]
+            if kind == "market_inflow":
+                inflows.add((event["city"], event["product"]))
+            elif kind in ("order_allocate", "profit_depart"):
+                departures.add((event["src"], event["product"]))
+            elif kind == "carrier_arrive":
+                movement = event["movement"]
+                if movement.get("hub") != movement["destination_city"]:
+                    for job in land.job_list(movement):
+                        jobs_by_delay[day - job["accepted_day"]] += 1
+        counts["receipt_and_dispatch_pair_days"] += len(inflows & departures)
+        counts["closing_over_target_pair_days"] += sum(m["qty"] > m["target"] + TOL for m in flat(row["market_final"]).values())
+        if day in (239, 479):
+            report[day] = dict(counts=counts.copy(), delivery_days=jobs_by_delay.copy(),
+                               lead_kinds=lead_kinds.copy() if lead_kinds else None)
+    end = next(rows)
+    assert "final" in end and next(rows, None) is None
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("audit", "compare", "summary", "opportunity"))
+    parser.add_argument("mode", choices=("audit", "compare", "summary", "diagnostics", "opportunity"))
     parser.add_argument("paths", type=Path, nargs="+")
     parser.add_argument("--days", type=int, help="prefix limit for the opportunity analysis")
     args = parser.parse_args()
@@ -369,7 +440,7 @@ def main():
     elif args.mode == "opportunity":
         result = {path.stem: analyze(path, days=args.days) for path in args.paths}
     else:
-        runner = audit if args.mode == "audit" else summary
+        runner = {"audit": audit, "summary": summary, "diagnostics": diagnostics}[args.mode]
         result = {path.stem: runner(path) for path in args.paths}
     print(json.dumps(result, ensure_ascii=False))
 
