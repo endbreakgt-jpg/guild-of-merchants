@@ -107,3 +107,6 @@
 - [E NPC物流・輸送規模・費用体系](specs/gom_phase4c02c_e_npc_logistics_design_2026-12-08.txt)：先行設計、実装前。
 
 - [F/G 水運・外部交易・共通貨物管理](specs/gom_phase4c02c_fg_transport_boundary_design_2026-12-08.txt)：先行設計、実装前。
+
+- [D-3 プレイヤー取引・契約・腐敗・通常保存](specs/gom_phase4c02c_d3_game_save_design_2026-12-08.txt)：先行設計、実装前。
+- [経済白書外部レビュー対応方針（要約・反映版）](specs/gom_economy_external_review_response_2026-12-08.txt)／[横断観測・商機評価の工程反映案](specs/gom_phase4c_economy_review_crosscut_plan_2026-12-08.txt)：今後の経済設計/検証の追加方針。
