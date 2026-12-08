@@ -86,11 +86,11 @@ class Definition:
                 for key, (placement, _, _, _, period) in self.production.maintenance.items()}
 
 
-def initial_audit(model, header):
+def initial_audit(model, header, schema=1):
     notes = header["initial"]
     reserve, schedule = notes["reserve"], notes["schedule"]
     stock, prices = model.market(reserve)
-    assert notes["profile"] == "economy_v1" and notes["schema"] == 1 and notes["turn"] == 0 and notes["day"] == 119
+    assert notes["profile"] == "economy_v1" and notes["schema"] == schema and notes["turn"] == 0 and notes["day"] == 119
     compare(flat(notes["stock"]), stock, ("initial stock", reserve))
     table_near(flat(notes["price"]), prices, reserve)
     assert set(header["products"]) == model.products.keys()
@@ -165,15 +165,16 @@ class HouseholdAudit:
         self.history = defaultdict(Counter)
         self.routes = defaultdict(Counter)
 
-    def day(self, day, report, stock):
+    def day(self, day, report, stock, prices=None):
         mm = self.model
-        planned = self.plans
+        planned = self.plans if prices is None else mm.price_plans(prices)
+        current_budgets = self.budgets if prices is None else {key: row[1] for key, row in planned.items()}
         records = {tuple(row[0].split(":")): row[1:] for row in report["classes"]}
         assert len(records) == len(planned) == len(report["classes"])
         current_lots = [row for row in report["lots"] if row[3] == "current"]
         old_lots = [row for row in report["lots"] if row[3] == "deferred"]
         assert len(report["lots"]) == len(current_lots) + len(old_lots)
-        nc, sc, normal, targets, _ = phase_audit(mm, planned, self.budgets, stock, current_lots, False)
+        nc, sc, normal, targets, _ = phase_audit(mm, planned, current_budgets, stock, current_lots, False)
         available = {pair: max(0, q - normal.get(pair, 0) - targets.get(pair, 0)) for pair, q in stock.items()}
         budgets, plans = {}, {}
         for key, (u0, u, _, _) in planned.items():
@@ -209,7 +210,8 @@ class HouseholdAudit:
             row["deferred"] = closing
         for city, gid, tier, phase, src, dst, fulfillment, qty in report["lots"]:
             self.routes[city, gid, tier, phase, src, dst].update(fulfillment=fulfillment, quantity=qty)
-        table_near(flat(report["desired"]), mm.nominal, (day, "desired"))
+        desired = mm.nominal if prices is None else mm.quantities(planned)
+        table_near(flat(report["desired"]), desired, (day, "desired"))
         table_near(flat(report["repayment"]), repayment, (day, "repayment"))
         used = dict(zip(HOUSEHOLD, [normal, targets, old_normal, old_targets], strict=True))
         closing = {pair: max(0, q - old_normal.get(pair, 0) - old_targets.get(pair, 0))
@@ -217,11 +219,11 @@ class HouseholdAudit:
         return closing, used
 
 
-def audit_day(model, receipt, previous, production, household, first_due, item_summary):
+def audit_day(model, receipt, previous, production, household, first_due, item_summary, prices=None):
     day = receipt["day"]
     assert day >= START
     b_stock, b_fields = production.day(day - START, receipt["industry"], {}, first_due_days=first_due, components_only=True)
-    c_stock, c_fields = household.day(day, receipt["household"], b_stock)
+    c_stock, c_fields = household.day(day, receipt["household"], b_stock, prices)
     flows = flat(receipt["flows"])
     assert flows.keys() == previous.keys()
     expected_claims = {key for pair in model.claims for key in model.claims[pair]}
