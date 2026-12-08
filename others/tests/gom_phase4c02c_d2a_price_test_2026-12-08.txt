@@ -1,6 +1,7 @@
 Guild of Merchants / C-02c-1 D-2a 価格形成・生活需要価格接続 検証手順書
 2026-12-08 / 基準main c623859621bbcd4ae3f10168e00da18a6f67a912
 仕様: others/specs/gom_phase4c02c_d2a_price_spec_2026-12-08.txt。共通: economy_test_policy.txt、D-1検証票/summary、A/B/C検証票、外部レビュー対応・横断観測計画。
+実測結果・再現コマンド・観測列は gom_c02c_d2a_price_summary.txt。
 環境 Godot4.3 stable、別worktree/別XDG_DATA_HOME、seed40401（D-2aは乱数消費なし）、Day119開始/Day120最初のcore、legacy回帰Day120→240。基準/実装SHA、OS/版、全設定、実行コマンド/出力bytes/時間/RSS可否、独立checker結果、既知警告・未実施を記録。実行結果はOK/NG/未実施/対象外。生ログは登録しない。
 
 【T1 単体/異常/原子性】
