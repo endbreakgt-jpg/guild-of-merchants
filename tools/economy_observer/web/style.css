@@ -66,3 +66,14 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; }
   #map { height: 20rem; }
 }
+.chart-legend { display: flex; gap: .9rem; flex-wrap: wrap; font-size: .9rem; }
+.trace-0 { --trace: #bde397; }
+.trace-1 { --trace: #f0b571; }
+.trace-2 { --trace: #a7c5ec; }
+.trace-3 { --trace: #f3abab; }
+.trace-4 { --trace: #dbb9fa; }
+.trace-5 { --trace: #8de0d5; }
+.chart-legend span { color: var(--trace); }
+.chart path[class^="trace-"] { stroke: var(--trace); }
+.chart path.trace-1, .chart path.trace-2 { stroke-dasharray: 4 4; }
+.chart circle[class^="trace-"] { fill: var(--trace); }

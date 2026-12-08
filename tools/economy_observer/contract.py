@@ -10,7 +10,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 IMAGE = ROOT / "ui/back/WorldMap.png"
 START, END = 119, 479
-SCHEMA = 1
+SCHEMA = 2
+READABLE_SCHEMAS = (1, SCHEMA)
 FUNDS = ("public", "private", "treasury", "player")
 FLOWS = ("opening closing correction incoming base_output processing_output processing_input "
          "maintenance_used supplement_used current_normal_used current_substitute_used "
@@ -171,3 +172,11 @@ def catalog(base_sha):
 
 def market_key(value):
     return value["city"], value["product"]
+
+
+def pairs(table, geography, products):
+    require(isinstance(table, dict) and table.keys() <= geography, "不正な都市 ID")
+    for city, records in table.items():
+        require(isinstance(records, dict) and records.keys() <= products, "不正な商品 ID")
+        for product, row in records.items():
+            yield (city, product), row

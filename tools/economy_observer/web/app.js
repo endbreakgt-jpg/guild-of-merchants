@@ -2,6 +2,7 @@
 
 const by = (id) => document.getElementById(id);
 const NA = "未取得";
+const variablePrice = () => meta.source_kind === "d2a";
 const nf = new Intl.NumberFormat("ja-JP", {maximumFractionDigits: 6});
 const decimal = (value) => value === 0 || Math.abs(value) >= 0.000001 ? nf.format(value) : value.toExponential(3);
 const shown = (value) => value == null ? NA : typeof value === "number" ? decimal(value) : String(value);
@@ -167,7 +168,8 @@ async function loadDay() {
     refreshPlacements();
     render();
     const warning = meta.complete ? "" : `部分記録。Day ${meta.end + 1}～${meta.expected_end}または期末情報は未取得。 `;
-    by("notice").textContent = warning + "D-1 固定価格・固定資金。NPC・注文・輸送・水運・外部交易・実決済は未接続。";
+    const priceMode = variablePrice() ? "D-2a 閉鎖試験・可変価格" : (meta.price_policy ? "D-1 固定価格" : "4表集計・価格政策不明");
+    by("notice").textContent = warning + priceMode + "・固定資金。NPC・注文・輸送・水運・外部交易・実決済は未接続。開発観測用。";
   } catch (error) {
     if (token !== generation) return;
     pause();
@@ -194,10 +196,18 @@ function metric(city, selected = data) {
     }
     case "private": return {value: balances?.private[city], status: NA};
     case "public": return {value: balances?.public[city], status: NA};
-    case "price": return {value: row.price, status: row.market_status === "非流通" ? "対象外" : "固定相場未取得"};
+    case "price":
+    case "ratio": {
+      const amount = value("layer") === "price" ? row.price_info.mid : row.price_info.ratio;
+      return {value: amount, status: row.market_status === "登録済み" ? NA : row.market_status};
+    }
     case "delta": return {value: row.qty == null ? null : row.qty - row.nominal.target, status: row.qty_status};
     default: return {value: row.qty, status: row.qty_status};
   }
+}
+
+function priceColor(ratio) {
+  return ratio < 1 ? "positive" : ratio > 1 ? "negative" : "middle";
 }
 
 const layers = {
@@ -205,7 +215,8 @@ const layers = {
   delta: ["個", "負＝赤、0＝黄、正＝緑", (v) => v < 0 ? "negative" : v === 0 ? "middle" : "positive"],
   group: ["%", "50%未満＝赤、50～95%未満＝黄、95%以上＝緑", (v) => v < .5 ? "negative" : v < .95 ? "middle" : "positive"],
   equipment: ["配置", "係数1未満が0＝緑、1～3＝黄、4以上＝赤", (v) => v === 0 ? "positive" : v < 4 ? "middle" : "negative"],
-  price: ["G/個", "価格記録あり＝緑", () => "positive"],
+  price: ["G/個", "中値の基準価格比で着色（1未満＝緑、1＝黄、1超＝赤）", priceColor],
+  ratio: ["倍", "中値 ÷ 基準価格（1未満＝緑、1＝黄、1超＝赤）", priceColor],
   public: ["G", "都市口座あり＝緑", () => "positive"],
   private: ["G", "都市口座あり＝緑", () => "positive"],
 };
@@ -237,13 +248,17 @@ function renderMap() {
     map.append(svg("polyline", {points: points.map((p) => p.join(",")).join(" "), class: "road"}));
   }
   const layer = value("layer"), [unit, legend, color] = layers[layer];
-  by("legend").textContent = `${unit} · ${legend}。灰＝未取得・対象外。青枠＝港。道路は地理情報（輸送は未接続）。`;
+  const phase = layer === "price" || layer === "ratio" ?
+    (meta.kind === "aggregate" ? "期末" : data.day === meta.start ? "初期" : "日終") + " · " : "";
+  by("legend").textContent = phase + unit + " · " + legend +
+    "。灰＝未取得・対象外・市場なし。青枠＝港。道路は地理情報（輸送は未接続）。";
   for (const city of Object.keys(positions)) {
     const [cx, cy] = positions[city];
     const record = metric(city);
     const label = record.value == null ? record.status : layer === "group" ? percent(record.value) : shown(record.value);
+    const colorValue = layer === "price" ? metricRatio(city) : record.value;
     if (meta.ports[city]) map.append(svg("circle", {cx, cy, r: 85, class: "port"}));
-    const marker = svg("circle", {cx, cy, r: 62, class: `marker ${record.value == null ? "missing" : color(record.value)} ${city === data.city ? "selected" : ""}`});
+    const marker = svg("circle", {cx, cy, r: 62, class: `marker ${record.value == null ? "missing" : color(colorValue)} ${city === data.city ? "selected" : ""}`});
     const tip = svg("title");
     tip.textContent = `${cityName(city)} · ${label}`;
     marker.append(tip);
@@ -254,6 +269,10 @@ function renderMap() {
     metricLabel.textContent = label;
     map.append(marker, name, metricLabel);
   }
+}
+
+function metricRatio(city) {
+  return data.markets.find((row) => row.city === city && row.product === data.product).price_info.ratio;
 }
 
 function selectedMarket(snapshot = data) {
@@ -279,7 +298,8 @@ function renderQuick() {
   by("focus").textContent = `${cityName(data.city)} · ${productName(data.product)}`;
   const panel = by("quick-body");
   const funds = data.source?.funds;
-  const basis = selected.reference_status === "固定相場" ? "固定相場 mid/bid/ask" : "マスター参考価格";
+  const basis = selected.reference_status === "固定相場" ? "固定相場 mid/bid/ask" : selected.reference_status === "基準価格" ? "基準価格" : "マスター参考価格";
+  const price = selected.price_info;
   panel.replaceChildren(
     element("p", `${selected.market_status} · 在庫 ${selected.qty == null ? selected.qty_status : shown(selected.qty) + " 個"} / 基準 ${shown(selected.nominal.target)} 個`),
     element("p", `定格純収支 ${shown(nominalBalance(selected))} 個/日`),
@@ -288,6 +308,7 @@ function renderQuick() {
     element("p", `生活群 ${meta.groups[data.group]} · ${groupRate(data) == null ? (data.layer[data.city]?.group?.status ?? NA) : percent(groupRate(data))}`),
     element("p", `設備係数 ${shown(equipmentValue(data))}`)
   );
+  if (variablePrice()) renderPriceDetails(panel, price, selected.market_status);
   if (data.source) {
     panel.append(element("p", `原本 ${meta.sources[0].file}:${data.source.line} · 最大収支残差 ${shown(data.source.residual)} 個`));
     if (data.source.digest) disclosure(panel, "日次状態 digest", element("pre", data.source.digest));
@@ -306,10 +327,54 @@ function renderQuick() {
     ["民間（G）", funds?.private[data.city], comparison.source?.funds.private[data.city]],
     ["公共（G）", funds?.public[data.city], comparison.source?.funds.public[data.city]],
   ];
+  measures.push(...[["mid", "中値（G/個）"], ["ratio", "中値 / 基準価格（倍）"],
+    ...(variablePrice() ? [["opening_mid", "日初中値（G/個）"], ["bid", "売却気配（G/個）"],
+      ["ask", "購入気配（G/個）"], ["local_target", "局所目標価格（G/個）"]] : [])]
+    .map(([key, label]) => [label, price[key], old.price_info[key]]));
   comparePanel.append(element("h3", "二時点比較"));
   table(comparePanel, [["metric", "指標"], ["before", `Day ${comparison.day}`], ["after", `Day ${data.day}`], ["diff", "差"]], measures.map(
     ([metric, after, before]) => ({metric, after, before, diff: after == null || before == null ? null : after - before})
   ));
+}
+
+const priceColumns = [
+  ["price_class", "価格分類"], ["base", "基準価格"], ["opening_mid", "日初中値"], ["mid", "日終/初期中値"],
+  ["ratio", "中値倍率（倍）"], ["bid", "売却気配"], ["ask", "購入気配"], ["local_target", "局所目標価格"],
+  ["spread", "スプレッド（%）"], ["ema", "不足EMA（比率）"], ["move_pct", "日初比変動（%）"],
+  ["pricing_qty", "価格用在庫（個）"], ["local_floor", "局所目標が下限"], ["mid_floor", "中値が下限"],
+];
+
+function priceCell(key, value) {
+  if (value == null) return NA;
+  if (key === "spread") return percent(value);
+  if (key === "move_pct") return shown(value) + "%";
+  if (typeof value === "boolean") return value ? "該当" : "非該当";
+  return value;
+}
+
+function renderPriceDetails(panel, price, status) {
+  const labels = Object.fromEntries(priceColumns);
+  if (price.mid == null) {
+    panel.append(element("p", "実相場 " + (status === "登録済み" ? NA : status)));
+    return;
+  }
+  const descriptions = {
+    initial_checkpoint: "初期チェックポイント（気配値・幅はEMAから導出）",
+    final_checkpoint: "期末チェックポイント（中値・EMA）",
+    after_core_commit: "当日記録（日初中値は生活需要の価格入力）",
+    aggregate: "集計期末（中値は期末倍率×基準価格で導出）",
+  };
+  panel.append(element("p", descriptions[price.phase]),
+    element("p", `中値 ${shown(price.mid)} G/個 · 基準比 ${shown(price.ratio)}倍 · 日初 ${shown(price.opening_mid)}`),
+    element("p", `売却気配 ${shown(price.bid)} / 購入気配 ${shown(price.ask)} G/個`));
+  const values = Object.fromEntries(priceColumns.map(([key]) => [key, priceCell(key, price[key])]));
+  detailsTable(panel, `価格明細（G/個・比率・原本行 ${price.line}）`, values, labels);
+  if (price.stats) detailsTable(panel, "価格の期間集計", price.stats, {
+    empty_days: "空日数", surplus_days: "在庫超過日数", floor_target_days: "局所目標下限日数",
+    max_daily_move_pct_base: "最大日変動（絶対差÷基準価格、%）", end_mid_ratio: "期末中値倍率",
+    end_stock: "期末在庫（個）", end_ema: "期末不足EMA", target_units: "基準在庫（個）",
+    end_floor_target: "期末局所目標下限フラグ", end_empty: "期末空フラグ",
+  });
 }
 
 const flowLabels = {
@@ -329,7 +394,8 @@ function detailsTable(parent, title, object, labels = {}) {
 }
 
 function productSummary(row) {
-  return {...row, name: productName(row.product), city_name: cityName(row.city), ...row.nominal,
+  const prices = Object.fromEntries(priceColumns.map(([key]) => [key, row.price_info[key]]));
+  return {...row, name: productName(row.product), city_name: cityName(row.city), ...row.nominal, ...prices,
     balance: nominalBalance(row), delta: row.qty == null ? null : row.qty - row.nominal.target,
     actual_supply: row.observed?.base_output != null || row.summary ? (row.observed ?? row.summary).base_output +
       (row.observed ?? row.summary).processing_output : null,
@@ -352,13 +418,16 @@ function renderMarkets() {
   }
   const unit = meta.kind === "aggregate" ? "期間累計・期末在庫（個）" : "当日実績・終値（個）";
   productPanel.append(element("p", `定格 S供給 / I原料 / H生活 / B事業・維持・補助 / P公共（個/日）。${unit}。`));
-  const columns = [["market_status", "市場"], ["qty", "在庫"], ["target", "基準"], ["delta", "在庫偏差"],
+  if (variablePrice()) productPanel.append(element("p", "価格はG/個。売却・購入は観測気配。局所目標下限と平滑後の中値下限は別々に表示します。"));
+  const columns = [["market_status", "市場"], ["qty", "在庫"], ["target", "基準在庫"], ["delta", "在庫偏差"],
+    ...(variablePrice() ? priceColumns : []),
     ["s", "S"], ["i", "I"], ["h", "H"], ["b", "B"], ["p", "P"], ["balance", "定格純収支"],
     ["actual_supply", "実出力"], ["actual_use", "実使用"], ["reference", "価格 G/個"], ["reference_status", "価格区分"]];
   const formatter = (row, key) => {
     if (key === "city_name") return link(row.city_name, () => choose("city", row.city));
     if (key === "name") return link(row.name, () => choose("product", row.product));
     if (key === "qty") return row.qty ?? row.qty_status;
+    if (variablePrice() && priceColumns.some(([column]) => column === key)) return priceCell(key, row[key]);
     return row[key];
   };
   table(productPanel, [["city_name", "都市"], ...columns], productRows, formatter, (r) => r.city === data.city);
@@ -398,7 +467,10 @@ function renderHousehold() {
   const shownGroups = all.filter((r) => r.group === group && (!tier || r.tier === tier))
     .map((row) => ({...row, rate: row.u ? (row.normal + row.substituted) / row.u : null}));
   panel.append(element("p", `${meta.groups[group]} · ${aggregate ? "期間累計、延期残のみ期末" : "当日実績"}（群内充足）`));
-  table(panel, [["tier", "階層"], ["u", "調整希望"], ["rate", "現在充足率"], ["normal", "通常"], ["substituted", "代替"],
+  if (variablePrice()) panel.append(element("p", aggregate ?
+    "調整希望は日初中値で計算した日別希望の累計。基準希望と価格指数の期間明細は未取得。" :
+    "当日消費の希望は日初中値から算出。日終中値は翌処理日の価格入力です。"));
+  table(panel, [["tier", "階層"], ...(!aggregate ? [["u0", "基準希望"], ["index", "価格指数"]] : []), ["u", "調整希望"], ["rate", "現在充足率"], ["normal", "通常"], ["substituted", "代替"],
     ["unmet", "未充足"], ["repaid", "延期返済"], ["accrued", "延期繰入"], ["closing", "延期残"]], shownGroups,
   (row, key) => key === "rate" ? row.rate == null ? "対象外" : percent(row.rate) : row[key]);
   const classes = element("div");
@@ -499,6 +571,44 @@ function renderIndustry() {
   } else panel.append(element("p", "記録された資材要求は0件。"));
 }
 
+const seriesLabels = {
+  qty: "在庫", target: "基準在庫", base: "基準価格", mid: "日終/初期中値", opening_mid: "日初中値",
+  bid: "売却気配", ask: "購入気配", local_target: "局所目標価格",
+  group: "生活群充足率（%）", equipment: "配置設備係数", private: "民間資金", public: "公共資金",
+};
+
+function plotSeries(records, keys) {
+  const values = records.flatMap((row) => keys.map((key) => row[key]).filter((amount) => amount != null));
+  const min = Math.min(...values), max = Math.max(...values);
+  const chart = svg("svg", {viewBox: "0 0 850 190", class: "chart", role: "img", "aria-label": "日別観測値の折れ線"});
+  const x = (d) => 74 + 720 * (d - meta.start) / Math.max(1, meta.end - meta.start);
+  const y = (v) => min === max ? 85 : 155 - 125 * (v - min) / (max - min);
+  const cursor = svg("line", {x1: x(day), x2: x(day), y1: 20, y2: 155, class: "cursor"});
+  chart.append(cursor);
+  for (const [index, key] of keys.entries()) {
+    let path = "", previous = false;
+    for (const row of records) {
+      const amount = row[key];
+      if (amount == null) {
+        previous = false;
+        continue;
+      }
+      path += `${previous ? "L" : "M"}${x(row.day)},${y(amount)} `;
+      previous = true;
+      chart.append(svg("circle", {cx: x(row.day), cy: y(amount), r: row.day === day ? 4 : 1.4,
+        class: "trace-" + index}));
+    }
+    chart.prepend(svg("path", {d: path, class: "trace-" + index}));
+  }
+  for (const [left, top, label] of [[8, 35, shown(max)], [8, 155, shown(min)], [74, 178, "Day " + meta.start],
+    [740, 178, "Day " + meta.end]]) {
+    const text = svg("text", {x: left, y: top});
+    text.textContent = label;
+    chart.append(text);
+  }
+  return chart;
+}
+
 async function renderSeries() {
   const token = ++seriesGeneration;
   const panel = by("history");
@@ -516,39 +626,27 @@ async function renderSeries() {
       await fetchJSON("/api/series", {...selection, placement});
     if (token !== seriesGeneration) return;
     renderSeries.cached = {key: cacheKey, rows};
-    const records = rows.map((row) => ({...row, point: row[key] == null ? null : row[key] * (key === "group" ? 100 : 1)}));
-    const values = records.flatMap((row) => row.point == null ? [] : [row.point]);
+    const records = key === "group" ? rows.map((row) => ({...row, group: row.group == null ? null : row.group * 100})) : rows;
+    const values = records.flatMap((row) => row[key] == null ? [] : [row[key]]);
     if (!values.length) {
       panel.replaceChildren(element("p", NA));
       return;
     }
-    const min = Math.min(...values), max = Math.max(...values);
-    const chart = svg("svg", {viewBox: "0 0 850 190", class: "chart", role: "img", "aria-label": "日別観測値の折れ線"});
-    const x = (d) => 74 + 720 * (d - meta.start) / Math.max(1, meta.end - meta.start);
-    const y = (v) => min === max ? 85 : 155 - 125 * (v - min) / (max - min);
-    const cursor = svg("line", {x1: x(day), x2: x(day), y1: 20, y2: 155, class: "cursor"});
-    chart.append(cursor);
-    let path = "", previous = false;
-    for (const row of records) {
-      if (row.point == null) {
-        previous = false;
-        continue;
-      }
-      path += `${previous ? "L" : "M"}${x(row.day)},${y(row.point)} `;
-      previous = true;
-      chart.append(svg("circle", {cx: x(row.day), cy: y(row.point), r: row.day === day ? 4 : 1.4}));
+    const keys = key === "mid" ? ["mid", "base", "opening_mid", "bid", "ask", "local_target"] :
+      key === "qty" ? ["qty", "target"] : [key];
+    const legend = element("div");
+    legend.className = "chart-legend";
+    for (const [index, field] of keys.entries()) {
+      const label = element("span", seriesLabels[field]);
+      label.className = "trace-" + index;
+      legend.append(label);
     }
-    chart.prepend(svg("path", {d: path}));
-    for (const [left, top, label] of [[8, 35, shown(max)], [8, 155, shown(min)], [74, 178, `Day ${meta.start}`],
-      [740, 178, `Day ${meta.end}`]]) {
-      const text = svg("text", {x: left, y: top});
-      text.textContent = label;
-      chart.append(text);
-    }
-    panel.replaceChildren(element("p", `取得 ${values.length}/${records.length}日 · 最小 ${shown(min)} / 最大 ${shown(max)}`), chart);
+    panel.replaceChildren(element("p", `取得 ${values.length}/${records.length}日 · 最小 ${shown(Math.min(...values))} / 最大 ${shown(Math.max(...values))}`),
+      legend, plotSeries(records, keys));
     const raw = element("div");
-    table(raw, [["day", "日"], ["point", "記録値"], ["line", "原本行"]], records,
-      (row, column) => column === "day" ? link(`Day ${row.day}`, () => selectDay(row.day)) : row[column]);
+    const proof = key === "mid" ? [["price_phase", "価格時点"], ["price_line", "価格原本行"]] : [["line", "原本行"]];
+    table(raw, [["day", "日"], ...keys.map((field) => [field, seriesLabels[field]]), ...proof], records,
+      (row, column) => column === "day" ? link("Day " + row.day, () => selectDay(row.day)) : row[column]);
     disclosure(panel, "日付・値・原本行", raw);
   } catch (error) {
     if (token === seriesGeneration) panel.replaceChildren(element("p", error.message));
@@ -581,7 +679,7 @@ async function initialize() {
     }
     day = meta.kind === "aggregate" ? meta.end : meta.start;
     by("run").textContent = [
-      meta.run_id, meta.kind, meta.profile, meta.reserve ?? "備蓄条件不明", meta.schedule ?? "維持条件不明",
+      meta.run_id, meta.kind, meta.profile, meta.price_policy ?? "価格政策不明", meta.reserve ?? "備蓄条件不明", meta.schedule ?? "維持条件不明",
       `seed ${meta.seed ?? "不明"}`,
       `復元 ${meta.restore == null ? "不明" : meta.restore ? "あり" : "なし"}`,
       `独立検算 ${meta.checker}`,
