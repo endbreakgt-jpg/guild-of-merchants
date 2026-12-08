@@ -115,4 +115,8 @@
 - [C-02c-1 D-2 発注点・安全在庫・ロット比較 詳細設計原案](gom_phase4c02c_d2_reorder_lot_design_2026-12-08.txt)：参考調達日数、日付付き入荷、5方式比較、静的初期試算。
 - [C-02c-1 先行設計の整合性確認・実装再開計画](gom_phase4c02c_forward_design_review_resume_2026-12-08.txt)：共通境界と候補の整合、D-2a/b/c、O-0並行、保留事項（文書レビュー用）。
 
+- [D-2a 価格形成・生活需要価格接続 仕様書](gom_phase4c02c_d2a_price_spec_2026-12-08.txt)：PR #53実装・検証済み。
+
+- [O-0 経済観測・結果分析ビューア 仕様書](gom_phase4c_observer_o0_spec_2026-12-08.txt)／[データ・API契約](../../tools/economy_observer/contract.md)／[検証結果](../tests/gom_observer_o0_summary.txt)。
+
 - [定期市（広域交易市）採用方針・後続設計メモ](gom_periodic_trade_fair_policy_2026-12-08.txt)：任意参加・周期カレンダーイベント、実需/貨物/資金、後続設計。
