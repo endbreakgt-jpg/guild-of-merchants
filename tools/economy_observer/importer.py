@@ -15,6 +15,7 @@ from contract import (
     number, pairs, require, sha,
 )
 
+from land_adapter import LAND_DDL, LandAdapter, apply_land_audit, import_land
 from price_adapter import CHECKPOINT_EXTRA, CSV_FIELDS, HEADER_EXTRA, PHASE, PRICE_DDL, PriceAdapter, price_equal
 
 DDL = f"""
@@ -515,18 +516,28 @@ def build(args):
                 settings_source="gom_c02c_d1_market_run.gd（定数と明示引数）"
                 if args.command == "import" or args.header else None,
                 units=dict(qty="個", funds="G", fulfillment="群内充足", nominal="個/日", coefficient="比率"))
+    land = False
+    if args.command == "import":
+        with args.source.open("rb") as source:
+            header = decode(source.readline())
+        land = isinstance(header, dict) and header.get("source_kind") == "land_trial"
     with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".observer-", suffix=".tmp", delete=False) as stream:
         temp = Path(stream.name)
     try:
         with closing(sqlite3.connect(temp)) as db, db:
             db.executescript(DDL)
             adapter = Adapter(db, meta)
-            if args.command == "import":
+            if land:
+                db.executescript(LAND_DDL)
+                import_land(LandAdapter(db, meta, adapter), args.source, args.allow_partial)
+                meta["source_note"] = getattr(args, "source_note", None)
+            elif args.command == "import":
                 import_raw(adapter, args.source, args.allow_partial)
             else:
                 import_aggregate(adapter, args.folder, args.label, args.period, args.header, getattr(args, "format", None))
             if args.audit_report:
-                apply_audit(meta, args.audit_report)
+                audit = apply_land_audit if land else apply_audit
+                audit(meta, args.audit_report)
             db.execute("INSERT INTO metadata VALUES(?)", (dump(meta),))
         if previous:
             require(file_identity(target) == previous, "既存DBが変換中に変更されました")

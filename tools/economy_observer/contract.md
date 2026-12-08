@@ -41,3 +41,19 @@ localhostのGET専用です。queryの値はURLエンコードします。DBはS
 - `/api/day` は各市場に `price_info` を追加します。 `base,price_class` は参照値。相場取得時は `mid,ratio,phase,line` 等が付きます。集計では `stats` に原表を返し、中値を `end_mid_ratio × base` で導出します。日次 `move_pct` は（終値−日初）÷日初×100。 `local_floor` と `mid_floor` は対応する原値が政策下限と一致する場合に真です。未登録・非流通・未取得の相場はnullまたはキー省略で返します。
 - `/api/series` は既存列に `target,base,mid,opening_mid,bid,ask,local_target,ratio,price_phase,price_line` を追加します。価格と在庫の欠損は別々です。集計は引き続き空配列です。
 - 検算報告のファイルSHAは、同じpolicy/runとして登録された原本・集計と照合します。報告を伴わない集計は同名・同期間の表と対応headerを検査し、同一runの由来は未確認と表示します。
+
+## O-1b land 入力とDB schema 3
+
+`land_trial` schema 2/3 を専用adapterへ振り分ける。試験checkpointはfloorが3、その他が4。内部coreは2。既存importはDB schema 2、旧schema 1/2は読み取り対応。
+
+| 表 | 内容 |
+| --- | --- |
+| days, checkpoints, nominal | 原本行、日次口座G、digest、端点の維持/延期、定格 |
+| market | 日末の実登録在庫・中値・気配。端点のcheckpointには気配の記録がない |
+| price_day, city_day | 輸送前の価格形成・価格用在庫・フロー、都市別生活/設備/サービス |
+| land_day | core_digest、記録された日次カウンタ/理由/世界群集計/探索/待機/輸送前口座 |
+| land_forecast | 都市商品別の記録済み整数・基準R/K/A・日付付き予測。summaryはAのみ |
+| land_entity | actor / profit_actor / order / storage / arrivals / arrivals_before を日とIDで独立 |
+| land_event, land_event_ref | day・phase・sequence、イベント原本と名前空間別の参照索引 |
+
+source_shaは自己申告、別に入力SHA256を置く。未コミット補正等の由来は `--source-note`、検算結果は完全runと原本hash・観測schemaが一致する局所報告 `--audit-report` がある時だけ合格表示。land報告は checker、result=pass、source_sha256、observation_schema の項目を持つ。summaryの部分記録・offの途中日は欠損を保持。既存DBの更新は `--replace` が必要。

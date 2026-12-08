@@ -1,21 +1,27 @@
 Guild of Merchants / O-1b 作業進捗・中断再開点
-2026-12-08 / 設計文書登録段階
+2026-12-08 / U1完了・U2待ち
 ブランチ: docs/phase4c-observer-o1b-20261208
 PR: #60 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/60（最新headはGitHubで確認）
 基準SHA: 53895c518a3e2ca36bb3495a0d97a593fc5a02c7
 仕様: others/specs/gom_phase4c_observer_o1b_spec_2026-12-08.txt
 検証票: others/tests/gom_phase4c_observer_o1b_test_2026-12-08.txt
-検証対象コードSHA: 未実装（文書のみ）
+検証対象コード: U1の本記録を含むコミットのツリー（開始head 3c16746）
 U0 設計文書・進捗: 完了（PRの実際のhead確認）
-U1 adapter/DB/旧互換: 未着手 / A-01,A-02 未実施
+U1 adapter/DB/旧互換: 実装済み / A-01 実ログ変換・短期全行OK、長期全行照合はU6へ / A-02 16ケース・旧DB読取OK
 U2 API/物流MAP: 未着手 / A-03 未実施
 U3 注文/貨物/資金/原因追跡: 未着手 / A-04 未実施
 U4 複数run・商機: 未着手 / A-05 未実施
 U5 Windows起動・README: 未着手 / A-06 未実施
 U6 最終照合・性能・回帰: 未着手 / A-07 未実施
 既知の制約: D-2c summaryは全物流NPC・注文個票・決済legsを未記録。core/detailが必要。
-原本: 実ログ未取得（先行試験の保存環境は不明）。既存ログの利用可否を確認し、必要条件だけ再現。
-実行環境/設定/コマンド/成果物hash/試験結果: 未実施。各作業単位で追記する。
-次回再開点: U1。最新PR head確認→既存importer/contract/price_adapter/viewerを確認→land schema2/3 adapter/DBの実装と局所テスト。
+原本: PR58の再利用ログ floor-reference（schema2 core 360日）、reorder-lot-final（schema3 core 360日）、
+contract-smoke（2日detail）、floor/reorder-lot-legacy-final（各120日summary）、reorder-lot-off-final（120日off）。
+source_shaは原本の自己申告。ETA補正済み作業ツリーで作った過去ログを含む（PR58結果の由来に従う）。
+raw/SQLiteは作業環境の d2c/、o1b/ にあり、消失時は既存runnerで代表条件を復元。本体長期再走行は対象外。
+局所再現: Python3.12.16/SQLite、 observer.py import <raw> <db> --run-id <id> --base-sha <base> --implementation-sha <source>。
+verify_land.py contract-smoke.jsonl detail.sqlite --faults: 2日1476市場・3936予測・1110イベント・1476価格形成、16異常試験OK。
+D-1/D-2a offを既存runnerで再生成・schema2の市場/時系列を確認。旧df6e322 importer作成のschema1も読取・hash不変。
+独立監査の報告と原本が紐づいていないrunは未確認。表示/HTTPはU2以降。
+次回再開点: U2。viewerのland市場/日次投影と、記録された実脚だけを使うNPC MAPを実装。局所HTTP/画面テスト。
 各単位の終了時に成果・残課題・検証対象コードSHA・次の具体作業を記録し、コミット成功を確認。
 mainマージはユーザー。実装途中の状態を完成扱いしない。

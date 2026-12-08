@@ -22,11 +22,12 @@ def commit_sha(value):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Guild of Merchants D-1 / D-2a 経済観測")
+    parser = argparse.ArgumentParser(description="Guild of Merchants D-1 / D-2a / D-2b・D-2c 経済観測")
     commands = parser.add_subparsers(dest="command", required=True)
-    raw = commands.add_parser("import", help="D-1 / D-2a JSONL を変換")
+    raw = commands.add_parser("import", help="D-1 / D-2a / land JSONL を変換")
     raw.add_argument("source", type=Path)
     raw.add_argument("--allow-partial", action="store_true")
+    raw.add_argument("--source-note", help="実行時の未コミット補正等の由来を記録")
     aggregate = commands.add_parser("aggregate", help="D-1 / D-2a checker 集計を変換")
     aggregate.add_argument("folder", type=Path)
     aggregate.add_argument("--label", required=True, type=identifier)
