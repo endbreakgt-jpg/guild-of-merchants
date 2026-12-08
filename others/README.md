@@ -116,3 +116,5 @@
 - [D-2 発注点・ロット比較](specs/gom_phase4c02c_d2_reorder_lot_design_2026-12-08.txt)／[先行設計の整合性確認・実装再開計画](specs/gom_phase4c02c_forward_design_review_resume_2026-12-08.txt)：PR52先行設計一区切り、D-2a/O-0再開候補。
 
 - [D-2a 価格形成・生活需要価格接続 仕様](specs/gom_phase4c02c_d2a_price_spec_2026-12-08.txt)／[検証票](tests/gom_phase4c02c_d2a_price_test_2026-12-08.txt)／[検証結果・再現・観測列](tests/gom_c02c_d2a_price_summary.txt)：PR #53。D-1固定互換、日初価格による生活需要と日終の価格確定。
+
+- [O-0 経済観測・結果分析ビューア 仕様](specs/gom_phase4c_observer_o0_spec_2026-12-08.txt)／[検証票](tests/gom_phase4c_observer_o0_test_2026-12-08.txt)／[起動・再現](../tools/economy_observer/README.md)／[検証結果](tests/gom_observer_o0_summary.txt)。

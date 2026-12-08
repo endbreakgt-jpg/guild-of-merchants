@@ -70,4 +70,6 @@
 
 - [C-02c-1 D-1 市場・生産・生活消費統合検証手順](gom_phase4c02c_d1_market_test_2026-12-08.txt)：全2232定格、初期市場/備蓄、原子性、旧120日、新360日4条件（未実施）。
 
-- [D-2a 価格形成・生活需要価格接続 検証手順](gom_phase4c02c_d2a_price_test_2026-12-08.txt)：未実施。
+- [D-2a 価格形成・生活需要価格接続 検証手順](gom_phase4c02c_d2a_price_test_2026-12-08.txt)／[検証結果](gom_c02c_d2a_price_summary.txt)：PR #53検証済み。
+
+- [O-0 経済観測・結果分析ビューア 検証手順](gom_phase4c_observer_o0_test_2026-12-08.txt)／[実データ検証結果](gom_observer_o0_summary.txt)／[再現手順](../../tools/economy_observer/README.md)。

@@ -32,6 +32,7 @@ Windowsでのヘッドレス構文確認例:
 
 ## 開発・資料
 
+- [経済観測 O-0 の起動・再現手順](tools/economy_observer/README.md)
 - [資料索引](others/README.md)
 - [開発運用（はじめに）](others/はじめに.txt)
 - [現行引継](others/引継.txt)

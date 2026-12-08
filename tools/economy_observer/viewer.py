@@ -1,0 +1,244 @@
+"""Read-only projection of one cached run over localhost."""
+import json
+import sqlite3
+from contextlib import closing
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from contract import CLASSES, IMAGE, LOTS, SCHEMA, digest, dump, require
+from importer import file_identity, read_db
+
+ASSETS = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/style.css": ("style.css", "text/css; charset=utf-8"),
+}
+STATIC = Path(__file__).with_name("web")
+
+
+def metadata(db):
+    require(db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA, "未対応の observer DB schema")
+    meta = json.loads(db.execute("SELECT body FROM metadata").fetchone()[0])
+    require(meta["observer_schema"] == SCHEMA, "manifest schema 不一致")
+    return meta
+
+
+def one(db, sql, parameters):
+    row = db.execute(sql, parameters).fetchone()
+    return dict(row) if row else None
+
+
+def group_rates(classes, group, aggregate=False):
+    if classes is None:
+        return dict(value=None, status="未取得")
+    rows = [row for key, row in classes.items() if key.split(":")[1] == group]
+    if aggregate:
+        demand = sum(row["desired"] for row in rows)
+        filled = sum(row["normal"] + row["substitute"] for row in rows)
+    else:
+        demand = sum(row[CLASSES.index("u") - 1] for row in rows)
+        filled = sum(row[CLASSES.index("normal") - 1] + row[CLASSES.index("substituted") - 1] for row in rows)
+    return dict(value=filled / demand if demand else None, status="観測" if demand else "対象外",
+                filled=filled, demand=demand)
+
+
+def class_rows(rows):
+    return [dict(zip(CLASSES, [key, *value], strict=True)) for key, value in rows.items()]
+
+
+def market_rows(db, meta, day, city, product):
+    aggregate = meta["kind"] == "aggregate"
+    query = """SELECT n.city,n.product,n.registered,n.price,n.body AS nominal,
+                      m.qty,m.body AS observed,a.body AS summary,a.line
+                 FROM nominal n
+                 LEFT JOIN market m ON m.day=? AND m.city=n.city AND m.product=n.product
+                 LEFT JOIN aggregate a ON a.kind='markets' AND a.city=n.city AND a.key=n.product
+                WHERE n.city=? OR n.product=? ORDER BY n.city,n.product"""
+    for record in db.execute(query, (day, city, product)):
+        row = dict(record)
+        pid = row["product"]
+        registered = row["registered"]
+        info = meta["products"][pid]
+        row["market_status"] = ("非流通" if info["initial_flow"] != "A" or pid == "PR081"
+                                else {None: "不明", 0: "未登録", 1: "登録済み"}[registered])
+        row["nominal"] = json.loads(row["nominal"])
+        row["observed"] = json.loads(row["observed"]) if row["observed"] else None
+        row["summary"] = json.loads(row["summary"]) if row["summary"] else None
+        if aggregate:
+            # CSV stock=0 also appears for pairs with no market.
+            row["qty"] = row["summary"]["stock"] if registered != 0 and row["market_status"] != "非流通" else None
+        row["qty_status"] = ("集計期末" if aggregate else "観測") if row["qty"] is not None else (
+            "対象外" if row["market_status"] in ("非流通", "未登録") else "未取得")
+        row["reference"] = row["price"] if row["price"] is not None else (
+            info["base"] if row["market_status"] not in ("非流通",) else None)
+        row["reference_status"] = "固定相場" if row["price"] is not None else "マスター参考"
+        yield row
+
+
+def snapshot(db, meta, day, city, product, group):
+    result = dict(day=day, city=city, product=product, group=group, markets=list(market_rows(db, meta, day, city, product)))
+    if meta["kind"] == "aggregate":
+        docs = {}
+        for kind in ("groups", "substitutions", "equipment"):
+            docs[kind] = [(row["city"], row["key"], dict(json.loads(row["body"]), line=row["line"]))
+                          for row in db.execute("SELECT city,key,body,line FROM aggregate WHERE kind=?", (kind,))]
+        result["classes"] = [r for c, _, r in docs["groups"] if c == city]
+        result["lots"] = [r for c, _, r in docs["substitutions"]
+                          if (c == city and r["group"] == group) or product in (r["source"], r["target"])]
+        result["equipment"] = [r for c, _, r in docs["equipment"] if c == city]
+        city_groups = {cid: {} for cid in meta["cities"]}
+        city_equipment = {cid: {} for cid in meta["cities"]}
+        for c, key, row in docs["groups"]:
+            city_groups[c][f"{c}:{key}"] = row
+        for c, _, row in docs["equipment"]:
+            city_equipment[c][row["placement"]] = row["ending"]
+        result["layer"] = {c: dict(group=group_rates(city_groups[c], group, True), equipment=city_equipment[c])
+                           for c in meta["cities"]}
+        return result
+
+    record = one(db, "SELECT line,digest,funds,residual FROM days WHERE day=?", (day,))
+    result["source"] = dict(record, funds=json.loads(record["funds"]))
+    selected = one(db, "SELECT line,body FROM checkpoints WHERE day=?", (day,))
+    if selected:
+        cp = json.loads(selected["body"])
+        result["checkpoint"] = dict(
+            line=selected["line"],
+            maintenance={k: r for k, r in cp["production"]["maintenance"].items() if k.startswith(city + ":")},
+            deferred={k: r for k, r in cp["household"]["deferred"].items() if k.startswith(city + ":")})
+    result["layer"] = {}
+    lots = []
+    for row in db.execute("SELECT city,body FROM city_day WHERE day=?", (day,)):
+        cid = row["city"]
+        detail = json.loads(row["body"])
+        result["layer"][cid] = dict(group=group_rates(detail["classes"], group),
+                                    equipment=detail["industry"]["equipment"])
+        if cid == city:
+            result.update(classes=class_rows(detail["classes"]), industry=detail["industry"],
+                          service=detail["service"], desired=detail["desired"], repayment=detail["repayment"])
+        for entry in detail["lots"]:
+            if (cid == city and entry[1] == group) or product in entry[4:6]:
+                lots.append(dict(zip(LOTS, entry, strict=True)))
+    if result["layer"]:
+        result["lots"] = lots
+    return result
+
+
+def series(db, meta, city, product, group, placement):
+    if meta["kind"] == "aggregate":
+        return []
+    result = {}
+    for row in db.execute("""SELECT d.day,d.line,m.qty,d.funds FROM days d
+                             LEFT JOIN market m ON m.day=d.day AND m.city=? AND m.product=? ORDER BY d.day""",
+                          (city, product)):
+        funds = json.loads(row["funds"])
+        result[row["day"]] = dict(day=row["day"], line=row["line"], qty=row["qty"],
+                                  public=funds["public"][city], private=funds["private"][city],
+                                  group=None, equipment=None)
+    for row in db.execute("SELECT day,body FROM city_day WHERE city=? ORDER BY day", (city,)):
+        data = json.loads(row["body"])
+        point = result[row["day"]]
+        point["group"] = group_rates(data["classes"], group)["value"]
+        point["equipment"] = data["industry"]["equipment"].get(placement) if placement else None
+    return list(result.values())
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send(self, status, content_type, content):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(content)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; frame-ancestors 'none'")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(content)
+
+    def json(self, value, status=200):
+        self.send(status, "application/json; charset=utf-8", dump(value).encode())
+
+    def do_GET(self):
+        try:
+            require(self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}", "Host が不正です")
+            path = urlsplit(self.path)
+            require(not path.scheme and not path.netloc and not path.fragment, "URL が不正です")
+            if path.path in ASSETS and not path.query:
+                name, content_type = ASSETS[path.path]
+                self.send(200, content_type, (STATIC / name).read_bytes())
+            elif path.path == "/map.png" and not path.query and self.server.image:
+                self.send(200, "image/png", self.server.image)
+            elif path.path == "/api/meta" and not path.query:
+                self.json(self.server.meta or {"empty": True})
+            elif path.path in ("/api/day", "/api/series"):
+                if not self.server.db:
+                    self.json({"error": "DB 未指定"}, 404)
+                    return
+                self.query(path)
+            else:
+                self.json({"error": "許可されていないパス"}, 404)
+        except (ValueError, KeyError) as error:
+            self.json({"error": str(error)}, 400)
+        except (sqlite3.Error, OSError):
+            self.json({"error": "DB を読み取れません。対象 DB でサーバーを再起動してください"}, 500)
+
+    def query(self, path):
+        meta = self.server.meta
+        params = parse_qs(path.query, keep_blank_values=True, strict_parsing=True, max_num_fields=6)
+        is_day = path.path == "/api/day"
+        keys = {"run", "city", "product", "group", "day"} if is_day else {"run", "city", "product", "group", "placement"}
+        require(set(params) == keys and all(len(v) == 1 and len(v[0]) <= 120 for v in params.values()),
+                "クエリの項目または値が不正です")
+        values = {k: v[0] for k, v in params.items()}
+        city, product, group = (values[k] for k in ("city", "product", "group"))
+        require(values["run"] == meta["run_id"] and city in meta["cities"] and product in meta["products"]
+                and group in meta["groups"], "run/都市/商品/生活群 ID が不正です")
+        with closing(read_db(self.server.db)) as db:
+            if file_identity(self.server.db) != self.server.db_identity:
+                raise OSError("Server DB changed")
+            if is_day:
+                date = values["day"]
+                require(date.isascii() and date.isdecimal() and len(date) == 3, "日付が不正です")
+                day = int(date)
+                require(meta["start"] <= day <= meta["end"]
+                        and (meta["kind"] != "aggregate" or day == meta["end"]), "範囲外の日付")
+                self.json(snapshot(db, meta, day, city, product, group))
+            else:
+                placement = values["placement"]
+                suffix = placement.removeprefix(city + ":")
+                require(not placement or (suffix != placement and suffix and
+                                           all(c.isascii() and (c.isalnum() or c == "_") for c in suffix)),
+                        "配置 ID が不正です")
+                if placement and meta["kind"] == "full":
+                    first = one(db, "SELECT body FROM city_day WHERE city=? ORDER BY day LIMIT 1", (city,))
+                    require(first and placement in json.loads(first["body"])["industry"]["equipment"],
+                            "配置 ID が不正です")
+                self.json(series(db, meta, city, product, group, placement))
+
+    def do_POST(self):
+        self.json({"error": "GET 専用"}, 405)
+
+
+class Server(ThreadingHTTPServer):
+    def __init__(self, db, port):
+        require(1 <= port <= 65535, "port は 1～65535")
+        self.db = db.resolve() if db else None
+        self.meta = None
+        self.image = None
+        if self.db:
+            self.db_identity = file_identity(self.db)
+            with closing(read_db(self.db)) as connection:
+                self.meta = metadata(connection)
+            require(digest(IMAGE) == self.meta["map"]["image_sha256"], "WorldMap.png の SHA256 不一致")
+            self.image = IMAGE.read_bytes()
+            require(file_identity(self.db) == self.db_identity, "起動中に DB が変更されました")
+        super().__init__(("127.0.0.1", port), Handler)
+
+
+def serve(db, port):
+    with Server(db, port) as server:
+        print(f"http://127.0.0.1:{port}/  (停止: Ctrl+C)", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
