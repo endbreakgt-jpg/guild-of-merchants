@@ -38,6 +38,7 @@ def verify(header, days, footer):
     previous_mass = header["mass"]
     previous_cash = 500
     cargo = Counter()
+    sizes = header.get("sizes", {})
     counts = Counter()
     money = Counter()
     rejects = Counter()
@@ -116,6 +117,7 @@ def verify(header, days, footer):
             assert event["cash_after"] >= 0
             previous_cash = event["cash_after"]
         assert day["cargo"] == dict(+cargo)
+        assert sum(sizes[pid] * qty for pid, qty in (+cargo).items()) <= header["cap"]
         near(previous_cash, day["cash"], (expected_day, "daily cash"))
         if day["arrived"]:
             assert previous_move and previous_move["arrives"] == expected_day
@@ -155,6 +157,41 @@ def verify(header, days, footer):
             "cash_checkpoints": last_cash, "min_cash": min(day["cash"] for day in days),
             "arrival_info_age_range": [min(ages), max(ages)] if ages else None,
             "net_after_sold_basis_and_travel": money["sale_gross"] - money["tax"] - money["basis_sold"] - money["travel"]}
+
+
+def arrival_outcomes(days):
+    """Compare observed opportunities with outcomes at their actual arrival cities."""
+    frames = {row["day"]: row for row in days}
+    actions = {row["day"] - 1: row["actions"] for row in days}
+    outcomes = Counter()
+    examples = []
+    matched_deliveries = 0
+    for daily_actions in actions.values():
+        for pick in (action for action in daily_actions if action["kind"] == "opportunity"):
+            arrivals = actions.get(pick["arrives"], [])
+            sale = next((action for action in arrivals if action["kind"] == "sell"
+                         and action["pid"] == pick["pid"] and action["city"] == pick["dest"]), None)
+            rejected = next((action for action in arrivals if action["kind"] == "rejected_sell"
+                             and action["pid"] == pick["pid"] and action["city"] == pick["dest"]), None)
+            delivered = sum(qty for day in range(pick["day"] + 1, pick["arrives"] + 1)
+                            for city, pid, qty in frames[day]["deliveries"]
+                            if city == pick["dest"] and pid == pick["pid"])
+            matched_deliveries += bool(delivered)
+            sold = sale["qty"] if sale else 0
+            if sold == pick["qty"]:
+                result = "full"
+            elif sold:
+                result = "partial"
+            elif rejected:
+                result = "refused"
+            else:
+                result = "unobserved"
+            outcomes[result] += 1
+            if len(examples) < 5:
+                examples.append({**pick, "sold_on_arrival": sold, "result": result,
+                                 "matching_carrier_units": delivered,
+                                 "reason": rejected["reason"] if rejected else None})
+    return {"counts": outcomes, "with_matching_carrier_delivery": matched_deliveries, "examples": examples}
 
 
 def compare(left, right):
@@ -199,6 +236,8 @@ def main():
                 summary = verify(*run)
                 with path.open("rb") as file:
                     summary["sha256"] = hashlib.file_digest(file, "sha256").hexdigest()
+                if run[0]["level"] == "core" and run[0]["run"] == "play":
+                    summary["on_arrival"] = arrival_outcomes(run[1])
                 summary["source_sha"] = run[0]["source_sha"]
                 summary["geography_sha256"] = run[0]["geography_sha256"]
                 summary["master_sha256"] = run[0]["master_sha256"]

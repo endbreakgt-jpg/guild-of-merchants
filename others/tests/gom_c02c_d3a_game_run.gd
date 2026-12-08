@@ -30,11 +30,14 @@ func run() -> void:
     assert(output != null)
     var geography := digest([w.cities, w.routes, w.city_ports, w._warehouse.definitions])
     var master := digest([w.products, w.get_market_trial_nominal(), w.get_market_trial_price_parameters()])
+    var sizes := {}
+    for pid in w.products:
+        sizes[pid] = w.products[pid].size
     write(output, {"schema": 1, "source_sha": args[6], "engine": Engine.get_version_info().string,
         "geography_sha256": geography, "master_sha256": master, "days": count, "seed": 40401,
         "settings": w._market_trial_options, "run": args[2], "level": args[3], "browsing": args[4],
         "initial": w.make_market_trial_checkpoint(), "mass": w.d3a_quantities(), "funds": LAND.funds(w),
-        "position": w.player.city, "cap": w.player.cap})
+        "position": w.player.city, "cap": w.player.cap, "sizes": sizes})
     var started := Time.get_ticks_usec()
     for offset in range(count):
         events.clear()

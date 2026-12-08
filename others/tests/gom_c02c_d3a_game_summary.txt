@@ -20,7 +20,7 @@ Windowsと再現コマンド: gom_c02c_d3a_game_reproduce.md
 - A-01 専用scene両方式の初期値、混在と旧処理の拒否、裸headlessの試験入口、legacy通常sceneの起動。
 - A-02 実陸路1/2日、3日fixture、ターン/日/同日再出発、旅費の決済先、古い見積、決済失敗、途中失敗で停止、到着順。
 - A-03 両方式の整数貨物、端数在庫、資金境界、税、受入と入荷控除、価格固定、未登録市場、拒否時の原子性。未登録の強制ケースはfixture。
-- A-04 headless実sceneでMAPの表示・3回切替、購入、移動準備、週報の遅れ、訪問優先、遠隔価格の非漏洩、経済状態と次乱数の不変。物理入力の実画面検証は以下の未実施欄。
+- A-04 headless実sceneでMAPの表示・3回切替、イベント注入による都市選択とEscでのフォーカス復帰、購入、移動準備、週報の遅れ、訪問優先、遠隔価格の非漏洩、経済状態と次乱数の不変。物理入力の実画面検証は以下の未実施欄。
 - 再実行時のA-01〜04はすべてOK。既存legacyでファイル名の大小文字や終了時のresource警告を基準側にも確認。
 
 【T2 120日非介入】
@@ -36,6 +36,8 @@ Windowsと再現コマンド: gom_c02c_d3a_game_reproduce.md
   基準原本SHA256 ad9b5fa6d65dd49cbb9674f53fe3be80c2001f7c4200dc2163c10768decda17a
   候補headless原本SHA256 3db9b1d9badaff924df361bfeefdb8a99d89336d8cd8f67944a6fda09775566c
   sandbox原本SHA256 d71747d92d1990f662ec9bfc44323bb95fa253fb15c0af86630f47f732b4a820
+- e9e087eの実ver.2を基準と候補でロード→ver.3に保存・再ロード。移行後digest c49362bf3ebbcb08092a6dda053ffa225ee08a2c228e799a2aface8112b8672c一致。原本SHA256 25ada99200bc98ee655e366c7d01f2b6c53e48d31fdf1743fce67c10c89f4f33。
+- 従来D-2 reorder_lotの別プロセス再開。Day129〜135と次RNG 197902706一致。Day135 digest 36d122a668ed997f9bb7d19e22574f70cecaf20a695f7b5d8929f298c6bb45a7。
 - 非介入比較から外れる状態は専用UI、週報/訪問スナップショット。比較対象は従来と同じ経済checkpoint。
 - 地理SHA256 a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55
 - 稼働カタログ・需要供給名目値・価格パラメータSHA256 b26a70f7e630cad0a51a0d228f692aaf2046d44be29c1384b16ca671fb732713

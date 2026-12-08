@@ -15,11 +15,24 @@ func _run() -> void:
     var ui = scene.get_node("SandboxView")
     assert(ui._map.base_map != null, "The sandbox must show the existing map")
     assert(w.d3a_market_observation("RE0002").status == "unobserved")
+    await process_frame
     for cycle in range(3):
         ui._map_switch.pressed.emit()
         assert(ui._map_mode and ui._confirm.disabled)
         ui._map_switch.pressed.emit()
         assert(not ui._map_mode)
+    ui._map_switch.pressed.emit()
+    var mouse := InputEventMouseButton.new()
+    mouse.pressed = true
+    mouse.button_index = MOUSE_BUTTON_LEFT
+    mouse.position = ui._map._tex_to_screen(ui._map.city_positions.RE0002)
+    ui._map.get_viewport().push_input(mouse, true)
+    assert(ui._city == "RE0002", "Click the existing MAP to browse the remote market")
+    var esc := InputEventKey.new()
+    esc.pressed = true
+    esc.keycode = KEY_ESCAPE
+    root.push_input(esc, true)
+    assert(not ui._map_mode and ui._map_switch.has_focus())
     ui._select_city("RE0002")
     assert(ui._market.item_count == 0 and ui._confirm.disabled)
     assert("未取得" in ui._market_status.text)
@@ -48,7 +61,7 @@ func _run() -> void:
     ui._move.pressed.emit()
     assert(w.player.enroute and ui._confirm.disabled)
     assert(w.d3a_step_day().ok and w.d3a_step_day().ok)
-    assert(w.player.city == "RE0002")
+    assert(w.player.city == "RE0002" and ui._map._pick_origin == "RE0002")
     assert(w.d3a_market_observation("RE0002").source == "local")
     assert(w.player_move("RE0001"))
     while w.day < 127:

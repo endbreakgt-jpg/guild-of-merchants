@@ -95,6 +95,20 @@ done
 cmp "$OUT/d2-write.digest" "$OUT/d2-resume.digest"
 ```
 
+### A-05 旧ver.2の実ファイル
+
+```bash
+git worktree add --detach "$OUT/v2" e9e087e
+game "$OUT/v2" --editor --import
+V2_CASE="$S/gom_c02c_d3a_v2_cases.gd"
+cp "$V2_CASE" "$OUT/v2/$V2_CASE"
+cp "$V2_CASE" "$OUT/base/$V2_CASE"
+game "$OUT/v2" --script "res://$V2_CASE" -- write "$OUT/legacy-v2.json"
+game "$OUT/base" --script "res://$V2_CASE" -- read "$OUT/legacy-v2.json" > "$OUT/v2-base.log"
+game . --script "res://$V2_CASE" -- read "$OUT/legacy-v2.json" > "$OUT/v2-new.log"
+cmp <(rg '^v2 migrated digest ' "$OUT/v2-base.log") <(rg '^v2 migrated digest ' "$OUT/v2-new.log")
+```
+
 ### A-06 実介入
 
 ```bash

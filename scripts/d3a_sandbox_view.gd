@@ -98,13 +98,17 @@ func _ready() -> void:
     _map.world = world
     _map.base_map_path = "res://ui/back/WorldMap.png"
     _map.preview_path_on_hover = false
+    _map.probe_enabled = false
+    _map.pick_policy = 2 # Browsing any city is allowed. Travel still checks a single adjacent road.
     map_viewport.add_child(_map)
     _map.city_picked.connect(_select_city)
     _map.set_map_input_enabled(false)
     _map.begin_pick_for_player()
     _map_container.resized.connect(func(): _map.set_viewport_override_size(Vector2i(_map_container.size)))
     world.world_updated.connect(_refresh)
-    world.player_arrived.connect(func(city): _city = city)
+    world.player_arrived.connect(func(city):
+        _city = city
+        _map.begin_pick_for_player())
     _city = world.player.city
     _refresh()
     _day.grab_focus()
@@ -136,6 +140,13 @@ func _toggle_map() -> void:
     if not _map_mode:
         _city = world.player.city
     _refresh()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+    if _map_mode and not _map_switch.disabled and event.is_action_pressed("ui_cancel"):
+        _toggle_map()
+        _map_switch.grab_focus()
+        get_viewport().set_input_as_handled()
 
 
 func _advance(one_turn: bool) -> void:
