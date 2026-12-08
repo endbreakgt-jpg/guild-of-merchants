@@ -1,5 +1,5 @@
 Guild of Merchants / C-02c-1 C 人口・生活需要・代替消費 検証手順
-2026-12-08 / 仕様段階・未実施
+2026-12-08 / 実施結果・再現手順は gom_c02c_c_household_summary.txt
 基準main ec5fb0cee357a6a4ccaef703103f2da05fb9044b
 仕様 specs/gom_phase4c02c_c_household_spec_2026-12-08.txt、A0正本/第二次2232明細、代替解説、A/Bのsummary、economy_test_policy.txt。
 T1/T2/T3必須。新経済全体の稼働/長期T4はD/H以降。独立試験を持続可能性と呼ばない。
