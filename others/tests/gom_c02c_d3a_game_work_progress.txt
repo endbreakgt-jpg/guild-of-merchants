@@ -1,5 +1,5 @@
 Guild of Merchants / D-3a 作業進捗・中断再開点
-2026-12-08 / 設計承認済み・実装前
+2026-12-08 / U1完了 / U2待ち
 PR: #61 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/61
 ブランチ: docs/phase4c02c-d3a-game-20261208
 基準SHA: 7ee73511db4a860395fb0fa59fbd2b133af007ec
@@ -7,7 +7,7 @@ PR: #61 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/61
 検証: others/tests/gom_phase4c02c_d3a_game_test_2026-12-08.txt
 検証対象コードSHA: 未実装（基準mainのみ）
 U0 設計・検証票・進捗: 登録
-U1 全件参照監査: 未着手
+U1 全件参照監査: 検索と入口台帳完了。gom_c02c_d3a_reference_audit.txt/.py、9786ヒット/93ファイル。
 U2 sandbox起動: 未着手
 U3 日付・移動: 未着手
 U4 市場売買: 未着手
@@ -16,4 +16,4 @@ U6 回帰・実介入試遊: 未着手
 A-01〜A-07: 未実施。Godot/Windows試験なし。実行条件/成果物/再現は各単位で追記。
 既知: PR60はmainマージ済。Windowsで計算・DB生成・Python直接serve・閲覧成功、bat missing_db原因未確定。D-3aでbat変更しない。
 保留: 通常save/load、契約、腐敗、屋台、NPC成長、通貨制度、長期履歴保持、外部交易、水運、情報網/NPC情報制約。試遊は既存7日遅延週報を維持し、通常情報と観測者情報を分離。
-次回再開点: U1 固定参照監査、台帳とU2起動境界を確認してcommit。原則直列、単位/試験条件ごとに実施済/途中/未着手・SHA・結果/理由/再現/残課題/次手順を追記しcommitを確認。mainはユーザーがマージ。
+次回再開点: U2。専用scene＋裸Worldを明示接続し、従来のheadless/legacy入口を分離。原則直列、単位/試験条件ごとに実施済/途中/未着手・SHA・結果/理由/再現/残課題/次手順を追記しcommitを確認。mainはユーザーがマージ。
