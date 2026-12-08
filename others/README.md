@@ -105,3 +105,5 @@
 - [D-2～G 先行設計台帳](specs/gom_phase4c02c_d2g_forward_design_2026-12-08.txt)／[D-2価格・需給予測・整数注文](specs/gom_phase4c02c_d2_demand_order_design_2026-12-08.txt)：実装リソース回復まで設計先行。暫定案・実装/検証前。
 
 - [E NPC物流・輸送規模・費用体系](specs/gom_phase4c02c_e_npc_logistics_design_2026-12-08.txt)：先行設計、実装前。
+
+- [F/G 水運・外部交易・共通貨物管理](specs/gom_phase4c02c_fg_transport_boundary_design_2026-12-08.txt)：先行設計、実装前。
