@@ -112,4 +112,6 @@ E. UI・デバッグ
 
 - D-2a価格形成はPR #53でmainマージ済み。開発用economy_v1のclosed_fixed既定とschema1を維持し、local_v1（k=.25）／local_sensitive_v1（k=.75）を明示比較。Cは日初midを使用し、日終の価格・不足EMA・60点履歴を数量・B/C状態と原子的に確定。可変価格の試験checkpointはschema2。Godot 4.3の結果・再現・観測列は tests/gom_c02c_d2a_price_summary.txt。Windows実機未実施。D-2bで需給予測・整数注文・既存陸運、D-2cで比較・係数再評価。O-0（PR #54）は独立。
 
-- O-0 経済観測ビューアはPR #54で実装・Linux検証済み。tools/economy_observer/README.md が起動・再現手順。D-1 full/off/120・360日集計をSQLite・localhostで読み取り、24都市MAP、記録再生・二時点比較、生活/設備/資材から他都市の在庫を観測。実データ全日と既存checker集計を照合。結果 tests/gom_observer_o0_summary.txt、Windows実機未実施。D-2a（PR #53）とは独立。PR #53マージ後のmainと引継/索引を統合済み。
+- O-0 経済観測ビューアはPR #54で実装・Linux検証済み、mainマージ済み。tools/economy_observer/README.md が起動・再現手順。D-1 full/off/120・360日集計をSQLite・localhostで読み取り、24都市MAP、記録再生・二時点比較、生活/設備/資材から他都市の在庫を観測。実データ全日と既存checker集計を照合。結果 tests/gom_observer_o0_summary.txt、Windows実機未実施。D-2a（PR #53）とは独立。PR #53マージ後のmainと引継/索引を統合済み。
+
+- 定期市は採用方針承認（ユーザー2026-12-08）：各地で周期開催・任意参加の広域交易イベント、旅程の行動指針。specs/gom_periodic_trade_fair_policy_2026-12-08.txt。出店/集荷/商人間売買/NPC参加方式は未定。D-2/O-0変更なし、通常経済はoffで構築し、D-3/E/金融等の関連設計・ゲーム部分で再検討。

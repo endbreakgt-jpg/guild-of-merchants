@@ -118,3 +118,5 @@
 - [D-2a 価格形成・生活需要価格接続 仕様書](gom_phase4c02c_d2a_price_spec_2026-12-08.txt)：PR #53実装・検証済み。
 
 - [O-0 経済観測・結果分析ビューア 仕様書](gom_phase4c_observer_o0_spec_2026-12-08.txt)／[データ・API契約](../../tools/economy_observer/contract.md)／[検証結果](../tests/gom_observer_o0_summary.txt)。
+
+- [定期市（広域交易市）採用方針・後続設計メモ](gom_periodic_trade_fair_policy_2026-12-08.txt)：任意参加・周期カレンダーイベント、実需/貨物/資金、後続設計。
