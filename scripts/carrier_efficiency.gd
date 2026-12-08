@@ -58,6 +58,9 @@ static func log_plan(w, npc: Dictionary, plan: Dictionary, empty_days: int, coun
         e.old_score,e.factor,plan.score])
 
 func event(w, npc: Dictionary, action: String, plan: Dictionary = {}) -> void:
+    if w._has_land_transport():
+        w._land.event("carrier_wait", {"actor": npc.id, "city": npc.city, "action": action,
+            "state": waits.get(npc.id, {}), "dst": plan.get("destination_city"), "estimate": plan.get("efficiency")})
     if not w._trace.active:
         return
     var state: Dictionary = waits.get(npc.id,{})

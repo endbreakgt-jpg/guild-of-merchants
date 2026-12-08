@@ -26,6 +26,8 @@ var _nominal: Dictionary = {}
 var _markets: Dictionary = {}
 var _fixed_price: Dictionary = {}
 var _price_system: MarketPrice
+var _land_transport := false
+var _normal: Dictionary = {}
 var _fixed_funds: Dictionary = {}
 
 
@@ -144,6 +146,9 @@ func initialize(opts: Dictionary, map: Dictionary, fixed_funds: Dictionary) -> D
     _household = household
     _household_dir = opts.household_dir
     _services = services
+    _land_transport = opts.get("land_policy", "off") in ["direct_v1", "mixed_relay_v1"]
+    for pid in products:
+        _normal[pid] = true
     _nominal = nominal
     _markets = markets
     _fixed_price = prices.duplicate(true)
@@ -177,7 +182,7 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
         if not cid is String or not _markets.has(cid) or not incoming[cid] is Dictionary:
             return failure("invalid incoming city")
         for pid in incoming[cid]:
-            if not pid is String or not _markets[cid].has(pid) or not quantity_valid(incoming[cid][pid]):
+            if not pid is String or not markets[cid].has(pid) or not quantity_valid(incoming[cid][pid]):
                 return failure("invalid incoming product or quantity: %s:%s" % [cid, pid])
     var b := _production.prepare_market_day(day, validated.quantities, incoming)
     if not b.ok:
@@ -199,10 +204,10 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
     var world := {}
     var closing := {}
     var max_residual := 0.0
-    for cid in _markets:
+    for cid in markets:
         closing[cid] = {}
         flows[cid] = {}
-        for pid in _markets[cid]:
+        for pid in sorted_keys(markets[cid]):
             var opening: float = markets[cid][pid].qty
             var in_b: Dictionary = b.report.flows.get(cid, {}).get(pid, {})
             var in_c: Dictionary = c.report.flows.get(cid, {}).get(pid, {})
@@ -231,7 +236,7 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
             if residual > EPSILON or not quantity_valid(row.correction) or row.correction > ROUNDING_EPSILON:
                 return failure("invalid city balance: " + cid + ":" + pid)
             max_residual = maxf(max_residual, residual)
-            closing[cid][pid] = _markets[cid][pid].duplicate()
+            closing[cid][pid] = _market_fields(cid, pid)
             closing[cid][pid]["qty"] = row.closing
             flows[cid][pid] = row
             if not world.has(pid):
@@ -242,7 +247,7 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
     for by_city in [b.report.flows, c.report.flows, quantities]:
         for cid in by_city:
             for pid in by_city[cid]:
-                if not _markets.get(cid, {}).has(pid):
+                if not markets.get(cid, {}).has(pid):
                     return failure("unregistered output or consumption: " + cid + ":" + pid)
     for pid in world:
         var residual := _residual(world[pid])
@@ -331,7 +336,7 @@ func prepare_restore(state: Dictionary) -> Dictionary:
         return validated
     var price_state := {}
     if _price_system != null:
-        price_state = _price_system.prepare_restore(state.get("price_state"), int(state.day), state.price)
+        price_state = _price_system.prepare_restore(state.get("price_state"), int(state.day), state.price, state.stock)
         if price_state.is_empty():
             return failure("invalid trial checkpoint price state")
     var b := Production.new()
@@ -345,14 +350,18 @@ func prepare_restore(state: Dictionary) -> Dictionary:
     for saved in [b.snapshot(), c.snapshot()]:
         if saved.start_day != _metadata.start_day + 1 or saved.last_day != int(state.day):
             return failure("inconsistent trial checkpoint component date")
-    var stock := _markets.duplicate(true)
-    for cid in stock:
-        for pid in stock[cid]:
+    var stock := {}
+    for cid in _markets:
+        stock[cid] = {}
+        for pid in sorted_keys(validated.quantities[cid]):
+            stock[cid][pid] = _market_fields(cid, pid)
             stock[cid][pid]["qty"] = validated.quantities[cid][pid]
     var result := {"ok": true, "day": int(state.day), "stock": stock, "production": b, "household": c,
         "price": _fixed_price.duplicate(true), "funds": _fixed_funds.duplicate(true)}
     if _price_system != null:
         result.merge({"price": state.price.duplicate(true), "price_state": price_state}, true)
+    if _land_transport:
+        result.funds = state.funds.duplicate(true)
     return result
 
 
@@ -400,24 +409,52 @@ static func _decode_floats(value: Variant) -> Variant:
 
 
 func _validate_market(markets: Dictionary, prices: Dictionary, funds: Dictionary) -> Dictionary:
-    if (_price_system == null and not equivalent(_fixed_price, prices)) or not equivalent(_fixed_funds, funds) or markets.size() != _markets.size():
+    if (_price_system == null and not equivalent(_fixed_price, prices)) or (not _land_transport and not equivalent(_fixed_funds, funds)) or markets.size() != _markets.size():
         return failure("invalid trial price, fixed funds or cities")
     var quantities := {}
     for cid in _markets:
-        if not markets.get(cid) is Dictionary or markets[cid].size() != _markets[cid].size():
+        if not markets.get(cid) is Dictionary or (not _land_transport and markets[cid].size() != _markets[cid].size()):
             return failure("invalid market city: " + cid)
         quantities[cid] = {}
-        for pid in _markets[cid]:
+        if _land_transport:
+            for pid in _markets[cid]:
+                if not markets[cid].has(pid):
+                    return failure("missing original market: " + cid + ":" + pid)
+        for pid in markets[cid]:
+            if not _normal.has(pid):
+                return failure("unknown market product: " + str(pid))
             var row: Variant = markets[cid].get(pid)
             if not row is Dictionary or row.size() != 4 or not quantity_valid(row.get("qty")):
                 return failure("invalid market row: " + cid + ":" + pid)
-            for field in _markets[cid][pid]:
-                var expected: float = _markets[cid][pid][field]
+            var fields := _market_fields(cid, pid)
+            for field in fields:
+                var expected: float = fields[field]
                 var got: Variant = row.get(field)
                 if not quantity_valid(got) or not is_equal_approx(got, expected) or absf(got - expected) > ROUNDING_EPSILON:
                     return failure("incompatible market field: %s:%s:%s" % [cid, pid, field])
             quantities[cid][pid] = float(row.qty)
     return {"ok": true, "quantities": quantities}
+
+
+func _market_fields(cid: String, pid: String) -> Dictionary:
+    var n: Dictionary = _nominal[cid][pid]
+    return {"target": n.target, "prod": n.base, "cons": n.h}
+
+
+func register_market(cid: String, pid: String, qty: float, stock: Dictionary, prices: Dictionary) -> void:
+    var row := _market_fields(cid, pid)
+    row["qty"] = qty
+    stock[cid][pid] = row
+    prices[cid][pid] = _price_system.register_market(cid, pid, row)
+
+
+func land_requirements(day: int, prices: Dictionary) -> Dictionary:
+    var projection := _household.get_price_projection(prices)
+    if not projection.ok:
+        return projection
+    return {"ok": true, "household": projection.quantities, "deferred": _household.land_repayment(projection),
+        "production": _production.get_nominal_projection(), "maintenance": _production.land_maintenance(day),
+        "nominal": _nominal}
 
 
 static func _residual(row: Dictionary) -> float:

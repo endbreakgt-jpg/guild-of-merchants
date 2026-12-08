@@ -544,3 +544,24 @@ class Ledger:
         for phase in PHASES:
             row[phase] = 0.0
         return row
+
+
+func land_repayment(projection: Dictionary) -> Dictionary:
+    var result := {}
+    for address in projection.classes:
+        var plan: Dictionary = _catalog.plans[address]
+        var group: Dictionary = _catalog.groups[plan.group_id]
+        for tier in Catalog.CLASSES:
+            var cost: Dictionary = projection.classes[address][tier]
+            var remaining: float = _state.deferred.get(address + ":" + tier, 0.0)
+            var cap: float = cost.u0 * group.policy.cap_days
+            for date in range(5):
+                remaining = minf(cap, remaining - remaining * group.policy.decay_daily)
+                var repaid := minf(remaining, cost.u * group.policy.repay_daily_ratio)
+                remaining -= repaid
+                if repaid <= 0.0:
+                    break
+                for pid in cost.shares:
+                    if date < 2 or not _catalog.items_fresh.has(pid):
+                        _add(result, plan.city_id, pid, repaid * cost.shares[pid] / group.products[pid].fulfillment_per_unit)
+    return result

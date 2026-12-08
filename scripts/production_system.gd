@@ -466,6 +466,10 @@ static func _compile(master: Master) -> Dictionary:
                     }
 
     # Number only placements with actual maintenance requirements, in stable order.
+    model["land_fresh"] = {}
+    for pid in catalog.products:
+        if catalog.products[pid].decay_review == "H":
+            model.land_fresh[pid] = true
     var maintenance_placements := {}
     for rule in model.maintenance.values():
         maintenance_placements[rule.placement] = true
@@ -637,3 +641,19 @@ class Ledger:
             "supplement_used": 0.0, "maintenance_used": 0.0, "processing_input": 0.0,
             "closing": 0.0, "correction": 0.0
         }
+
+
+func land_maintenance(day: int) -> Dictionary:
+    var result := {}
+    for id in _model.maintenance:
+        var rule: Dictionary = _model.maintenance[id]
+        var state: Dictionary = _state.maintenance[id]
+        var horizon := 2 if _model.get("land_fresh", {}).has(rule.product_id) else 5
+        var quantity := 0.0
+        if state.cycle_started and state.next_due_day > day + 1:
+            quantity += maxf(0.0, state.cycle_required - state.cycle_fulfilled)
+        for date in range(int(state.next_due_day), day + horizon + 1, int(rule.period)):
+            if date > day:
+                quantity += rule.quantity
+        _accumulate(result, rule.city_id, rule.product_id, quantity)
+    return result

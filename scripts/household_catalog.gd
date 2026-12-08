@@ -82,7 +82,12 @@ func load_for(master: Master, directory: String) -> Dictionary:
     for pid in economy.products:
         if pid != Master.HORSE and economy.products[pid].initial_flow != "F":
             offered[pid] = economy.products[pid].base_price
+    var items_fresh := {}
+    for pid in offered:
+        if economy.products[pid].decay_review == "H":
+            items_fresh[pid] = true
     return {
+        "items_fresh": items_fresh,
         "fingerprint": JSON.stringify([economy, metadata, _tables], "", true, true).sha256_text(),
         "cities": economy.cities, "prices": offered, "groups": definitions, "plans": plans
     }

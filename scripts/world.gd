@@ -307,7 +307,7 @@ func warehouse_park_commission(carrier: Array, job_id: int, days: int) -> int:
     return result
 
 func warehouse_handoff(authorizer: Array, receiver: Array, id: int) -> bool:
-    if _is_market_trial():
+    if _is_market_trial() and (not _has_land_transport() or _land.phase != "running"):
         return false
     var result: bool = _warehouse.handoff(self,authorizer,receiver,id)
     if not result and _trace.active:
@@ -658,6 +658,10 @@ var _loader: CsvLoader
 var _timer: Timer
 var _paused: bool = false
 
+const LandTrial = preload("res://scripts/economy_land_trial.gd")
+var _land: LandTrial
+var _land_stepping := false
+
 const MarketTrial = preload("res://scripts/economy_market_trial.gd")
 var _market_trial: MarketTrial
 var _market_trial_options: Dictionary = {}
@@ -747,7 +751,8 @@ func select_economy_profile(profile: String, options: Dictionary = {}) -> Dictio
     if DisplayServer.get_name() != "headless" or get_child_count() != 0:
         return MarketTrial.failure("D-1 requires a bare headless World")
     var defaults := {"start_day": _calc_day_index_for_start(start_month, start_dom), "reserve": "standard",
-        "schedule": "phased_v1", "price_policy": MarketTrial.MarketPrice.FIXED, "master_dir": "res://data/economy_v1/",
+        "schedule": "phased_v1", "price_policy": MarketTrial.MarketPrice.FIXED, "land_policy": "off",
+        "carrier_cost_policy": "paid_v1", "land_seed": 40401, "master_dir": "res://data/economy_v1/",
         "household_dir": "res://data/economy_v1/household/", "service_dir": "res://data/economy_v1/"}
     for key in options:
         if not defaults.has(key):
@@ -761,6 +766,18 @@ func select_economy_profile(profile: String, options: Dictionary = {}) -> Dictio
         return MarketTrial.failure("unknown trial maintenance schedule")
     if not defaults.price_policy is String or not MarketTrial.MarketPrice.POLICIES.has(defaults.price_policy):
         return MarketTrial.failure("unknown trial price policy")
+    if not defaults.land_policy is String or not defaults.land_policy in LandTrial.POLICIES:
+        return MarketTrial.failure("invalid land policy")
+    if not defaults.carrier_cost_policy is String or not defaults.carrier_cost_policy in LandTrial.COST:
+        return MarketTrial.failure("invalid carrier cost policy")
+    if not MarketTrial.integer_valid(defaults.land_seed, 0, 9007199254740991):
+        return MarketTrial.failure("invalid land seed")
+    defaults.land_seed = int(defaults.land_seed)
+    var transports: bool = defaults.land_policy in ["direct_v1", "mixed_relay_v1"]
+    if (defaults.land_policy != "off" and (defaults.price_policy != "local_v1" or finance_mode != "finite")) or (not transports and defaults.carrier_cost_policy != "paid_v1"):
+        return MarketTrial.failure("land profiles require local_v1/finite and a compatible cost policy")
+    if transports and (not enable_commission_logistics or not logistics_unlock_cross_province):
+        return MarketTrial.failure("land transport requires the existing carrier fleet")
     for key in ["master_dir", "household_dir", "service_dir"]:
         if not defaults[key] is String or defaults[key].is_empty():
             return MarketTrial.failure("invalid D-1 data directory: " + key)
@@ -776,6 +793,9 @@ func _is_market_trial() -> bool:
 
 
 func _market_trial_modes_valid() -> bool:
+    if _land != null:
+        return finance_mode == "finite" and external_trade_mode == "off" and npc_recirculation_mode == "off" \
+            and public_spending_mode == "off" and _land.profile_signature == _land.signature(self)
     return (finance_mode in ["legacy", "finite"] and external_trade_mode == "off" and order_mode == "off"
         and warehouse_mode == "off" and relay_mode == "off" and carrier_search_mode == "off"
         and carrier_efficiency_mode == "off" and npc_recirculation_mode == "off" and public_spending_mode == "off")
@@ -791,6 +811,11 @@ func _ready_market_trial() -> void:
     _paused = true
     if get_child_count() != 0 or DisplayServer.get_name() != "headless" or not _market_trial_modes_valid():
         _market_trial_error = "D-1 is only available in a bare headless World with supported modes"
+        return
+    if _market_trial_options.land_policy != "off" and (finance_mode != "finite" or not enable_commission_logistics
+        or private_funds_per_rank != 1000.0 or commission_city_initial_funds_per_rank != 100.0
+        or logistics_reward_base != 3.0 or logistics_reward_per_cap_day != 0.25):
+        _market_trial_error = "land trials require finite S0 and the approved opening funds"
         return
     var geography := _read_market_trial_geography()
     if not geography.ok:
@@ -850,6 +875,23 @@ func _ready_market_trial() -> void:
     day = _market_trial_options.start_day
     turn = 0
     _market_trial = trial
+    if _market_trial_options.land_policy != "off":
+        _land = LandTrial.new()
+        if _market_trial_options.land_policy in ["direct_v1", "mixed_relay_v1"]:
+            order_mode = "dual_v1" if _market_trial_options.land_policy == "direct_v1" else "mixed_v1"
+            if order_mode == "mixed_v1":
+                warehouse_mode = "basic_v1"
+                relay_mode = "relay_v2"
+                carrier_search_mode = "overlap_v1"
+                carrier_efficiency_mode = "wait_v1"
+            _init_trader_fleet()
+            _master.capture(stock, price, {}, {}, cities, products, {}, adj, {})
+            _master.warehouses = _warehouse.definitions.duplicate(true)
+            for cid in adj:
+                _master.route_days[cid] = {}
+                for dst in adj[cid]:
+                    _master.route_days[cid][dst] = _route_days(cid, dst)
+        _land.configure(self, _market_trial_options)
     world_updated.emit()
 
 
@@ -905,7 +947,10 @@ func get_market_trial_catalog() -> Dictionary:
 func get_market_trial_price_info(cid: String, pid: String) -> Dictionary:
     if _market_trial == null or not cities.has(cid) or not products.has(pid):
         return {}
-    return _market_trial.price_info(cid, pid, day, products[pid].base, get_mid_price(cid, pid), stock[cid].get(pid, {}))
+    var info := _market_trial.price_info(cid, pid, day, products[pid].base, get_mid_price(cid, pid), stock[cid].get(pid, {}))
+    if _has_land_transport() and info.registered:
+        info.local_target_reference_only = true
+    return info
 
 
 func get_market_trial_price_history(cid: String, pid: String) -> Dictionary:
@@ -914,6 +959,111 @@ func get_market_trial_price_history(cid: String, pid: String) -> Dictionary:
 
 func get_market_trial_price_parameters() -> Dictionary:
     return {} if _market_trial == null else _market_trial.price_parameters()
+
+
+func _has_land_transport() -> bool:
+    return _land != null and _land.transports()
+
+
+func _land_can_receive(cid: String, pid: String, added: float) -> bool:
+    return added > 0.0 and stock.has(cid) and products.has(pid) and MarketTrial.quantity_valid(
+        stock[cid].get(pid, {}).get("qty", 0.0) + added)
+
+
+func step_land_trial_day(candidate_day: Variant, level: String = "core", fail_at: String = "") -> Dictionary:
+    if _land == null or _land.phase != "complete" or _land_stepping or not _market_trial_modes_valid():
+        return MarketTrial.failure("land trial is unavailable or requires checkpoint restore")
+    if not level in LandTrial.LEVELS or turn != 0 or not MarketTrial.integer_valid(candidate_day, day + 1, day + 1):
+        return MarketTrial.failure("invalid land step")
+    var current_funds := LandTrial.total(LandTrial.funds(self))
+    if absf(current_funds - (94700.0 if _has_land_transport() else 92900.0)) > MarketTrial.EPSILON:
+        return MarketTrial.failure("invalid opening land funds")
+    var core_failure := "" if fail_at.begins_with("land_") else fail_at
+    if fail_at.begins_with("land_") and not fail_at in ["land_after_core", "land_settlement"]:
+        return MarketTrial.failure("unknown land failure injection point")
+    var core := _market_trial.prepare(int(candidate_day), stock, price, _market_trial_funds(), {}, level != "off", core_failure)
+    if not core.ok:
+        return core
+    if fail_at == "commit":
+        return MarketTrial.failure("injected failure before core commit")
+    _land_stepping = true
+    _land.phase = "running"
+    _land.level = level
+    _land.events = []
+    _land.rejects = {}
+    _land.reject_samples = 0
+    _adopt_market_day(core)
+    _land.event_day = day
+    var opening_arrivals := _land.arrivals(self) if level != "off" else []
+    var mass := LandTrial.quantities(self)
+    var opening := LandTrial.funds(self)
+    var projection := {} if fail_at == "land_after_core" else _land.project(self)
+    var completed: bool = projection.get("ok", false)
+    if completed:
+        _orders.evaluate(self, _land.forecast)
+        completed = fail_at != "land_settlement" and (not _has_land_transport() or _run_land_actors())
+    completed = completed and is_finite(LandTrial.total(LandTrial.funds(self))) \
+        and absf(current_funds - LandTrial.total(LandTrial.funds(self))) <= MarketTrial.EPSILON \
+        and LandTrial.same_mass(mass, LandTrial.quantities(self))
+    _land.phase = "complete" if completed else "failed"
+    if not completed:
+        _land_stepping = false
+        return MarketTrial.failure("land phase stopped after core; restore the preceding completed day")
+    var result := {"ok": true, "day": day, "phase": "after_land_commit", "funds": LandTrial.funds(self)}
+    if level != "off":
+        result.merge({"core": core.report, "forecast": _land.forecast.duplicate(true), "orders": _orders.snapshot(),
+            "actors": traders.duplicate(true), "warehouse": _warehouse.book.duplicate(true),
+            "events": _land.events, "rejects": _land.rejects, "funds_before_land": opening,
+            "arrivals_before": opening_arrivals, "arrivals": _land.arrivals(self), "market_final": _land.markets(self)})
+    world_updated.emit()
+    _land_stepping = false
+    return result
+
+
+func _run_land_actors() -> bool:
+    if relay_mode != "off":
+        _warehouse.tick(self, true)
+        _relay_recovery.prune(self)
+    for actor in traders:
+        var arrived: bool = actor.enroute and actor.arrival_day <= day
+        var carrier: bool = actor.role == "logistics"
+        var prior: Dictionary = actor.get("carrier_job", {}).duplicate(true)
+        var kind: String = prior.get("movement_kind", "")
+        var redepart := logistics_depart_same_day if carrier else depart_same_day
+        var searching: bool = carrier and carrier_search_mode != "off"
+        if actor.enroute or not _relay_recovery.assignment(self, actor).is_empty():
+            _carrier_efficiency.clear(self, actor, "location_or_existing_work")
+        if searching:
+            _carrier_search.before_turn(self, actor)
+            if actor.enroute and (not arrived or not redepart):
+                _carrier_search.waits.erase(actor.id)
+        if arrived:
+            if carrier:
+                if not _finish_carrier_leg(actor):
+                    return false
+                _land.event("carrier_arrive", {"actor": actor.id, "movement": prior})
+                if kind == "empty" and relay_mode == "relay_v2":
+                    _relay_recovery.arrive(self, actor)
+            else:
+                _arrive_and_trade(actor)
+                _land.event("profit_arrive", {"actor": actor.id, "city": actor.city})
+        if actor.enroute:
+            continue
+        if carrier and (redepart or not arrived):
+            _plan_carrier_day(actor, not arrived or kind != "empty")
+            if searching:
+                _carrier_search.after_turn(self, actor)
+        elif not carrier:
+            if not arrived and _cargo_used(actor) > 0:
+                _finite_npc_sale(actor, "retry")
+            if _cargo_used(actor) == 0 and (redepart or not arrived):
+                _plan_and_depart(actor, _best_trade_profit_from(actor.city, actor))
+    if warehouse_mode == "basic_v1":
+        _warehouse.tick(self)
+        for entry in _warehouse.book.entries.values():
+            if entry.kind == "relay" and entry.has("relay_job_id"):
+                RelayTransport.record_wait(self, entry, _relay_recovery.reason(self, entry))
+    return true
 
 
 func _market_trial_funds() -> Dictionary:
@@ -929,8 +1079,8 @@ func _market_trial_funds() -> Dictionary:
 func prepare_market_trial_day(candidate_day: Variant, incoming: Dictionary = {}, detail: bool = true,
     fail_at: String = "") -> Dictionary:
     _market_trial_pending = {}
-    if _market_trial == null or not _market_trial_modes_valid():
-        return MarketTrial.failure("D-1 market trial is unavailable")
+    if _land != null or _market_trial == null or not _market_trial_modes_valid():
+        return MarketTrial.failure("standalone market preparation is unavailable")
     if not MarketTrial.integer_valid(candidate_day, day + 1, day + 1) or turn != 0:
         return MarketTrial.failure("expected the next D-1 day at turn zero")
     var funding := _market_trial_funds()
@@ -953,18 +1103,26 @@ func commit_market_trial_day(ticket: RefCounted) -> Dictionary:
     if pending.fail_at == "commit":
         return MarketTrial.failure("injected failure before commit")
     var candidate: Dictionary = pending.candidate
+    _adopt_market_day(candidate)
+    world_updated.emit()
+    return candidate.report
+
+
+func _adopt_market_day(candidate: Dictionary) -> void:
     stock = candidate.stock
     if candidate.has("price"):
         price = candidate.price
     _market_trial.adopt(candidate)
     day = candidate.report.day
     turn = 0
-    world_updated.emit()
-    return candidate.report
 
 
 func step_market_trial_day(candidate_day: Variant, incoming: Dictionary = {}, detail: bool = true,
     fail_at: String = "") -> Dictionary:
+    if _land != null:
+        if not incoming.is_empty():
+            return MarketTrial.failure("land trials use physical arrivals")
+        return step_land_trial_day(candidate_day, "core" if detail else "off", fail_at)
     var prepared := prepare_market_trial_day(candidate_day, incoming, detail, fail_at)
     if not prepared.ok:
         return prepared
@@ -974,22 +1132,29 @@ func step_market_trial_day(candidate_day: Variant, incoming: Dictionary = {}, de
 func make_market_trial_checkpoint() -> Dictionary:
     if _market_trial == null:
         return {}
+    if _land != null:
+        return _land.checkpoint(self) if _land.phase == "complete" else {}
     return _market_trial.checkpoint(day, turn, stock, price, _market_trial_funds())
 
 
 func make_market_trial_checkpoint_json() -> String:
     var state := make_market_trial_checkpoint()
-    return MarketTrial.checkpoint_json(state) if not state.is_empty() else ""
+    if state.is_empty():
+        return ""
+    return LandTrial.write_json(state) if _land != null else MarketTrial.checkpoint_json(state)
 
 
 func restore_market_trial_checkpoint_json(source: String) -> Dictionary:
-    return restore_market_trial_checkpoint(MarketTrial.read_checkpoint_json(source))
+    var state := LandTrial.read_json(source) if _land != null else MarketTrial.read_checkpoint_json(source)
+    return restore_market_trial_checkpoint(state)
 
 
 func restore_market_trial_checkpoint(state: Dictionary) -> Dictionary:
     if _market_trial == null or not _market_trial_modes_valid():
         return MarketTrial.failure("D-1 market trial is unavailable")
-    var candidate := _market_trial.prepare_restore(state)
+    if _land_stepping:
+        return MarketTrial.failure("land day is active")
+    var candidate := _market_trial.prepare_restore(state) if _land == null else _land.prepare_restore(self, state)
     if not candidate.ok:
         return candidate
     _market_trial_pending = {}
@@ -1005,6 +1170,8 @@ func restore_market_trial_checkpoint(state: Dictionary) -> Dictionary:
     _market_trial.adopt(candidate)
     day = candidate.day
     turn = 0
+    if _land != null:
+        _land.restore(self, candidate.land)
     world_updated.emit()
     return {"ok": true}
 
@@ -1150,8 +1317,12 @@ var finance_initialization := {}
 
 func _real_settle(legs: Array, context: Array, staged: Dictionary = {}, stall_loss: bool = false,
         record: bool = true) -> bool:
+    if _has_land_transport() and _land.block_settlement_for_fixture:
+        return false
     if not Finance.settle(self, legs, staged, finance_mode == "accounting", stall_loss):
         return false
+    if _has_land_transport():
+        _land.event("settlement", {"legs": legs, "context": context})
     if record and _trace.active:
         _trace.finance.record(self, _trace, legs, context)
     return true
@@ -3854,6 +4025,11 @@ func update_prices() -> void:
 func init_traders() -> void:
     if _is_market_trial():
         return
+    _init_trader_fleet()
+    _load_trader_fair_calendar()
+
+
+func _init_trader_fleet() -> void:
     _carrier_search.reset()
     _carrier_efficiency.waits.clear()
     traders.clear()
@@ -3916,6 +4092,8 @@ func init_traders() -> void:
 
         traders.append(t)
 
+
+func _load_trader_fair_calendar() -> void:
     # Load fair calendar from CSV if present
     var cal_path := data_dir + "calendar_events.csv"
     if FileAccess.file_exists(cal_path):
@@ -4040,6 +4218,10 @@ func _finite_npc_sale(t: Dictionary, stage: String) -> void:
         if requested <= 0 or not products.has(pid) or not price.has(city):
             continue
         var bid := get_bid_price(city, pid)
+        if _has_land_transport():
+            requested = mini(requested, _land.acceptance(self, city, pid))
+            if not _land_can_receive(city, pid, requested):
+                continue
         var qty := Finance.affordable_quantity(remaining, 0.0, bid, requested)
         var gross := qty * bid
         var tax := gross * get_trade_tax_rate(city)
@@ -4058,7 +4240,10 @@ func _finite_npc_sale(t: Dictionary, stage: String) -> void:
         for sale in sales:
             var pid: String = sale[0]
             t.cargo[pid] -= sale[1]
-            _ensure_stock_record(city, pid)
+            if not _has_land_transport():
+                _ensure_stock_record(city, pid)
+            else:
+                _land.event("profit_sale", {"actor": t.id, "city": city, "product": pid, "qty": sale[1], "gross": sale[2], "tax": sale[3]})
             _add_stock_inflow(city, pid, float(sale[1]))
             _update_price_for(city, pid)
             if _trace.active:
@@ -4105,6 +4290,8 @@ func _plan_and_depart(t: Dictionary, plan: Dictionary) -> void:
 
     var cash_now: float = float(t.get("cash", 0.0))
 
+    if _has_land_transport():
+        qty = mini(qty, _land.acceptance(self, dest, pid))
     # 在庫・容量側の上限
     _ensure_stock_record(city, pid)
     var avail: int = int(floor(float(stock[city][pid]["qty"])))
@@ -4172,6 +4359,12 @@ func _plan_and_depart(t: Dictionary, plan: Dictionary) -> void:
     t["dest"] = dest
     t["arrival_day"] = day + days_cost
     t["enroute"] = true
+    if _has_land_transport():
+        t["departure_day"] = day
+        t["purchase_unit_price"] = ask_price
+        _land.event("profit_depart", {"actor": t.id, "src": city, "dst": dest, "product": pid,
+            "qty": qty, "departure_day": day, "arrival_day": t.arrival_day, "ask": ask_price, "travel": edge_cost})
+
 
     # 旅費支払い＋到着都市へ反映
     if finance_mode == "legacy" and travel_total > 0.0:
@@ -4297,6 +4490,8 @@ func _logistics_base_supply(cid: String, pid: String, base_production: float, mo
     return minf(daily, maxf(0.0, supply_max_batch) / float(gap))
 
 func _logistics_projection(cid: String, pid: String, industry: Dictionary, month: int) -> Dictionary:
+    if _has_land_transport() and _land.forecast.has(cid):
+        return _land.forecast[cid].get(pid, {})
     var market: Dictionary = stock.get(cid, {}).get(pid, {})
     var living := _logistics_living_average(cid, pid, not market.is_empty())
     var raw_input: float = industry.get("max_input", 0.0)
@@ -4357,6 +4552,8 @@ func _logistics_demand_snapshot(cid: String, pid: String, industry: Dictionary,
     return result
 
 func _commission_reject(t: Dictionary, stage: String, reason: String, src: String) -> Dictionary:
+    if _has_land_transport():
+        _land.reject(reason, {"actor": t.id, "src": src, "stage": stage})
     if _trace.active:
         _trace.reject(t, stage, reason)
         if reason == "NO_COMMISSION_FUNDS":
@@ -4366,6 +4563,25 @@ func _commission_reject(t: Dictionary, stage: String, reason: String, src: Strin
     return {}
 
 func _commission_offer(t: Dictionary, src: String, dst: String, pid: String, incoming: Dictionary, free: int, empty_days: int, stage: String, limit: int = 2147483647, selected_origin: String = "") -> Dictionary:
+    if _has_land_transport():
+        if not stock[src].has(pid) or t.cargo.get(pid, 0) != 0:
+            return _commission_reject(t, stage, "NO_SOURCE_OR_CONFLICT", src)
+        var source: Dictionary = _land.basis(self, src, pid, incoming)
+        var destination: Dictionary = _land.basis(self, dst, pid, incoming)
+        var size := maxi(1, int(products[pid].size))
+        var days := maxi(1, _route_days(src, dst))
+        var qty: int = mini(limit, mini(floori(float(free) / size), mini(source.sell_floor, destination.buy_floor)))
+        if qty < 1:
+            return _commission_reject(t, stage, "NO_INTEGER_SURPLUS_OR_NEED", src)
+        if dst in adj.get(src, []) and _land.cost == "paid_v1":
+            while qty > 0 and _calc_edge_travel_cost(src, dst, qty * size).total > t.cash:
+                qty -= 1
+            if qty == 0:
+                return _commission_reject(t, stage, "CARRIER_TRAVEL_FUNDS", src)
+        var urgency: float = destination.additional_need / destination.replenishment_target
+        if stage == "mixed_physical":
+            return {"quantity": qty, "days": days, "size": size, "urgency": urgency}
+        return _dual_offer(t, src, dst, pid, qty, days, size, urgency, empty_days, stage, selected_origin)
     if not stock[src].has(pid):
         return _commission_reject(t, stage, "NO_SOURCE_RECORD", src)
     if not stock[dst].has(pid):
@@ -4546,6 +4762,8 @@ func _start_carrier_leg(t: Dictionary, job: Dictionary) -> void:
     t.dest = job.destination_city
     t.arrival_day = job.arrival_day
     t.enroute = true
+    if _has_land_transport():
+        _land.event("carrier_depart", {"actor": t.id, "movement": job})
     if _trace.active and job.movement_kind != "mixed":
         _trace.carrier_depart(t, job, _calc_edge_travel_cost(job.source_city, t.dest, _cargo_used(t)))
 
@@ -4628,6 +4846,8 @@ func _dispatch_commission(t: Dictionary, plan: Dictionary) -> bool:
     if job.has("job_id"):
         buy_assigned = _orders.allocate(dst, job.product_id, "buy", job.quantity)
         sell_assigned = _orders.allocate(src, job.product_id, "sell", job.quantity)
+        if _has_land_transport():
+            _land.record_allocation(job, buy_assigned, sell_assigned)
         _next_order_job_id += 1
     _start_carrier_leg(t, job)
     _record_carrier_travel(t, job, cash_before)
@@ -4664,10 +4884,13 @@ func _reserve_commercial_delivery(t: Dictionary, job: Dictionary) -> bool:
     return true
 
 func _prepare_carrier_travel(t: Dictionary, job: Dictionary, used: int, legs: Array) -> bool:
-    if effective_npc_recirculation_mode() == "off":
+    if not _has_land_transport() and effective_npc_recirculation_mode() == "off":
         return true
     var dst: String = job.destination_city
     var edge: Dictionary = job.travel_cost if job.has("travel_cost") else _calc_edge_travel_cost(job.source_city, dst, used)
+    if _has_land_transport() and _land.cost == "paid_v1" and t.cash < edge.total:
+        _land.reject("CARRIER_TRAVEL_FUNDS")
+        return false
     var payment := NpcRecirculation.travel_payment(t,
         _travel_legs(Finance.actor(t), dst, edge, "carrier_travel"), edge.total)
     if payment.is_empty():
@@ -4817,7 +5040,7 @@ func _finish_carrier_leg(t: Dictionary) -> bool:
         var qty := int(job.get("quantity", 0))
         var reserved := float(job.get("reserved_reward", -1))
         var src: String = job.get("source_city", "")
-        if not stock[dst].has(pid) or not cities.has(src) or src != t.city or qty < 1 or job.get("quantity") != qty or t.cargo.get(pid, 0) != qty:
+        if (not _land_can_receive(dst, pid, qty) if _has_land_transport() else not stock[dst].has(pid)) or not cities.has(src) or src != t.city or qty < 1 or job.get("quantity") != qty or t.cargo.get(pid, 0) != qty:
             return false
         var escrow := Finance.escrow(t, job)
         if job.has("settlement_model"):
@@ -4840,7 +5063,7 @@ func _finish_carrier_leg(t: Dictionary) -> bool:
                     [Finance.leg(escrow, Finance.actor(t), reserved, "commission_pay")],
                     [dst, pid, qty, escrow[1]]):
                 return false
-        var before: float = stock[dst][pid].qty
+        var before: float = stock[dst].get(pid, {}).get("qty", 0.0)
         if _trace.active and job.has("job_id"):
             var demand := get_logistics_demand(dst, pid)
             need_at_delivery = maxf(0.0, demand.replenishment_target - before - demand.incoming_total + qty)
@@ -4930,6 +5153,16 @@ func _best_trade_profit_from(city: String, t: Dictionary) -> Dictionary:
                 if q == 0:
                     continue
             var profit: float = unit_gain * float(q) - (travel + toll)
+
+            if _has_land_transport():
+                q = mini(q, _land.acceptance(self, nb, pid))
+                while q > 0 and q * ask + _calc_edge_travel_cost(city, nb, q * unit_size).total > t.cash:
+                    q -= 1
+                if q <= 0:
+                    continue
+                profit = (bid * (1.0 - get_trade_tax_rate(nb)) - ask) * q - _calc_edge_travel_cost(city, nb, q * unit_size).total
+                if profit <= 0.0:
+                    continue
 
             # 強欲度に応じた最低相対利幅（2%～10%）を要求
             var min_rel: float = 0.02 + 0.08 * float(t.get("greedy", 0.7))
@@ -5442,7 +5675,7 @@ func _beta_for(pid: String) -> float:
         _:
             return 0.40
 func _update_price_for(c: String, pid: String) -> void:
-    if not products.has(pid):
+    if _has_land_transport() or not products.has(pid):
         return
     if not price.has(c):
         price[c] = {}
@@ -7026,6 +7259,8 @@ func _finite_stall_diagnostics(city: String, pid: String, requested: int, city_l
 #   if enable_stalls: _process_auto_sales()
 
 func _is_perishable(pid: String) -> bool:
+    if _has_land_transport():
+        return products.get(pid, {}).get("decay_review") == "H"
     var cat: String = String(product_category.get(pid, "general"))
     var cfg: Dictionary = product_decay_cfg.get(pid, {}) as Dictionary
     var decay_on: bool = float(cfg.get("rate", 0.0)) > 0.0
@@ -8646,6 +8881,14 @@ func _backlog_absorb_on_inflow(cid: String, pid: String, added: float) -> float:
 
 
 func _add_stock_inflow(cid: String, pid: String, added: float) -> void:
+    if _has_land_transport() and _land.phase == "running":
+        if stock[cid].has(pid):
+            stock[cid][pid].qty += added
+        else:
+            _market_trial.register_market(cid, pid, added, stock, price)
+            _land.event("market_register", {"city": cid, "product": pid, "qty": added})
+        _land.event("market_inflow", {"city": cid, "product": pid, "qty": added})
+        return
     if _is_market_trial():
         return
     # 市場に「在庫として」乗る前に backlog を吸収し、残りだけを qty へ加算

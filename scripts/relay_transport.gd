@@ -200,5 +200,8 @@ static func record_wait(w, entry: Dictionary, reason: String) -> void:
     entry.wait_reason = reason
     entry.wait_day = w.day
     entry.wait_days = consecutive
+    if w._has_land_transport():
+        w._land.event("relay_wait", {"job_id": entry.relay_job_id, "city": entry.city, "reason": reason,
+            "days": consecutive, "depot_age": w.day - entry.day})
     if w._trace.active:
         w._trace.row("relay_wait",[w.day,entry.relay_job_id,entry.city,reason,consecutive,w.day-entry.day])

@@ -192,8 +192,10 @@ static func dispatch(w, npc: Dictionary, plan: Dictionary) -> bool:
         var pid: String = job.product_id
         w.stock[src][pid].qty -= job.quantity
         npc.cargo[pid] = job.quantity
-        w._orders.allocate(dst,pid,"buy",job.quantity)
-        w._orders.allocate(src,pid,"sell",job.quantity)
+        var assigned_buy: int = w._orders.allocate(dst,pid,"buy",job.quantity)
+        var assigned_sell: int = w._orders.allocate(src,pid,"sell",job.quantity)
+        if w._has_land_transport():
+            w._land.record_allocation(job, assigned_buy, assigned_sell)
     if relay:
         w._warehouse._install(w,reservation)
     w._next_order_job_id = next_id
@@ -219,7 +221,7 @@ static func dispatch(w, npc: Dictionary, plan: Dictionary) -> bool:
 static func arrive(w, npc: Dictionary, movement: Dictionary) -> bool:
     if w.day < movement.arrival_day or not Finance.uses_private_finance(w.finance_mode):
         return false
-    if not valid_movement(npc,movement,w.stock,w.products,w._save):
+    if not valid_movement(npc,movement,w.stock,w.products,w._save,w._has_land_transport()):
         return false
     var src: String = movement.source_city
     var dst: String = movement.destination_city
@@ -229,6 +231,10 @@ static func arrive(w, npc: Dictionary, movement: Dictionary) -> bool:
         return w.RelayTransport.unload(w,npc,movement)
     var legs := []
     var contexts := []
+    if w._has_land_transport():
+        for job in movement.jobs:
+            if not w._land_can_receive(dst, job.product_id, job.quantity):
+                return false
     for job in movement.jobs:
         var goods := Finance.commercial_escrow(npc,job,"goods")
         var reward := Finance.commercial_escrow(npc,job,"reward")
@@ -243,7 +249,7 @@ static func arrive(w, npc: Dictionary, movement: Dictionary) -> bool:
     var nets := []
     for job in movement.jobs:
         var pid: String = job.product_id
-        var before: float = w.stock[dst][pid].qty
+        var before: float = w.stock[dst].get(pid, {}).get("qty", 0.0)
         if w._trace.active:
             w._trace.ledger.at_mid(w,dst,pid,"commission_delivery_value",job.quantity)
         w._add_stock_inflow(dst,pid,job.quantity)
@@ -263,7 +269,7 @@ static func arrive(w, npc: Dictionary, movement: Dictionary) -> bool:
     return true
 
 static func valid_movement(npc: Dictionary, movement: Dictionary, stock: Dictionary,
-        products: Dictionary, check) -> bool:
+        products: Dictionary, check, allow_unregistered: bool = false) -> bool:
     if not npc.enroute or movement.get("movement_kind") != "mixed" or movement.get("npc_id") != npc.id:
         return false
     if movement.get("source_city") != npc.city or movement.get("destination_city") != npc.dest:
@@ -336,7 +342,7 @@ static func valid_movement(npc: Dictionary, movement: Dictionary, stock: Diction
             return false
         if not check.integer(item.get("accepted_day"),0) or item.accepted_day > movement.departure_day                 or (item.accepted_day < movement.departure_day and item.get("relayed") != true) or item.order_created_day > item.accepted_day:
             return false
-        if not stock.get(item.source_city,{}).has(pid) or not stock.get(item.destination_city,{}).has(pid) or npc.cargo.get(pid) != item.quantity:
+        if not stock.get(item.source_city,{}).has(pid) or (not allow_unregistered and not stock.get(item.destination_city,{}).has(pid)) or not stock.has(item.destination_city) or npc.cargo.get(pid) != item.quantity:
             return false
         if not check.integer(item.get("planned_qty"),int(item.quantity)) or item.get("capacity_used") != item.quantity * maxi(1,products[pid].size):
             return false
