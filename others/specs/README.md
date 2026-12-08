@@ -100,3 +100,17 @@
 - [C-02c-1 C 人口・生活需要・代替消費](gom_phase4c02c_c_household_spec_2026-12-08.txt)：設計承認済み、実装前。[検証票](../tests/gom_phase4c02c_c_household_test_2026-12-08.txt)。[商人向け代替攻略情報原案](gom_household_substitution_guide_2026-12-08.txt)：全23群55品、充足換算、代替上限・方向・具体例（将来UI/手引き向け、暫定値）。
 
 - [C-02c-1 D 統合設計](gom_phase4c02c_d_integration_plan_2026-12-08.txt)：D-1～D-3の境界、旧経済互換、Pilton地区内完結のチュートリアル方針。[D-1 市場・生産・生活消費統合仕様](gom_phase4c02c_d1_market_spec_2026-12-08.txt)／[検証票](../tests/gom_phase4c02c_d1_market_test_2026-12-08.txt)（設計承認済み、実装前）。
+
+- [C-02c-1 D-2～G 先行設計・実装待ち台帳](gom_phase4c02c_d2g_forward_design_2026-12-08.txt)／[D-2 価格・需給予測・整数注文 詳細設計原案](gom_phase4c02c_d2_demand_order_design_2026-12-08.txt)：PR50マージ後基準、暫定案・静的比較・保留台帳。実装承認/検証前。
+
+- [C-02c-1 E NPC物流・輸送規模・費用体系 詳細設計原案](gom_phase4c02c_e_npc_logistics_design_2026-12-08.txt)：役割/profile、理論負荷、資金枠、運賃・回送採算、自己売買、比較計画（先行設計・実装前）。
+
+- [C-02c-1 F/G 水運・外部交易・共通貨物管理 詳細設計原案](gom_phase4c02c_fg_transport_boundary_design_2026-12-08.txt)：国内便枠、共通貨物/確保金、外部共有枠・実残高、河川拡張余地（先行設計・実装前）。
+
+- [C-02c-1 D-3 プレイヤー取引・契約・腐敗・通常保存 詳細設計原案](gom_phase4c02c_d3_game_save_design_2026-12-08.txt)：新経済の通常機能、部分参照監査・保存台帳（先行設計・実装前）。
+- [経済白書外部レビューへの対応方針（ユーザー提示文の要約・反映版）](gom_economy_external_review_response_2026-12-08.txt)／[横断観測・商機評価の工程反映案](gom_phase4c_economy_review_crosscut_plan_2026-12-08.txt)：五軸、三指標、発注点・ロット、観測前倒し、段階的遊戯性評価。
+
+- [Phase 4-C 経済観測基盤・観測者モード 詳細設計原案](gom_phase4c_economy_observer_design_2026-12-08.txt)：D-1既存出力の閲覧、日別/時系列/原因追跡、D-2観測契約、将来Godot内live、非干渉検証（先行設計・実装前）。
+
+- [C-02c-1 D-2 発注点・安全在庫・ロット比較 詳細設計原案](gom_phase4c02c_d2_reorder_lot_design_2026-12-08.txt)：参考調達日数、日付付き入荷、5方式比較、静的初期試算。
+- [C-02c-1 先行設計の整合性確認・実装再開計画](gom_phase4c02c_forward_design_review_resume_2026-12-08.txt)：共通境界と候補の整合、D-2a/b/c、O-0並行、保留事項（文書レビュー用）。

@@ -1,0 +1,56 @@
+Guild of Merchants / Phase 4-C 横断工程 経済観測基盤・観測者モード 詳細設計原案
+2026-12-08 / 先行設計、個別実装承認前
+基準main 80102fd574e6aa501c75181bb4467f1e8a66a1c8（PR50マージ後）、PR52 WIP（未マージ）
+参照: はじめに.txt、引継.txt、憲法、gom_economy_external_review_response_2026-12-08.txt、
+gom_phase4c_economy_review_crosscut_plan_2026-12-08.txt、D-2/E/F/G/D-3詳細案、
+tests/economy_test_policy.txt、tests/gom_c02c_d1_market_summary.txt、
+tests/gom_c02c_d1_market_run.gd、tests/gom_c02c_d1_market_check.py、
+scripts/economy_market_trial.gd、world.gd、economy_telemetry.gd、economic_flow_ledger.gd、
+scripts/map_layer.gd、scenes/world.tscn。
+ユーザー意向: 作り込んだ背景経済そのものを観察できる機能を希望。開発時の原因分析に加え、世界を眺める楽しさも目標とする。通常playerの情報/操作からは分離。経済モデルの規模縮小・既存Phase変更なし。実装リソース不足中の先行設計のみ。
+
+【1. 利用形態と方式選定】
+A 結果分析モード（offline/replay）：過去の完了した試験の状態/イベントを日別に参照、任意日へ移動、複数走行を比較。経済Worldを起動せず、観測時点の記録を読み取る。再生は記録の再表示であり再シミュレーションではない。
+B リアルタイム観測モード（live）：将来のGodot専用開発シーンで、playerを操作せず経済Worldを明示進行、日次完了snapshotを表示。停止/1日進行/連続進行/速度変更は別のrunner/controllerの操作。観測ビュー自身が日付を進めない。速度・画面表示・選択対象で経済/RNGが変化しない。D-1のheadless/子なしガードを無断解除しない。liveの過去移動は保存済みsnapshotの閲覧のみ、World状態を巻き戻さない。別条件へ分岐は明示checkpoint再開として別run。未実装のplayer不在経済や事故などを勝手に有効化しない。
+比較: Godot内専用UIのみ＝既存MAPの活用とliveに有利、過去データ・比較・headless D-1との接続負担あり。外部ローカルビューア＝既存出力を読むだけで経済非干渉、過去比較・長期分析が容易、UI/MAP座標の共通化が必要。推奨: O-0は外部ローカルビューア、O-1はD-2出力契約、O-2でGodot live（D-3以降の適切な時点）。両者は観測データ契約/指標定義を共用し、UI実装を完全共用することは要求しない。初期は完成したUIデザイン不要、閲覧/選択/原因追跡の実用性優先。実装時に方式確定。
+
+【2. 現状調査（D-1基準）】
+D-1 World.select_economy_profile("economy_v1", options) はheadless子なし・手動step、通常UI/旧trace/通常save/売買不可。旧economy_telemetry.gd schema21は旧products.csv/旧需要/注文/物流等に直接依存するため、新profileへそのままstartしない。旧計測を壊さず、既存ledger/列定義/関連IDをD-2以降の観測adapterへ再利用。
+D-1 runner gom_c02c_d1_market_run.gd のJSONL：
+ header: initial checkpoint（stock/price/funds/B/C state等）、nominal全2232、products通常82、cities/routes/ports/warehouses、detail/restore。
+ daily: day,digest,funds。detail=trueのみ flows,industry,service,household,max_residual。flowsは登録市場のopening/closing、基礎・加工出力、原料/補助/維持、生活通常/代替/延期、事業公共、incoming/correction。industryは配置equipment、base、recipes、maintenance、supplements等。household.classesは群×階層のcompact array、価格/通常/代替/未充足/延期、lotsは代替元先・充足・数量、desired/repayment。初日の前の状態Day119、処理Day120～479。fundsはinitialのpublic/private/treasury/playerとdaily配列（checkerの順序検証に従い項目名を付与）。固定価格/資金、NPC/注文/水運/外部/腐敗なし。
+ footer: final checkpoint,rng,elapsed_usec。daily digestは状態検証用で状態そのものではない。detail=offの過去全市場/産業/生活状態は復元不能、header/footerの状態と取得済み項目のみ表示。120/360日aggregate CSVはmarkets（定格日平均、実flow累計、期末stock）、groups、substitutions、equipment（平均/最小/期末）であり日次を復元できない。D-1詳細は241～245MB/360日、off約0.64MB、rawはGitHub非登録方針。現時点で全生データファイルの実物は未取得、runner/checker/summaryから形式確認。実装検証時は再現コマンドで生成またはユーザーのローカル保存結果を指定。
+D-1現状から得られる: 都市別市場在庫、定格と実生産/消費、生活群/階層充足・代替/延期、維持/補助/原料不足の直接的状況、固定口座/固定価格、初期/期末状態、日別収支。未登録潜在需要はnominalから表示、実市場と区別。価格変動・NPC履歴/入荷予約・契約/プレイヤー商機は未接続。D-1詳細offやaggregateだけの場合には機能未接続とデータ未取得を区別。因果は観測上の関連を提示し、根拠が無い原因を確定しない。
+
+【3. O-0 最小構成（候補）】
+実装場所はゲーム稼働scriptsと分離（例 tools/economy_observer/、READMEとrunner/checker参照）。Python標準ライブラリ（json,csv,sqlite3,http.server等）でローカル変換、ブラウザHTML/CSS/JSの画面。第三者サービス/API/外部CDNなし、ローカルhost 127.0.0.1のみ、閲覧APIはread-only、指定runのみ、任意パス/SQL受け入れなし。必要ならGodot外でのPython導入手順を明記。ネットワークサーバを作らず日別JSON分割でも実現可だが、比較・長期絞り込み/一括読込回避のためSQLiteを第一候補とする。実装方式はO-0承認時に確定。
+raw JSONLを1行ずつ検証・変換し、派生観測DBへ格納。既存checkerは独立検算として維持、viewer変換は検算合格の代替でない。rawのread-only、上書き不可。入力source hash、schema、run_id、manifest、変換器version、source path（共有出力に個人パス不要）、出力範囲、検算結果の有無、complete/incompleteを記録。失敗/中断は一時DBを完成扱いしない、許可された部分runは最後の完全日と欠損範囲を表示。未知schema/重複日/ID/単位/非有限を検査。SQLiteは派生キャッシュでゲームsaveでない。再生成可能。生ログ・DB・個人saveは.gitignore相当で非登録。小fixture/runner/列定義のみ登録。
+初期画面はMAP/都市/商品/時系列を統合した1画面、NPC等は未接続表示。固定のrun切替、選択日、前日/翌日、日付slider、再生（既存記録の一定速度表示）/停止、表示レイヤ、商品/都市絞り込み。日別と期間累計を切替。記録開始日以前へ移動不可。aggregateのみなら120/360時点選択・累計表だけ。履歴がないのに日次補間しない。複数run比較は同じ経過日（start+offset）を基準、暦日表示も併記。master/設定/seed/観測項目が異なる場合は差異を明示して比較可能な指標のみ。初期は同一runの二時点比較を必須、複数run比較はO-1候補。
+記録再生は選択日を進めるだけ。速度はUI時間であってゲーム内時間でない。2D補間でNPC移動を描く場合は日次現在地・実区間/進捗から表示用補間、経済状態の補間でない。D-1ではNPC表示なし。
+データ量: D-1登録738×360=265680市場日行、将来全24×82=1968市場×1440=2833920行上限（動的登録により変動）。全2232定格は一度格納。毎日全貨物イベントの完全詳細を必須にしない。初期案は日別必要列をSQLiteに保存、複合index(day,city,pid)、(pid,city,day)、群/配置/actor/dayなど。UIは選択日と選択対象の時系列だけ取得、長期表示は集約（極値を落とさないmin/max等）、全rawロード禁止。O-0の変換時間/RSS/DBサイズ/日選択応答は実測して改善、未測定の高速性を保証しない。
+データ出力/保存の3段階（D-2以降）：off=観測出力なし、core=日別市場/都市/生活/産業/物流の必要列・取引/拒否の小集計、detail=個々の配分/判断/資金legs/因果明細。control state（価格履歴/直近供給/注文等）は出力offでも維持。詳細を日/都市/商品/主体で限定する候補、詳細採取の条件が経済判断に影響しない。欠損はnullと理由、0埋め禁止。詳細不採取時に原因不明ならそのまま表示。従来の詳細検算runnerは残す。
+
+【4. 観測データ契約（observer schema1候補、save/trace21と別）】
+manifest: run_id, profile, observation_schema, source_schema, base_sha, implementation_sha, master_fingerprint, geography_fingerprint, seed, settings, start_day,last_complete_day, output_level, source_digest, verifier/status, phase list, field availability, units. 不明情報はunknown、既存runnerの設定を推測で確定しない。D-1ではrunner定数/明示引数/summaryの出典と確定値を区別。
+静的: cities（cid/name/province/rank/population）、products（pid/name/base/size/flow/origin/分類）、routes（route_id/mode/from/to/days/toll/geometry）、ports/warehouse、nominal(city,pid,S/I/H/B/P,T,registered_at_start)、groups/recipes/placements/requirements、map metadata。catalog93と通常82、非流通/未配置/未登録を区別。未登録に現物レコードを作らず閲覧上は潜在需要あり、物量0は未登録明示。名目定格と日次実績を別列。
+日次 snapshot: day/phase と city,pid のregistered/qty,target,mid,bid,ask,price_observed_day,availability,opening/closing・base/processing/output/input/supplement/maintenance/household_current/deferred/service/in/out/loss/correction、都市public/private/treasury・actor資金、群×階層の希望充足/通常/代替/未充足/延期、配置係数/レシピnominal/desired/actual・入力/要求・周期残/期限。D-2で予測/発注点/補充/保護/実需/入荷/注文追加。rawに存在しない値を新規事実として算出しない。日次の最終状態を推奨。D-1 core commitが完了日、D-2 core後/価格更新後/物流後等を混同せず明示。期首qtyと日終qtyの変化はflowで説明。
+event: run_id/day/phase/sequence、type/entity_id、city/src/dst/pid/qty/unit/amount/account_from/to、order/job/cargo/trip/leg/parent event IDs、原因code・見積/確定・結果・拒否reason・参照状態時点。既存traceのIDは名前空間を付け重複回避。集計reason件数は同一候補の再評価を含むため一意注文数と区別。D-1から存在しないjob等は生成しない。未接続・未観測・対象外・ゼロを明示。イベントの順序/関連IDが未記録なら「関連候補」であり因果確定でない。
+集計はviewer/adapterが表示用に行ってよいが、需給・価格・NPC判断そのものは再実装しない。qty/充足/capacity/G/daysの単位を区別、金額は基準評価と実決済を分離。指標には numerator/denominator, period, scope, status, source を付与。世界の生活充足率を群の異なる充足単位の単純加算で算出しない。まず群別(current normal+substituted)/価格調整希望、基準希望との比較、延期返済は別表示。群内都市集計は希望を重み、希望0は対象外。全群平均が必要なら重み・意味を別承認。工房稼働は同一レシピ actual/nominal、定格0は対象外、異種商品の数量総和を割らない。配置設備係数・稼働レシピ数/停止数を別表示。商品不足は定格赤字/当日未充足/原料不足/注文未成立/在庫ゼロを区別。異品目数量の合算は容量または基準価額と明示。
+
+【5. UI設計】
+上部: run/条件/seed/日付/初期からの経過日、日付再生/比較、データ範囲・観測レベル、未接続バッジではなくテキスト。中央MAP: 24都市・30道路・6港、必要に応じ海路5（F接続前は計画経路表示と稼働を明確に区別）、都市の丸と路線、拡大・パン・都市選択・商品選択。左: レイヤ選択（生活群別充足/設備状態/商品在庫・不足/資金/価格/物流）・凡例、右: 選択都市/商品/NPCの内訳、下: 時系列・イベント一覧/証拠参照。世界一覧/都市一覧/商品一覧の表を併設し地図なしでも分析可能。色だけに依存せず数値/記号/凡例、欠損は灰/斜線等。固定色レンジ/単位を明示、同一run時系列比較で自動レンジを無条件変更しない。選択商品は名称+ID、生活群/階層は別フィルタ。MAPを見ながら時間を進めることを主動線にする。
+既存地理: map_layer.gd city_positions 24件のテクスチャ座標、route_waypoints_by_id、world.routes、scenes/world.tscn のexport overrideを正本候補とする。実効値を抽出して背景と共にmap manifestへ（city座標/画像px寸法/座標原点/route折れ点/画像hash/地理fingerprint）。背景は実リポジトリ ui/back/WorldMap.png を候補、既存default文字列Worldmap.pngと大小文字差がありLinuxで既知エラー。実装時にscene/画像寸法/24座標とMAPの一致を確認し、別工程の修正を勝手に混入しない。実データがない場合は接続図と明記、地理を推定しない。Godot側ではMapLayerの描画/座標変換を再利用する候補だが現在のWorld/Story/経路選択への直接依存を分離、観測クリックでplayer移動を開始しない。観測専用sceneで入力責務を分ける。
+世界表示: 固定資金/流入出、在庫基準価額、群別充足分布、設備低下/停止数、地域別比較、最大残差（保証）。全世界平均だけで評価しない。D-1では金銭不変を明示。都市: 商品の在庫/定格/実flow/価格、生活群・階層、産業配置→原料/維持/補助、口座。商品: 24都市の在庫/供給/需要/実消費/価格（未登録参考値区別）、用途・代替元先、輸送中/注文はD-2後。物流: NPCの所在地/目的地/移動進捗/空荷/待機、貨物/費用/報酬/口座/拒否履歴。経路上には当日の実搬送量または期間累計（容量/容量日を区別）、将来便・市場境界はF/G後。外部市場/地域資金はMAP外ノードと区別し国内/国外を分ける。
+原因追跡例(D-1): 設備係数が低下→配置・要求資材→維持cycleの期限/未充足→同都市商品在庫と世界/他都市余剰→物流offであることを確認。D-2以降: 同じ不足に対して注文生成/発注点、供給候補/売却保護、資金不足/経路/競合、貨物ID→決済/到着、回復を照合。機能未接続や理由未採取を表示し、相関だけで根本原因を断定しない。クリックから該当日/ID/生データ行/runnerの根拠にたどれるようにする。
+
+【6. 実装段階・本体との接続】
+O-0：D-1結果adapter・最小MAP/日付/都市/商品/生活群/設備・時系列、日別full/aggregate/offの可否、同一run二時点、根拠表示。D-2実装の前後に独立実装可。新たな経済World機能/価格・物流は実装しない。原データがローカルにない場合は既存runnerで生成、既存試験をやり直した扱いにするかは実施記録に従う。
+O-1：D-2と並行、観測core/detail・日次phase・注文/貨物/資金/価格と商機評価に必要な列。既存経済計測/ledgerとの重複を抑える。複数run比較、原因の連結、商品別輸送・NPC一覧、拒否理由。仮想player評価は観測表示から分離した分析器で実施。出発見積と到着実現可能利益を区別し、非介入データを実際の介入と呼ばない。
+O-2：D-3以降、Godot専用live scene/runner、明示step、停止/連続/速度、閲覧snapshot、必要なら記録へ出力、通常ゲームの時間/UI/情報と分離。初期は既存の経済プロファイルの許可された機能だけ、通常Storyを起動しない。liveで失敗した経済日は完了snapshotを発行せず停止、復元は既存checkpoint/通常save境界を利用。UIの時系列は有限ring buffer（暫定60日、長期はdisk記録）。描画の頻度と日次計算を分離、高速連続走行は全フレーム表示を強制しない、日次記録は省略しない設定を選べる。playerのいない観測条件と通常プレイ条件を別runにする。
+O-3：E/F/G/家計・事業・所得/回復/外乱と共に段階拡張。既存Phase番号を変更しない。本体を止めて完成版観測UIを作り切らない。商人向け図鑑・市況は別の情報設計。プレイ中に観測者の全情報を閲覧することは開発/検証モードの明示オプションのみ、通常セーブや取得済み情報を変更しない。
+
+【7. 検証原案・完了条件】
+O-0保証: 実D-1 full JSONLを変換し初日/任意日/期末のstock/flow/群/設備/資金をrawと独立照合、120/360累計と既存checker aggregate一致（既存checkerは別実行、許容差/単位明示）。固定価格と未登録/休眠、欠損/未接続/0を識別。off/aggregate/不完全runで取得できないデータを表示しない。破損/未知schema/重複日/不正IDの拒否、部分runの表示範囲。rawのhash不変。任意日選択・前後/再生停止・都市/商品/群切替・二時点比較、Windowsブラウザ実画面とLinux変換（実施可否明記）。map座標と実画像/経路の確認、観測操作でWorldに書き込まない。処理時間/RSS/DBサイズ/選択応答を記録。UIデザイン完成を必須にしない。
+O-0の診断実例: D-1標準Day119→479の設備低下/物資偏在、主食未充足と代替の内訳、低/標準/高の比較（複数run比較未実装なら別々の結果表で確認）。実測と一致し、少なくとも一つの現象から根拠データへ到達可能。現象の数値改善を合格条件にしない。
+O-1/O-2保証: 観測off/core/detail、UI表示/非表示、再生/速度（同じstep数）、選択操作前後で同条件の日次状態/次RNG/順序一致。snapshot返却の改変がWorldへ影響しない。日次commit失敗時の記録・再開・重複防止、出力IO失敗が経済を変えない（記録不完全を明示、試験runnerはエラー報告）。各phase/イベント/商品/資金/貨物の収支を独立検算。既存T1/T2/T3とH T4は維持。観測の有無が保証指標、観測実用性は診断、プレイヤーの遊戯性と観測を楽しむ価値は別評価。
+保留: 実装方式の最終決定、列定義の確定、DB実測・map asset整合、liveの起動境界・明示速度/runner、日中表示粒度、商機分析器の詳細、通常プレイヤーへの公開範囲。今回Godot/ビューア実装・動的検証・MAP変更なし。PR52はWIP継続、mainマージしない。

@@ -101,3 +101,16 @@
 - [C-02c-1 C 生活需要仕様](specs/gom_phase4c02c_c_household_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_c_household_test_2026-12-08.txt)／[結果・再現](tests/gom_c02c_c_household_summary.txt)／[代替消費・商人向け攻略情報原案](specs/gom_household_substitution_guide_2026-12-08.txt)：Godot 4.3でT1/T2/T3検証済み。代替の攻略利用に向けて継続保守。
 
 - [C-02c-1 D 統合設計](specs/gom_phase4c02c_d_integration_plan_2026-12-08.txt)／[D-1仕様](specs/gom_phase4c02c_d1_market_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_d1_market_test_2026-12-08.txt)／[検証結果・再現手順](tests/gom_c02c_d1_market_summary.txt)：PR #50。Godot 4.3のD-1実装・T1/T2/T3検証済み。Pilton地区内完結は維持、旧チュートリアル内容の変更可。
+
+- [D-2～G 先行設計台帳](specs/gom_phase4c02c_d2g_forward_design_2026-12-08.txt)／[D-2価格・需給予測・整数注文](specs/gom_phase4c02c_d2_demand_order_design_2026-12-08.txt)：実装リソース回復まで設計先行。暫定案・実装/検証前。
+
+- [E NPC物流・輸送規模・費用体系](specs/gom_phase4c02c_e_npc_logistics_design_2026-12-08.txt)：先行設計、実装前。
+
+- [F/G 水運・外部交易・共通貨物管理](specs/gom_phase4c02c_fg_transport_boundary_design_2026-12-08.txt)：先行設計、実装前。
+
+- [D-3 プレイヤー取引・契約・腐敗・通常保存](specs/gom_phase4c02c_d3_game_save_design_2026-12-08.txt)：先行設計、実装前。
+- [経済白書外部レビュー対応方針（要約・反映版）](specs/gom_economy_external_review_response_2026-12-08.txt)／[横断観測・商機評価の工程反映案](specs/gom_phase4c_economy_review_crosscut_plan_2026-12-08.txt)：今後の経済設計/検証の追加方針。
+
+- [経済観測基盤・観測者モード](specs/gom_phase4c_economy_observer_design_2026-12-08.txt)：結果分析/記録再生・将来live観測、先行設計。
+
+- [D-2 発注点・ロット比較](specs/gom_phase4c02c_d2_reorder_lot_design_2026-12-08.txt)／[先行設計の整合性確認・実装再開計画](specs/gom_phase4c02c_forward_design_review_resume_2026-12-08.txt)：PR52先行設計一区切り、D-2a/O-0再開候補。
