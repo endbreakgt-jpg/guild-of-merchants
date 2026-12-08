@@ -10,6 +10,9 @@
 - 開発時の適用元は固定SHAを使わず、作業開始時のmain最新コミットを確認する。
 - PR作業中はPRのhead SHAを基準とし、ユーザーの未コミットローカル差分は別扱い。
 
+- O-0仕様 specs/gom_phase4c_observer_o0_spec_2026-12-08.txt、検証 tests/gom_phase4c_observer_o0_test_2026-12-08.txt 作成済み。PR52マージ後基準、D-1 full/off/aggregateを読み取り専用SQLite/localhostビューアへ、MAP/時系列/原因追跡、実装・実データ検証待ち。D-2aと独立。後マージ時は引継/索引を最新mainと照合。
+
+
 1) 現在の確定方針
 - 主役は自ら各地を巡り、情報・契約・信用で交易路を開く行商体験。
 - 体験版の舞台はPilton圏内。売買、契約、MAP移動の縦スライスを優先。
