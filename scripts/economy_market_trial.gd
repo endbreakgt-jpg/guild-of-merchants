@@ -3,6 +3,8 @@ extends RefCounted
 const Master = preload("res://scripts/economy_master.gd")
 const Production = preload("res://scripts/production_system.gd")
 const Household = preload("res://scripts/household_demand_system.gd")
+const MarketPrice = preload("res://scripts/market_price_system.gd")
+const LOCAL_SCHEMA := 2
 const PROFILE := "economy_v1"
 const SCHEMA := 1
 const EPSILON := 0.000001
@@ -23,6 +25,7 @@ var _services: Dictionary = {}
 var _nominal: Dictionary = {}
 var _markets: Dictionary = {}
 var _fixed_price: Dictionary = {}
+var _price_system: MarketPrice
 var _fixed_funds: Dictionary = {}
 
 
@@ -127,7 +130,15 @@ func initialize(opts: Dictionary, map: Dictionary, fixed_funds: Dictionary) -> D
             initial[cid][pid] = {"qty": qty, "target": target, "prod": base, "cons": h}
             prices[cid][pid] = products[pid].base
 
+    if opts.get("price_policy", MarketPrice.FIXED) != MarketPrice.FIXED:
+        var policy := MarketPrice.new()
+        if not policy.initialize(opts.price_policy, products, initial, opts.start_day):
+            return failure("invalid or incomplete market price classification")
+        _price_system = policy
     _meta_init(opts, canonical, requirements, map, fixed_funds)
+    if _price_system != null:
+        _metadata.merge({"schema": LOCAL_SCHEMA, "price_policy": opts.price_policy,
+            "price_fingerprint": _price_system.fingerprint()}, true)
     _master = master
     _production = production
     _household = household
@@ -155,11 +166,13 @@ func get_catalog() -> Dictionary:
 
 func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionary, incoming: Dictionary,
     detail: bool, fail_at: String) -> Dictionary:
-    if not fail_at in ["", "production", "household", "service", "commit"]:
+    if not (fail_at in ["", "production", "household", "service", "commit"] or (_price_system != null and fail_at == "price")):
         return failure("unknown trial failure injection point")
     var validated := _validate_market(markets, prices, funds)
     if not validated.ok:
         return validated
+    if _price_system != null and not _price_system.accepts_opening(day - 1, prices):
+        return failure("invalid opening price or price day")
     for cid in incoming:
         if not cid is String or not _markets.has(cid) or not incoming[cid] is Dictionary:
             return failure("invalid incoming city")
@@ -171,7 +184,11 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
         return b
     if fail_at == "production":
         return failure("injected failure after production")
-    var c := _household.prepare_market_day(day, b.report.closing_stock)
+    var c: Dictionary
+    if _price_system == null:
+        c = _household.prepare_market_day(day, b.report.closing_stock)
+    else:
+        c = _household.prepare_market_day(day, b.report.closing_stock, prices)
     if not c.ok:
         return c
     if fail_at == "household":
@@ -234,7 +251,15 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
         max_residual = maxf(max_residual, residual)
     if fail_at == "service":
         return failure("injected failure after service")
-    var report := {"ok": true, "day": day, "schema": SCHEMA, "max_residual": max_residual}
+    var report := {"ok": true, "day": day, "schema": _metadata.schema, "max_residual": max_residual}
+    var candidate := {"ok": true, "stock": closing, "production": b.candidate, "household": c.candidate, "report": report}
+    if _price_system != null:
+        var priced := _price_system.prepare(day, prices, closing, detail)
+        if priced.is_empty() or fail_at == "price":
+            return failure("injected failure after price" if fail_at == "price" else "invalid closing price")
+        candidate.merge({"price": priced.price, "price_state": priced.state})
+        if detail:
+            report["prices"] = priced.observation
     if detail:
         var industry: Dictionary = b.report
         var household: Dictionary = c.report
@@ -245,23 +270,49 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
         household.erase("flows")
         household.erase("world")
         report.merge({"flows": flows, "world": world, "industry": industry, "household": household, "service": service_rows})
-    return {"ok": true, "stock": closing, "production": b.candidate, "household": c.candidate, "report": report}
+    return candidate
 
 
 func adopt(candidate: Dictionary) -> void:
     _production = candidate.production
     _household = candidate.household
+    if _price_system != null:
+        _price_system.adopt(candidate.price_state)
+
+
+func price_parameters() -> Dictionary:
+    return {"policy": MarketPrice.FIXED} if _price_system == null else _price_system.parameters()
+
+
+func price_info(cid: String, pid: String, day: int, base: float, mid: float, market: Dictionary) -> Dictionary:
+    if _price_system != null:
+        return _price_system.info(cid, pid, day, mid, market)
+    return {"registered": not market.is_empty(), "reference_only": market.is_empty(), "day": day,
+        "base": base, "mid": mid, "bid": mid, "ask": mid, "target": market.get("target"), "qty": market.get("qty"),
+        "class": null, "ema": null, "spread": null, "local_target": null, "shortage": null,
+        "local_target_reference_only": null}
+
+
+func price_history(cid: String, pid: String) -> Dictionary:
+    return {} if _price_system == null else _price_system.get_history(cid, pid)
+
+
+func price_quote(cid: String, pid: String, mid: float, ask: bool) -> float:
+    return mid if _price_system == null else _price_system.get_quote(cid, pid, mid, ask)
 
 
 func checkpoint(day: int, turn: int, stock: Dictionary, price: Dictionary, funds: Dictionary) -> Dictionary:
     var result := _metadata.duplicate()
     result.merge({"day": day, "turn": turn, "stock": stock.duplicate(true), "price": price.duplicate(true),
         "funds": funds.duplicate(true), "production": _production.snapshot(), "household": _household.snapshot()})
+    if _price_system != null:
+        result["price_state"] = _price_system.snapshot()
     return result
 
 
 func prepare_restore(state: Dictionary) -> Dictionary:
-    if state.size() != _metadata.size() + 7:
+    var extra := 0 if _price_system == null else 1
+    if state.size() != _metadata.size() + 7 + extra:
         return failure("invalid trial checkpoint fields")
     for field in _metadata:
         var value: Variant = state.get(field)
@@ -278,6 +329,11 @@ func prepare_restore(state: Dictionary) -> Dictionary:
     var validated := _validate_market(state.stock, state.price, state.funds)
     if not validated.ok:
         return validated
+    var price_state := {}
+    if _price_system != null:
+        price_state = _price_system.prepare_restore(state.get("price_state"), int(state.day), state.price)
+        if price_state.is_empty():
+            return failure("invalid trial checkpoint price state")
     var b := Production.new()
     var restored := b.restore_market(_master, state.production, _metadata.schedule)
     if not restored.ok:
@@ -293,8 +349,11 @@ func prepare_restore(state: Dictionary) -> Dictionary:
     for cid in stock:
         for pid in stock[cid]:
             stock[cid][pid]["qty"] = validated.quantities[cid][pid]
-    return {"ok": true, "day": int(state.day), "stock": stock, "production": b, "household": c,
+    var result := {"ok": true, "day": int(state.day), "stock": stock, "production": b, "household": c,
         "price": _fixed_price.duplicate(true), "funds": _fixed_funds.duplicate(true)}
+    if _price_system != null:
+        result.merge({"price": state.price.duplicate(true), "price_state": price_state}, true)
+    return result
 
 
 # Godot 4.3 JSON loses some Float64 low bits. At a depleted market, a
@@ -341,7 +400,7 @@ static func _decode_floats(value: Variant) -> Variant:
 
 
 func _validate_market(markets: Dictionary, prices: Dictionary, funds: Dictionary) -> Dictionary:
-    if not equivalent(_fixed_price, prices) or not equivalent(_fixed_funds, funds) or markets.size() != _markets.size():
+    if (_price_system == null and not equivalent(_fixed_price, prices)) or not equivalent(_fixed_funds, funds) or markets.size() != _markets.size():
         return failure("invalid trial price, fixed funds or cities")
     var quantities := {}
     for cid in _markets:
