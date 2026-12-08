@@ -22,3 +22,4 @@ U4再現: --headless --script res://others/tests/gom_c02c_d3a_trade_cases.gd。�
 U3再現: --headless --script res://others/tests/gom_c02c_d3a_move_cases.gd。3日路は位置/貨物fixture、Pilton内の1/2日は実移動。
 U2再現: --headless --script res://others/tests/gom_c02c_d3a_start_cases.gd。専用scene res://scenes/d3a_sandbox.tscn。原則直列、単位/試験条件ごとに実施済/途中/未着手・SHA・結果/理由/再現/残課題/次手順を追記しcommitを確認。mainはユーザーがマージ。
 A-05 legacy既定120日: base 7ee7351／候補コード1e48a64、Godot 4.3、既存d2b_land_regression（default off off none）。所要時間とsave_action以外の全JSON一致。日次・終状態・次乱数を含む。次はfiniteと既存save復元。
+A-05 legacy有限120日／基準v3からの復元: base 7ee7351、候補1e48a64（実行head 5e2e694）、初期・120日分の日次・期末・次乱数が一致。基準のDay180 ver.3を候補側で読込→再保存→再読込、破損スロット拒否も旧テストで確認。次はD-2 floor 120日。
