@@ -22,16 +22,17 @@ def commit_sha(value):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Guild of Merchants D-1 経済観測")
+    parser = argparse.ArgumentParser(description="Guild of Merchants D-1 / D-2a 経済観測")
     commands = parser.add_subparsers(dest="command", required=True)
-    raw = commands.add_parser("import", help="D-1 JSONL を変換")
+    raw = commands.add_parser("import", help="D-1 / D-2a JSONL を変換")
     raw.add_argument("source", type=Path)
     raw.add_argument("--allow-partial", action="store_true")
-    aggregate = commands.add_parser("aggregate", help="D-1 checker 集計4表を変換")
+    aggregate = commands.add_parser("aggregate", help="D-1 / D-2a checker 集計を変換")
     aggregate.add_argument("folder", type=Path)
     aggregate.add_argument("--label", required=True, type=identifier)
     aggregate.add_argument("--period", required=True, type=int, choices=(120, 360))
-    aggregate.add_argument("--header", type=Path, help="対応する D-1 JSONL の header を登録状態の根拠に使用")
+    aggregate.add_argument("--format", choices=("d1", "d2a"), help="集計の入力種別。省略は従来の D-1 または header で識別")
+    aggregate.add_argument("--header", type=Path, help="対応する D-1 / D-2a JSONL の header を登録状態の根拠に使用")
     for command in (raw, aggregate):
         command.add_argument("db", type=Path)
         command.add_argument("--run-id", type=identifier, required=True)

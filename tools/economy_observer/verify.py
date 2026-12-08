@@ -61,7 +61,7 @@ class Rollup:
         return dict(markets=self.market, groups=self.groups, substitutions=self.lots, equipment=equipment)
 
 
-def verify_aggregates(source, cache, period, rollup):
+def verify_aggregates(source, cache, period, rollup, label="standard"):
     tables = rollup.tables(period)
     counts = {}
     max_error = 0
@@ -70,7 +70,7 @@ def verify_aggregates(source, cache, period, rollup):
         eq((m["kind"], m["period"], m["end"]), ("aggregate", period, START + period))
         eq(db.execute("SELECT count(*) FROM days").fetchone()[0], 0)
         for kind, keys in (("markets", 2), ("groups", 3), ("substitutions", 6), ("equipment", 1)):
-            file = source / "aggregate" / f"standard-{period}-{kind}.csv"
+            file = source / "aggregate" / f"{label}-{period}-{kind}.csv"
             eq(next(s["sha256"] for s in m["sources"] if s.get("table") == kind), digest(file))
             exact = {}
             for row in db.execute("SELECT body,line FROM aggregate WHERE kind=?", (kind,)):
@@ -97,7 +97,7 @@ def verify_aggregates(source, cache, period, rollup):
     return dict(period=period, counts=counts, max_error=max_error)
 
 
-def verify_raw(source, cache, aggregates=None):
+def verify_raw(source, cache, aggregates=None, *, price_audit=None):
     with closing(read_db(cache)) as db, source.open() as stream:
         meta = metadata(db)
         input_hash = digest(source)
@@ -120,6 +120,8 @@ def verify_raw(source, cache, aggregates=None):
         eq(dims["map"]["positions"]["RE0001"], [717, 2263])
         eq(dims["map"]["waypoints"], {})
         verify_checkpoint(db, header["initial"], 1, True)
+        if price_audit:
+            price_audit.header(db, meta, header)
         rollup = Rollup(nominal) if full else None
         reports = []
         for day in range(120, 480):
@@ -130,6 +132,8 @@ def verify_raw(source, cache, aggregates=None):
             market = {(r["city"], r["product"]): (r["qty"], json.loads(r["body"])) for r in
                       db.execute("SELECT city,product,qty,body FROM market WHERE day=?", (day,))}
             cities = {r["city"]: json.loads(r["body"]) for r in db.execute("SELECT city,body FROM city_day WHERE day=?", (day,))}
+            if price_audit:
+                price_audit.day(db, original, day)
             if not full:
                 if day < 479:
                     eq(market, {})
@@ -149,10 +153,16 @@ def verify_raw(source, cache, aggregates=None):
             eq({k: v for city in cities.values() for k, v in city["service"].items()}, original["service"], day)
             rollup.accumulate({pair: item[1] for pair, item in market.items()}, cities)
             if aggregates and day in (239, 479):
-                reports.append(verify_aggregates(source.parent, aggregates[day - START], day - START, rollup))
+                period = day - START
+                report = verify_aggregates(source.parent, aggregates[period], period, rollup, source.stem)
+                if price_audit:
+                    report["prices"] = price_audit.aggregate(source.parent, aggregates[period], period, source.stem)
+                reports.append(report)
         end = json.loads(next(stream))
         eq(next(stream, None), None)
         verify_checkpoint(db, end["final"], 362, not full)
+        if price_audit:
+            price_audit.footer(db, end["final"], full)
         eq(db.execute("SELECT count(*) FROM market WHERE day>119").fetchone()[0], 265680 if full else 738)
         public = db.execute("SELECT funds FROM days WHERE day=134").fetchone()[0]
         eq(json.loads(public)["public"]["RE0001"], 500)
@@ -292,7 +302,7 @@ def http_checks(path):
                 chosen = next(r for r in data["markets"] if r["city"] == "RE0001" and r["product"] == "PR001")
                 if day in (119, 120):
                     eq(chosen["qty"], 12.6 if day == 119 else 16.4632)
-                if day == 134:
+                if day == 134 and meta["source_kind"] == "d1":
                     eq(data["industry"]["maintenance"]["RE0001:B_FOREST:PR016:maintenance"]["unmet"], 0.258333333333333)
             raw, series_ms = get("/api/series?" + urlencode(run | {"placement": "RE0001:B_FOREST"}), 200)
             eq(len(json.loads(raw)), 361)

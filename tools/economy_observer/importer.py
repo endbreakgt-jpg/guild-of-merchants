@@ -1,4 +1,4 @@
-"""Validate D-1 sources and build an atomically published SQLite cache."""
+"""Validate D-1 and D-2a sources and build an atomically published SQLite cache."""
 import hashlib
 import json
 import math
@@ -11,12 +11,14 @@ from pathlib import Path
 
 from contract import (
     AGGREGATES, CLASSES, END, FLOWS, FUNDS, INDUSTRY, LOTS, MAINTENANCE_STATE, NOMINAL,
-    PHASES, SCHEMA, START, TIERS, catalog, csv_rows, decode, digest, dump, fields, integer,
-    number, require, sha,
+    PHASES, READABLE_SCHEMAS, SCHEMA, START, TIERS, catalog, csv_rows, decode, digest, dump, fields, integer,
+    number, pairs, require, sha,
 )
 
-DDL = """
-PRAGMA user_version = 1;
+from price_adapter import CHECKPOINT_EXTRA, CSV_FIELDS, HEADER_EXTRA, PHASE, PRICE_DDL, PriceAdapter, price_equal
+
+DDL = f"""
+PRAGMA user_version = {SCHEMA};
 CREATE TABLE metadata (body TEXT NOT NULL);
 CREATE TABLE days (day INTEGER PRIMARY KEY, line INTEGER, digest TEXT, funds TEXT NOT NULL, residual REAL);
 CREATE TABLE checkpoints (day INTEGER PRIMARY KEY, line INTEGER NOT NULL, body TEXT NOT NULL);
@@ -29,7 +31,7 @@ CREATE TABLE city_day (day INTEGER, city TEXT, body TEXT NOT NULL, PRIMARY KEY(d
 CREATE INDEX city_series ON city_day(city, day);
 CREATE TABLE aggregate (kind TEXT, city TEXT, key TEXT, line INTEGER NOT NULL, body TEXT NOT NULL,
                         PRIMARY KEY(kind, city, key)) WITHOUT ROWID;
-"""
+""" + PRICE_DDL
 CP_KEYS = "day fingerprint funds household price production profile reserve schedule schema start_day stock turn".split()
 B_KEYS = ("catalog_fingerprint last_day maintenance policy_id policy_revision profile_id profile_schema "
           "schedule schema_version start_day").split()
@@ -45,14 +47,6 @@ def numeric_fields(row, names):
         number(value)
 
 
-def pairs(table, geography, products):
-    require(isinstance(table, dict) and table.keys() <= geography, "不正な都市 ID")
-    for city, records in table.items():
-        require(isinstance(records, dict) and records.keys() <= products, "不正な商品 ID")
-        for product, row in records.items():
-            yield (city, product), row
-
-
 class Adapter:
     def __init__(self, db, meta):
         self.db = db
@@ -62,6 +56,7 @@ class Adapter:
         self.normal = {pid for pid, row in meta["products"].items() if row["initial_flow"] == "A" and pid != "PR081"}
         self.class_keys = {f"{c}:{g}:{t}" for c in self.cities for g in meta["groups"] for t in TIERS}
         self.placements = set(meta["placements"]["base"]) | set(meta["placements"]["processing"])
+        self.pricing = None
         self.registered = None
         self.industry_keys = None
         self.previous = None
@@ -73,8 +68,9 @@ class Adapter:
             yield key, parts, row
 
     def checkpoint(self, cp, day, initial=None):
-        fields(cp, CP_KEYS)
-        require(type(cp["schema"]) is int and cp["schema"] == 1 and cp["profile"] == "economy_v1"
+        fields(cp, CP_KEYS + (CHECKPOINT_EXTRA if self.pricing else []))
+        schema = 2 if self.pricing else 1
+        require(type(cp["schema"]) is int and cp["schema"] == schema and cp["profile"] == "economy_v1"
                 and integer(cp["start_day"]) == START and integer(cp["day"]) == day and integer(cp["turn"]) == 0
                 and cp["reserve"] in ("standard", "low", "high")
                 and cp["schedule"] in ("phased_v1", "synchronized_v1"), "checkpoint schema/日付/設定不一致")
@@ -112,9 +108,14 @@ class Adapter:
                 len(stock) == 738 and stock.keys() == price.keys(), "checkpoint 市場集合不一致")
         for pair, row in stock.items():
             numeric_fields(row, ("qty", "cons", "prod", "target"))
-            require(number(price[pair]) == self.meta["products"][pair[1]]["base"], f"固定価格不一致: {pair}")
+            if not self.pricing:
+                require(number(price[pair]) == self.meta["products"][pair[1]]["base"], f"固定価格不一致: {pair}")
         if initial is not None:
-            for key in ("fingerprint", "funds", "price", "reserve", "schedule"):
+            keys = ["fingerprint", "funds", "reserve", "schedule"]
+            if not self.pricing:
+                keys.append("price")
+            require(stock.keys() == self.registered.keys(), "期末市場集合不一致")
+            for key in keys:
                 require(cp[key] == initial[key], f"期首/期末不一致: {key}")
             require(cp["production"]["maintenance"].keys() == initial["production"]["maintenance"].keys(),
                     "期末維持 ID 不一致")
@@ -125,10 +126,16 @@ class Adapter:
                         f"期末市場定格不一致: {pair}")
                 if self.previous is not None:
                     require(abs(row["qty"] - self.previous[pair]) <= 1e-9, f"期末在庫不一致: {pair}")
+        if self.pricing:
+            self.pricing.checkpoint(cp, day, stock, price)
         return stock, price
 
     def header(self, header):
-        fields(header, HEADER)
+        if "observation_schema" in header:
+            fields(header, HEADER + HEADER_EXTRA)
+            self.pricing = PriceAdapter(header, self.db, self.meta, self.cities, self.normal)
+        else:
+            fields(header, HEADER)
         require(all(type(header[k]) is bool for k in ("detail", "restore")), "detail/restore 型不一致")
         require(header["cities"].keys() == self.cities and header["products"].keys() == self.normal and
                 len(self.normal) == 82, "都市または通常商品 ID 不一致")
@@ -177,7 +184,12 @@ class Adapter:
                                 ((cp["day"], c, p, row["qty"], dump(row)) for (c, p), row in stock.items()))
 
     def daily(self, row, day, line, initial, full):
-        fields(row, DAILY + (DETAIL if full else []))
+        expected = DAILY + (DETAIL if full else [])
+        if self.pricing:
+            expected += ["phase"] + (["prices"] if full else [])
+        fields(row, expected)
+        if self.pricing:
+            require(row["phase"] == PHASE, "不明な D-2a 日次 phase")
         require(integer(row["day"]) == day, f"Day {day} が必要")
         sha(row["digest"])
         expected_funds = [initial["funds"][key] for key in FUNDS]
@@ -197,6 +209,8 @@ class Adapter:
             numeric_fields(flow, FLOWS)
             require(abs(flow["opening"] - self.previous[pair]) <= 1e-9, f"日次期首の連続性不一致: {pair}")
         self.previous = {pair: flow["closing"] for pair, flow in flows.items()}
+        if self.pricing:
+            self.pricing.daily(row, day, line, self.previous, self.registered)
         self.db.executemany("INSERT INTO market VALUES(?,?,?,?,?)",
                             ((day, c, p, r["closing"], dump(r)) for (c, p), r in flows.items()))
         cities = {c: {"classes": {}, "lots": [], "industry": {k: {} for k in ("equipment", *INDUSTRY)},
@@ -340,8 +354,9 @@ def import_raw(adapter, path, allow_partial):
                 reserve=initial["reserve"], schedule=initial["schedule"], fingerprint=initial["fingerprint"],
                 sources=[source_info(path, checksum.hexdigest(), header_line=1,
                                      footer_line=line if footer else None)],
-                available=["nominal", "fixed_price", "funds", "digest", "checkpoints"] +
-                (DETAIL if header["detail"] else []),
+                available=["nominal", "funds", "digest", "checkpoints"] +
+                (["price_checkpoints"] if adapter.pricing else ["fixed_price"]) +
+                ((DETAIL + (["prices"] if adapter.pricing else [])) if header["detail"] else []),
                 footer={k: footer[k] for k in ("rng", "elapsed_usec")} if footer else None)
 
 
@@ -370,29 +385,47 @@ def aggregate_row(adapter, kind, given):
     return city, ":".join(key[1:]), row
 
 
-def import_aggregate(adapter, directory, label, period, header_path):
-    paths = {kind: directory / f"{label}-{period}-{kind}.csv" for kind in AGGREGATES}
+def import_aggregate(adapter, directory, label, period, header_path, requested):
+    header = None
     sources = []
     initial = None
     if header_path:
         with header_path.open("rb") as stream:
-            header = decode(stream.readline())
+            first_line = stream.readline()
+            header = decode(first_line)
             initial = adapter.header(header)
-            checksum = hashlib.sha256()
-            stream.seek(0)
+            checksum = hashlib.sha256(first_line)
             for chunk in iter(lambda: stream.read(1024 * 1024), b""):
                 checksum.update(chunk)
         sources.append(source_info(header_path, checksum.hexdigest(), role="header", header_line=1))
         # Aggregate mode exposes only the period, even when header metadata is supplied.
-        for table in ("days", "market", "checkpoints"):
+        for table in ("days", "market", "checkpoints", "price_day"):
             adapter.db.execute(f"DELETE FROM {table}")
-    for kind, path in paths.items():
-        require(path.is_file(), f"集計4表が必要です: {path.name}")
+    source_kind = "d2a" if adapter.pricing else "d1"
+    require(requested in (None, source_kind), "集計の入力種別と header が不一致。D-2a は --header が必須です")
+    price_path = directory / f"{label}-{period}-prices.csv"
+    require(adapter.pricing or not price_path.exists(), "prices.csv があります。D-2a の --format と --header を指定してください")
+    if adapter.pricing:
+        require(header["detail"], "D-2a 集計には対応する full header が必要です")
+        adapter.meta["source_schema"] = "D-2a checker CSV / observation 1 header"
+    if header is None:
+        adapter.meta["price_policy"] = None
+    layouts = AGGREGATES | ({"prices": CSV_FIELDS} if adapter.pricing else {})
+    for kind, columns in layouts.items():
+        path = directory / f"{label}-{period}-{kind}.csv"
+        require(path.is_file(), f"集計{len(layouts)}表が必要です: {path.name}")
         checksum = digest(path)
         count = 0
-        for line, given in enumerate(csv_rows(path, AGGREGATES[kind]), 2):
+        for line, given in enumerate(csv_rows(path, columns), 2):
             try:
-                city, key, row = aggregate_row(adapter, kind, given)
+                if kind == "prices":
+                    city, key, row = adapter.pricing.aggregate(given, period, adapter.registered)
+                    market = adapter.db.execute("SELECT body FROM aggregate WHERE kind='markets' AND city=? AND key=?",
+                                                (city, key)).fetchone()
+                    require(market and price_equal(json.loads(market[0])["stock"], row["end_stock"]),
+                            f"集計価格と市場の期末在庫が不一致: {city}/{key}")
+                else:
+                    city, key, row = aggregate_row(adapter, kind, given)
                 if kind == "markets":
                     pair = city, key
                     if initial is not None:
@@ -407,7 +440,7 @@ def import_aggregate(adapter, directory, label, period, header_path):
                 count += 1
             except (ValueError, sqlite3.IntegrityError, TypeError) as error:
                 raise ValueError(f"{path.name}:{line}: {error}") from error
-        require(count == {"markets": 2232, "groups": 1656, "equipment": 159}.get(kind, count),
+        require(count == {"markets": 2232, "groups": 1656, "equipment": 159, "prices": 738}.get(kind, count),
                 f"集計行数不一致: {path.name}")
         require(digest(path) == checksum, f"変換中に集計ファイルが変更されました: {path.name}")
         sources.append(source_info(path, checksum, table=kind, rows=count))
@@ -415,24 +448,34 @@ def import_aggregate(adapter, directory, label, period, header_path):
                         complete=True, detail=None, restore=header["restore"] if initial else None,
                         reserve=initial["reserve"] if initial else None, schedule=initial["schedule"] if initial else None,
                         fingerprint=initial["fingerprint"] if initial else None, sources=sources,
-                        linkage="同名・同期間の4表。由来が同一runかは未確認", available=list(AGGREGATES),
+                        linkage=f"同名・同期間の{len(layouts)}表。由来が同一runかは未確認", available=list(layouts),
                         header_evidence=bool(initial))
 
 
 def apply_audit(meta, path):
     raw = path.read_bytes()
     evidence = decode(raw)
-    require(evidence["checker"] == "gom_c02c_d1_market_check.audit" and evidence["result"] == "pass",
-            "独立検算の報告形式または結果不一致")
-    records = {r["file"]: r for r in evidence["sources"]}
-    require(meta["complete"] and all(records.get(r["file"], {}).get("sha256") == r["sha256"]
-                                     for r in meta["sources"]), "検算報告と入力 SHA256 が不一致")
-    meta["checker"] = "合格（D-1 標準 full/off の独立監査）"
-    meta["checker_evidence"] = source_info(path, hashlib.sha256(raw).hexdigest(), checker=evidence["checker"])
+    variable = meta["source_kind"] == "d2a"
+    checker = "gom_c02c_d2a_price_check.check_local" if variable else "gom_c02c_d1_market_check.audit"
+    require(evidence["checker"] == checker and evidence["result"] == "pass", "独立検算の報告形式または結果不一致")
+    if variable:
+        candidates = [record for record in evidence["runs"] if record["policy"] == meta["price_policy"]]
+    else:
+        candidates = [evidence]
+    for candidate in candidates:
+        records = {r["file"]: r for r in candidate["sources"]}
+        if meta["complete"] and all(records.get(r["file"], {}).get("sha256") == r["sha256"] for r in meta["sources"]):
+            break
+    else:
+        raise ValueError("検算報告と入力 SHA256 または D-2a run の由来が不一致")
+    if variable:
+        meta["checker"] = "合格（D-2a fullとの状態一致）" if meta["kind"] == "off" else "合格（D-2a 価格・生活の独立監査）"
+    else:
+        meta["checker"] = "合格（D-1 標準 full/off の独立監査）"
+    meta["checker_evidence"] = source_info(path, hashlib.sha256(raw).hexdigest(), checker=checker)
     if meta["kind"] == "aggregate":
-        meta["linkage"] = "検算報告の SHA256 と一致する同一run・同期間の4表"
-        run_source = records[evidence["full_source"]]
-        meta["verified_run_source"] = run_source
+        meta["linkage"] = "検算報告の SHA256 と一致する同一run・同期間の集計"
+        meta["verified_run_source"] = records[candidate["full_source"]]
 
 
 def read_db(path):
@@ -451,17 +494,18 @@ def build(args):
     require(not target.exists() or args.replace, "DB が既に存在します。上書きには --replace が必要です")
     inputs = [p for p in (getattr(args, "source", None), getattr(args, "header", None), args.audit_report) if p]
     if args.command == "aggregate":
-        inputs.extend(args.folder / f"{args.label}-{args.period}-{kind}.csv" for kind in AGGREGATES)
+        inputs.extend(args.folder / f"{args.label}-{args.period}-{kind}.csv" for kind in (*AGGREGATES, "prices"))
     require(all(not target.exists() or not p.exists() or not target.samefile(p) for p in inputs),
             "入力ファイルを DB で置き換えることはできません")
     previous = file_identity(target) if target.exists() else None
     if previous:
         with closing(read_db(target)) as old:
-            require(old.execute("PRAGMA user_version").fetchone()[0] == SCHEMA
-                    and json.loads(old.execute("SELECT body FROM metadata").fetchone()[0])["observer_schema"] == SCHEMA,
+            version = old.execute("PRAGMA user_version").fetchone()[0]
+            require(version in READABLE_SCHEMAS
+                    and json.loads(old.execute("SELECT body FROM metadata").fetchone()[0])["observer_schema"] == version,
                     "既存ファイルが observer DB ではありません")
     meta = catalog(args.base_sha)
-    meta.update(observer_schema=SCHEMA, adapter_version=1, run_id=args.run_id, base_sha=args.base_sha,
+    meta.update(observer_schema=SCHEMA, adapter_version=2, source_kind="d1", price_policy="closed_fixed", run_id=args.run_id, base_sha=args.base_sha,
                 implementation_sha=args.implementation_sha, profile="economy_v1", checker="未確認",
                 source_schema="D-1 checkpoint 1 / runner compact v1" if args.command == "import" else "D-1 checker CSV v1",
                 classes=CLASSES, lots=LOTS, flow_fields=FLOWS,
@@ -480,7 +524,7 @@ def build(args):
             if args.command == "import":
                 import_raw(adapter, args.source, args.allow_partial)
             else:
-                import_aggregate(adapter, args.folder, args.label, args.period, args.header)
+                import_aggregate(adapter, args.folder, args.label, args.period, args.header, getattr(args, "format", None))
             if args.audit_report:
                 apply_audit(meta, args.audit_report)
             db.execute("INSERT INTO metadata VALUES(?)", (dump(meta),))

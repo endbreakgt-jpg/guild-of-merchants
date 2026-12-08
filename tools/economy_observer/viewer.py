@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from contract import CLASSES, IMAGE, LOTS, SCHEMA, digest, dump, require
+from contract import CLASSES, IMAGE, LOTS, READABLE_SCHEMAS, digest, dump, require
 from importer import file_identity, read_db
 
 ASSETS = {
@@ -18,9 +18,13 @@ STATIC = Path(__file__).with_name("web")
 
 
 def metadata(db):
-    require(db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA, "未対応の observer DB schema")
+    version = db.execute("PRAGMA user_version").fetchone()[0]
+    require(version in READABLE_SCHEMAS, "未対応の observer DB schema")
     meta = json.loads(db.execute("SELECT body FROM metadata").fetchone()[0])
-    require(meta["observer_schema"] == SCHEMA, "manifest schema 不一致")
+    require(meta["observer_schema"] == version, "manifest schema 不一致")
+    if version == 1:
+        meta.update(source_kind="d1",
+                    price_policy=None if meta["kind"] == "aggregate" and not meta.get("header_evidence") else "closed_fixed")
     return meta
 
 
@@ -47,8 +51,48 @@ def class_rows(rows):
     return [dict(zip(CLASSES, [key, *value], strict=True)) for key, value in rows.items()]
 
 
+def price_projection(base, row, *, fixed=None, category=None, minimum=None):
+    info = dict(base=base, price_class=category)
+    if fixed is not None:
+        return info | dict(mid=fixed, bid=fixed, ask=fixed, ratio=1, phase="fixed")
+    if row is None:
+        return info
+    values = json.loads(row["body"])
+    if row["phase"] == "aggregate":
+        ratio = values["end_mid_ratio"]
+        mid = ratio * base
+        return info | dict(mid=mid, ratio=ratio, ema=values["end_ema"], target=values["target_units"],
+                           pricing_qty=values["end_stock"], local_floor=bool(values["end_floor_target"]),
+                           mid_floor=ratio == minimum, stats=values, line=row["line"], phase=row["phase"])
+    mid = values["mid"]
+    opening = values.get("opening_mid")
+    result = info | values | dict(ratio=mid / base, line=row["line"], phase=row["phase"],
+                                  mid_floor=mid == minimum * base)
+    if opening is not None:
+        result.update(move_pct=100 * (mid - opening) / opening,
+                      local_floor=values["local_target"] == minimum * base,
+                      pricing_qty=values["qty"])
+    return result
+
+
+def price_rows(db, meta, day, city, product):
+    if meta["source_kind"] != "d2a":
+        return {}
+    if meta["kind"] == "aggregate":
+        query = """SELECT city,key AS product,line,body,'aggregate' AS phase FROM aggregate
+                    WHERE kind='prices' AND (city=? OR key=?)"""
+        parameters = (city, product)
+    else:
+        query = "SELECT city,product,line,body,phase FROM price_day WHERE day=? AND (city=? OR product=?)"
+        parameters = (day, city, product)
+    return {(row["city"], row["product"]): row for row in db.execute(query, parameters)}
+
+
 def market_rows(db, meta, day, city, product):
     aggregate = meta["kind"] == "aggregate"
+    variable = meta["source_kind"] == "d2a"
+    prices = price_rows(db, meta, day, city, product)
+    params = meta.get("price_parameters", {})
     query = """SELECT n.city,n.product,n.registered,n.price,n.body AS nominal,
                       m.qty,m.body AS observed,a.body AS summary,a.line
                  FROM nominal n
@@ -73,6 +117,14 @@ def market_rows(db, meta, day, city, product):
         row["reference"] = row["price"] if row["price"] is not None else (
             info["base"] if row["market_status"] not in ("非流通",) else None)
         row["reference_status"] = "固定相場" if row["price"] is not None else "マスター参考"
+        if variable:
+            info = price_projection(info["base"], prices.get((row["city"], pid)),
+                                    category=params["classes"].get(pid), minimum=params["min_ratio"])
+            row.update(price_info=info, price=info.get("mid"))
+            row["reference"] = info["base"] if row["market_status"] != "非流通" else None
+            row["reference_status"] = "基準価格" if registered else "マスター参考"
+        else:
+            row["price_info"] = price_projection(info["base"], None, fixed=row["price"])
         yield row
 
 
@@ -99,6 +151,8 @@ def snapshot(db, meta, day, city, product, group):
 
     record = one(db, "SELECT line,digest,funds,residual FROM days WHERE day=?", (day,))
     result["source"] = dict(record, funds=json.loads(record["funds"]))
+    if meta["source_kind"] == "d2a" and day > meta["start"]:
+        result["source"]["phase"] = meta["price_phase"]
     selected = one(db, "SELECT line,body FROM checkpoints WHERE day=?", (day,))
     if selected:
         cp = json.loads(selected["body"])
@@ -135,6 +189,21 @@ def series(db, meta, city, product, group, placement):
         result[row["day"]] = dict(day=row["day"], line=row["line"], qty=row["qty"],
                                   public=funds["public"][city], private=funds["private"][city],
                                   group=None, equipment=None)
+    product_base = meta["products"][product]["base"]
+    nominal = one(db, "SELECT price,body FROM nominal WHERE city=? AND product=?", (city, product))
+    variable = meta["source_kind"] == "d2a"
+    recorded = {}
+    if variable:
+        recorded = {row["day"]: row for row in db.execute(
+            "SELECT day,line,phase,body FROM price_day WHERE city=? AND product=?", (city, product))}
+    target = json.loads(nominal["body"])["target"]
+    for day, point in result.items():
+        info = price_projection(product_base, recorded.get(day), fixed=None if variable else nominal["price"],
+                                minimum=meta.get("price_parameters", {}).get("min_ratio"))
+        point.update({key: info.get(key) for key in ("base", "mid", "opening_mid", "bid", "ask", "local_target", "ratio")})
+        point["target"] = target
+        point["price_phase"] = info.get("phase")
+        point["price_line"] = info.get("line")
     for row in db.execute("SELECT day,body FROM city_day WHERE city=? ORDER BY day", (city,)):
         data = json.loads(row["body"])
         point = result[row["day"]]

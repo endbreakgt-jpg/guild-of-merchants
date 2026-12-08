@@ -4,10 +4,10 @@
 
 | キャッシュ表 | 主キー | 内容・原本 |
 | --- | --- | --- |
-| metadata | 単一行 | observer schema 1、adapter version 1、run ID、source schema、基準と実行元SHA（明示入力）、ファイルのSHA256、取得項目、範囲、完全性、検算報告、マスターと地理のハッシュ |
+| metadata | 単一行 | observer schema 1/2、adapter version 1/2、run ID、source schema、基準と実行元SHA（明示入力）、ファイルのSHA256、取得項目、範囲、完全性、検算報告、マスターと地理のハッシュ |
 | nominal | 都市・商品 | 2232組。S供給、I加工投入、H生活、B事業・維持・補助、P公共、base基礎供給は個/日。targetは個。登録価格はG/個。欠損はNULL |
 | days | 日 | 原本行、状態digest、public/private/treasury/player、最大残差（full時） |
-| checkpoints | 日 | 初期・期末のB/C状態・設定・原本行。価格および在庫は対応表に格納 |
+| checkpoints | 日 | 初期・期末のB/C状態・設定・原本行。価格および在庫は対応表に格納。D-2aは価格状態も保持 |
 | market | 日・都市・商品 | 期初/期末checkpointの在庫、または日次終値とflow15列。fullのDay479は日次終値を保持し、footerと照合 |
 | city_day | 日・都市 | 生活群の階層、代替lot、希望と延期希望、サービス、設備係数、基礎、加工、維持、補助。原本行はdaysから取得 |
 | aggregate | 表・都市・ID | CSVの原本行、全列。S/I/H/B/P/baseは定格日平均、targetは基準在庫、実績は累計、stock/deferred/endingは期末 |
@@ -29,3 +29,15 @@ localhostのGET専用です。queryの値はURLエンコードします。DBはS
 | `/`、`/app.js`、`/style.css` | なし | ビューア資産 |
 
 在庫 `qty` は取得されない場合にnullとなり、理由は `qty_status` と `market_status` で表します。集計の `summary.stock` は原本CSVのセルです。登録根拠がない場合は市場状態を不明と表示します。日別セクションの未取得は該当キーの省略、観測済みで該当明細が0件の場合は空配列または空オブジェクトです。時系列で値が欠ける日はnullで、折れ線をつなぎません。原本行は1始まりです。
+
+## O-1a 可変価格
+
+新規DBはSQLite `user_version=2` とmanifest `observer_schema=2` を使用します。D-2aのソース `observation_schema=1` と価格チェックポイントの `schema=2` は別の契約です。旧SQLite schema 1は読み取り時だけD-1として投影し、更新しません。D-1の既存queryと既存応答キーは維持し、価格投影を追加します。
+
+- `source_kind` はd1/d2a、 `price_policy` は `closed_fixed`、 `local_v1`、 `local_sensitive_v1`、または条件不明時のnull。D-2aではheaderの全82商品分類と係数、政策指紋、 `price_phase`、取得可能項目・原本SHAを保持します。
+- `price_day` は日・都市・商品を主キーとし、原本行、phase、値を格納します。 `after_core_commit` 行の `opening_mid,mid,local_target,bid,ask` はG/個、 `target,qty` は個、 `ema,shortage,spread` は比率です。 `qty` は価格形成に使った在庫で、APIでは `pricing_qty` としても取得できます。市場明細の `qty` は最終在庫です。D-2aでは元ログ上両者が一致します。日次の `opening_mid` は当日Cの価格入力。
+- 初期とoff期末は `initial_checkpoint` / `final_checkpoint`。初期中値とEMA、off期末中値とEMAは原本値です。初期気配と幅は政策のquote式から導出します。off期末の気配・日初中値は未取得。途中日の価格は、チェックポイント内に保持する60点履歴を使っても表示しません。
+- 集計の `prices` は既存checkerが出力した原表を `aggregate` 行として保持します。 `end_mid_ratio` は期末中値/基準価格、 `end_stock,target_units` は個、 `end_ema` は比率。日数（empty/surplus/floor_target）と期末フラグを区別します。 `max_daily_move_pct_base` は中値の最大日次絶対差÷基準価格×100です。 `end_floor_target` は局所目標の下限を示します。
+- `/api/day` は各市場に `price_info` を追加します。 `base,price_class` は参照値。相場取得時は `mid,ratio,phase,line` 等が付きます。集計では `stats` に原表を返し、中値を `end_mid_ratio × base` で導出します。日次 `move_pct` は（終値−日初）÷日初×100。 `local_floor` と `mid_floor` は対応する原値が政策下限と一致する場合に真です。未登録・非流通・未取得の相場はnullまたはキー省略で返します。
+- `/api/series` は既存列に `target,base,mid,opening_mid,bid,ask,local_target,ratio,price_phase,price_line` を追加します。価格と在庫の欠損は別々です。集計は引き続き空配列です。
+- 検算報告のファイルSHAは、同じpolicy/runとして登録された原本・集計と照合します。報告を伴わない集計は同名・同期間の表と対応headerを検査し、同一runの由来は未確認と表示します。
