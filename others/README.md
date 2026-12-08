@@ -103,3 +103,5 @@
 - [C-02c-1 D 統合設計](specs/gom_phase4c02c_d_integration_plan_2026-12-08.txt)／[D-1仕様](specs/gom_phase4c02c_d1_market_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_d1_market_test_2026-12-08.txt)／[検証結果・再現手順](tests/gom_c02c_d1_market_summary.txt)：PR #50。Godot 4.3のD-1実装・T1/T2/T3検証済み。Pilton地区内完結は維持、旧チュートリアル内容の変更可。
 
 - [D-2～G 先行設計台帳](specs/gom_phase4c02c_d2g_forward_design_2026-12-08.txt)／[D-2価格・需給予測・整数注文](specs/gom_phase4c02c_d2_demand_order_design_2026-12-08.txt)：実装リソース回復まで設計先行。暫定案・実装/検証前。
+
+- [E NPC物流・輸送規模・費用体系](specs/gom_phase4c02c_e_npc_logistics_design_2026-12-08.txt)：先行設計、実装前。
