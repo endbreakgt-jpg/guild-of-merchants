@@ -1,0 +1,57 @@
+"""CLI entry point for the Guild of Merchants economy observer."""
+import argparse
+import re
+import sqlite3
+from pathlib import Path
+
+from contract import dump, sha
+from importer import build
+
+
+def identifier(value):
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}", value):
+        raise argparse.ArgumentTypeError("英数字で始まる80文字以内の識別子が必要")
+    return value
+
+
+def commit_sha(value):
+    try:
+        return sha(value, (40,))
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Guild of Merchants D-1 経済観測")
+    commands = parser.add_subparsers(dest="command", required=True)
+    raw = commands.add_parser("import", help="D-1 JSONL を変換")
+    raw.add_argument("source", type=Path)
+    raw.add_argument("--allow-partial", action="store_true")
+    aggregate = commands.add_parser("aggregate", help="D-1 checker 集計4表を変換")
+    aggregate.add_argument("folder", type=Path)
+    aggregate.add_argument("--label", required=True, type=identifier)
+    aggregate.add_argument("--period", required=True, type=int, choices=(120, 360))
+    aggregate.add_argument("--header", type=Path, help="対応する D-1 JSONL の header を登録状態の根拠に使用")
+    for command in (raw, aggregate):
+        command.add_argument("db", type=Path)
+        command.add_argument("--run-id", type=identifier, required=True)
+        command.add_argument("--base-sha", required=True, type=commit_sha)
+        command.add_argument("--implementation-sha", required=True, type=commit_sha)
+        command.add_argument("--replace", action="store_true")
+        command.add_argument("--audit-report", type=Path, help="独立チェッカーの入力SHA付き報告")
+    server = commands.add_parser("serve", help="ローカルの読み取り専用ビューアを起動")
+    server.add_argument("db", type=Path, nargs="?")
+    server.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    try:
+        if args.command == "serve":
+            from viewer import serve
+            serve(args.db, args.port)
+        else:
+            print(dump(build(args)))
+    except (ValueError, OSError, sqlite3.Error, KeyError, TypeError, AttributeError) as error:
+        parser.exit(1, f"エラー: {error}\n")
+
+
+if __name__ == "__main__":
+    main()

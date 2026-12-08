@@ -9,8 +9,7 @@
 - [Guild of Merchants 憲法](00_Guild_of_Merchants_憲法_v1.0_2026-03-16.txt)：ゲーム設計上の最上位原則
 - このREADME：資料の分類・参照先
 
-- [O-0 経済観測・結果分析ビューア 仕様](specs/gom_phase4c_observer_o0_spec_2026-12-08.txt)／[検証票](tests/gom_phase4c_observer_o0_test_2026-12-08.txt)：実装前。
-
+- [O-0 経済観測・結果分析ビューア 仕様](specs/gom_phase4c_observer_o0_spec_2026-12-08.txt)／[検証票](tests/gom_phase4c_observer_o0_test_2026-12-08.txt)／[起動・再現](../tools/economy_observer/README.md)／[検証結果](tests/gom_observer_o0_summary.txt)。
 
 ## 用途別ディレクトリ
 - [specs/](specs/README.md)：設計・仕様の基礎資料（01～11）。作成年月が古いものもあり、最新コードと一致するとは限りません。

@@ -16,3 +16,7 @@ A-08 原因追跡: 標準runの設備係数が低下した実日/配置を選択
 A-09 性能: full/offの変換時間・DBサイズ・RSS可能なら、選択日/時系列/レイヤ切替応答。全rawをメモリ/ブラウザへ一括転送しない（stream/対象日クエリ確認）、長期極値保持、raw/DBをGitへ登録しない。性能問題は診断・既知制約として記録。
 A-10 回帰/責務: git diffで稼働Godotコード、CSV、runner/checker、既定、save非変更。観測ツールがWorld/経済/RNGを起動/変更しない。Python自動テスト、UI実機の実施範囲、Windows未実施の場合明記。O-0完了は機能・正しい表示・原本非変異・実データ照合で判定。経済数値/正式プレイの遊戯性は対象外。
 成果物: others/tests/gom_observer_o0_summary.txt、再現コマンド、schema/列定義、少量fixture、自動テスト、README、必要ならスクリーンショット（個人パス伏せ）。UI完成度は合格条件にしない。D-2aとの同時作業は別worktree、mainマージはユーザー。後マージ側は索引/引継を最新mainに合わせ統合する。
+
+【実施結果】
+実行コマンドと項目別結果は gom_observer_o0_summary.txt。標準full/off・120/360日集計を実データで照合。
+Linux Chromiumで起動・閲覧を確認。Windows実機は未実施。

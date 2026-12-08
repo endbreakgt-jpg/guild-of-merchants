@@ -4,8 +4,7 @@
 **コードの実装状況はGitHubの対象ブランチと `../引継.txt` を優先**してください。
 番号は従来の資料名と対応します。内容の削除・実装済み扱いはしていません。
 
-- [O-0 経済観測・結果分析ビューア 仕様書](gom_phase4c_observer_o0_spec_2026-12-08.txt)：実装前、PR52マージ後。
-
+- [O-0 経済観測・結果分析ビューア 仕様書](gom_phase4c_observer_o0_spec_2026-12-08.txt)／[データ・API契約](../../tools/economy_observer/contract.md)／[検証結果](../tests/gom_observer_o0_summary.txt)。
 
 01 全体仕様・縦スライス
 02 契約・商館・NPC

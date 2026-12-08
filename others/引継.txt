@@ -10,8 +10,7 @@
 - 開発時の適用元は固定SHAを使わず、作業開始時のmain最新コミットを確認する。
 - PR作業中はPRのhead SHAを基準とし、ユーザーの未コミットローカル差分は別扱い。
 
-- O-0仕様 specs/gom_phase4c_observer_o0_spec_2026-12-08.txt、検証 tests/gom_phase4c_observer_o0_test_2026-12-08.txt 作成済み。PR52マージ後基準、D-1 full/off/aggregateを読み取り専用SQLite/localhostビューアへ、MAP/時系列/原因追跡、実装・実データ検証待ち。D-2aと独立。後マージ時は引継/索引を最新mainと照合。
-
+- O-0 経済観測ビューアはPR #54で実装・Linux検証済み。tools/economy_observer/README.md が起動・再現手順。D-1 full/off/120・360日集計をSQLite・localhostで読み取り、24都市MAP、記録再生・二時点比較、生活/設備/資材から他都市の在庫を観測。実データ全日と既存checker集計を照合。結果 tests/gom_observer_o0_summary.txt、Windows実機未実施。D-2a（PR #53）とは独立。後からマージする側で引継/索引を最新mainと照合。
 
 1) 現在の確定方針
 - 主役は自ら各地を巡り、情報・契約・信用で交易路を開く行商体験。
@@ -110,5 +109,5 @@ E. UI・デバッグ
 - F/G先行設計 specs/gom_phase4c02c_fg_transport_boundary_design_2026-12-08.txt。国内水運5路線の共有日枠40/30/30/20/20、航程1/1/2/1/1、毎日/隔日比較、容量単位・時間付き便、共通貨物ID/所在/確保金、港民間口座への運賃配分代理、外部3市場4経路34offer/30limit・140日整数便、外部実管理残高（現行externalは非managed）、G1入口限定→後続実需集荷。河川はユーザーが見送った経緯を記録、現MAP追加なし・将来river種別の余地のみ。暫定案/実装・Godot検証前。D-3先行詳細案作成済み。
 - D-3詳細案 specs/gom_phase4c02c_d3_game_save_design_2026-12-08.txt 作成済み。日次価格・受入制約・調達契約の有限報酬/市場納品、屋台残回収、腐敗/lot比較、profile別通常save、Pilton sandbox。固定参照監査は部分確認、全件監査/実装/検証は後続。D-2/3/E/F/G先行設計一通り完了。全体整合性確認済み。
 - ユーザー提示2026-12-08「経済白書外部レビューへの対応方針」参照 specs/gom_economy_external_review_response_2026-12-08.txt（要約・反映版、原文優先）、工程反映 specs/gom_phase4c_economy_review_crosscut_plan_2026-12-08.txt。第二次モデル/既存Phase維持、五軸（整合性・合理性・持続性・遊戯性・観測可能性）、保証/診断/遊戯性指標を区別。D-2発注点/ロット比較、横断観測基盤をD-2前後から段階導入、D-2定量商機評価・D-3試遊、平時/周期/突発の商機、H/金融/存続/外乱で再評価。個別仕様の変更は承認後、白書本文は次版で反映。観測最小構成の詳細案作成済み。
-- 観測基盤の詳細案 specs/gom_phase4c_economy_observer_design_2026-12-08.txt。O-0既存D-1 full JSONL/aggregate/offの区別、読み取り専用ローカルビューア（SQLite候補）、MAP/都市/商品/群/設備/時系列と原因追跡、O-1 D-2出力/商機入力、O-2将来Godot専用live（観測UIはWorldを変更しない）、O-3拡張。通常player情報と分離、計測/観測ON/OFFで状態/RNG一致。ユーザー希望: 背景経済を観察する楽しさも目標。PR52 WIP・未マージ継続。D-2発注点/ロット詳細比較・全体整合性確認済み。実装/実データ変換/検証未実施。
-- 先行設計一区切り。D-2発注点/ロット詳細 specs/gom_phase4c02c_d2_reorder_lot_design_2026-12-08.txt、整合性確認・再開計画 specs/gom_phase4c02c_forward_design_review_resume_2026-12-08.txt。静的5方式: floor43組/618容量、30日197/1157、90日388/1649、reorder floor47/387、reorder+lot309/1104（実注文/実輸送能力ではない）。参考LとETA、価格T/ROP/U/K/A、時点入荷、未取得調達と実貨物を区別。ユーザーより実装リソース回復の共有。PR52はWIP・未マージ、文書レビュー/ユーザーマージ後にD-2a価格・O-0結果分析ビューアを独立PRで再開する候補、D-2b注文/陸運→D-2c比較/O-1→D-3/E/F/G/H。個別承認・正式仕様/検証票は次作業。コード/稼働CSV・既定変更なし、Godot/観測DB実試験未実施。
+- 観測基盤の設計 specs/gom_phase4c_economy_observer_design_2026-12-08.txt。O-0の実装・検証はPR #54。O-1はD-2出力/商機入力、O-2は将来のGodot専用live、O-3は段階拡張。通常player情報と観測を分離し、背景経済を観察する楽しさも評価する。
+- 先行設計一区切り。D-2発注点/ロット詳細 specs/gom_phase4c02c_d2_reorder_lot_design_2026-12-08.txt、整合性確認・再開計画 specs/gom_phase4c02c_forward_design_review_resume_2026-12-08.txt。静的5方式: floor43組/618容量、30日197/1157、90日388/1649、reorder floor47/387、reorder+lot309/1104（実注文/実輸送能力ではない）。参考LとETA、価格T/ROP/U/K/A、時点入荷、未取得調達と実貨物を区別。PR #52はmainマージ済み。D-2a価格（PR #53）とO-0（PR #54）は独立。後続はD-2b注文/陸運→D-2c比較/O-1→D-3/E/F/G/H。
