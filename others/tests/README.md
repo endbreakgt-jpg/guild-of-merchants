@@ -7,6 +7,9 @@
 状態: OK / NG / 未実施 / 対象外
 番号例: A-01、A-02、B-01（途中の項目番号を振り直さない）
 
+- [O-0 経済観測・結果分析ビューア 検証手順](gom_phase4c_observer_o0_test_2026-12-08.txt)：未実施。
+
+
 - [Phase 4-A 検証票](gom_phase4a_same_day_departure_test_2026-11-26.txt)：同日再出発・回帰・交易テンポ（ヘッドレス結果記録済み、Windows実機確認待ち）
 
 - [Phase 4-C-01 経済CSV検証票](gom_phase4c01_economy_csv_test_2026-11-27.txt)：[検証実績](gom_c01_results.txt)・[120日間の指定日比較](gom_c01_snapshots.txt)（Windows動作確認完了：ユーザー報告、個別項目未記録）
