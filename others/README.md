@@ -97,3 +97,5 @@
 - [C-02c-1 A マスター基盤仕様](specs/gom_phase4c02c_a_master_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_a_master_test_2026-12-08.txt)／[検証結果・再現手順](tests/gom_c02c_a_master_summary.txt)：PR #47。独立カタログとA0生成・照合、Godot 4.3の120日回帰・旧セーブ検証済み。
 
 - [C-02c-1 B 生産基盤仕様](specs/gom_phase4c02c_b_production_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_b_production_test_2026-12-08.txt)／[検証結果・再現手順](tests/gom_c02c_b_production_summary.txt)：PR #48。独立生産・試験在庫、全2232定格明細とGodot 4.3 T1/T2/T3を確認。
+
+- [C-02c-1 C 生活需要仕様](specs/gom_phase4c02c_c_household_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_c_household_test_2026-12-08.txt)／[結果・再現](tests/gom_c02c_c_household_summary.txt)／[代替消費・商人向け攻略情報原案](specs/gom_household_substitution_guide_2026-12-08.txt)：Godot 4.3でT1/T2/T3検証済み。代替の攻略利用に向けて継続保守。

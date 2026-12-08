@@ -96,3 +96,5 @@
 - [C-02c-1 A 商品・産業マスター共通基盤 実装仕様](gom_phase4c02c_a_master_spec_2026-12-08.txt)：独立profile・13CSV・型/参照/配分検証・旧経済非干渉（設計承認済み、実装前）。[検証票](../tests/gom_phase4c02c_a_master_test_2026-12-08.txt)。
 
 - [C-02c-1 B 基礎生産・加工生産 共通基盤](gom_phase4c02c_b_production_spec_2026-12-08.txt)：独立生産システム、共同出力、原料配分、補助・維持・状態復元（設計承認済み・実装前）。[検証票](../tests/gom_phase4c02c_b_production_test_2026-12-08.txt)。
+
+- [C-02c-1 C 人口・生活需要・代替消費](gom_phase4c02c_c_household_spec_2026-12-08.txt)：設計承認済み、実装前。[検証票](../tests/gom_phase4c02c_c_household_test_2026-12-08.txt)。[商人向け代替攻略情報原案](gom_household_substitution_guide_2026-12-08.txt)：全23群55品、充足換算、代替上限・方向・具体例（将来UI/手引き向け、暫定値）。

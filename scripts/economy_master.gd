@@ -140,9 +140,13 @@ class ProfileReader:
     var _regex: Dictionary = {}
 
 
-    func read(directory: String) -> Dictionary:
+    func _init_patterns() -> void:
         for name in PATTERNS:
             _regex[name] = RegEx.create_from_string(PATTERNS[name])
+
+
+    func read(directory: String) -> Dictionary:
+        _init_patterns()
         var metadata := _metadata(directory)
         if not errors.is_empty():
             return {}
@@ -184,13 +188,13 @@ class ProfileReader:
         return content.replace("\r\n", "\n")
 
 
-    func _metadata(directory: String) -> Dictionary:
+    func _read_flat_metadata(directory: String) -> Dictionary:
         const FILE := "metadata.json"
         var content := _read_text(directory, FILE).strip_edges()
         if not errors.is_empty():
             return {}
         # Godot's JSON parser allows trailing commas and repeated keys.
-        # This schema has a flat object with three strings and an integer.
+        # Profile metadata is a flat object of plain strings and integers.
         var pair: String = PATTERNS["metadata_pair"]
         var shape := RegEx.create_from_string(PATTERNS["metadata_object"] % [pair, pair])
         if content.contains("\ufeff") or shape.search(content) == null:
@@ -203,6 +207,14 @@ class ProfileReader:
                 _fail(FILE, 0, key, key, "duplicate metadata key")
                 return {}
             metadata[key] = JSON.parse_string(match_result.get_string(2))
+        return metadata
+
+
+    func _metadata(directory: String) -> Dictionary:
+        const FILE := "metadata.json"
+        var metadata := _read_flat_metadata(directory)
+        if not errors.is_empty():
+            return {}
         var path: Variant = metadata.get("source_design_path")
         var sha: Variant = metadata.get("source_design_sha")
         if metadata.size() != 4 or metadata.get("profile_id") != PROFILE_ID:
@@ -222,14 +234,14 @@ class ProfileReader:
         return _regex[pattern].search(value) != null
 
 
-    func _read_table(directory: String, table: String) -> bool:
+    func _read_table(directory: String, table: String, schemas: Dictionary = SCHEMAS) -> bool:
         var file := table + ".csv"
         var content := _read_text(directory, file)
         if not errors.is_empty():
             return false
         var columns := PackedStringArray()
         var types := PackedStringArray()
-        for definition in SCHEMAS[table][0].split(" "):
+        for definition in schemas[table][0].split(" "):
             var parts: PackedStringArray = definition.split(":")
             columns.append(parts[0])
             types.append(parts[1])
@@ -259,7 +271,7 @@ class ProfileReader:
                     return _fail(file, i + 1, columns[j], "", "expected %s, got '%s'" % [types[j], cells[j]])
                 row[columns[j]] = value
             var key_parts := []
-            for column in SCHEMAS[table][1]:
+            for column in schemas[table][1]:
                 key_parts.append(row[column])
             var key := _key(key_parts)
             if rows.has(key):
