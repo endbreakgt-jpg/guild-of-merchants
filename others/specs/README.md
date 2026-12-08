@@ -111,3 +111,6 @@
 - [経済白書外部レビューへの対応方針（ユーザー提示文の要約・反映版）](gom_economy_external_review_response_2026-12-08.txt)／[横断観測・商機評価の工程反映案](gom_phase4c_economy_review_crosscut_plan_2026-12-08.txt)：五軸、三指標、発注点・ロット、観測前倒し、段階的遊戯性評価。
 
 - [Phase 4-C 経済観測基盤・観測者モード 詳細設計原案](gom_phase4c_economy_observer_design_2026-12-08.txt)：D-1既存出力の閲覧、日別/時系列/原因追跡、D-2観測契約、将来Godot内live、非干渉検証（先行設計・実装前）。
+
+- [C-02c-1 D-2 発注点・安全在庫・ロット比較 詳細設計原案](gom_phase4c02c_d2_reorder_lot_design_2026-12-08.txt)：参考調達日数、日付付き入荷、5方式比較、静的初期試算。
+- [C-02c-1 先行設計の整合性確認・実装再開計画](gom_phase4c02c_forward_design_review_resume_2026-12-08.txt)：共通境界と候補の整合、D-2a/b/c、O-0並行、保留事項（文書レビュー用）。
