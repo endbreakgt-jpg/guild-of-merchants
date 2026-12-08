@@ -11,6 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 from contract import CLASSES, IMAGE, LOTS, READABLE_SCHEMAS, digest, dump, geography, require
 from importer import file_identity, read_db
 from land_view import actor_day, event_page, named_funds, panel as land_panel, prices as land_prices, route_totals, settlement_page
+from run_compare import compare as compare_runs
 
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -171,7 +172,8 @@ def snapshot(db, meta, day, city, product, group):
     result["source"] = dict(record, funds=json.loads(record["funds"]))
     if meta["source_kind"] == "land_trial":
         accounts = result["source"]["funds"]
-        result["source"].update(funds=named_funds(accounts), accounts=accounts, phase="after_land_commit")
+        result["source"].update(funds=named_funds(accounts), accounts=accounts,
+                                phase="initial_checkpoint" if day == meta["start"] else "after_land_commit")
         saved = one(db, "SELECT core_digest,body FROM land_day WHERE day=?", (day,))
         land = json.loads(saved["body"]) if saved else {}
         result["land"] = land_panel(db, day, city, product, land)
@@ -273,8 +275,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         try:
             require(self.headers.get("Host") == f"127.0.0.1:{self.server.server_port}", "Host が不正です")
-            if self.server.db and file_identity(self.server.db) != self.server.db_identity:
-                raise OSError("Server DB changed")
+            self.server.check_identities()
             path = urlsplit(self.path)
             require(not path.scheme and not path.netloc and not path.fragment, "URL が不正です")
             if path.path in ASSETS and not path.query:
@@ -284,7 +285,11 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, "image/png", self.server.image)
             elif path.path == "/api/meta" and not path.query:
                 self.json(self.server.meta or {"empty": True})
-            elif path.path in ("/api/events", "/api/routes", "/api/settlements"):
+            elif path.path == "/api/runs" and not path.query:
+                self.json([m for _, m, _ in self.server.runs.values()])
+            elif path.path == "/api/compare":
+                self.compare_query(path.query)
+            elif path.path in ("/api/events", "/api/routes", "/api/settlements", "/api/opportunities"):
                 self.land_query(path)
             elif path.path in ("/api/day", "/api/series"):
                 if not self.server.db:
@@ -299,18 +304,18 @@ class Handler(BaseHTTPRequestHandler):
             self.json({"error": "DB を読み取れません。対象 DB でサーバーを再起動してください"}, 500)
 
     def query(self, path):
-        meta = self.server.meta
         params = parse_qs(path.query, keep_blank_values=True, strict_parsing=True, max_num_fields=6)
         is_day = path.path == "/api/day"
         keys = {"run", "city", "product", "group", "day"} if is_day else {"run", "city", "product", "group", "placement"}
         require(set(params) == keys and all(len(v) == 1 and len(v[0]) <= 120 for v in params.values()),
                 "クエリの項目または値が不正です")
         values = {k: v[0] for k, v in params.items()}
+        source, meta, identity = self.server.run(values["run"])
         city, product, group = (values[k] for k in ("city", "product", "group"))
         require(values["run"] == meta["run_id"] and city in meta["cities"] and product in meta["products"]
                 and group in meta["groups"], "run/都市/商品/生活群 ID が不正です")
-        with closing(read_db(self.server.db)) as db:
-            if file_identity(self.server.db) != self.server.db_identity:
+        with closing(read_db(source)) as db:
+            if file_identity(source) != identity:
                 raise OSError("Server DB changed")
             if is_day:
                 date = values["day"]
@@ -332,17 +337,17 @@ class Handler(BaseHTTPRequestHandler):
                 self.json(series(db, meta, city, product, group, placement))
 
     def land_query(self, path):
-        meta = self.server.meta
-        require(meta and meta["source_kind"] == "land_trial", "land DB が必要")
         allowed = {
             "/api/events": {"run", "start", "end", "kind", "id", "cursor"},
             "/api/routes": {"run", "start", "end", "src", "dst"},
             "/api/settlements": {"run", "day", "city", "account"},
+            "/api/opportunities": {"run", "day", "product", "src", "dst", "after"},
         }[path.path]
         params = parse_qs(path.query, keep_blank_values=True, strict_parsing=True, max_num_fields=6)
         require(set(params) == allowed and all(len(v) == 1 and len(v[0]) <= 80 for v in params.values()), "クエリが不正")
         v = {k: a[0] for k, a in params.items()}
-        require(v["run"] == meta["run_id"], "run ID が不正")
+        source, meta, identity = self.server.run(v["run"])
+        require(meta["source_kind"] == "land_trial", "land DB が必要")
 
         def date(value):
             require(re.fullmatch(r"[0-9]{1,6}", value) is not None, "日付の形式が不正")
@@ -350,9 +355,25 @@ class Handler(BaseHTTPRequestHandler):
             require(meta["start"] <= parsed <= meta["end"], "範囲外の日付")
             return parsed
 
-        with closing(read_db(self.server.db)) as db:
-            if file_identity(self.server.db) != self.server.db_identity:
+        with closing(read_db(source)) as db:
+            if file_identity(source) != identity:
                 raise OSError("Server DB changed")
+            if path.path == "/api/opportunities":
+                day = date(v["day"])
+                require(v["product"] in meta["products"] and re.fullmatch(r"[0-9]{1,10}", v["after"])
+                        and all(not v[k] or v[k] in meta["cities"] for k in ("src", "dst")), "商機の選択範囲が不正")
+                available = bool(meta.get("opportunity", {}).get("details"))
+                rows = []
+                if available:
+                    rows = [dict(json.loads(row["body"]), csv_line=row["sequence"]) for row in db.execute(
+                        """SELECT sequence,body FROM land_opportunity
+                            WHERE day=? AND product=? AND sequence>?
+                              AND (?='' OR json_extract(body,'$.src')=?)
+                              AND (?='' OR json_extract(body,'$.dst')=?)
+                            ORDER BY sequence LIMIT 51""",
+                        (day, v["product"], int(v["after"]), v["src"], v["src"], v["dst"], v["dst"]))]
+                self.json(dict(available=available, rows=rows[:50], more=rows[49]["csv_line"] if len(rows) > 50 else None))
+                return
             if path.path == "/api/settlements":
                 day = date(v["day"])
                 require(v["city"] in meta["cities"] and (not v["account"] or re.fullmatch(
@@ -384,32 +405,64 @@ class Handler(BaseHTTPRequestHandler):
                     require(start <= cursor[0] <= end, "カーソルの日付が不正")
                 self.json(dict(available=meta["availability"]["events"], **event_page(db, start, end, kind, ident, cursor)))
 
+    def compare_query(self, query):
+        params = parse_qs(query, keep_blank_values=True, strict_parsing=True, max_num_fields=5)
+        require(set(params) == {"run", "other", "elapsed", "group", "tier"}
+                and all(len(v) == 1 and len(v[0]) <= 80 for v in params.values()), "比較クエリが不正")
+        v = {k: a[0] for k, a in params.items()}
+        require(v["run"] != v["other"] and re.fullmatch(r"[0-9]{1,3}", v["elapsed"]), "同一runまたは経過日が不正")
+        a_path, a, _ = self.server.run(v["run"])
+        b_path, b, _ = self.server.run(v["other"])
+        require(a["source_kind"] == b["source_kind"] == "land_trial", "比較には land DB が2つ必要")
+        with closing(read_db(a_path)) as da, closing(read_db(b_path)) as db:
+            self.server.check_identities()
+            self.json(compare_runs(da, db, a, b, elapsed=int(v["elapsed"]), group=v["group"], tier=v["tier"]))
+
     def do_POST(self):
         self.json({"error": "GET 専用"}, 405)
 
 
 class Server(ThreadingHTTPServer):
-    def __init__(self, db, port):
+    def __init__(self, db, port, compare=None):
         require(0 <= port <= 65535, "port は 0～65535")
+        require(not compare or db, "比較には主DBが必要")
         self.db = db.resolve() if db else None
         self.meta = None
         self.image = None
-        if self.db:
-            self.db_identity = file_identity(self.db)
-            with closing(read_db(self.db)) as connection:
-                self.meta = metadata(connection)
-            require(digest(IMAGE) == self.meta["map"]["image_sha256"], "WorldMap.png の SHA256 不一致")
-            if self.meta["source_kind"] == "land_trial":
-                current = geography(self.meta["base_sha"])
+        self.runs = {}
+        for candidate in (db, compare):
+            if not candidate:
+                continue
+            path = candidate.resolve()
+            identity = file_identity(path)
+            with closing(read_db(path)) as connection:
+                meta = metadata(connection)
+            require(meta["run_id"] not in self.runs, "比較run ID の重複")
+            require(digest(IMAGE) == meta["map"]["image_sha256"], "WorldMap.png の SHA256 不一致")
+            if meta["source_kind"] == "land_trial":
+                current = geography(meta["base_sha"])
                 for key in ("positions", "waypoints", "script_sha256", "scene_sha256"):
-                    require(current[key] == self.meta["map"][key], "MAP の地理指紋不一致")
-            self.image = IMAGE.read_bytes()
-            require(file_identity(self.db) == self.db_identity, "起動中に DB が変更されました")
+                    require(current[key] == meta["map"][key], "MAP の地理指紋不一致")
+            elif compare:
+                raise ValueError("比較には land DB が2つ必要")
+            self.runs[meta["run_id"]] = path, meta, identity
+            if not self.meta:
+                self.meta = meta
+                self.image = IMAGE.read_bytes()
+        self.check_identities()
         super().__init__(("127.0.0.1", port), Handler)
 
+    def run(self, key):
+        require(key in self.runs, "run ID が不正")
+        return self.runs[key]
 
-def serve(db, port):
-    with Server(db, port) as server:
+    def check_identities(self):
+        if any(file_identity(path) != identity for path, _, identity in self.runs.values()):
+            raise OSError("Server DB changed")
+
+
+def serve(db, port, compare=None):
+    with Server(db, port, compare) as server:
         print(f"http://127.0.0.1:{server.server_port}/  (停止: Ctrl+C)", flush=True)
         try:
             server.serve_forever()

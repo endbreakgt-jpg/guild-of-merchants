@@ -23,6 +23,8 @@
       <button id="play" type="button">再生</button>
       <label>速度 <select id="speed"><option value="1000">1日/秒</option><option value="500">2日/秒</option><option value="250">4日/秒</option></select></label>
       <label>比較日 <select id="compare"></select></label>
+      <label id="run-choice" hidden>主run <select id="primary-run"></select></label>
+      <label id="compare-choice" hidden>比較run <select id="other-run"></select></label>
     </nav>
     <div class="workspace">
       <aside class="filters" aria-label="観測対象">
@@ -55,6 +57,8 @@
       </section>
       <section class="quick"><h2 id="focus"></h2><div id="quick-body"></div><div id="compare-body"></div></section>
     </div>
+    <section id="run-compare" hidden><h2>run比較</h2><div id="run-compare-body"></div></section>
+    <section id="opportunities" hidden><h2>非介入の商機</h2><div id="opportunity-body"></div></section>
     <section id="npc-panel" hidden><h2>NPCの日末状態</h2><div id="npc-body"></div></section>
     <section id="land-panel" hidden>
       <h2>注文・物流・資金</h2>

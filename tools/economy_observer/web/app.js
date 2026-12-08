@@ -13,6 +13,7 @@ const svgNS = "http://www.w3.org/2000/svg";
 let meta, data, comparison, day, camera, drag, selectedActor;
 let generation = 0, seriesGeneration = 0, timer = null, playing = false;
 let eventGeneration = 0, routeGeneration = 0, selectedRoute, traceFilter;
+let runs = [], peerResults, compareGeneration = 0, opportunityGeneration = 0;
 
 function element(tag, content) {
   const node = document.createElement(tag);
@@ -155,6 +156,7 @@ function refreshPlacements() {
 
 async function loadDay() {
   const token = ++generation;
+  peerResults = null;
   const requestParams = request();
   const compare = value("compare");
   controls();
@@ -169,6 +171,8 @@ async function loadDay() {
     comparison = previous;
     refreshPlacements();
     render();
+    renderRunComparison();
+    renderOpportunity();
     const warning = meta.complete ? "" : `部分記録。Day ${meta.end + 1}～${meta.expected_end}または期末情報は未取得。 `;
     const priceMode = variablePrice() ? "D-2a 閉鎖試験・可変価格" : (meta.price_policy ? "D-1 固定価格" : "4表集計・価格政策不明");
     by("notice").textContent = warning + (landMode() ?
@@ -265,7 +269,7 @@ function renderMap() {
       (r) => r.scope === "logistics" && [[route.from, route.to], [route.to, route.from]].some(([a, b]) => r.src === a && r.dst === b));
     const line = svg("polyline", {points: points.map((p) => p.join(",")).join(" "), class: `road ${active ? "departed" : ""}`});
     if (landMode()) line.addEventListener("click", () => {
-      if (!drag?.moved) { selectedRoute = route; renderRoutes(); }
+      if (!drag?.moved) { selectedRoute = route; renderRoutes(); renderOpportunity(); }
     });
     map.append(line);
   }
@@ -396,6 +400,7 @@ async function renderRoutes() {
   select.addEventListener("change", () => {
     selectedRoute = meta.routes.find((r) => r.route_id === select.value);
     renderRoutes();
+    renderOpportunity();
   });
   panel.append(select);
   if (rows.length) {
@@ -871,24 +876,33 @@ async function renderSeries() {
   const selection = request();
   const placement = value("placement");
   const cacheKey = JSON.stringify({...selection, placement});
+  const peer = peerResults;
   try {
     if (renderSeries.cached?.key !== cacheKey) panel.replaceChildren(element("p", "時系列を読込中"));
     const rows = renderSeries.cached?.key === cacheKey ? renderSeries.cached.rows :
       await fetchJSON("/api/series", {...selection, placement});
     if (token !== seriesGeneration) return;
     renderSeries.cached = {key: cacheKey, rows};
-    const records = key === "group" ? rows.map((row) => ({...row, group: row.group == null ? null : row.group * 100})) : rows;
+    const peers = new Map(peer?.series?.map((row) => [row.day - peer.meta.start, row]) ?? []);
+    const rowsWithPeer = rows.map((row) => {
+      const other = peers.get(row.day - meta.start);
+      const amount = other?.[key];
+      return {...row, peer: key === "group" && amount != null ? amount * 100 : amount};
+    });
+    const records = key === "group" ? rowsWithPeer.map((row) => ({...row, group: row.group == null ? null : row.group * 100})) : rowsWithPeer;
     const values = records.flatMap((row) => row[key] == null ? [] : [row[key]]);
     if (!values.length) {
       panel.replaceChildren(element("p", NA));
       return;
     }
-    const keys = key === "mid" ? ["mid", "base", "opening_mid", "bid", "ask", "local_target"] :
+    const keys = peer?.series ? [key, "peer"] :
+      key === "mid" ? ["mid", "base", "opening_mid", "bid", "ask", "local_target"] :
       key === "qty" ? ["qty", "target"] : [key];
+    const labelFor = (field) => field === "peer" ? peer.meta.run_id : seriesLabels[field];
     const legend = element("div");
     legend.className = "chart-legend";
     for (const [index, field] of keys.entries()) {
-      const label = element("span", seriesLabels[field]);
+      const label = element("span", labelFor(field));
       label.className = "trace-" + index;
       legend.append(label);
     }
@@ -896,7 +910,7 @@ async function renderSeries() {
       legend, plotSeries(records, keys));
     const raw = element("div");
     const proof = key === "mid" ? [["price_phase", "価格時点"], ["price_line", "価格原本行"]] : [["line", "原本行"]];
-    table(raw, [["day", "日"], ...keys.map((field) => [field, seriesLabels[field]]), ...proof], records,
+    table(raw, [["day", "日"], ...keys.map((field) => [field, labelFor(field)]), ...proof], records,
       (row, column) => column === "day" ? link("Day " + row.day, () => selectDay(row.day)) : row[column]);
     disclosure(panel, "日付・値・原本行", raw);
   } catch (error) {
@@ -922,6 +936,114 @@ async function playback() {
   if (playing) timer = setTimeout(playback, Number(value("speed")));
 }
 
+const comparisonLabels = {
+  buy_pairs: "購入希望（都市商品日）", job_depart: "初回受注（job）", job_deliver: "最終納品（job）",
+  capacity_days: "委託輸送容量日", empty_legs: "空荷脚", paid_G: "実払運賃（G）",
+  profit_depart: "利益型実出発", profit_sale: "利益型実売却", markets: "登録市場",
+  total_G: "全口座の総資金（G）", group_rate: "同一群・階層の充足率",
+};
+
+async function renderRunComparison() {
+  const panel = by("run-compare-body");
+  const peer = runs.find((item) => item.run_id === value("other-run"));
+  by("run-compare").hidden = !peer || !landMode();
+  if (!peer || !landMode()) return;
+  const token = ++compareGeneration, g = generation;
+  const selected = request();
+  const elapsed = data.day - meta.start;
+  const tier = value("tier") || "low";
+  panel.replaceChildren(element("p", "比較を読込中"));
+  try {
+    const result = await fetchJSON("/api/compare", {run: selected.run, other: peer.run_id, elapsed, group: selected.group, tier});
+    if (token !== compareGeneration || g !== generation) return;
+    panel.replaceChildren(element("p", `経過 ${elapsed}日 · ${meta.run_id} Day ${result.left_day} ／ ${peer.run_id} Day ${result.right_day}`));
+    if (Object.keys(result.differences).length) detailsTable(panel, "条件差あり", result.differences);
+    if (!result.compatible || !result.in_range) {
+      panel.append(element("p", result.compatible ? "共通範囲外のため対応値は未取得。" :
+        "比較不可。照合不一致: " + result.blocked_by.join("、")));
+      return;
+    }
+    const [other, points] = await Promise.all([
+      fetchJSON("/api/day", {...selected, run: peer.run_id, day: result.right_day}),
+      fetchJSON("/api/series", {...selected, run: peer.run_id, placement: value("placement")}),
+    ]);
+    if (token !== compareGeneration || g !== generation) return;
+    const entries = Object.keys(result.left).map((key) => ({key, name: comparisonLabels[key],
+      a: result.left[key], b: result.right[key], delta: result.delta[key]}));
+    const left = selectedMarket(), right = selectedMarket(other);
+    for (const [name, a, b] of [["選択都市商品の最終在庫（個）", left?.qty, right?.qty],
+                              ["選択都市商品の中値（G/個）", left?.price_info.mid, right?.price_info.mid]]) {
+      entries.push({name, a, b, delta: a == null || b == null ? null : b - a});
+    }
+    panel.append(element("p", `同一群・階層 ${meta.groups[selected.group]} / ${tier}。世界の群別集計は都市値に展開しません。`));
+    table(panel, [["name", "指標"], ["a", meta.run_id], ["b", peer.run_id], ["delta", "比較run − 主run"]],
+      entries, (row, field) => row.key === "group_rate" && field !== "name" ? percent(row[field]) : row[field]);
+    peerResults = {meta: peer, series: points};
+    renderSeries();
+  } catch (error) {
+    if (token === compareGeneration && g === generation) panel.append(element("p", error.message));
+  }
+}
+
+async function renderOpportunity(cursor = 0) {
+  const panel = by("opportunity-body");
+  by("opportunities").hidden = !landMode();
+  if (!landMode()) return;
+  const token = ++opportunityGeneration, g = generation;
+  const evidence = meta.opportunity;
+  const peer = runs.find((item) => item.run_id === value("other-run"));
+  panel.replaceChildren(element("p", "出発時見積と、到着時に同じ数量を販売できた場合の非介入評価。候補間の利益は合算しません。"));
+  if (!evidence) panel.append(element("p", "主runの分析結果は未取得。"));
+  const other = peer?.opportunity;
+  if (peer && !other) panel.append(element("p", "比較runの分析結果は未取得。"));
+  for (const [run, report] of [[meta.run_id, evidence], [peer?.run_id, other]]) {
+    if (!report) continue;
+    panel.append(element("h3", `${run} · Day ${report.start}–${report.end}`));
+    const rows = Object.entries(report.summary).map(([name, counts]) => ({name, positive: 0, positive_cash: 0,
+      complete: 0, unsold_candidates: 0, arrival_outside_trace: 0, max_streak_days: 0, ...counts}));
+    table(panel, [["name", "地域 / 条件"], ["pair_days", "対象組日"], ["positive", "出発黒字"],
+      ["positive_cash", "到着時現金黒字"], ["complete", "完売"], ["unsold_candidates", "未売あり"],
+      ["arrival_outside_trace", "到着範囲外"], ["max_streak_days", "最長連続日"],
+      ["repeated_routes_products", "反復経路商品"]], rows);
+  }
+  if (!evidence?.details) return;
+  try {
+    const rows = await fetchJSON("/api/opportunities", {run: meta.run_id, day: data.day, product: data.product,
+      src: selectedRoute?.from ?? "", dst: selectedRoute?.to ?? "", after: cursor});
+    if (token !== opportunityGeneration || g !== generation) return;
+    panel.append(element("h3", `${productName(data.product)} の候補明細（Day ${data.day}、主run）`));
+    if (!rows.rows.length) panel.append(element("p", "選択範囲の候補は0件。"));
+    else table(panel, [["src", "出発地"], ["dst", "到着地"], ["comparison", "条件"], ["region", "地域"],
+      ["qty", "出発数量"], ["arrival_status", "到着時状態"], ["sold", "売却数量"], ["unsold", "未売数量"],
+      ["unsold_cost_G", "未売原価G"], ["expected_G", "出発見積G"], ["cash_G", "到着現金G"],
+      ["complete_G", "完売利益G"], ["csv_line", "分析CSV行"]], rows.rows,
+      (r, k) => ["src", "dst"].includes(k) ? cityName(r[k]) : k === "arrival_status" ?
+        {unobserved: "記録範囲外", unregistered: "未登録", market: "市場記録あり"}[r[k]] : r[k]);
+    if (rows.more) panel.append(link("商機の次の50件", () => renderOpportunity(rows.more)));
+  } catch (error) {
+    if (token === opportunityGeneration && g === generation) panel.append(element("p", error.message));
+  }
+}
+
+function refreshRun(oldRun) {
+  by("run").textContent = [meta.run_id, meta.kind, meta.settings?.order_quantity_policy ?? (landMode() ? "floor_v1" : null),
+    meta.profile, meta.price_policy ?? "価格政策不明", meta.reserve ?? "備蓄条件不明", meta.schedule ?? "維持条件不明",
+    `seed ${meta.seed ?? "不明"}`, `復元 ${meta.restore == null ? "不明" : meta.restore ? "あり" : "なし"}`,
+    `独立検算 ${meta.checker}`].filter(Boolean).join(" · ");
+  const info = {...meta};
+  for (const key of ["cities", "products", "routes", "ports", "warehouses", "groups"]) delete info[key];
+  by("manifest-body").replaceChildren(element("pre", JSON.stringify(info, null, 2)));
+  selectOptions(by("city"), Object.keys(meta.cities).map((cid) => [cid, `${cityName(cid)} · ${cid}`]));
+  selectOptions(by("group"), Object.entries(meta.groups).map(([gid, name]) => [gid, `${name} · ${gid}`]));
+  filterProducts();
+  by("day").min = meta.start;
+  by("day").max = meta.end;
+  const dates = Array.from({length: meta.end - meta.start + 1}, (_, i) => meta.start + i);
+  selectOptions(by("compare"), [["", "なし"], ...dates.map((date) => [String(date), `Day ${date}`])], "");
+  const others = runs.filter((m) => m.run_id !== meta.run_id).map((m) => [m.run_id, m.run_id]);
+  selectOptions(by("other-run"), [["", "なし"], ...others], oldRun ?? others[0]?.[0]);
+}
+
 async function initialize() {
   try {
     meta = await fetchJSON("/api/meta");
@@ -931,22 +1053,22 @@ async function initialize() {
       return;
     }
     day = meta.kind === "aggregate" ? meta.end : meta.start;
-    by("run").textContent = [
-      meta.run_id, meta.kind, meta.settings?.order_quantity_policy ?? (landMode() ? "floor_v1" : null), meta.profile, meta.price_policy ?? "価格政策不明", meta.reserve ?? "備蓄条件不明", meta.schedule ?? "維持条件不明",
-      `seed ${meta.seed ?? "不明"}`,
-      `復元 ${meta.restore == null ? "不明" : meta.restore ? "あり" : "なし"}`,
-      `独立検算 ${meta.checker}`,
-    ].join(" · ");
-    const info = {...meta};
-    for (const key of ["cities", "products", "routes", "ports", "warehouses", "groups"]) delete info[key];
-    by("manifest-body").append(element("pre", JSON.stringify(info, null, 2)));
-    selectOptions(by("city"), Object.keys(meta.cities).map((cid) => [cid, `${cityName(cid)} · ${cid}`]));
-    selectOptions(by("group"), Object.entries(meta.groups).map(([gid, name]) => [gid, `${name} · ${gid}`]));
-    filterProducts();
-    by("day").min = meta.start;
-    by("day").max = meta.end;
-    const dates = Array.from({length: meta.end - meta.start + 1}, (_, i) => meta.start + i);
-    selectOptions(by("compare"), [["", "なし"], ...dates.map((date) => [String(date), `Day ${date}`])]);
+    runs = await fetchJSON("/api/runs");
+    refreshRun();
+    selectOptions(by("primary-run"), runs.map((m) => [m.run_id, m.run_id]), meta.run_id);
+    by("run-choice").hidden = by("compare-choice").hidden = runs.length < 2;
+    by("primary-run").onchange = () => {
+      const old = meta;
+      const elapsed = day - old.start;
+      pause();
+      meta = runs.find((m) => m.run_id === value("primary-run"));
+      day = Math.min(meta.end, meta.start + elapsed);
+      selectedActor = selectedRoute = traceFilter = null;
+      refreshRun(old.run_id);
+      resetCamera();
+      loadDay();
+    };
+    by("other-run").onchange = loadDay;
     by("viewer").hidden = false;
     by("npc-panel").hidden = by("npc-toggle").hidden = by("land-panel").hidden = !landMode();
     document.querySelectorAll("[data-land]").forEach((item) => { item.hidden = !landMode(); });
@@ -954,8 +1076,8 @@ async function initialize() {
     resetCamera();
     for (const id of ["city", "product", "group", "compare"]) by(id).addEventListener("change", loadDay);
     by("search").addEventListener("input", filterProducts);
-    by("placement").addEventListener("change", () => { renderQuick(); renderIndustry(); renderSeries(); });
-    by("tier").addEventListener("change", renderHousehold);
+    by("placement").addEventListener("change", () => { peerResults = null; renderQuick(); renderIndustry(); renderSeries(); renderRunComparison(); });
+    by("tier").addEventListener("change", () => { renderHousehold(); renderRunComparison(); });
     by("series").addEventListener("change", renderSeries);
     by("layer").addEventListener("change", renderMap);
     by("day").addEventListener("input", () => { const next = Number(value("day")); pause(); selectDay(next); });

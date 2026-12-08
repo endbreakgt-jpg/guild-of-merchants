@@ -6,6 +6,7 @@ import re
 
 from contract import FUNDS, INDUSTRY, NOMINAL, decode, dump, fields, integer, number, pairs, require, sha
 from price_adapter import PHASE as CORE_PHASE, PRICE_FIELDS
+from run_compare import core_counts
 
 LAND_SCHEMA = 3
 PHASE = "after_land_commit"
@@ -134,7 +135,7 @@ class LandAdapter:
                          seed=s["land_seed"], settings=s, settings_source="JSONL header",
                          start=self.start, expected_end=self.end, kind=self.level,
                          detail=self.level in ("core", "detail"), restore=row["run_kind"] == "restore",
-                         availability=availability, available=[k for k, v in availability.items() if v],
+                         starting_total_G=self.fund_total, availability=availability, available=[k for k, v in availability.items() if v],
                          units=row["units"], execution=row.get("execution"), quotes=row.get("quotes"))
 
     def checkpoint(self, cp, day, line, *, first=False):
@@ -336,6 +337,8 @@ class LandAdapter:
         self.db.execute("INSERT INTO days VALUES(?,?,?,?,?)", (
             day, line, sha(row["digest"]), dump(row["funds"]), number(core["max_residual"]) if core else None))
         small = {k: row[k] for k in ("counts", "group", "reasons", "rejects", "search", "waits", "funds_before_land") if k in row}
+        if core:
+            small["derived_counts"] = core_counts(row)
         self.db.execute("INSERT INTO land_day VALUES(?,?,?)", (day, sha(row["core_digest"]), dump(small)))
         prices = self.core_day(day, line, core) if core else None
         if row.get("market_final") is not None:

@@ -15,6 +15,7 @@ from contract import (
     number, pairs, require, sha,
 )
 
+from opportunity_cache import import_opportunity
 from land_adapter import LAND_DDL, LandAdapter, apply_land_audit, import_land
 from price_adapter import CHECKPOINT_EXTRA, CSV_FIELDS, HEADER_EXTRA, PHASE, PRICE_DDL, PriceAdapter, price_equal
 
@@ -493,7 +494,10 @@ def file_identity(path):
 def build(args):
     target = args.db.resolve()
     require(not target.exists() or args.replace, "DB が既に存在します。上書きには --replace が必要です")
-    inputs = [p for p in (getattr(args, "source", None), getattr(args, "header", None), args.audit_report) if p]
+    opportunity = getattr(args, "opportunity", None)
+    details = getattr(args, "opportunity_details", None)
+    require(not details or opportunity, "商機CSVには --opportunity も指定してください")
+    inputs = [p for p in (getattr(args, "source", None), getattr(args, "header", None), args.audit_report, opportunity, details) if p]
     if args.command == "aggregate":
         inputs.extend(args.folder / f"{args.label}-{args.period}-{kind}.csv" for kind in (*AGGREGATES, "prices"))
     require(all(not target.exists() or not p.exists() or not target.samefile(p) for p in inputs),
@@ -535,6 +539,8 @@ def build(args):
                 import_raw(adapter, args.source, args.allow_partial)
             else:
                 import_aggregate(adapter, args.folder, args.label, args.period, args.header, getattr(args, "format", None))
+            if opportunity:
+                import_opportunity(db, meta, opportunity, details)
             if args.audit_report:
                 audit = apply_land_audit if land else apply_audit
                 audit(meta, args.audit_report)

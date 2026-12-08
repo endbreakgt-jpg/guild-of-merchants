@@ -63,3 +63,9 @@ source_shaは自己申告、別に入力SHA256を置く。未コミット補正�
 `/api/day` は選択した都市商品に絞った予測・注文・倉庫・入荷の個票、全NPCの日末状態、当日出発脚を返す。NPC位置の `leg.progress` は前後の日付から導出した表示用比率。日中の実測位置ではない。価格形成時の `pricing_qty` と市場最終 `qty` は別列。
 
 `/api/events` は `run,start,end,kind,id,cursor` のみ。空kind/idは全種別、カーソルは空または応答の `more`。最大50件で原本行・phase・sequenceを返す。商品・都市・actorでの絞込みは記録上の関連候補で、原因確定を意味しない。`/api/settlements` の口座ID一致と同都市関連を区別する。 `/api/routes` は `run,start,end,src,dst` 指定の片方向・期間集計。出発イベントだけを数え、委託・自己売買別に出発脚・容量・容量日・空荷・実払Gを返す。記録のない容量や実払はnull。
+
+### 2runと商機
+
+`serve A.sqlite --compare B.sqlite` はland DBを最大2件ロードする。差分は共通の経過日、地理・画像・マスター・単位が合うときだけ。条件差は別表示。異なるrun IDが必要。 `/api/runs` は登録済みmanifestのみ、`/api/compare` は `run,other,elapsed,group,tier` の固定項目。群の率は同一群階層の希望で重み付け、比較の集計開始は両方の初日翌日。coreの件数は原イベントから導出、summaryは記録件数。異品目の個数は加算して世界の充足率にしない。
+
+商機の別出力は `opportunity_cache.py` が既存分析器の集計を原本・分析器SHA256・観測schema・期間と組にする。 `import --opportunity` はその照合に成功した完全runへ追加保存する。明細CSVは `--opportunity-details`、記録がある際のみ `land_opportunity` に `day,product,CSV行` で保存。 `/api/opportunities` は `run,day,product,src,dst,after` で最大50件。経済判断の再実行は閲覧から行わない。

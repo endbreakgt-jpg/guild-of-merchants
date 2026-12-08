@@ -1,16 +1,16 @@
 Guild of Merchants / O-1b 作業進捗・中断再開点
-2026-12-08 / U3完了・U4待ち
+2026-12-08 / U4完了・U5待ち
 ブランチ: docs/phase4c-observer-o1b-20261208
 PR: #60 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/60（最新headはGitHubで確認）
 基準SHA: 53895c518a3e2ca36bb3495a0d97a593fc5a02c7
 仕様: others/specs/gom_phase4c_observer_o1b_spec_2026-12-08.txt
 検証票: others/tests/gom_phase4c_observer_o1b_test_2026-12-08.txt
-検証対象コード: U3の本記録を含むコミットのツリー（直前head 0d37d12）
+検証対象コード: U4の本記録を含むコミットのツリー（直前head c6f1696）
 U0 設計文書・進捗: 完了（PRの実際のhead確認）
 U1 adapter/DB/旧互換: 実装済み / A-01 実ログ変換・360日各coreと各summary/offの全対象日照合OK / A-02 16ケース・旧DB読取OK
 U2 API/物流MAP: 実装済み / A-03 HTTP・Chromium局所OK
 U3 注文/貨物/資金/原因追跡: 実装済み / A-04 原本全日照合＋局所HTTP/Chromium OK
-U4 複数run・商機: 未着手 / A-05 未実施
+U4 複数run・商機: 実装済み / A-05 120日summary・商機・HTTP/Chromium局所OK
 U5 Windows起動・README: 未着手 / A-06 未実施
 U6 最終照合・性能・回帰: 未着手 / A-07 未実施
 既知の制約: D-2c summaryは全物流NPC・注文個票・決済legsを未記録。core/detailが必要。
@@ -28,6 +28,9 @@ Day120 Durton 丸太は価格形成16.4632個・最終13.4632個。補間は日�
 U3: verify_land_http.py detail.sqlite で原本行と50件ページング、order_allocate→job 1→確保金決済を照合。
 Day120 RE0001→RE0002は委託出発1脚、容量24、容量日48、実払4.94G。Chromiumで経路レイヤ/期間集計、
 予測/イベントの原本行・次ページまで操作確認。summaryの当日世界集計と脚別未取得を区別。
-次回再開点: U4。2runの照合条件と経過日比較、既存商機分析の証跡付き取込を追加。
+U4: floor/reorder_lot+legacy_totalの120日summaryを経過日照合。納品325/538、全口座94700G（丸め誤差内）。
+floorの商機を既存分析器で包み、全国3934/Pilton742（到着現金黒字）、明細と原本hashを照合。
+原本が違う報告を拒否、同run IDを拒否、指紋・単位・範囲外を分離。Chromiumで主run切替、二系列、取得なし表示を確認。
+次回再開点: U5。Windows bat・初回手順、閲覧と明示生成の分離、現mainの30日core生成→表示を検証。
 各単位の終了時に成果・残課題・検証対象コードSHA・次の具体作業を記録し、コミット成功を確認。
 mainマージはユーザー。実装途中の状態を完成扱いしない。
