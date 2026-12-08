@@ -114,3 +114,5 @@
 - [経済観測基盤・観測者モード](specs/gom_phase4c_economy_observer_design_2026-12-08.txt)：結果分析/記録再生・将来live観測、先行設計。
 
 - [D-2 発注点・ロット比較](specs/gom_phase4c02c_d2_reorder_lot_design_2026-12-08.txt)／[先行設計の整合性確認・実装再開計画](specs/gom_phase4c02c_forward_design_review_resume_2026-12-08.txt)：PR52先行設計一区切り、D-2a/O-0再開候補。
+
+- [D-2a 価格形成・生活需要価格接続 仕様](specs/gom_phase4c02c_d2a_price_spec_2026-12-08.txt)／[検証票](tests/gom_phase4c02c_d2a_price_test_2026-12-08.txt)：実装前。
