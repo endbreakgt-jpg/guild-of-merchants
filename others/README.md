@@ -112,3 +112,5 @@
 - [経済白書外部レビュー対応方針（要約・反映版）](specs/gom_economy_external_review_response_2026-12-08.txt)／[横断観測・商機評価の工程反映案](specs/gom_phase4c_economy_review_crosscut_plan_2026-12-08.txt)：今後の経済設計/検証の追加方針。
 
 - [経済観測基盤・観測者モード](specs/gom_phase4c_economy_observer_design_2026-12-08.txt)：結果分析/記録再生・将来live観測、先行設計。
+
+- [D-2 発注点・ロット比較](specs/gom_phase4c02c_d2_reorder_lot_design_2026-12-08.txt)／[先行設計の整合性確認・実装再開計画](specs/gom_phase4c02c_forward_design_review_resume_2026-12-08.txt)：PR52先行設計一区切り、D-2a/O-0再開候補。
