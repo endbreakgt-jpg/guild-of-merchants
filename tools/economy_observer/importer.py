@@ -533,7 +533,9 @@ def build(args):
             adapter = Adapter(db, meta)
             if land:
                 db.executescript(LAND_DDL)
+                identity = file_identity(args.source)
                 import_land(LandAdapter(db, meta, adapter), args.source, args.allow_partial)
+                require(file_identity(args.source) == identity, "変換中に原本が変更されました")
                 meta["source_note"] = getattr(args, "source_note", None)
             elif args.command == "import":
                 import_raw(adapter, args.source, args.allow_partial)

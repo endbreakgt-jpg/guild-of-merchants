@@ -35,12 +35,18 @@ def verify(source, database):
                 "SELECT city,product,body FROM market WHERE day=?", (day,))}
             if row is None:
                 cp = header["initial"]["core"]
-                assert stored == {pair: dict(item, mid=flatten(cp["price"])[pair]) for pair, item in flatten(cp["stock"]).items()}
+                mids = flatten(cp["price"])
+                assert stored == {pair: dict(item, mid=mids[pair]) for pair, item in flatten(cp["stock"]).items()}
                 continue
             assert row["day"] == day
             given = db.execute("SELECT line,digest,funds FROM days WHERE day=?", (day,)).fetchone()
             assert (given[0], given[1], json.loads(given[2])) == (day - start + 1, row["digest"], row["funds"])
             checked["days"] += 1
+            day_data = db.execute("SELECT core_digest,body FROM land_day WHERE day=?", (day,)).fetchone()
+            assert day_data[0] == row["core_digest"]
+            details = json.loads(day_data[1])
+            for key in ("counts", "group", "reasons", "rejects", "search", "waits", "funds_before_land"):
+                assert details.get(key) == row.get(key), (day, key)
             if "market_final" in row:
                 assert stored == flatten(row["market_final"]), day
                 checked["markets"] += len(stored)
@@ -61,13 +67,20 @@ def verify(source, database):
                 flows = flatten(core["flows"])
                 assert prices == {k: (day - start + 1, "after_core_commit", dict(v, flow=flows[k]))
                                   for k, v in flatten(core["prices"]).items()}, day
-                stored_classes, equipment = {}, {}
-                for (body,) in db.execute("SELECT body FROM city_day WHERE day=?", (day,)):
+                stored_classes, stored_industry, stored_service, stored_lots = {}, {}, {}, []
+                for city, body in db.execute("SELECT city,body FROM city_day WHERE day=?", (day,)):
                     doc = json.loads(body)
                     stored_classes.update(doc["classes"])
-                    equipment.update(doc["industry"]["equipment"])
+                    stored_service.update(doc["service"])
+                    stored_lots.extend(doc["lots"])
+                    for key, value in doc["industry"].items():
+                        stored_industry.setdefault(key, {}).update(value)
+                    for key in ("desired", "repayment"):
+                        assert doc[key] == core["household"][key].get(city, {}), (day, city, key)
                 assert stored_classes == {r[0]: r[1:] for r in core["household"]["classes"]}, day
-                assert equipment == core["industry"]["equipment"], day
+                assert Counter(map(tuple, stored_lots)) == Counter(map(tuple, core["household"]["lots"])), day
+                assert stored_industry == {k: v for k, v in core["industry"].items() if k not in ("day", "ok")}, day
+                assert stored_service == core["service"], day
             else:
                 assert not prices, day
             checked["formation_prices"] += len(prices)
@@ -108,6 +121,9 @@ def faults(source):
         ("unknown actor city", 1, lambda r: r["actors"][0].update(city="RE9999")),
         ("duplicate actor", 1, lambda r: r["actors"].append(r["actors"][0])),
         ("wrong footer", -1, lambda r: r["final"]["core"].update(day=999)),
+        ("wrong final actor", -1, lambda r: r["final"]["actors"][0].update(city="RE9999")),
+        ("missing persistent account", 1, lambda r: r["funds"].pop("city_public/RE0001/treasury")),
+        ("invalid flow type", 1, lambda r: r["core"]["flows"]["RE0001"]["PR001"].update(base_output=True)),
     )
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)

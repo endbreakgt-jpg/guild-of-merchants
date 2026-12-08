@@ -80,4 +80,4 @@
 
 - [D-2c 発注方式比較・商機評価 検証手順](gom_phase4c02c_d2c_order_comparison_test_2026-12-08.txt)／[検証結果・再現](gom_c02c_d2c_order_summary.txt)／[観測契約](gom_c02c_d2c_observation_contract.txt)。
 
-- [O-1b 物流・注文・NPC観測 検証票](gom_phase4c_observer_o1b_test_2026-12-08.txt)／[作業進捗](gom_observer_o1b_work_progress.txt)：未実施。
+- [O-1b 物流・注文・NPC観測 検証票](gom_phase4c_observer_o1b_test_2026-12-08.txt)／[作業進捗](gom_observer_o1b_work_progress.txt)／[検証結果・再現](gom_observer_o1b_summary.txt)。Windows実機未確認。

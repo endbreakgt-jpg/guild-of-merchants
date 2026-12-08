@@ -17,6 +17,8 @@ CLI = Path(__file__).with_name("observer.py")
 def check(database):
     database = database.resolve()
     original = digest(database)
+    if os.name != "nt":
+        signal.signal(signal.SIGINT, signal.default_int_handler)
     with tempfile.TemporaryDirectory() as work:
         filename = Path(work, "起動 検証.sqlite")
         # DB path is supplied by the caller and remains read-only throughout the test.
@@ -38,7 +40,12 @@ def check(database):
                     assert conflict.returncode and "エラー:" in conflict.stderr
                 finally:
                     child.send_signal(signal.SIGINT)
-                    child.communicate(timeout=5)
+                    try:
+                        child.communicate(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        child.kill()
+                        child.communicate()
+                        raise
                 assert child.returncode == 0
         absent = subprocess.run([sys.executable, str(CLI), "serve", str(Path(work, "missing.sqlite"))],
                                 cwd=work, capture_output=True, text=True, timeout=5)

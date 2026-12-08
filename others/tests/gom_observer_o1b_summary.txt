@@ -1,10 +1,10 @@
 Guild of Merchants / 横断工程 O-1b 物流・注文・NPC観測
-2026-12-08 / PR #60 / U5までの検証記録（最終回帰U6は次の単位）
+2026-12-08 / PR #60 / U1〜U6の検証記録
 基準main 53895c518a3e2ca36bb3495a0d97a593fc5a02c7。作業単位と再開地点は gom_observer_o1b_work_progress.txt。
 起動・初回準備は tools/economy_observer/README.md。データ/API契約は同フォルダ contract.md。
 
 【対象と環境】
-Python 3.12.16、SQLite、Debian 13.7 x86_64、Chrome for Testing 149.0.7827.55、
+Python 3.12.16、SQLite 3.53.1、Debian 13.7 x86_64、Chrome for Testing 149.0.7827.55、
 Godot 4.3.stable.official.77dcf97d8（追加30日と旧形式off生成のみ）。
 D-2b/D-2c経済の360日本試験はPR58で残った観測原本を再利用。D-2cの過去原本は
 親SHAを自己申告し当日ETA補正を作業ツリーに適用していた記録を含む。クリーンな再実行は別掲。
@@ -13,15 +13,68 @@ D-2b/D-2c経済の360日本試験はPR58で残った観測原本を再利用。D
 【U1〜U5】
 A-01/A-02: land schema2/3、試験checkpoint3/4、DB schema3。core/detail/summary/offを取得範囲どおり変換。
 D-2b core 360日265680市場/265680形成価格、D-2c core 360日270986市場/270970形成価格を原本と照合。
-両者708480予測ずつ。detail短期・summary各120日・off120日も照合。16異常ケースで部分入力/明示replace/原本不変。
-D-1/D-2a offのschema2とO-0実装df6e322で作ったschema1を読み取り。旧full/aggregate回帰の範囲はU6で追記。
+両者708480予測ずつ。detail短期・summary各120日・off120日も照合。19境界ケースで部分入力/不正日次・末尾/明示replace/原本不変。
+D-1/D-2a offのschema2とO-0実装df6e322で作ったschema1を読み取り。旧full/aggregateは下記の回帰範囲を参照。
 A-03/A-04: localhost GET、Host・不正ID/重複query・POST・任意path拒否、DB差し替え後のエラー。
 Chromeで24都市・30道路・6港、日付・再生停止・ズーム、NPC選択/実脚、注文・資金・経路・原本ページを実操作。
 Day120、Durton/丸太の価格形成時・最終在庫は16.4632/13.4632個。NPC01のRE0001→RE0002は容量24、
 容量日48、実払4.94G。Day121の表示進捗50%。中継の脚と最終目的地、予約枠と現物を分けて閲覧可能。
 A-05: floor/reorder_lot+legacy_total summary各120日の比較で納品325/538。全口座94,700G（丸め誤差内）。
-floorの500G仮想商人で到着現金黒字は全国3934/Pilton742。明細の対応原本hashを確認し、別原本の証跡を拒否。
+500G仮想商人で到着現金黒字はfloorで全国3934/Pilton742、reorder_lot+legacy_totalで全国3336/Pilton429。
+両者の結果表示と片側未取得の双方を確認。明細の対応原本hashを確認し、別原本の証跡を拒否。
 Chromeで主run切替、条件差、時系列二系列、分析未取得を確認。同時に表示した候補の利益を加算しない。
 A-06: Linuxで別cwdと日本語/空白path、実URL、ポート競合、DBなし、3回再起動・停止・DB不変。
 現mainのGodot 4.3で30日coreを新規生成し、変換・全日照合・Chrome起動。Windows bat実機は未確認。
-主な再現コマンドはREADMEとU6で追記。T2/T3本体の全走行、Windows実画面、O-2/liveは対象外または未実施。
+
+【U6 最終照合・範囲】
+A-07 OK（下記の実施範囲）。既存360日キャッシュから全日の市場・形成価格・資金・予測・イベント・
+各個票と生活/工房/サービスを独立に原本と比較。最終版の追加検証（帳票型、常設口座、原本すり替え、
+期末のactor/注文/倉庫一致）はクリーン30日変換と短期境界fixtureで確認。既存360日経済試験やDB再変換は省略。
+日次口座付き本文は原本通り、計算された総資金は全日94,700G（許容差1e-6）。
+D-1/D-2aの既存runnerのfull先頭3日を実行して保存（作業プロセスは記録取得後に停止）。
+allow-partialで実測の市場/生活/工房/可変価格/2時点を確認し、D-1/D-2a offは末尾まで変換。
+旧DF6E322由来のDB schema1、D-1用4表、D-2a用5表の閲覧を回帰確認。
+CSVは形式検証用。4表はD-2b基準の共通集計を利用、5表は可変価格実ログ先頭3日の価格と4表の期末在庫を
+組み合わせたfixtureであり、D-1/D-2aの120日経済結果は示さない。
+Chromeでschema1、D-2a実測部分記録、集計画面を再確認。HTTPは最大50イベント/ページ、再現用不正参照とDB差替えOK。
+本体、既存runner/checker、マスターの差分なし。旧DB・原本は読み取り専用。
+
+【原本の由来・件数】
+D-2b floor-reference.jsonl（Godot 4.3、実行元main 01283fee5ef5832c59179377e5d91f520374581a）
+  SHA256 682aecffeb73aba7c6801bc226d5ac0869f13c52c859d510b597011af33f9006
+  360日、89929イベント、raw 897019466 B / DB 1521360896 B、変換 57.51s（並行あり）。
+D-2c reorder-lot-final.jsonl（自己申告52d3cd7、当日ETAの作業ツリー補正済み。PR58の結果文書を参照）
+  SHA256 27a30e2ae1877955ec6a9a4c254c13ae723a5dfb49e92f3b39d9fc03a841c265
+  360日、198884イベント（内訳は原本）、raw 1960706306 B / DB 4799455232 B、変換 110.18s（並行あり）。
+D-2c contract-smoke.jsonl（detail、2日）SHA256 e417b14d4c762c994582622aa931ddb81340af15ddfce0e658ab70448332cc52
+D-2c floor.jsonl（summary、120日）SHA256 7fff662550f480d706729e5b26f210f1e08c013e09ca8ebd28f081016e23fde9
+D-2c reorder-lot-legacy-final.jsonl（summary、120日）SHA256 1e0c613c8e2ceacd8bd098f696bf3f8547024e3d34f74d4941eadb812a556846
+D-2c reorder-lot-off-final.jsonl（off、120日）SHA256 24e4746b281273387057955833c524d99fbdb6d013a4f5de4482526116e2d961
+D-2c clean30.jsonl（reorder_lot、core、30日、実行元 main 53895c518a3e2ca36bb3495a0d97a593fc5a02c7）
+  SHA256 66c010518a1613bb81a9f4feacbfc23e15b7b76506397e6978717abe8aaadcfa
+  22338市場、22327形成価格、59040予測、15961イベント。
+
+【負荷】
+最終版の30日実測変換は8.90s、Python最大RSS 67444 KiB、raw 156640058 B、DB 393654272 B。
+長期coreは予測やイベントを個別に索引化するためrawより大きい。初回の操作確認は30日、広い比較はsummaryを使用。
+localhost APIの中央値（同条件3回、Durton/丸太、body受信まで）:
+  360日core 日次14.34ms / 142797B、時系列148.67ms / 145621B、選択日イベント5.85ms / 94809B、
+  方向別の360日集計198.94ms / 200B。
+  120日summary 日次4.72ms / 70825B、時系列10.12ms / 45660B、同経過日比較14.15ms / 920B。
+
+【再現】
+ルートから以下を実行する。変換はREADMEの起動手順に従い、rawとDBはGit管理外へ置く。
+  O=tools/economy_observer
+  python3 "$O/verify_land.py" "$RAW" "$DB"
+  python3 "$O/verify_land.py" "$SHORT_DETAIL_RAW" "$SHORT_DETAIL_DB" --faults
+  python3 "$O/verify_land_http.py" "$SHORT_DETAIL_DB"
+  python3 "$O/verify_land_compare.py" "$FLOOR_120_DB_WITH_OPPORTUNITY" "$REORDER_LEGACY_120_DB"
+  python3 "$O/verify_launch.py" "$SHORT_DETAIL_DB"
+verify_land_compareの比較値は上記120日実測に対応。別条件は画面とAPIで対応範囲/値を確認する。
+HTTP計測はダイレクトにGETしステータス確認とbody受信までを3回計測。画面操作はREADMEの順で行う。
+旧full短期は従来runnerの実測完全行のみを区切り、--allow-partialを明示。旧CSV実データ全期間の再実行は
+ビューア回帰の範囲に絞るため未実施。古い完全期間の検算は既存O-0/O-1aの報告を参照。
+
+【未実施・対象外】
+Windowsのbat/実ブラウザ、Python未導入Windowsでの案内、720日以上、通常ゲーム/O-2/live、経済T2/T3本体の全再走行。
+原本・SQLite・セーブはコミット外。観測DBを他環境で作り直す場合は上記再現とREADMEを使用する。

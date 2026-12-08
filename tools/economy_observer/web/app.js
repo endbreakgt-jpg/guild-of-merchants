@@ -445,7 +445,8 @@ async function trace(kind, id, cursor = "") {
     p.replaceChildren(element("h3", "イベント・原本追跡"),
       element("p", `Day ${scope.start}–${scope.end} · 原本 ${meta.sources[0].file} · ${kind ? kind + " " + id : "全種別"}`),
       link("選択日の全イベント", () => trace("", "")),
-      link("選択商品の関連候補", () => trace("product", data.product)));
+      link("選択商品の関連候補", () => trace("product", data.product)),
+      link("選択都市の関連候補", () => trace("city", data.city)));
     if (!events.available) p.append(element("p", "個別イベントは未取得。"));
     else if (!events.rows.length) p.append(element("p", "該当する記録は0件。"));
     else {

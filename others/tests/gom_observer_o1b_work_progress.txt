@@ -1,18 +1,18 @@
 Guild of Merchants / O-1b 作業進捗・中断再開点
-2026-12-08 / U5完了・U6待ち
+2026-12-08 / U1〜U6完了・PRレビュー待ち
 ブランチ: docs/phase4c-observer-o1b-20261208
 PR: #60 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/60（最新headはGitHubで確認）
 基準SHA: 53895c518a3e2ca36bb3495a0d97a593fc5a02c7
 仕様: others/specs/gom_phase4c_observer_o1b_spec_2026-12-08.txt
 検証票: others/tests/gom_phase4c_observer_o1b_test_2026-12-08.txt
-検証対象コード: U5の本記録を含むコミットのツリー（直前head fada0a6）
+検証対象コード: U6の本記録を含むコミットのツリー（直前head dd5a804）
 U0 設計文書・進捗: 完了（PRの実際のhead確認）
 U1 adapter/DB/旧互換: 実装済み / A-01 実ログ変換・360日各coreと各summary/offの全対象日照合OK / A-02 16ケース・旧DB読取OK
 U2 API/物流MAP: 実装済み / A-03 HTTP・Chromium局所OK
 U3 注文/貨物/資金/原因追跡: 実装済み / A-04 原本全日照合＋局所HTTP/Chromium OK
 U4 複数run・商機: 実装済み / A-05 120日summary・商機・HTTP/Chromium局所OK
 U5 Windows起動・README: 実装済み / A-06 Linux起動・停止・短期実走OK、Windows bat実機未実施
-U6 最終照合・性能・回帰: 未着手 / A-07 未実施
+U6 最終照合・性能・回帰: 完了 / A-07 実施範囲OK。Windows実機・旧全期間再走行は未実施
 既知の制約: D-2c summaryは全物流NPC・注文個票・決済legsを未記録。core/detailが必要。
 原本: PR58の再利用ログ floor-reference（schema2 core 360日）、reorder-lot-final（schema3 core 360日）、
 contract-smoke（2日detail）、floor/reorder-lot-legacy-final（各120日summary）、reorder-lot-off-final（120日off）。
@@ -36,6 +36,10 @@ DBなし、実ポート、3回起動/停止、DB hash不変を確認。Windows�
 Godot4.3で基準main 53895c5のクリーンな経済コードからreorder_lot core 30日を再生成。
 SHA256 66c010518a1613bb81a9f4feacbfc23e15b7b76506397e6978717abe8aaadcfa。
 30日22338市場・59040予測・15961イベント・22327価格形成行の原本照合、Chromium表示OK。
-次回再開点: U6。最終版で旧DB/取得レベル/イベント/比較を回帰、API応答と負荷を記録。引継・索引・PRを更新。
+U6: verify_landで両core360日とdetail/summary/off、verify_land_http/compare/launch、Chrome既存schema1/
+D-2a部分記録/集計とO-1bを回帰。期末帳票・資金と原本同一性の追加検証、境界fixture計19件。
+30日新規変換8.90秒・最大67444 KiB。最終値、全原本SHA、計測と再現は gom_observer_o1b_summary.txt。
+旧D-1/D-2a fullは実ログの先頭3日、旧集計は互換fixture。raw/DBのGit登録なし。
+次回再開点: PR #60レビュー。Windows確認や修正が必要なら同じPR。ユーザーのmainマージ後はD-3。
 各単位の終了時に成果・残課題・検証対象コードSHA・次の具体作業を記録し、コミット成功を確認。
 mainマージはユーザー。実装途中の状態を完成扱いしない。

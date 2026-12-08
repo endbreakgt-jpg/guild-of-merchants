@@ -4,7 +4,7 @@ import json
 import math
 import re
 
-from contract import FUNDS, INDUSTRY, NOMINAL, decode, dump, fields, integer, number, pairs, require, sha
+from contract import FLOWS, FUNDS, INDUSTRY, NOMINAL, TIERS, decode, dump, fields, integer, number, pairs, require, sha
 from price_adapter import PHASE as CORE_PHASE, PRICE_FIELDS
 from run_compare import core_counts
 
@@ -112,6 +112,7 @@ class LandAdapter:
                 and all(re.fullmatch(r"NPC\d+", a) for a in self.actors), "NPC ID 不正または重複")
         self.market, opening_funds = self.checkpoint(self.initial, self.start, 1, first=True)
         self.fund_total = math.fsum(opening_funds.values())
+        self.persistent_accounts = {k for k in opening_funds if not k.startswith("escrow/")}
         self.registered = {key: self.start for key in self.market}
         nominal = dict(pairs(row["nominal"], self.cities, set(self.meta["products"])))
         require(len(nominal) == len(self.cities) * len(self.meta["products"]), "定格の都市商品集合不一致")
@@ -269,6 +270,7 @@ class LandAdapter:
                             ((day, c, p, row["qty"], dump(row)) for (c, p), row in markets.items()))
 
     def funds(self, values):
+        require({k for k in values if not k.startswith("escrow/")} == self.persistent_accounts, "常設口座集合不一致")
         for key, value in values.items():
             account(key, self.cities, self.actors)
             number(value)
@@ -304,6 +306,11 @@ class LandAdapter:
         flows = dict(pairs(core["flows"], self.cities, self.products))
         require(prices.keys() == self.market.keys() == flows.keys(), "輸送前価格/フロー/前日市場集合不一致")
         for key, item in prices.items():
+            for column, value in fields(flows[key], FLOWS).items():
+                if column == "correction":
+                    require(type(value) in (int, float) and abs(value) <= 1e-6, "物量補正の値不正")
+                else:
+                    number(value)
             for value in fields(item, PRICE_FIELDS).values():
                 number(value)
             require(item["bid"] <= item["mid"] <= item["ask"] and item["qty"] == number(flows[key]["closing"])
@@ -318,6 +325,9 @@ class LandAdapter:
         self.market_adapter.industry(core["industry"], day, cities, self.initial["core"])
         for key, (_, _, pid, kind), item in self.market_adapter.keyed(core["service"], 4):
             require(pid in self.products and kind in ("business", "public"), "サービス参照不正")
+            require(item["city"] == key.split(":")[0] and item["product"] == pid and item["kind"] == kind, "サービスID不一致")
+            for metric in ("used", "desired", "unmet"):
+                number(item[metric])
             cities[item["city"]]["service"][key] = item
         self.db.executemany("INSERT INTO city_day VALUES(?,?,?)", ((day, c, dump(item)) for c, item in cities.items()))
         return prices
@@ -337,6 +347,16 @@ class LandAdapter:
         self.db.execute("INSERT INTO days VALUES(?,?,?,?,?)", (
             day, line, sha(row["digest"]), dump(row["funds"]), number(core["max_residual"]) if core else None))
         small = {k: row[k] for k in ("counts", "group", "reasons", "rejects", "search", "waits", "funds_before_land") if k in row}
+        for tag in ("counts", "reasons", "rejects"):
+            if tag in row:
+                for key, count in row[tag].items():
+                    require(re.fullmatch(r"[A-Za-z0-9_]+", key) is not None, "観測件数の識別子不正")
+                    number(count) if key == "paid_G" and tag == "counts" else integer(count)
+        if "group" in row:
+            for key, item in row["group"].items():
+                group, tier = key.split(":")
+                require(group in self.meta["groups"] and tier in TIERS, "summary 群/階層不正")
+                require(number(item["unmet"]) <= number(item["desired"]) + 1e-9, "summary 群の未充足不正")
         if core:
             small["derived_counts"] = core_counts(row)
         self.db.execute("INSERT INTO land_day VALUES(?,?,?)", (day, sha(row["core_digest"]), dump(small)))
@@ -417,6 +437,16 @@ class LandAdapter:
                 all(value[k] == self.market[p][k] for k in ("qty", "target", "mid")) for p, value in market.items()),
                 "footer の市場値不一致")
         require(funds == self.last_funds, "footer の資金不一致")
+        if self.level in ("core", "detail"):
+            final = row["final"]
+            for kind, recorded in (
+                ("actor", {a["id"]: a for a in final["actors"]}),
+                ("order", {str(a["order_id"]): a for a in final["orders"]["orders"].values()}),
+                ("storage", final["warehouse"]["entries"]),
+            ):
+                prior = {key: json.loads(body) for key, body in self.db.execute(
+                    "SELECT id,body FROM land_entity WHERE day=? AND kind=?", (self.end, kind))}
+                require(prior == recorded, f"footer の {kind} 不一致")
 
 
 def import_land(adapter, path, allow_partial):

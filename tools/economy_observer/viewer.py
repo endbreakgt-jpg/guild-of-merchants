@@ -379,7 +379,8 @@ class Handler(BaseHTTPRequestHandler):
                 require(v["city"] in meta["cities"] and (not v["account"] or re.fullmatch(
                     r"(?:job:[1-9][0-9]*|warehouse:[1-9][0-9]*|NPC[0-9]+@[0-9]+)", v["account"])),
                     "都市/確保金 ID が不正")
-                self.json(dict(available=meta["availability"]["events"], rows=settlement_page(db, day, v["city"], v["account"])))
+                self.json(dict(available=meta["availability"]["events"] and day > meta["start"],
+                               rows=settlement_page(db, day, v["city"], v["account"])))
                 return
             start, end = date(v["start"]), date(v["end"])
             require(start <= end and end - start <= 360, "期間が不正")
@@ -387,7 +388,8 @@ class Handler(BaseHTTPRequestHandler):
                 require((v["src"], v["dst"]) in {
                         direction for route in meta["routes"]
                         for direction in ((route["from"], route["to"]), (route["to"], route["from"]))}, "経路 ID が不正")
-                self.json(dict(available=meta["availability"]["events"], rows=route_totals(db, start, end, (v["src"], v["dst"]))))
+                self.json(dict(available=meta["availability"]["events"] and end > meta["start"],
+                               rows=route_totals(db, start, end, (v["src"], v["dst"]))))
             else:
                 kind, ident = v["kind"], v["id"]
                 valid = {
@@ -403,7 +405,8 @@ class Handler(BaseHTTPRequestHandler):
                     require(re.fullmatch(r"[0-9]{1,6}:[0-9]{1,10}", v["cursor"]) is not None, "カーソルが不正")
                     cursor = tuple(map(int, v["cursor"].split(":")))
                     require(start <= cursor[0] <= end, "カーソルの日付が不正")
-                self.json(dict(available=meta["availability"]["events"], **event_page(db, start, end, kind, ident, cursor)))
+                self.json(dict(available=meta["availability"]["events"] and end > meta["start"],
+                               **event_page(db, start, end, kind, ident, cursor)))
 
     def compare_query(self, query):
         params = parse_qs(query, keep_blank_values=True, strict_parsing=True, max_num_fields=5)
