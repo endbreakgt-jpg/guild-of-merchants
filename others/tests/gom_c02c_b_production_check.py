@@ -184,7 +184,7 @@ class Audit:
         self.summary = defaultdict(lambda: defaultdict(float))
         self.equipment = {key: [0.0, 1.0, 1.0] for key in model.placements}
 
-    def day(self, offset, report, incoming):
+    def day(self, offset, report, incoming, *, first_due_days=None, components_only=False):
         day = START + offset
         assert report["day"] == day and report["ok"] is True
         model = self.model
@@ -205,7 +205,7 @@ class Audit:
         tasks, expired = {}, {}
         equipment = dict.fromkeys(model.placements, 1.0)
         for key, (_, city, pid, qty, period) in model.maintenance.items():
-            first = START + period - 1
+            first = first_due_days[key] if first_due_days is not None else START + period - 1
             expired[key] = 0.0
             if day >= first and (day - first) % period == 0:
                 expired[key] = qty - self.cycle_used[key] if day > first else 0.0
@@ -218,7 +218,7 @@ class Audit:
             used = assigned[key][pid]
             claim = tasks[key][1][pid]
             self.cycle_used[key] = min(qty, self.cycle_used[key] + used)
-            first = START + period - 1
+            first = first_due_days[key] if first_due_days is not None else START + period - 1
             started = day >= first
             fraction = self.cycle_used[key] / qty if started else 1.0
             equipment[placement] = min(equipment[placement], .5 + .5 * fraction)
@@ -298,6 +298,9 @@ class Audit:
                 self.summary[city, pid]["processing_unused"] += material["unused"]
         post("processing_input", processing_input)
         post("processing_output", processing_output)
+
+        if components_only:
+            return dict(stock), fields
 
         reported = flat(report["flows"])
         world = defaultdict(lambda: defaultdict(list))

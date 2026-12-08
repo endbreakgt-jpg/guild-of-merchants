@@ -283,24 +283,32 @@ func get_warehouse_info(city: String) -> Dictionary:
     return cfg
 
 func warehouse_deposit(owner: Array, city: String, pid: String, quantity: int, days: int) -> int:
+    if _is_market_trial():
+        return -1
     var result: int = _warehouse.deposit(self,owner,city,pid,quantity,days)
     if not result and _trace.active:
         _trace.row("warehouse_rejections",[day,"deposit",str(owner),_warehouse.rejection])
     return result
 
 func warehouse_withdraw(owner: Array, id: int) -> bool:
+    if _is_market_trial():
+        return false
     var result: bool = _warehouse.withdraw(self,owner,id)
     if not result and _trace.active:
         _trace.row("warehouse_rejections",[day,"withdraw",str(owner),_warehouse.rejection])
     return result
 
 func warehouse_park_commission(carrier: Array, job_id: int, days: int) -> int:
+    if _is_market_trial():
+        return false
     var result: int = _warehouse.park(self,carrier,job_id,days)
     if not result and _trace.active:
         _trace.row("warehouse_rejections",[day,"park",str(carrier),_warehouse.rejection])
     return result
 
 func warehouse_handoff(authorizer: Array, receiver: Array, id: int) -> bool:
+    if _is_market_trial():
+        return false
     var result: bool = _warehouse.handoff(self,authorizer,receiver,id)
     if not result and _trace.active:
         _trace.row("warehouse_rejections",[day,"handoff",str(authorizer),_warehouse.rejection])
@@ -650,6 +658,13 @@ var _loader: CsvLoader
 var _timer: Timer
 var _paused: bool = false
 
+const MarketTrial = preload("res://scripts/economy_market_trial.gd")
+var _market_trial: MarketTrial
+var _market_trial_options: Dictionary = {}
+var _market_trial_pending: Dictionary = {}
+var _market_trial_error := ""
+var _economy_profile_locked := false
+
 # -------- utils --------
 func _num(x) -> float:
     var s: String = str(x)
@@ -673,6 +688,10 @@ func _num(x) -> float:
 
 # -------- lifecycle --------
 func _ready() -> void:
+    _economy_profile_locked = true
+    if _is_market_trial():
+        _ready_market_trial()
+        return
     if order_mode in OrderSystem.DISPATCH_MODES and not _purchase_config_valid():
         push_error("Order-driven dispatch requires commissioned logistics and accounting or finite finance.")
         order_mode = "off"
@@ -714,6 +733,262 @@ func _ready() -> void:
     _capture_save_defaults()
 
     world_updated.emit()
+
+# D-1 has an explicit entry point for a bare headless World. The normal scene
+# continues to start on the legacy path, including child Story/UI initialization.
+func select_economy_profile(profile: String, options: Dictionary = {}) -> Dictionary:
+    if _economy_profile_locked or is_inside_tree():
+        return MarketTrial.failure("the economy profile is locked after entering the tree")
+    if profile == "legacy" and options.is_empty():
+        _market_trial_options = {}
+        return {"ok": true}
+    if profile != MarketTrial.PROFILE:
+        return MarketTrial.failure("unknown economy profile or options")
+    if DisplayServer.get_name() != "headless" or get_child_count() != 0:
+        return MarketTrial.failure("D-1 requires a bare headless World")
+    var defaults := {"start_day": _calc_day_index_for_start(start_month, start_dom), "reserve": "standard",
+        "schedule": "phased_v1", "master_dir": "res://data/economy_v1/",
+        "household_dir": "res://data/economy_v1/household/", "service_dir": "res://data/economy_v1/"}
+    for key in options:
+        if not defaults.has(key):
+            return MarketTrial.failure("unknown D-1 option: " + str(key))
+        defaults[key] = options[key]
+    if not MarketTrial.integer_valid(defaults.start_day, 0, 9007199254740989):
+        return MarketTrial.failure("invalid trial start day")
+    if not defaults.reserve is String or not MarketTrial.DAYS_BY_STOCK.has(defaults.reserve):
+        return MarketTrial.failure("unknown trial reserve policy")
+    if not defaults.schedule is String or not defaults.schedule in ["phased_v1", "synchronized_v1"]:
+        return MarketTrial.failure("unknown trial maintenance schedule")
+    for key in ["master_dir", "household_dir", "service_dir"]:
+        if not defaults[key] is String or defaults[key].is_empty():
+            return MarketTrial.failure("invalid D-1 data directory: " + key)
+    if not _market_trial_modes_valid():
+        return MarketTrial.failure("D-1 requires external/warehouse/order/relay/carrier/recirculation/public-spending off and legacy or finite finance")
+    defaults.start_day = int(defaults.start_day)
+    _market_trial_options = defaults
+    return {"ok": true}
+
+
+func _is_market_trial() -> bool:
+    return not _market_trial_options.is_empty()
+
+
+func _market_trial_modes_valid() -> bool:
+    return (finance_mode in ["legacy", "finite"] and external_trade_mode == "off" and order_mode == "off"
+        and warehouse_mode == "off" and relay_mode == "off" and carrier_search_mode == "off"
+        and carrier_efficiency_mode == "off" and npc_recirculation_mode == "off" and public_spending_mode == "off")
+
+
+func economy_profile_status() -> Dictionary:
+    if not _is_market_trial():
+        return {"ok": true, "profile": "legacy"}
+    return {"ok": _market_trial != null, "profile": MarketTrial.PROFILE, "error": _market_trial_error}
+
+
+func _ready_market_trial() -> void:
+    _paused = true
+    if get_child_count() != 0 or DisplayServer.get_name() != "headless" or not _market_trial_modes_valid():
+        _market_trial_error = "D-1 is only available in a bare headless World with supported modes"
+        return
+    var geography := _read_market_trial_geography()
+    if not geography.ok:
+        _market_trial_error = geography.error
+        return
+    var public := {}
+    var private := {}
+    if not MarketTrial.quantity_valid(private_funds_per_rank) or not MarketTrial.quantity_valid(commission_city_initial_funds_per_rank):
+        _market_trial_error = "invalid D-1 funds configuration"
+        return
+    for cid in geography.cities:
+        var legacy_rank: int = geography.cities[cid].rank
+        public[cid] = legacy_rank * commission_city_initial_funds_per_rank if enable_commission_logistics else 0.0
+        if finance_mode == "finite":
+            private[cid] = legacy_rank * private_funds_per_rank
+            if not MarketTrial.quantity_valid(private[cid]):
+                _market_trial_error = "invalid D-1 initial private funds"
+                return
+        if not MarketTrial.quantity_valid(public[cid]):
+            _market_trial_error = "invalid D-1 initial public funds"
+            return
+    var funds := {"public": public, "private": private, "treasury": {}, "player": 500.0}
+    var trial := MarketTrial.new()
+    var prepared := trial.initialize(_market_trial_options, geography, funds)
+    if not prepared.ok:
+        _market_trial_error = prepared.error
+        if not prepared.get("errors", []).is_empty():
+            _market_trial_error += ": " + str(prepared.errors[0])
+        return
+    var canonical := trial.get_catalog()
+    if canonical.cities.size() != geography.cities.size():
+        _market_trial_error = "World and economy catalog city sets differ"
+        return
+    for cid in geography.cities:
+        var city: Dictionary = geography.cities[cid]
+        var definition: Dictionary = canonical.cities[cid]
+        if city.rank != definition.legacy_rank or city.name != definition.name or city.province != definition.province:
+            _market_trial_error = "World and economy catalog city definitions differ: " + cid
+            return
+        city["legacy_rank"] = city.rank
+        city.rank = definition.rank_candidate
+        city.funds = public[cid]
+    cities = geography.cities
+    routes.assign(geography.routes)
+    adj = geography.adj
+    for route in routes:
+        route_id_to_key[route.route_id] = _route_key(route.from, route.to)
+    city_ports = geography.ports
+    _warehouse.definitions = geography.warehouses
+    products = prepared.products
+    stock = prepared.stock
+    price = prepared.price
+    city_private = private
+    if finance_mode == "finite":
+        finance_initialization = {"reason": "new_game", "coefficient": private_funds_per_rank}
+    init_player()
+    day = _market_trial_options.start_day
+    turn = 0
+    _market_trial = trial
+    world_updated.emit()
+
+
+func _read_market_trial_geography() -> Dictionary:
+    var reader := CsvLoader.new()
+    var city_rows := reader.load_csv_dicts(data_dir + "cities.csv")
+    var route_rows := reader.load_csv_dicts(data_dir + "routes.csv")
+    var port_rows := reader.load_csv_dicts(data_dir + city_ports_file)
+    var warehouse_rows := reader.load_csv_dicts(data_dir + "warehouses.csv")
+    reader.free()
+    if city_rows.is_empty() or route_rows.is_empty() or port_rows.is_empty() or warehouse_rows.is_empty():
+        return MarketTrial.failure("missing trial geography")
+    var map := {"ok": true, "cities": {}, "routes": [], "ports": {}, "adj": {}}
+    for row in city_rows:
+        var cid: String = row.city_id
+        if cid.is_empty() or map.cities.has(cid):
+            return MarketTrial.failure("duplicate or blank city: " + cid)
+        map.cities[cid] = {"name": row.name, "province": row.province,
+            "note": row.get("note", ""), "rank": int(_num(row.CityRANK))}
+        map.adj[cid] = []
+    var route_ids := {}
+    for row in route_rows:
+        var a: String = row.from
+        var b: String = row.to
+        if not map.cities.has(a) or not map.cities.has(b) or route_ids.has(row.route_id) or a == b:
+            return MarketTrial.failure("invalid trial road: " + str(row.route_id))
+        route_ids[row.route_id] = true
+        map.routes.append({"route_id": row.route_id, "from": a, "to": b, "days": int(_num(row.days)), "toll": _num(row.toll)})
+        if b not in map.adj[a]:
+            map.adj[a].append(b)
+            map.adj[b].append(a)
+    for row in port_rows:
+        var cid: String = row.city_id
+        if not map.cities.has(cid) or map.ports.has(cid):
+            return MarketTrial.failure("invalid trial port: " + cid)
+        map.ports[cid] = {"port_level": clampi(int(_num(row.port_level)), 0, 5), "port_kind": row.port_kind,
+            "zone": row.zone, "traffic_base": _num(row.traffic_base), "notes": row.get("notes", "")}
+    var warehouse := WarehouseSystem.master(warehouse_rows, map.cities)
+    if not warehouse.ok:
+        return MarketTrial.failure("invalid trial warehouse definitions")
+    map["warehouses"] = warehouse.definitions
+    return map
+
+
+func get_market_trial_nominal() -> Dictionary:
+    return _market_trial.get_nominal() if _market_trial != null else {}
+
+
+func get_market_trial_catalog() -> Dictionary:
+    return _market_trial.get_catalog() if _market_trial != null else {}
+
+
+func _market_trial_funds() -> Dictionary:
+    var public := {}
+    var treasury := {}
+    for cid in cities:
+        public[cid] = cities[cid].funds
+        if cities[cid].has("treasury"):
+            treasury[cid] = cities[cid].treasury
+    return {"public": public, "private": city_private, "treasury": treasury, "player": player.get("cash", 0.0)}
+
+
+func prepare_market_trial_day(candidate_day: Variant, incoming: Dictionary = {}, detail: bool = true,
+    fail_at: String = "") -> Dictionary:
+    _market_trial_pending = {}
+    if _market_trial == null or not _market_trial_modes_valid():
+        return MarketTrial.failure("D-1 market trial is unavailable")
+    if not MarketTrial.integer_valid(candidate_day, day + 1, day + 1) or turn != 0:
+        return MarketTrial.failure("expected the next D-1 day at turn zero")
+    var funding := _market_trial_funds()
+    var prepared := _market_trial.prepare(int(candidate_day), stock, price, funding, incoming, detail, fail_at)
+    if not prepared.ok:
+        return prepared
+    var ticket := RefCounted.new()
+    _market_trial_pending = {"ticket": ticket, "candidate": prepared, "before_stock": stock.duplicate(true),
+        "before_price": price.duplicate(true), "before_funds": funding.duplicate(true), "day": day, "fail_at": fail_at}
+    return {"ok": true, "ticket": ticket}
+
+
+func commit_market_trial_day(ticket: RefCounted) -> Dictionary:
+    if _market_trial_pending.is_empty() or ticket != _market_trial_pending.ticket:
+        return MarketTrial.failure("foreign, stale or already committed D-1 candidate")
+    var pending := _market_trial_pending
+    _market_trial_pending = {}
+    if not _market_trial_modes_valid() or day != pending.day or turn != 0 or stock != pending.before_stock or price != pending.before_price or _market_trial_funds() != pending.before_funds:
+        return MarketTrial.failure("D-1 state changed after preparation")
+    if pending.fail_at == "commit":
+        return MarketTrial.failure("injected failure before commit")
+    var candidate: Dictionary = pending.candidate
+    stock = candidate.stock
+    _market_trial.adopt(candidate)
+    day = candidate.report.day
+    turn = 0
+    world_updated.emit()
+    return candidate.report
+
+
+func step_market_trial_day(candidate_day: Variant, incoming: Dictionary = {}, detail: bool = true,
+    fail_at: String = "") -> Dictionary:
+    var prepared := prepare_market_trial_day(candidate_day, incoming, detail, fail_at)
+    if not prepared.ok:
+        return prepared
+    return commit_market_trial_day(prepared.ticket)
+
+
+func make_market_trial_checkpoint() -> Dictionary:
+    if _market_trial == null:
+        return {}
+    return _market_trial.checkpoint(day, turn, stock, price, _market_trial_funds())
+
+
+func make_market_trial_checkpoint_json() -> String:
+    var state := make_market_trial_checkpoint()
+    return MarketTrial.checkpoint_json(state) if not state.is_empty() else ""
+
+
+func restore_market_trial_checkpoint_json(source: String) -> Dictionary:
+    return restore_market_trial_checkpoint(MarketTrial.read_checkpoint_json(source))
+
+
+func restore_market_trial_checkpoint(state: Dictionary) -> Dictionary:
+    if _market_trial == null or not _market_trial_modes_valid():
+        return MarketTrial.failure("D-1 market trial is unavailable")
+    var candidate := _market_trial.prepare_restore(state)
+    if not candidate.ok:
+        return candidate
+    _market_trial_pending = {}
+    stock = candidate.stock
+    price = candidate.price
+    city_private = candidate.funds.private
+    for cid in cities:
+        cities[cid].funds = candidate.funds.public[cid]
+        cities[cid].erase("treasury")
+        if candidate.funds.treasury.has(cid):
+            cities[cid].treasury = candidate.funds.treasury[cid]
+    player.cash = candidate.funds.player
+    _market_trial.adopt(candidate)
+    day = candidate.day
+    turn = 0
+    world_updated.emit()
+    return {"ok": true}
 
 
 func set_speed(m: float) -> void:
@@ -926,6 +1201,8 @@ func trace_boundary_safe() -> bool:
     return hud == null or not hud.trace_ui_busy()
 
 func start_economy_trace(include_product_daily: bool = true) -> bool:
+    if _is_market_trial():
+        return false
     if _trace.active or not trace_boundary_safe():
         return false
     _trace = EconomyTelemetry.new()
@@ -958,6 +1235,8 @@ func _exit_tree() -> void:
     _trace.finish("exit", self)
 
 func step_one_turn() -> void:
+    if _is_market_trial():
+        return
     # 1ターン進める。最終ターンの次は日付を進める。
     turn += 1
     if turn < max(1, turns_per_day):
@@ -968,6 +1247,8 @@ func step_one_turn() -> void:
     turn = 0
     step_one_day()
 func step_one_day() -> void:
+    if _is_market_trial():
+        return
     turn = 0
     _day_in_progress = true
     # 日付を進め、イベント→（Dice可視化ならHUDへ委譲）→日次処理
@@ -1064,6 +1345,8 @@ func _settle_external_trade(city: String, pid: String, direction: String, quanti
         [city, pid, quantity, route])
 
 func finalize_day() -> void:
+    if _is_market_trial():
+        return
     # 生産/消費 → 産業 → 供給 → 価格 → 市・屋台 → NPC → プレイヤー到着 → 劣化 → 通知
     _day_in_progress = true
     if _trace.active and day != _trace.meta.last_day + 1:
@@ -1274,6 +1557,8 @@ func pause() -> void:
         _timer.stop()
 
 func resume() -> void:
+    if _is_market_trial():
+        return
     _paused = false
     if _timer:
         _timer.start()
@@ -1289,6 +1574,8 @@ func send_system_message(msg: String) -> void:
     _world_message(msg)
 
 func place_player_for_story(city_id: String) -> bool:
+    if _is_market_trial():
+        return false
     # Chapter/setup transition only. This deliberately bypasses the normal
     # arrival pipeline so contracts, fees, time, weather, and arrival signals
     # are not processed.
@@ -1313,6 +1600,8 @@ func get_tutorial_state() -> String:
     return tutorial_state
 
 func set_tutorial_state(state: String, apply_profile: bool = false, log_reason: String = "") -> void:
+    if _is_market_trial():
+        return
     var prev := tutorial_state
     tutorial_state = state
     if apply_profile:
@@ -1388,6 +1677,8 @@ func clear_tutorial_locks() -> void:
     world_updated.emit()
 
 func apply_tutorial_profile(state: String) -> void:
+    if _is_market_trial():
+        return
     # 状態に応じた“デフォルトロック”を適用（必要になったら拡張）
     # ここは台本に合わせて随時調整していく前提。
     clear_tutorial_locks()
@@ -2684,15 +2975,23 @@ func _spread_for(c: String, pid: String) -> float:
 
 
 func get_mid_price(c: String, pid: String) -> float:
+    if _is_market_trial():
+        if not cities.has(c) or not products.has(pid):
+            return 0.0
+        return float(price[c].get(pid, products[pid].base))
     return float(price[c].get(pid, products[pid]["base"]))
 
 func get_ask_price(c: String, pid: String) -> float:
     var mid: float = get_mid_price(c, pid)
+    if _is_market_trial():
+        return mid
     var sp: float = _spread_for(c, pid)
     return max(1.0, mid * (1.0 + sp * 0.5))
 
 func get_bid_price(c: String, pid: String) -> float:
     var mid: float = get_mid_price(c, pid)
+    if _is_market_trial():
+        return mid
     var sp: float = _spread_for(c, pid)
     return max(1.0, mid * (1.0 - sp * 0.5))
 
@@ -2742,6 +3041,8 @@ func load_escort_templates() -> void:
 
 
 func load_data() -> void:
+    if _is_market_trial():
+        return
     _trace.finish("new_game", self)
     _initialize_npc_recirculation()
     _initialize_public_spending()
@@ -3524,6 +3825,8 @@ func debug_get_price_reason_day_end_day() -> int:
     return _price_reason_day_end_day
 
 func update_prices() -> void:
+    if _is_market_trial():
+        return
     _clear_price_reason_today()
     for c_any in cities.keys():
         var c: String = String(c_any)
@@ -3531,6 +3834,8 @@ func update_prices() -> void:
             _update_price_for(c, String(pid_any))
 
 func init_traders() -> void:
+    if _is_market_trial():
+        return
     _carrier_search.reset()
     _carrier_efficiency.waits.clear()
     traders.clear()
@@ -5331,6 +5636,8 @@ func _cargo_used(t: Dictionary) -> int:
 
 
 func debug_test_inventory_begin() -> bool:
+    if _is_market_trial():
+        return false
     if not OS.is_debug_build():
         return false
     if debug_test_inventory_active:
@@ -6020,6 +6327,8 @@ func _player_arrive() -> void:
 enum MoveErr { OK, ARRIVED_TODAY, NOT_ADJACENT, LACK_CASH }
 
 func can_player_move_to(dest: String, escort_level: int = 0) -> Dictionary:
+    if _is_market_trial():
+        return {"ok": false, "reason": "D-1試験プロファイルでは移動できません"}
     var a: String = String(player.get("city", ""))
     if not adj.has(a) or not (dest in (adj[a] as Array)):
         return {"ok": false, "err": MoveErr.NOT_ADJACENT}
@@ -6049,6 +6358,8 @@ func can_player_move_to(dest: String, escort_level: int = 0) -> Dictionary:
     }
 
 func player_move(dest: String, escort_level: int = 0) -> bool:
+    if _is_market_trial():
+        return false
     # 1ステップ移動も player_move_via に統一して扱う
     if bool(player.get("enroute", false)):
         return false
@@ -6243,6 +6554,8 @@ func compute_path(a: String, b: String, weight_type: String = "fastest") -> Dict
     }
 
 func player_move_via(dest: String, path: Array[String], escort_level: int = 0) -> bool:
+    if _is_market_trial():
+        return false
     if bool(player.get("enroute", false)):
         return false
     if path.size() < 2:
@@ -6324,6 +6637,8 @@ func player_move_via(dest: String, path: Array[String], escort_level: int = 0) -
 
 
 func quote_player_trade(direction: String, pid: String) -> Dictionary:
+    if _is_market_trial():
+        return {"ok": false, "reason": "D-1試験プロファイルでは売買できません"}
     var city: String = player.get("city", "")
     if player.get("enroute", false) or not cities.has(city) or not products.has(pid) or direction not in ["buy", "sell"]:
         return {}
@@ -6365,6 +6680,8 @@ func _check_finite_player_trade(direction: String, pid: String, qty: int, quoted
     return true
 
 func player_buy(pid: String, qty: int, quoted: Dictionary = {}) -> bool:
+    if _is_market_trial():
+        return false
     if finance_mode == "finite" and not _check_finite_player_trade("buy",pid,qty,quoted):
         return false
     if bool(player.get("enroute", false)):
@@ -6398,6 +6715,8 @@ func player_buy(pid: String, qty: int, quoted: Dictionary = {}) -> bool:
     return true
 
 func player_sell(pid: String, qty: int, quoted: Dictionary = {}) -> bool:
+    if _is_market_trial():
+        return false
     if finance_mode == "finite" and not _check_finite_player_trade("sell",pid,qty,quoted):
         return false
     if bool(player.get("enroute", false)):
@@ -6532,6 +6851,8 @@ var fair_active := {}  # {city: {"days_left":int,"boost":float}}
 signal stall_sold(city_id: String, product_id: String, qty: int, unit_price: float, gross: float, tax: float, commission: float, fee: float)
 signal player_decay_event(pid: String, lost_qty: int, flavor: String)
 func consign(city: String, pid: String, qty: int, price_mult := 1.0, days := 10, boost := 1.0) -> bool:
+    if _is_market_trial():
+        return false
     if not enable_stalls or qty <= 0:
         return false
     if finance_mode == "finite":
@@ -6955,6 +7276,8 @@ func _capture_save_defaults() -> void:
     _save_defaults = _extract_save_state().duplicate(true)
 
 func _save_boundary_safe() -> bool:
+    if _is_market_trial():
+        return false
     if _day_in_progress or player.get("enroute", false) or debug_test_inventory_active:
         return false
     var hud = get_node_or_null("GameHUD")
@@ -6964,6 +7287,8 @@ func _save_boundary_safe() -> bool:
     return (hud == null or not hud.save_ui_busy()) and (story == null or not story.save_busy()) and (dialog == null or not dialog.is_dialog_mode) and (dialog_player == null or not dialog_player.save_busy())
 
 func get_slot_summary(slot: int) -> Dictionary:
+    if _is_market_trial():
+        return {"exists": false, "status": "unsupported", "backup_available": false}
     var path := _slot_path(slot)
     var reader := SaveManager.new()
     var backup := not reader.read(path + ".bak").is_empty()
@@ -8303,6 +8628,8 @@ func _backlog_absorb_on_inflow(cid: String, pid: String, added: float) -> float:
 
 
 func _add_stock_inflow(cid: String, pid: String, added: float) -> void:
+    if _is_market_trial():
+        return
     # 市場に「在庫として」乗る前に backlog を吸収し、残りだけを qty へ加算
     _ensure_stock_record(cid, pid)
     var used_immediate: float = _backlog_absorb_on_inflow(cid, pid, added)
@@ -8551,6 +8878,8 @@ func contracts_get_active(include_history: bool = false) -> Array:
 
 
 func contracts_can_accept() -> bool:
+    if _is_market_trial():
+        return false
     return _contracts_active_count() < contracts_active_limit
 
 
@@ -8742,6 +9071,8 @@ func _contracts_sweep_expired() -> void:
 
 
 func contracts_accept(offer_id: int) -> bool:
+    if _is_market_trial():
+        return false
 
     if not contracts_can_accept():
         return false
@@ -8777,6 +9108,8 @@ func contracts_accept(offer_id: int) -> bool:
     return true
 
 func contracts_get_offers_for(city_id: String) -> Array:
+    if _is_market_trial():
+        return []
     if not contracts_enabled:
         return []
     _contracts_generate_monthly_offers()

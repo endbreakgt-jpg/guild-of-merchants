@@ -1,0 +1,10 @@
+scale_basis,product_id,qty_per_scale,period_days,kind
+warehouse_cap_300,PR016,0.1,30,business
+warehouse_cap_300,PR041,0.05,30,business
+admin,PR065,0.12,30,public
+admin,PR076,0.03,30,public
+admin,PR074,0.03,30,public
+road_degree,PR073,0.04,30,public
+road_degree,PR016,0.05,30,public
+port_level,PR041,0.05,30,public
+port_level,PR016,0.1,30,public
