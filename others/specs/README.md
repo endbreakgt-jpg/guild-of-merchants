@@ -102,3 +102,5 @@
 - [C-02c-1 D 統合設計](gom_phase4c02c_d_integration_plan_2026-12-08.txt)：D-1～D-3の境界、旧経済互換、Pilton地区内完結のチュートリアル方針。[D-1 市場・生産・生活消費統合仕様](gom_phase4c02c_d1_market_spec_2026-12-08.txt)／[検証票](../tests/gom_phase4c02c_d1_market_test_2026-12-08.txt)（設計承認済み、実装前）。
 
 - [C-02c-1 D-2～G 先行設計・実装待ち台帳](gom_phase4c02c_d2g_forward_design_2026-12-08.txt)／[D-2 価格・需給予測・整数注文 詳細設計原案](gom_phase4c02c_d2_demand_order_design_2026-12-08.txt)：PR50マージ後基準、暫定案・静的比較・保留台帳。実装承認/検証前。
+
+- [C-02c-1 E NPC物流・輸送規模・費用体系 詳細設計原案](gom_phase4c02c_e_npc_logistics_design_2026-12-08.txt)：役割/profile、理論負荷、資金枠、運賃・回送採算、自己売買、比較計画（先行設計・実装前）。
