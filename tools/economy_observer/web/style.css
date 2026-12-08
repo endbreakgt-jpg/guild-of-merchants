@@ -83,3 +83,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .npc-marker.empty { fill: #f6f7fa; }
 .npc-marker.waiting { stroke-dasharray: 12 9; }
 .npc-marker.chosen, .npc-marker:focus { stroke: #bf3159; stroke-width: 18px; }
+
+.road { cursor: pointer; }
+.road.departed { stroke: #934267; stroke-width: 24px; }
+#land-panel pre { overflow-wrap: anywhere; white-space: pre-wrap; }
+#land-panel h3 { margin-block: 1rem .35rem; }

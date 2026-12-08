@@ -1,5 +1,7 @@
 """Read-only projection of one cached run over localhost."""
 import json
+import math
+import re
 import sqlite3
 from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -8,7 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from contract import CLASSES, IMAGE, LOTS, READABLE_SCHEMAS, digest, dump, geography, require
 from importer import file_identity, read_db
-from land_view import actor_day, named_funds, prices as land_prices
+from land_view import actor_day, event_page, named_funds, panel as land_panel, prices as land_prices, route_totals, settlement_page
 
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -172,7 +174,9 @@ def snapshot(db, meta, day, city, product, group):
         result["source"].update(funds=named_funds(accounts), accounts=accounts, phase="after_land_commit")
         saved = one(db, "SELECT core_digest,body FROM land_day WHERE day=?", (day,))
         land = json.loads(saved["body"]) if saved else {}
-        result["land"] = dict(actors=list(actor_day(db, meta, day, land)))
+        result["land"] = land_panel(db, day, city, product, land)
+        result["land"]["actors"] = list(actor_day(db, meta, day, land))
+        result["source"]["total_G"] = math.fsum(accounts.values())
         result["source"]["core_digest"] = saved["core_digest"] if saved else None
     if meta["source_kind"] == "d2a" and day > meta["start"]:
         result["source"]["phase"] = meta["price_phase"]
@@ -243,6 +247,11 @@ def series(db, meta, city, product, group, placement):
         point = result[row["day"]]
         point["group"] = group_rates(data["classes"], group)["value"]
         point["equipment"] = data["industry"]["equipment"].get(placement) if placement else None
+    if land:
+        for row in db.execute("SELECT day,body FROM land_forecast WHERE city=? AND product=?", (city, product)):
+            item = json.loads(row["body"])
+            result[row["day"]].update(buy=item.get("buy_qty", item.get("buy_floor")), sell=item.get("sell_floor"),
+                                      acceptance=item.get("acceptance_target"))
     return list(result.values())
 
 
@@ -275,6 +284,8 @@ class Handler(BaseHTTPRequestHandler):
                 self.send(200, "image/png", self.server.image)
             elif path.path == "/api/meta" and not path.query:
                 self.json(self.server.meta or {"empty": True})
+            elif path.path in ("/api/events", "/api/routes", "/api/settlements"):
+                self.land_query(path)
             elif path.path in ("/api/day", "/api/series"):
                 if not self.server.db:
                     self.json({"error": "DB 未指定"}, 404)
@@ -319,6 +330,59 @@ class Handler(BaseHTTPRequestHandler):
                     require(first and placement in json.loads(first["body"])["industry"]["equipment"],
                             "配置 ID が不正です")
                 self.json(series(db, meta, city, product, group, placement))
+
+    def land_query(self, path):
+        meta = self.server.meta
+        require(meta and meta["source_kind"] == "land_trial", "land DB が必要")
+        allowed = {
+            "/api/events": {"run", "start", "end", "kind", "id", "cursor"},
+            "/api/routes": {"run", "start", "end", "src", "dst"},
+            "/api/settlements": {"run", "day", "city", "account"},
+        }[path.path]
+        params = parse_qs(path.query, keep_blank_values=True, strict_parsing=True, max_num_fields=6)
+        require(set(params) == allowed and all(len(v) == 1 and len(v[0]) <= 80 for v in params.values()), "クエリが不正")
+        v = {k: a[0] for k, a in params.items()}
+        require(v["run"] == meta["run_id"], "run ID が不正")
+
+        def date(value):
+            require(re.fullmatch(r"[0-9]{1,6}", value) is not None, "日付の形式が不正")
+            parsed = int(value)
+            require(meta["start"] <= parsed <= meta["end"], "範囲外の日付")
+            return parsed
+
+        with closing(read_db(self.server.db)) as db:
+            if file_identity(self.server.db) != self.server.db_identity:
+                raise OSError("Server DB changed")
+            if path.path == "/api/settlements":
+                day = date(v["day"])
+                require(v["city"] in meta["cities"] and (not v["account"] or re.fullmatch(
+                    r"(?:job:[1-9][0-9]*|warehouse:[1-9][0-9]*|NPC[0-9]+@[0-9]+)", v["account"])),
+                    "都市/確保金 ID が不正")
+                self.json(dict(available=meta["availability"]["events"], rows=settlement_page(db, day, v["city"], v["account"])))
+                return
+            start, end = date(v["start"]), date(v["end"])
+            require(start <= end and end - start <= 360, "期間が不正")
+            if path.path == "/api/routes":
+                require((v["src"], v["dst"]) in {
+                        direction for route in meta["routes"]
+                        for direction in ((route["from"], route["to"]), (route["to"], route["from"]))}, "経路 ID が不正")
+                self.json(dict(available=meta["availability"]["events"], rows=route_totals(db, start, end, (v["src"], v["dst"]))))
+            else:
+                kind, ident = v["kind"], v["id"]
+                valid = {
+                    "": not ident,
+                    "city": ident in meta["cities"], "product": ident in meta["products"],
+                    "actor": re.fullmatch(r"NPC[0-9]+", ident),
+                    "job": re.fullmatch(r"[1-9][0-9]*", ident), "order": re.fullmatch(r"[1-9][0-9]*", ident),
+                    "storage": re.fullmatch(r"[1-9][0-9]*", ident), "movement": re.fullmatch(r"NPC[0-9]+@[0-9]+", ident),
+                }
+                require(valid.get(kind), "絞込 ID が不正")
+                cursor = (start, 0)
+                if v["cursor"]:
+                    require(re.fullmatch(r"[0-9]{1,6}:[0-9]{1,10}", v["cursor"]) is not None, "カーソルが不正")
+                    cursor = tuple(map(int, v["cursor"].split(":")))
+                    require(start <= cursor[0] <= end, "カーソルの日付が不正")
+                self.json(dict(available=meta["availability"]["events"], **event_page(db, start, end, kind, ident, cursor)))
 
     def do_POST(self):
         self.json({"error": "GET 専用"}, 405)

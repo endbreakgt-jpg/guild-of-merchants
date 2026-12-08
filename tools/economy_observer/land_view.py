@@ -55,3 +55,109 @@ def actor_day(db, meta, day, flags):
                            progress=(day - start) / (finish - start))
         state = "travel" if row["enroute"] else "waiting" if row["id"] in flags.get("waits", {}) else "stationary"
         yield dict(row, leg=leg, used=used, state=state, coverage=coverage)
+
+
+def venue_rows(db, day, kind, city, product):
+    return [json.loads(row[0]) for row in db.execute(
+        "SELECT body FROM land_entity WHERE day=? AND kind=? AND city=? AND product=? ORDER BY id",
+        (day, kind, city, product))]
+
+
+def panel(db, day, city, product, flags):
+    record = db.execute("SELECT body FROM land_forecast WHERE day=? AND city=? AND product=?",
+                        (day, city, product)).fetchone()
+    layer = {}
+    for c, body in db.execute("SELECT city,body FROM land_forecast WHERE day=? AND product=?", (day, product)):
+        item = json.loads(body)
+        layer[c] = dict(buy=item.get("buy_qty", item.get("buy_floor")), sell=item.get("sell_floor"))
+    for (body,) in db.execute("SELECT body FROM land_entity WHERE day=? AND kind='arrivals' AND product=?", (day, product)):
+        arrival = json.loads(body)
+        entry = layer.setdefault(arrival["dst"], {})
+        key = arrival["kind"]
+        entry[key] = entry.get(key, 0) + arrival["qty"]
+    for entry in layer.values():
+        if "rejects" in flags:
+            for key in ("confirmed", "provisional"):
+                entry.setdefault(key, 0)
+    return dict(forecast=json.loads(record[0]) if record else None, layer=layer,
+                orders=venue_rows(db, day, "order", city, product),
+                storage=venue_rows(db, day, "storage", city, product),
+                arrivals=venue_rows(db, day, "arrivals", city, product),
+                arrivals_before=venue_rows(db, day, "arrivals_before", city, product),
+                metrics=flags.get("counts"), world_group=flags.get("group"), rejects=flags.get("rejects"),
+                waits=flags.get("waits"), search=flags.get("search"),
+                funds_before=flags.get("funds_before_land"),
+                routes=route_totals(db, day, day), route_observed="funds_before_land" in flags)
+
+
+def route_totals(db, start, end, route=None):
+    """Attribute completed departure records to their actual directional leg."""
+    result = {}
+    for _, raw in db.execute("""SELECT day,body FROM land_event WHERE day BETWEEN ? AND ?
+                                AND type IN ('carrier_depart','profit_depart') ORDER BY day,sequence""", (start, end)):
+        item = json.loads(raw)
+        origin = item.get("movement", {})
+        if item["type"] == "carrier_depart":
+            src, dst = origin["source_city"], origin["destination_city"]
+            capacity = origin.get("capacity_used", 0 if origin["movement_kind"] == "empty" else None)
+            days = origin["days"]
+            paid = origin.get("recirculation_travel", {}).get("paid")
+            empty = origin["movement_kind"] == "empty"
+            scope = "logistics"
+        else:
+            src, dst = item["src"], item["dst"]
+            # Profit departure has qty but no recorded capacity or actual paid amount in this event.
+            capacity, paid = None, None
+            days = item["arrival_day"] - item["departure_day"]
+            empty = False
+            scope = "profit"
+        if route and (src, dst) != route:
+            continue
+        entry = result.setdefault((src, dst, scope), dict(src=src, dst=dst, scope=scope, departures=0,
+                                  cap=0, capacity_days=0, empty=0, paid_G=0, cap_records=0, paid_records=0))
+        entry["departures"] += 1
+        entry["empty"] += empty
+        if capacity is not None:
+            entry["cap"] += capacity
+            entry["capacity_days"] += capacity * days
+            entry["cap_records"] += 1
+        if paid is not None:
+            entry["paid_G"] += paid
+            entry["paid_records"] += 1
+    for entry in result.values():
+        if entry["cap_records"] == 0:
+            entry.update(cap=None, capacity_days=None)
+        if entry["paid_records"] == 0:
+            entry["paid_G"] = None
+    return sorted(result.values(), key=lambda r: (r["src"], r["dst"], r["scope"]))
+
+
+def event_page(db, day, last, kind, ident, cursor):
+    """Page by source key; the filters are named IDs, never WHERE fragments."""
+    columns = "e.day,e.phase,e.sequence,e.body,d.line"
+    sql = f"SELECT {columns} FROM land_event e JOIN days d USING(day)"
+    params = [day, last, cursor[0], cursor[0], cursor[1]]
+    condition = "e.day BETWEEN ? AND ? AND (e.day > ? OR (e.day = ? AND e.sequence > ?))"
+    if kind:
+        sql += " JOIN land_event_ref r ON (e.day,e.phase,e.sequence)=(r.day,r.phase,r.sequence)"
+        condition += " AND r.kind=? AND r.id=?"
+        params += [kind, ident]
+    results = [dict(json.loads(row["body"]), line=row["line"]) for row in db.execute(
+        sql + " WHERE " + condition + " ORDER BY e.day,e.sequence LIMIT 51", params)]
+    tail = results[49] if len(results) == 51 else None
+    return dict(rows=results[:50], more=f"{tail['day']}:{tail['sequence']}" if tail else None)
+
+
+def settlement_page(db, day, city, subject=None):
+    """Filter by recorded account references. Association through a city is contextual."""
+    matches = []
+    for row in db.execute("""SELECT e.body,d.line FROM land_event e JOIN days d USING(day)
+                             WHERE e.day=? AND e.type='settlement' ORDER BY e.sequence""", (day,)):
+        item = json.loads(row["body"])
+        for debit, credit, amount, reason in item["legs"]:
+            accounts = (debit, credit)
+            direct = bool(subject and any(a[0] == "escrow" and a[1] == subject for a in accounts))
+            if direct or any(a[1] == city for a in accounts):
+                matches.append(dict(sequence=item["sequence"], line=row["line"], debit=debit, credit=credit,
+                                    amount=amount, reason=reason, relationship="id" if direct else "city"))
+    return matches

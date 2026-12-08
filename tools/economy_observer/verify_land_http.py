@@ -57,6 +57,36 @@ def check(path):
                 assert request("/../project.godot")[0] == 404
                 assert request("/api/sql?query=select")[0] == 404
                 assert request("/api/series?" + urlencode(dict(basics, placement="")))[0] == 200
+                if meta["availability"]["events"]:
+                    start = meta["start"] + 1
+                    event_params = dict(run=meta["run_id"], start=start, end=start, kind="", id="", cursor="")
+                    previous = 0
+                    pages = 0
+                    while True:
+                        status, body, _ = request("/api/events?" + urlencode(event_params))
+                        assert status == 200
+                        record = json.loads(body)
+                        assert record["rows"] and len(record["rows"]) <= 50
+                        for row in record["rows"]:
+                            assert row["sequence"] > previous and row["line"] == 2
+                            previous = row["sequence"]
+                        pages += 1
+                        if not record["more"]:
+                            break
+                        event_params["cursor"] = record["more"]
+                        assert pages < 40
+                    job = json.loads(request("/api/events?" + urlencode(dict(event_params, kind="job", id="1", cursor="")))[1])
+                    assert any(r["type"] == "order_allocate" for r in job["rows"])
+                    route = dict(run=meta["run_id"], start=start, end=start, src="RE0001", dst="RE0002")
+                    routes = json.loads(request("/api/routes?" + urlencode(route))[1])
+                    leg = next(r for r in routes["rows"] if r["scope"] == "logistics")
+                    assert (leg["cap"], leg["capacity_days"], leg["empty"], leg["paid_G"]) == (24, 48, 0, 4.94)
+                    settlement = json.loads(request("/api/settlements?" + urlencode(dict(
+                        run=meta["run_id"], day=start, city="RE0001", account="job:1")))[1])
+                    assert any(r["relationship"] == "id" and r["reason"] == "commission_goods_reserve" for r in settlement["rows"])
+                    assert request("/api/routes?" + urlencode(dict(route,dst="RE9999")))[0] == 400
+                    assert request("/api/events?" + urlencode(dict(event_params,kind="job",id="1 OR 1=1")))[0] == 400
+
                 alternate = copy.with_name("replacement.sqlite")
                 shutil.copyfile(path, alternate)
                 alternate.replace(copy)

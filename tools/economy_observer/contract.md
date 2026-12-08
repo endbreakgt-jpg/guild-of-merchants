@@ -57,3 +57,9 @@ localhostのGET専用です。queryの値はURLエンコードします。DBはS
 | land_event, land_event_ref | day・phase・sequence、イベント原本と名前空間別の参照索引 |
 
 source_shaは自己申告、別に入力SHA256を置く。未コミット補正等の由来は `--source-note`、検算結果は完全runと原本hash・観測schemaが一致する局所報告 `--audit-report` がある時だけ合格表示。land報告は checker、result=pass、source_sha256、observation_schema の項目を持つ。summaryの部分記録・offの途中日は欠損を保持。既存DBの更新は `--replace` が必要。
+
+### land参照API
+
+`/api/day` は選択した都市商品に絞った予測・注文・倉庫・入荷の個票、全NPCの日末状態、当日出発脚を返す。NPC位置の `leg.progress` は前後の日付から導出した表示用比率。日中の実測位置ではない。価格形成時の `pricing_qty` と市場最終 `qty` は別列。
+
+`/api/events` は `run,start,end,kind,id,cursor` のみ。空kind/idは全種別、カーソルは空または応答の `more`。最大50件で原本行・phase・sequenceを返す。商品・都市・actorでの絞込みは記録上の関連候補で、原因確定を意味しない。`/api/settlements` の口座ID一致と同都市関連を区別する。 `/api/routes` は `run,start,end,src,dst` 指定の片方向・期間集計。出発イベントだけを数え、委託・自己売買別に出発脚・容量・容量日・空荷・実払Gを返す。記録のない容量や実払はnull。
