@@ -76,3 +76,5 @@ D-2の価格・需給予測・整数注文の詳細案: gom_phase4c02c_d2_demand
 D-3詳細案: gom_phase4c02c_d3_game_save_design_2026-12-08.txt（市場売買・調達契約・屋台・腐敗・保存・部分参照監査。D-3概要に優先）。D-2/3/E/F/Gの先行設計は一通り完了。ユーザー提示外部レビュー対応方針の要約・反映版 gom_economy_external_review_response_2026-12-08.txt、横断工程反映案 gom_phase4c_economy_review_crosscut_plan_2026-12-08.txt を追加。今後の個別仕様/検証票で五軸・三指標・D-2発注点/ロット比較・観測基盤前倒し・D-2定量商機評価・D-3試遊を反映。既存承認済み仕様を自動変更しない。次は全体整合性確認と観測基盤/D-2比較方式の詳細設計。
 
 経済観測基盤詳細案: gom_phase4c_economy_observer_design_2026-12-08.txt。D-1出力の再利用、読み取り専用外部ビューアを初期候補、D-2観測契約、後続Godot内live。PR52はWIP継続（ユーザー確認）、未マージ。次は発注点・ロット詳細比較、先行設計全体整合性確認。
+
+先行設計の一区切り: gom_phase4c02c_d2_reorder_lot_design_2026-12-08.txt（5発注方式の比較案と静的試算）、gom_phase4c02c_forward_design_review_resume_2026-12-08.txt（資料間整合性・実装再開計画）。ユーザーより実装リソース回復の共有あり。PR52はWIP・未マージを維持しユーザーレビュー/マージ後、D-2a価格とO-0観測ビューアを別PRで実装再開する候補。D-2b注文/陸運、D-2c比較、D-3/E/F/G/Hの順。個別正式仕様/検証票は承認・最新main照合後。
