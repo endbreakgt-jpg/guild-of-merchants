@@ -1,0 +1,18 @@
+Guild of Merchants / D-3b-1 作業進捗・中断再開点
+2026-12-09 / 設計承認済・実装前
+PR: 作成後追記
+ブランチ: docs/phase4c02c-d3b1-contract-foundation-20261209
+基準SHA: 6c84634f03b595f2d61129154d506556265969f8
+仕様: others/specs/gom_phase4c02c_d3b1_contract_foundation_spec_2026-12-09.txt
+検証: others/tests/gom_phase4c02c_d3b1_contract_foundation_test_2026-12-09.txt
+検証対象コードSHA: 未実装
+U0 文書登録
+U1 接続監査 未着手
+U2 共通台帳・募集 未着手
+U3 受諾・escrow・予約 未着手
+U4 AUTO納品・来歴・期限/取消・信用 未着手
+U5 契約UI 未着手
+U6 回帰・実介入検証 未着手
+A-01〜08 未実施。Godot実行なし。
+残課題: D-3b-2委託輸送（別PR）、通常save/腐敗/屋台、情報/イベント、信用解放、報酬/バランス。D-3a赤字は診断、利益保証なし。ユーザー試遊はD-3b-2後。
+次回: U1既存契約/注文/Finance/日次/来歴/UI接続監査。各U/条件ごと実施済/途中/未着手、SHA、設定、結果、原本hash/footer、再現、残リスク、次作業を更新commit。原本再利用根拠記録。mainユーザー。
