@@ -21,3 +21,4 @@ U3再現: --headless --script res://others/tests/gom_c02c_d3b1_accept_cases.gd�
 U4再現: --headless --script res://others/tests/gom_c02c_d3b1_delivery_cases.gd。局所fixtureで位置/供給/期限を固定。実売買取得、混在来歴と納品先購入品の除外、期限当日の到着AUTO、通知前DONE、報酬支払・上限で信用+0.5、決済失敗非変異、取消/期限翌日返金と信用-1、重複拒否、総資金94700G、旧checkpoint・通常save拒否を確認。全境界網羅は未実施。
 U5再現: --headless --script res://others/tests/gom_c02c_d3b1_ui_cases.gd。実sceneで開閉3回・Esc/フォーカス、内訳・適格貨物、古い見積拒否、受諾/履歴、納品先MAP、取消確認、移動中/遠隔掲示なしを確認。既存D-3a UI局所回帰OK。Windows実機未実施。
 A-06 legacy既定120日 OK。実行元27404ed、比較原本D-3a 1e48a64（6c84634とWorld/Finance/マスター/project一致）。日次・期末・次乱数1430250789一致。既存d2b_land_regression.gd default off off none。次は有限/旧save。
+A-06 legacy有限・旧v3復元120日 OK。候補928d5c9、旧原本はD-3aのver.3 Day180、読込・再保存・再読込・破損拒否・日次/期末・次乱数1046784844一致。原本SHA256 63a20e31cf7e45e3350aa5bcd9b8085c1b0cd8ab2b95868731c2849744b72acb。次は旧v2とD-2復元。
