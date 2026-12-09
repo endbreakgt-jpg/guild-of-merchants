@@ -1,21 +1,21 @@
 Guild of Merchants / D-3b-1 作業進捗・中断再開点
-2026-12-09 / U6検証中 / rotation完了
+2026-12-09 / U1〜U6完了 / PR #63レビュー待ち
 PR: #63 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/63
 ブランチ: docs/phase4c02c-d3b1-contract-foundation-20261209
 基準SHA: 6c84634f03b595f2d61129154d506556265969f8
 仕様: others/specs/gom_phase4c02c_d3b1_contract_foundation_spec_2026-12-09.txt
 検証: others/tests/gom_phase4c02c_d3b1_contract_foundation_test_2026-12-09.txt
-検証対象: U5本記録を含む作業ツリー（直前head e79f37c）。
+検証対象: ゲームコード 7810f0e、検証runner実行元は条件別。最新headはPR参照。
 U0 文書登録
 U1 接続監査 完了。gom_c02c_d3b1_contract_audit.txt。
 U2 共通台帳・募集 完了。専用入口と型別調達候補、非変異の現在地掲示、日次更新。
 U3 受諾・escrow・予約 完了。
 U4 AUTO納品・来歴・期限/取消・信用 完了。
 U5 契約UI 完了。
-U6 回帰・実介入検証 未着手
+U6 回帰・実介入検証 完了。結果・対象外はsummary。
 A-01/A-02局所OK。Godot 4.3 Linux x86_64、分離XDG_DATA_HOME。既存D-3a startはU1のA-01でOK。
 残課題: D-3b-2委託輸送（別PR）、通常save/腐敗/屋台、情報/イベント、信用解放、報酬/バランス。D-3a赤字は診断、利益保証なし。ユーザー試遊はD-3b-2後。
-次回: A-08 最終比較、索引・引継・PR更新。
+次回: PR #63レビュー。D-3b-2委託輸送はユーザーのマージ後に別PR。
 U2再現: --headless --script res://others/tests/gom_c02c_d3b1_offer_cases.gd。floor/seed40401/Day119→120。実掲示、rank上限、数量/容量/期限/期日/報酬と公開範囲、同日再抽選なし、移動中非表示、コピーと閲覧のRNG/資金/物量非変異確認。候補消失等の境界の網羅は未実施。
 U3再現: --headless --script res://others/tests/gom_c02c_d3b1_accept_cases.gd。floor/reorder_lot、seed40401 Day119→121。受諾・旧見積/重複/不正ID拒否、決済失敗注入の非変異、資金94700Gと帳簿、order割当・確定入荷/unknown ETA・予約非物量・翌日の報酬確保持を局所確認。重複掲示や予算の全境界は未実施。
 U4再現: --headless --script res://others/tests/gom_c02c_d3b1_delivery_cases.gd。局所fixtureで位置/供給/期限を固定。実売買取得、混在来歴と納品先購入品の除外、期限当日の到着AUTO、通知前DONE、報酬支払・上限で信用+0.5、決済失敗非変異、取消/期限翌日返金と信用-1、重複拒否、総資金94700G、旧checkpoint・通常save拒否を確認。全境界網羅は未実施。
@@ -38,3 +38,4 @@ U6 lot-mixed: A-07 reorder_lot併用120日。通常公開情報、独立収支�
 U6 mixed-long: A-07 floor併用代表360日。通常公開情報、独立収支検算OK。実行元 e7ce71367603fbf37f0ccb314c69d2cdb4126b84、次RNG 197902706、原本SHA256 2152f55e408585dd3ba48ca6113d0b11d1d06bf9f8610eb76bc897f80d361c4e。細目はsummary。
 追加比較の根拠: floor契約優先120日では通常売買が発生せず調達専業と同値。通常売買を優先する7日間を納品4件ごとに設ける再現条件を追加。4日計測スモークOK。ゲームコード差分なし。
 U6 rotation: A-07 floor交代制併用120日。両種の実取引成立、独立収支検算OK。実行元 f4860c88f1cccf41d481ca3a55d69381a7c5dc63、次RNG 197902706、原本SHA256 ed25a15c123033d4225d172bdda5a361b2d6507fa9dfd18c18e8f77b25883979。細目はsummary。
+A-08: Linux headlessで両モード起動、PowerShell構文確認。結果・Windows手順・再現・委託の接続点・索引・引継を反映。Windows実機は未実施。
