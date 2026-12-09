@@ -1,5 +1,5 @@
 Guild of Merchants / D-3b-1 作業進捗・中断再開点
-2026-12-09 / U6検証中 / diagnostic完了
+2026-12-09 / U6検証中 / procurement完了
 PR: #63 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/63
 ブランチ: docs/phase4c02c-d3b1-contract-foundation-20261209
 基準SHA: 6c84634f03b595f2d61129154d506556265969f8
@@ -15,7 +15,7 @@ U5 契約UI 完了。
 U6 回帰・実介入検証 未着手
 A-01/A-02局所OK。Godot 4.3 Linux x86_64、分離XDG_DATA_HOME。既存D-3a startはU1のA-01でOK。
 残課題: D-3b-2委託輸送（別PR）、通常save/腐敗/屋台、情報/イベント、信用解放、報酬/バランス。D-3a赤字は診断、利益保証なし。ユーザー試遊はD-3b-2後。
-次回: 調達のみfloor120日。
+次回: floor併用120日。
 U2再現: --headless --script res://others/tests/gom_c02c_d3b1_offer_cases.gd。floor/seed40401/Day119→120。実掲示、rank上限、数量/容量/期限/期日/報酬と公開範囲、同日再抽選なし、移動中非表示、コピーと閲覧のRNG/資金/物量非変異確認。候補消失等の境界の網羅は未実施。
 U3再現: --headless --script res://others/tests/gom_c02c_d3b1_accept_cases.gd。floor/reorder_lot、seed40401 Day119→121。受諾・旧見積/重複/不正ID拒否、決済失敗注入の非変異、資金94700Gと帳簿、order割当・確定入荷/unknown ETA・予約非物量・翌日の報酬確保持を局所確認。重複掲示や予算の全境界は未実施。
 U4再現: --headless --script res://others/tests/gom_c02c_d3b1_delivery_cases.gd。局所fixtureで位置/供給/期限を固定。実売買取得、混在来歴と納品先購入品の除外、期限当日の到着AUTO、通知前DONE、報酬支払・上限で信用+0.5、決済失敗非変異、取消/期限翌日返金と信用-1、重複拒否、総資金94700G、旧checkpoint・通常save拒否を確認。全境界網羅は未実施。
@@ -31,3 +31,4 @@ U6 idle: A-06 procurement有効無受諾120日、掲示のみ生成。従来経�
 U6拡張境界再点検: 受諾時の注文予約を任意化。納品・失効・取消が共通の型別prepare_resolution/apply_resolutionを通り、委託貨物返却向けの接続点を文書化。既存調達の条件・決済・公開掲示は等価。A-01〜05の局所4fixture再実行OK。
 A-07診断の初回原本は開発専用sourceラベルが既存UIに届きスクリプトエラーとなったため除外。diagnostic専用runnerがUIを外すよう修正し、4日局所スモークと独立検算OK。次は診断120日再試験。
 U6 diagnostic: A-07 floor完全情報通常売買120日、契約off・当日情報の診断。独立収支検算OK。実行元 3e393510eccd618a4d16bdbe20c4027a398e1d0f、次RNG 197902706、原本SHA256 77ce3720dc6549e48731448641cd3f03e8f11b627fbd030650d8795fb90b36f6。細目はsummary。
+U6 procurement: A-07 floor調達のみ120日。通常公開情報、独立収支検算OK。実行元 a545918518765b81565f8386749d8aa6097472b6、次RNG 197902706、原本SHA256 c66d2243cbde69cf02703939abae3e897b427525633e4825eb59b7f7509fbf04。細目はsummary。
