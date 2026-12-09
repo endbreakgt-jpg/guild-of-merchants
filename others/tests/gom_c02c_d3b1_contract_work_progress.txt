@@ -1,6 +1,6 @@
 Guild of Merchants / D-3b-1 作業進捗・中断再開点
 2026-12-09 / 設計承認済・実装前
-PR: 作成後追記
+PR: #63 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/63
 ブランチ: docs/phase4c02c-d3b1-contract-foundation-20261209
 基準SHA: 6c84634f03b595f2d61129154d506556265969f8
 仕様: others/specs/gom_phase4c02c_d3b1_contract_foundation_spec_2026-12-09.txt
