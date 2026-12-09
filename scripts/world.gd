@@ -804,6 +804,12 @@ func _configure_market_trial(options: Dictionary) -> Dictionary:
         "arrival_policy": "policy_default", "master_dir": "res://data/economy_v1/",
         "household_dir": "res://data/economy_v1/household/", "service_dir": "res://data/economy_v1/"}
     for key in options:
+        if key == "market_reconstruction_mode":
+            var mode: Variant = options[key]
+            if not mode is String or mode != "off":
+                return MarketTrial.failure("market_reconstruction_mode only supports off")
+            # Validation only: implicit and explicit off keep the same options and fingerprints.
+            continue
         if not defaults.has(key):
             return MarketTrial.failure("unknown D-1 option: " + str(key))
         defaults[key] = options[key]
