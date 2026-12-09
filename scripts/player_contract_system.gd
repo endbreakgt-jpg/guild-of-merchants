@@ -10,10 +10,12 @@ const ACTIVE_LIMIT := 3
 var _handlers := {}
 var _entries := {}
 var _active := {}
+var _origins := {}
 var _boards := {}
 var _next_id := 1
 var _last_day := -1
 var events: Array = []
+var _event_day := -1
 
 
 func configure(w) -> void:
@@ -24,7 +26,7 @@ func configure(w) -> void:
 
 func snapshot() -> Dictionary:
     return {"schema": SCHEMA, "next_id": _next_id, "last_day": _last_day,
-        "entries": _entries.duplicate(true)}
+        "entries": _entries.duplicate(true), "origins": _origins.duplicate(true)}
 
 
 func _view(entry: Dictionary) -> Dictionary:
@@ -43,6 +45,10 @@ func board(city: String) -> Array:
 
 
 func event(kind: String, entry: Dictionary, day: int, fields: Dictionary = {}) -> void:
+    if day != _event_day:
+        _event_day = day
+        while not events.is_empty() and events[0].day < day - 1:
+            events.pop_front()
     events.append({"event": kind, "day": day, "id": entry.id, "kind": entry.kind,
         "contract": _view(entry)}.merged(fields))
 
@@ -92,11 +98,11 @@ func update_boards(w) -> void:
     _last_day = w.day
 
 
-func active_and_history() -> Array:
+func active_and_history(w) -> Array:
     var result := []
     for entry in _entries.values():
         if entry.accepted_day != null:
-            result.append(_view(entry))
+            result.append(view_with_eligibility(w, entry))
     return result
 
 
@@ -191,3 +197,154 @@ func accept(w, id: Variant, quote: Dictionary) -> Dictionary:
 
 func _failure(reason: String) -> Dictionary:
     return {"ok": false, "error": reason}
+
+
+func _origins_match(w, pid: String) -> bool:
+    var row: Dictionary = _origins.get(pid, {})
+    var total := 0
+    for city in row:
+        if not w.cities.has(city) or not row[city] is int or row[city] <= 0:
+            return false
+        total += row[city]
+    return total == w.player.cargo.get(pid, 0)
+
+
+func eligible_cargo(w, pid: String, excluded: String) -> int:
+    if not _origins_match(w, pid):
+        return 0
+    return int(w.player.cargo.get(pid, 0)) - int(_origins.get(pid, {}).get(excluded, 0))
+
+
+func purchase_cargo(w, pid: String, qty: int, city: String) -> Dictionary:
+    if not _origins_match(w, pid):
+        return {}
+    var row: Dictionary = _origins.get(pid, {}).duplicate()
+    row[city] = row.get(city, 0) + qty
+    return {"row": row}
+
+
+func remove_cargo(w, pid: String, qty: int, excluded: String = "") -> Dictionary:
+    if eligible_cargo(w, pid, excluded) < qty:
+        return {}
+    var row: Dictionary = _origins[pid].duplicate()
+    var cities := row.keys()
+    cities.sort()
+    var left := qty
+    var consumed := {}
+    for city in cities:
+        if city == excluded:
+            continue
+        var count := mini(left, row[city])
+        if count <= 0:
+            break
+        left -= count
+        consumed[city] = count
+        row[city] -= count
+        if row[city] == 0:
+            row.erase(city)
+    return {"row": row, "consumed": consumed}
+
+
+func commit_origins(pid: String, plan: Dictionary) -> void:
+    if plan.row.is_empty():
+        _origins.erase(pid)
+    else:
+        _origins[pid] = plan.row
+
+
+func _resolution(w, entry: Dictionary, status: String) -> Dictionary:
+    var paid: float = entry.reserved_reward
+    if paid != entry.reward.gross or not is_finite(paid) or paid <= 0.0 or entry.escrow != _ref(entry.id):
+        return {}
+    var to: Array = Finance.actor(w.player, true) if status == "DONE" else entry.payer_account
+    var reason := {"DONE": "deliver", "CANCELLED": "cancel", "EXPIRED": "expire"}
+    return {"status": status, "event": reason[status], "legs": [Finance.leg(entry.escrow, to, paid,
+        "player_contract_" + reason[status])]}
+
+
+func _commit_resolution(w, entry: Dictionary, receipt: Dictionary) -> Dictionary:
+    var province: String = entry.issuer_province
+    var previous: float = w.get_province_reputation(province)
+    var wanted: float = entry.credit_success if receipt.status == "DONE" else entry.credit_failure
+    var current := clampf(previous + wanted, 0.0, 100.0)
+    w.rep_by_province[province] = current
+    entry.credit_applied = current - previous
+    entry.status = receipt.status
+    entry.resolved_day = w.day
+    var reservation: Dictionary = entry.reservation
+    entry.reservation = {}
+    _active.erase(entry.id)
+    receipt.merge({"id": entry.id, "province": province, "old_credit": previous, "credit": current,
+        "credit_delta": entry.credit_applied, "released": reservation})
+    event(receipt.event, entry, w.day, receipt)
+    return receipt
+
+
+func expire(w) -> Dictionary:
+    var legs := []
+    var receipts := {}
+    for id in _active:
+        var entry: Dictionary = _active[id]
+        if w.day <= entry.deadline:
+            continue
+        var receipt := _resolution(w, entry, "EXPIRED")
+        if receipt.is_empty():
+            return _failure("契約期限処理の確保金に不整合があります")
+        receipts[id] = receipt
+        legs.append_array(receipt.legs)
+    if not legs.is_empty() and not w._settle_player_contract(legs):
+        return _failure("契約期限処理の返金が成立しません")
+    var resolved := []
+    for id in receipts:
+        resolved.append(_commit_resolution(w, _active[id], receipts[id]))
+    return {"ok": true, "receipts": resolved}
+
+
+func deliver_at_arrival(w) -> Array:
+    var resolved := []
+    var ids := _active.keys()
+    ids.sort()
+    for id in ids:
+        var entry: Dictionary = _active[id]
+        var handler: RefCounted = _handlers[entry.kind]
+        var transfer: Dictionary = handler.prepare_delivery(w, entry, self)
+        if transfer.is_empty():
+            continue
+        var receipt := _resolution(w, entry, "DONE")
+        if receipt.is_empty() or not w._settle_player_contract(receipt.legs):
+            event("reject", entry, w.day, {"reason": "delivery_settlement"})
+            continue
+        handler.deliver(w, transfer, self)
+        receipt["transfer"] = transfer
+        resolved.append(_commit_resolution(w, entry, receipt))
+    return resolved
+
+
+func quote_cancel(w, id: Variant) -> Dictionary:
+    if not id is int or not _active.has(id):
+        return _failure("受諾中の契約を選んでください")
+    var entry: Dictionary = _active[id]
+    var receipt := _resolution(w, entry, "CANCELLED")
+    if receipt.is_empty() or not Finance.quote(w, receipt.legs).ok:
+        return _failure("契約の報酬を返金できません")
+    return {"ok": true, "id": id, "day": w.day, "turn": w.turn, "city": w.player.city,
+        "revision": w._d3a_action_revision, "contract": _view(entry)}
+
+
+func cancel(w, id: Variant, quote: Dictionary) -> Dictionary:
+    var current := quote_cancel(w, id)
+    if not current.ok:
+        return current
+    if current != quote:
+        return _failure("契約の状態が変わりました。取消条件を確認し直してください")
+    var entry: Dictionary = _active[id]
+    var receipt := _resolution(w, entry, "CANCELLED")
+    if not w._settle_player_contract(receipt.legs):
+        return _failure("契約の報酬を返金できません")
+    return {"ok": true, "receipt": _commit_resolution(w, entry, receipt)}
+
+
+func view_with_eligibility(w, entry: Dictionary) -> Dictionary:
+    var view := _view(entry)
+    view.eligible_qty = _handlers[entry.kind].eligible(w, entry, self)
+    return view

@@ -120,3 +120,33 @@ func accept_warnings(w, offer: Dictionary) -> Array:
     if offer.reward.goods > w.player.cash:
         warnings.append("所持金が契約の商品対価を下回ります。実際の仕入額は市場次第です")
     return warnings
+
+
+func prepare_delivery(w, offer: Dictionary, ledger) -> Dictionary:
+    var p: Dictionary = offer.payload
+    if p.dst != w.player.city or w.day > offer.deadline or not w._land_can_receive(p.dst, p.pid, p.qty):
+        return {}
+    var origins: Dictionary = ledger.remove_cargo(w, p.pid, p.qty, p.dst)
+    if origins.is_empty():
+        return {}
+    return {"city": p.dst, "pid": p.pid, "qty": p.qty, "origins": origins}
+
+
+func deliver(w, transfer: Dictionary, ledger) -> void:
+    var pid: String = transfer.pid
+    var city: String = transfer.city
+    var qty: int = transfer.qty
+    var left: int = w.player.cargo[pid] - qty
+    if left > 0:
+        w.player.cargo[pid] = left
+    else:
+        w.player.cargo.erase(pid)
+    ledger.commit_origins(pid, transfer.origins)
+    if w.stock[city].has(pid):
+        w.stock[city][pid].qty += qty
+    else:
+        w._market_trial.register_market(city, pid, qty, w.stock, w.price)
+
+
+func eligible(w, offer: Dictionary, ledger) -> int:
+    return ledger.eligible_cargo(w, offer.payload.pid, offer.payload.dst)
