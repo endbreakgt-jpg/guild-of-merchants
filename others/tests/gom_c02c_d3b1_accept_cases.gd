@@ -23,6 +23,16 @@ func _run() -> void:
         assert(not w.d3b_contract_quote(float(id)).ok)
         var quote := w.d3b_contract_quote(id)
         assert(quote.ok)
+        var entry: Dictionary = w._player_contracts._entries[id]
+        var opening_city: String = w.player.city
+        w.player.city = offer.payload.dst
+        entry.board_city = offer.payload.dst
+        var blocked_state := w.d3b_contract_checkpoint()
+        assert(not w.d3b_contract_quote(id).ok)
+        assert(not w.d3b_contract_accept(id, quote).ok)
+        assert(w.d3b_contract_checkpoint() == blocked_state)
+        entry.board_city = opening_city
+        w.player.city = opening_city
         w.step_one_turn()
         assert(not w.d3b_contract_accept(id, quote).ok)
         quote = w.d3b_contract_quote(id)

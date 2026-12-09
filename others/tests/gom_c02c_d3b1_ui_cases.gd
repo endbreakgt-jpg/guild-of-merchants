@@ -8,6 +8,13 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+    var disabled_scene = SANDBOX.instantiate()
+    disabled_scene.order_policy = "floor_v1"
+    disabled_scene.contract_mode = "off"
+    root.add_child(disabled_scene)
+    var disabled_ui = disabled_scene.get_node("SandboxView")
+    assert(disabled_ui._contracts_button == null and "契約・護衛" in disabled_ui._notice.text)
+    disabled_scene.free()
     var scene = SANDBOX.instantiate()
     scene.order_policy = "floor_v1"
     scene.contract_mode = "procurement_v1"
@@ -15,6 +22,7 @@ func _run() -> void:
     var w: World = scene.world
     var ui = scene.get_node("SandboxView")
     var panel = ui._contracts_panel
+    assert("現在地の「契約」から受諾" in ui._notice.text and "契約・護衛" not in ui._notice.text)
     assert(w.d3a_step_day().ok)
     await process_frame
     for i in range(3):

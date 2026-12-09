@@ -1,5 +1,5 @@
 Guild of Merchants / D-3b-1 作業進捗・中断再開点
-2026-12-09 / U1〜U6完了 / PR #63レビュー待ち
+2026-12-09 / 追加レビュー修正済み / 影響条件の再検証中
 PR: #63 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/63
 ブランチ: docs/phase4c02c-d3b1-contract-foundation-20261209
 基準SHA: 6c84634f03b595f2d61129154d506556265969f8
@@ -39,3 +39,4 @@ U6 mixed-long: A-07 floor併用代表360日。通常公開情報、独立収支�
 追加比較の根拠: floor契約優先120日では通常売買が発生せず調達専業と同値。通常売買を優先する7日間を納品4件ごとに設ける再現条件を追加。4日計測スモークOK。ゲームコード差分なし。
 U6 rotation: A-07 floor交代制併用120日。両種の実取引成立、独立収支検算OK。実行元 f4860c88f1cccf41d481ca3a55d69381a7c5dc63、次RNG 197902706、原本SHA256 ed25a15c123033d4225d172bdda5a361b2d6507fa9dfd18c18e8f77b25883979。細目はsummary。
 A-08: Linux headlessで両モード起動、PowerShell構文確認。結果・Windows手順・再現・委託の接続点・索引・引継を反映。Windows実機は未実施。
+追加レビュー（対象d151714）: 同都市募集・受諾の拒否、mode別UI案内、D-3b-2の種別別受諾確定/貨物移転/UIを引継。A-02〜A-05の局所fixture OK。保存済み原本の同都市件数をsummaryに記録。次は契約有効の代表120日。旧360日の実績は履歴。

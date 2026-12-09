@@ -259,6 +259,8 @@ func _refresh() -> void:
         _notice.text = "%sへ移動中 / Day %d 到着予定" % [world.get_city_name(world.player.dest), world.player.arrival_day]
     elif _move_quote.is_empty():
         _notice.text = "契約・護衛・水運・腐敗・通常保存は対象外。遠隔情報は観測日を確認してください。"
+        if _contracts_button != null:
+            _notice.text = "商品調達は現在地の「契約」から受諾できます。護衛・水運・腐敗・通常保存は対象外。遠隔情報は観測日を確認してください。"
 
     for index in range(_cities.item_count):
         if _cities.get_item_metadata(index) == _city:

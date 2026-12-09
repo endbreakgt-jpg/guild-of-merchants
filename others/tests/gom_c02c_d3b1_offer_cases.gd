@@ -34,6 +34,7 @@ func _run() -> void:
             active_ids[offer.id] = true
             assert(offer.board_city == city and offer.kind == "procurement" and offer.status == "OFFERED")
             var p: Dictionary = offer.payload
+            assert(p.dst != offer.board_city and world.get_city_province_id(p.dst) == offer.issuer_province)
             assert(p.capacity == p.qty * p.size and p.capacity <= 30)
             assert(offer.posted_day == 120 and offer.offer_until <= offer.deadline)
             assert(offer.deadline - 120 in range(8, 21))

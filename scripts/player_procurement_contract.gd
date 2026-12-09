@@ -52,7 +52,7 @@ func candidates(w, board: String, incoming: Dictionary, orders: Array, occupied:
         var key := dest + "/" + pid
         if occupied.has(key) or not order.order_type == "buy" or not w.products.has(pid):
             continue
-        if w.get_city_province_id(dest) != province or not _distances[board].has(dest):
+        if dest == board or w.get_city_province_id(dest) != province or not _distances[board].has(dest):
             continue
         var need := remaining(w, dest, pid, incoming)
         if need.is_empty():
@@ -85,6 +85,8 @@ func valid(w, offer: Dictionary, incoming: Dictionary) -> bool:
     if offer.schema != SCHEMA or w.day > offer.offer_until:
         return false
     var p: Dictionary = offer.payload
+    if p.dst == offer.board_city:
+        return false
     var need := remaining(w, p.dst, p.pid, incoming)
     if need.is_empty() or need.order_id != offer.references.order_id or need.payer != offer.payer_account:
         return false
