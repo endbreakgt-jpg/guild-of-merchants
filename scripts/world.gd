@@ -4549,6 +4549,8 @@ func _classified_incoming_cargo() -> Dictionary:
     if _land != null and _land.comparison != null and _land.comparison.reorders():
         for arrival in _land.arrivals(self):
             LandTrial.Comparison.add_arrival(incoming, arrival)
+    if _player_contracts != null:
+        _player_contracts.include_reservations(incoming, _land.comparison != null and _land.comparison.reorders())
     return incoming
 
 func _commission_incoming() -> Dictionary:
@@ -6736,6 +6738,28 @@ func d3b_contract_board() -> Array:
     if _player_contracts == null or not _d3a_ready_for_action() or player.enroute:
         return []
     return _player_contracts.board(player.city)
+
+
+func d3b_contract_quote(id: Variant) -> Dictionary:
+    if _player_contracts == null or not _d3a_ready_for_action() or player.enroute:
+        return MarketTrial.failure("この状態では契約できません")
+    return _player_contracts.quote_accept(self, id)
+
+
+func d3b_contract_accept(id: Variant, quote: Dictionary) -> Dictionary:
+    if _player_contracts == null or not _d3a_ready_for_action() or player.enroute:
+        return MarketTrial.failure("この状態では契約できません")
+    var result := _player_contracts.accept(self, id, quote)
+    if result.ok:
+        _d3a_action_revision += 1
+        _world_message("契約 %d を受諾しました" % id)
+        world_updated.emit()
+    return result
+
+
+func _settle_player_contract(legs: Array, staged: Dictionary = {}) -> bool:
+    return _player_contracts != null and not _land.block_settlement_for_fixture \
+        and Finance.settle(self, legs, staged, false)
 
 
 func d3a_market_observation(city: String) -> Dictionary:

@@ -69,6 +69,8 @@ static func snapshot(w) -> Dictionary:
                 balances[escrow(npc, job)] = float(job.reserved_reward)
     if w.get("_warehouse") != null:
         w._warehouse.balances(balances)
+    if w.get("_player_contracts") != null:
+        w._player_contracts.balances(balances)
     var positions: Dictionary = w.get("city_private") if w.get("city_private") != null else {}
     for city in positions:
         balances[private_account(city)] = positions[city]
@@ -113,6 +115,8 @@ static func _exists(w, ref: Array, opening_escrow: Array) -> bool:
                 if npc.id == ref[1]:
                     return true
         "escrow":
+            if ref[1].begins_with("player_contract:"):
+                return w.get("_player_contracts") != null and w._player_contracts.escrow_exists(ref, opening_escrow)
             if ref == opening_escrow:
                 return true
             if w.get("_warehouse") != null and not w._warehouse.escrow_binding(ref,{}).is_empty():
@@ -292,6 +296,8 @@ static func _resolve(w, ref: Array, staged: Dictionary) -> Array:
                 if ref == actor(npc):
                     return [npc, "cash"]
         "escrow":
+            if ref[1].begins_with("player_contract:"):
+                return w._player_contracts.escrow_binding(ref, staged) if w.get("_player_contracts") != null else []
             if w.get("_warehouse") != null:
                 var depot: Array = w._warehouse.escrow_binding(ref,staged)
                 if not depot.is_empty():

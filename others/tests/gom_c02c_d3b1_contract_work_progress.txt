@@ -1,19 +1,20 @@
 Guild of Merchants / D-3b-1 作業進捗・中断再開点
-2026-12-09 / U2募集完了 / U3待ち
+2026-12-09 / U3受諾完了 / U4待ち
 PR: #63 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/63
 ブランチ: docs/phase4c02c-d3b1-contract-foundation-20261209
 基準SHA: 6c84634f03b595f2d61129154d506556265969f8
 仕様: others/specs/gom_phase4c02c_d3b1_contract_foundation_spec_2026-12-09.txt
 検証: others/tests/gom_phase4c02c_d3b1_contract_foundation_test_2026-12-09.txt
-検証対象: U2本記録を含む作業ツリー（直前head 1ba699d）。
+検証対象: U3本記録を含む作業ツリー（直前head ca6e362）。
 U0 文書登録
 U1 接続監査 完了。gom_c02c_d3b1_contract_audit.txt。
 U2 共通台帳・募集 完了。専用入口と型別調達候補、非変異の現在地掲示、日次更新。
-U3 受諾・escrow・予約 未着手
+U3 受諾・escrow・予約 完了。
 U4 AUTO納品・来歴・期限/取消・信用 未着手
 U5 契約UI 未着手
 U6 回帰・実介入検証 未着手
 A-01/A-02局所OK。Godot 4.3 Linux x86_64、分離XDG_DATA_HOME。既存D-3a startはU1のA-01でOK。
 残課題: D-3b-2委託輸送（別PR）、通常save/腐敗/屋台、情報/イベント、信用解放、報酬/バランス。D-3a赤字は診断、利益保証なし。ユーザー試遊はD-3b-2後。
-次回: U3の有限escrowと確定予約、受諾の原子性。各U/条件ごと実施済/途中/未着手、SHA、設定、結果、原本hash/footer、再現、残リスク、次作業を更新commit。原本再利用根拠記録。mainユーザー。
+次回: U4の自己貨物来歴、AUTO納品、取消・期限返金、信用。各U/条件ごと実施済/途中/未着手、SHA、設定、結果、原本hash/footer、再現、残リスク、次作業を更新commit。原本再利用根拠記録。mainユーザー。
 U2再現: --headless --script res://others/tests/gom_c02c_d3b1_offer_cases.gd。floor/seed40401/Day119→120。実掲示、rank上限、数量/容量/期限/期日/報酬と公開範囲、同日再抽選なし、移動中非表示、コピーと閲覧のRNG/資金/物量非変異確認。候補消失等の境界の網羅は未実施。
+U3再現: --headless --script res://others/tests/gom_c02c_d3b1_accept_cases.gd。floor/reorder_lot、seed40401 Day119→121。受諾・旧見積/重複/不正ID拒否、決済失敗注入の非変異、資金94700Gと帳簿、order割当・確定入荷/unknown ETA・予約非物量・翌日の報酬確保持を局所確認。重複掲示や予算の全境界は未実施。

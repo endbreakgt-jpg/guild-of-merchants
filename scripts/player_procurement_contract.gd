@@ -96,3 +96,27 @@ func valid(w, offer: Dictionary, incoming: Dictionary) -> bool:
 func display(offer: Dictionary) -> Dictionary:
     # Only published conditions. The selected supply city's identity and live conditions stay private.
     return offer.payload.duplicate(true)
+
+
+func prepare_accept(w, offer: Dictionary, incoming: Dictionary) -> Dictionary:
+    var p: Dictionary = offer.payload
+    if not p.get("qty") is int or p.qty <= 0 or not w.products.has(p.get("pid")) or not w.cities.has(p.get("dst")):
+        return {}
+    if p.size != w.products[p.pid].size or p.capacity != p.qty * p.size or p.capacity > mini(MAX_CAPACITY, w.player.cap):
+        return {}
+    var reward: Dictionary = offer.reward
+    if not is_finite(reward.gross) or reward.gross <= 0.0 or reward.tax != 0.0 or reward.net != reward.gross:
+        return {}
+    if reward.goods != p.bid * p.qty or reward.fee != 3.0 + 0.25 * p.capacity * p.transport_days \
+            or reward.gross != reward.goods + reward.fee or not valid(w, offer, incoming):
+        return {}
+    return {"dst": p.dst, "product": p.pid, "qty": p.qty, "eta": null, "order_id": offer.references.order_id}
+
+
+func accept_warnings(w, offer: Dictionary) -> Array:
+    var warnings := []
+    if w._cargo_used(w.player) + offer.payload.capacity > w.player.cap:
+        warnings.append("今の荷物と合わせると積載枠が不足します")
+    if offer.reward.goods > w.player.cash:
+        warnings.append("所持金が契約の商品対価を下回ります。実際の仕入額は市場次第です")
+    return warnings
