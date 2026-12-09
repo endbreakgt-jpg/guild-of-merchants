@@ -1,5 +1,5 @@
 Guild of Merchants / D-3b-1 作業進捗・中断再開点
-2026-12-09 / U6検証中 / d2-floor完了
+2026-12-09 / U6検証中 / d2-lot完了
 PR: #63 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/63
 ブランチ: docs/phase4c02c-d3b1-contract-foundation-20261209
 基準SHA: 6c84634f03b595f2d61129154d506556265969f8
@@ -15,7 +15,7 @@ U5 契約UI 完了。
 U6 回帰・実介入検証 未着手
 A-01/A-02局所OK。Godot 4.3 Linux x86_64、分離XDG_DATA_HOME。既存D-3a startはU1のA-01でOK。
 残課題: D-3b-2委託輸送（別PR）、通常save/腐敗/屋台、情報/イベント、信用解放、報酬/バランス。D-3a赤字は診断、利益保証なし。ユーザー試遊はD-3b-2後。
-次回: D-2 reorder_lot非介入120日。
+次回: sandbox off idle 120日。
 U2再現: --headless --script res://others/tests/gom_c02c_d3b1_offer_cases.gd。floor/seed40401/Day119→120。実掲示、rank上限、数量/容量/期限/期日/報酬と公開範囲、同日再抽選なし、移動中非表示、コピーと閲覧のRNG/資金/物量非変異確認。候補消失等の境界の網羅は未実施。
 U3再現: --headless --script res://others/tests/gom_c02c_d3b1_accept_cases.gd。floor/reorder_lot、seed40401 Day119→121。受諾・旧見積/重複/不正ID拒否、決済失敗注入の非変異、資金94700Gと帳簿、order割当・確定入荷/unknown ETA・予約非物量・翌日の報酬確保持を局所確認。重複掲示や予算の全境界は未実施。
 U4再現: --headless --script res://others/tests/gom_c02c_d3b1_delivery_cases.gd。局所fixtureで位置/供給/期限を固定。実売買取得、混在来歴と納品先購入品の除外、期限当日の到着AUTO、通知前DONE、報酬支払・上限で信用+0.5、決済失敗非変異、取消/期限翌日返金と信用-1、重複拒否、総資金94700G、旧checkpoint・通常save拒否を確認。全境界網羅は未実施。
@@ -24,3 +24,4 @@ A-06 legacy既定120日 OK。実行元27404ed、比較原本D-3a 1e48a64（6c846
 A-06 legacy有限・旧v3復元120日 OK。候補928d5c9、旧原本はD-3aのver.3 Day180、読込・再保存・再読込・破損拒否・日次/期末・次乱数1046784844一致。原本SHA256 63a20e31cf7e45e3350aa5bcd9b8085c1b0cd8ab2b95868731c2849744b72acb。次は旧v2とD-2復元。
 A-06 旧v2実ファイルの移行とD-2別プロセス復元 OK。候補8d2ac8a相当の動作（局所の台帳記録差分は両経路off）。旧v2の移行digest c49362bf3ebbcb08092a6dda053ffa225ee08a2c228e799a2aface8112b8672c。D-2 Day129〜135・次乱数197902706一致。試遊再現の12日スモークで自然納品3件、独立検算OK。台帳のpostと取下げイベントを収録。
 U6 d2-floor: A-06 D-2 floor従来runner120日。D-3a保存原本と初期・全日core/land・期末/RNG一致。実行元 db287fb849100ffa1428a27110fca833dfd86eb5、次RNG 197902706、原本SHA256 d1968e3ed5a889f89c87c2d4302e6554b944b0a84e26e3c3161c224d2df79948。細目はsummary。
+U6 d2-lot: A-06 D-2 reorder_lot従来runner、120日全日・期末・次RNG一致。実行元 d5dad4ef9aa8912be98c05611fe895a20d9071ea、次RNG 197902706、原本SHA256 51c63190ecc4dd6dfb1b8c414686f41edd180b801cb60fa2383e808a9dc8dc51。細目はsummary。

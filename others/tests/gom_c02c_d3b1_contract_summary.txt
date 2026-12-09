@@ -20,3 +20,9 @@ d2-floor / A-06 D-2 floor従来runner120日。D-3a保存原本と初期・全日
   原本SHA256 d1968e3ed5a889f89c87c2d4302e6554b944b0a84e26e3c3161c224d2df79948
   地理指紋 a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55 / 観測schema 3
   主コマンド引数 gom_c02c_d2c_order_run.gd floor_v1 policy_default 120 off continuous
+
+d2-lot / A-06 D-2 reorder_lot従来runner、120日全日・期末・次RNG一致
+  実行元 d5dad4ef9aa8912be98c05611fe895a20d9071ea / seed40401 / 120日 / 次RNG 197902706 / 5314975 B / 113.016秒。
+  原本SHA256 51c63190ecc4dd6dfb1b8c414686f41edd180b801cb60fa2383e808a9dc8dc51
+  地理指紋 a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55 / 観測schema 3
+  主コマンド引数 d2 reorder_lot_v1
