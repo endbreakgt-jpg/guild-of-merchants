@@ -79,6 +79,8 @@ func update_boards(w) -> void:
             entry.status = "EXPIRED_OFFER" if w.day > entry.offer_until else "WITHDRAWN"
             entry.resolved_day = w.day
             event("withdraw", entry, w.day)
+            # Unaccepted offers are retained in the recent events only. The ID is never reused.
+            _entries.erase(id)
         var rank: int = w._contracts_city_rank(city)
         var open_slots := clampi(2 + floori(float(rank) / 3.0), 3, 5) - kept.size()
         for handler in _handlers.values():
@@ -91,6 +93,7 @@ func update_boards(w) -> void:
                     "accepted_day": null, "resolved_day": null, "escrow": [],
                     "credit_success": 1, "credit_failure": -1, "credit_applied": 0.0})
                 _entries[id] = offer
+                event("post", offer, w.day)
                 kept.append(id)
                 occupied[offer.key] = true
                 open_slots -= 1

@@ -22,3 +22,4 @@ U4再現: --headless --script res://others/tests/gom_c02c_d3b1_delivery_cases.gd
 U5再現: --headless --script res://others/tests/gom_c02c_d3b1_ui_cases.gd。実sceneで開閉3回・Esc/フォーカス、内訳・適格貨物、古い見積拒否、受諾/履歴、納品先MAP、取消確認、移動中/遠隔掲示なしを確認。既存D-3a UI局所回帰OK。Windows実機未実施。
 A-06 legacy既定120日 OK。実行元27404ed、比較原本D-3a 1e48a64（6c84634とWorld/Finance/マスター/project一致）。日次・期末・次乱数1430250789一致。既存d2b_land_regression.gd default off off none。次は有限/旧save。
 A-06 legacy有限・旧v3復元120日 OK。候補928d5c9、旧原本はD-3aのver.3 Day180、読込・再保存・再読込・破損拒否・日次/期末・次乱数1046784844一致。原本SHA256 63a20e31cf7e45e3350aa5bcd9b8085c1b0cd8ab2b95868731c2849744b72acb。次は旧v2とD-2復元。
+A-06 旧v2実ファイルの移行とD-2別プロセス復元 OK。候補8d2ac8a相当の動作（局所の台帳記録差分は両経路off）。旧v2の移行digest c49362bf3ebbcb08092a6dda053ffa225ee08a2c228e799a2aface8112b8672c。D-2 Day129〜135・次乱数197902706一致。試遊再現の12日スモークで自然納品3件、独立検算OK。台帳のpostと取下げイベントを収録。
