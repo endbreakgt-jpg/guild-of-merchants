@@ -16,3 +16,4 @@ A-02: OK。A-01/03〜05、B-01〜04: 下記の条件別履歴参照。C-01: 対�
 
 2026-12-09 U1（対象 0b07b4e）: 直接書込・呼出側guard・日次順・通知/観測段階を台帳19行に記録。A-03の現行経路を照合済、後続契約の照合はU3で完了する。旧外部/水運等とWindows実機は静的範囲。
 2026-12-09 U2 / A-02 OK（対象 9c9dfce＋このコミットのguard/fixture）。Godot 4.3.stable.official.77dcf97d8 Linux x86_64、XDG分離。起動前の型/値の明示拒否、legacy/子あり/入木後/未定義キー拒否で状態・次RNG不変。未指定・明示offのDay119/121 checkpoint、Day120〜121 core報告と次RNG 197902706が一致し、Day119 checkpointを相互復元。fixture 4.22秒/RSS 419396 KiB。再現: --script res://others/tests/gom_c02c_mr0_market_foundation_cases.gd。次: A-01記録後、U3。
+2026-12-09 A-01 OK（対象 a136049 の実装差分）。Godot 4.3 Linux headless。既存 .godot のクラス/継承・MAPテクスチャimport成果を再利用。既定シーンは World ready 24都市/36商品/30経路、変更前（9c9dfce）と起動ログ差分ゼロ。同じ既存のWorldmap.png大小文字、終了時ObjectDB/リソース警告あり。economy_v1はA-02、D-3aはstart_casesでfloor/reorder・契約off、procurement_v1は専用シーンの実引数で起動。1.92/1.67/1.72秒、RSS 182612/430968/430276 KiB。Windows実機は未実施。次: U3。
