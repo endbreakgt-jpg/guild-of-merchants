@@ -32,3 +32,9 @@ off-idle / A-06 sandbox off非介入、D-3a原本と120日全日・期末・次R
   原本SHA256 709ebeb8bbcaaf578c1f4a2eef8aa4672b536326de1e1878ba5014fad61ef447
   地理指紋 a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55 / 観測schema 1
   主コマンド引数 d3a floor_v1 120 idle off quiet
+
+off-play / A-06/A-07 sandbox off遅延通常売買、既存120日原本と全行の操作・日次状態・期末・次RNG一致。独立検算OK
+  実行元 834ce28b6054d36583358f90cba3a8157650e977 / seed40401 / 120日 / 次RNG 197902706 / 6032662 B / 107.228秒。
+  原本SHA256 69a750d18d2d4b68a4ee87900f483bc83ec9ac83365a6a83018e2c350fc18d7b
+  地理指紋 a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55 / 観測schema 1
+  主コマンド引数 d3a floor_v1 120 play core quiet
