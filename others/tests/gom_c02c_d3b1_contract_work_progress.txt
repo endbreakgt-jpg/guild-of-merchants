@@ -1,5 +1,5 @@
 Guild of Merchants / D-3b-1 作業進捗・中断再開点
-2026-12-09 / U6検証中 / off-play完了
+2026-12-09 / U6検証中 / idle完了
 PR: #63 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/63
 ブランチ: docs/phase4c02c-d3b1-contract-foundation-20261209
 基準SHA: 6c84634f03b595f2d61129154d506556265969f8
@@ -15,7 +15,7 @@ U5 契約UI 完了。
 U6 回帰・実介入検証 未着手
 A-01/A-02局所OK。Godot 4.3 Linux x86_64、分離XDG_DATA_HOME。既存D-3a startはU1のA-01でOK。
 残課題: D-3b-2委託輸送（別PR）、通常save/腐敗/屋台、情報/イベント、信用解放、報酬/バランス。D-3a赤字は診断、利益保証なし。ユーザー試遊はD-3b-2後。
-次回: procurement有効無受諾120日。
+次回: 完全情報診断120日。
 U2再現: --headless --script res://others/tests/gom_c02c_d3b1_offer_cases.gd。floor/seed40401/Day119→120。実掲示、rank上限、数量/容量/期限/期日/報酬と公開範囲、同日再抽選なし、移動中非表示、コピーと閲覧のRNG/資金/物量非変異確認。候補消失等の境界の網羅は未実施。
 U3再現: --headless --script res://others/tests/gom_c02c_d3b1_accept_cases.gd。floor/reorder_lot、seed40401 Day119→121。受諾・旧見積/重複/不正ID拒否、決済失敗注入の非変異、資金94700Gと帳簿、order割当・確定入荷/unknown ETA・予約非物量・翌日の報酬確保持を局所確認。重複掲示や予算の全境界は未実施。
 U4再現: --headless --script res://others/tests/gom_c02c_d3b1_delivery_cases.gd。局所fixtureで位置/供給/期限を固定。実売買取得、混在来歴と納品先購入品の除外、期限当日の到着AUTO、通知前DONE、報酬支払・上限で信用+0.5、決済失敗非変異、取消/期限翌日返金と信用-1、重複拒否、総資金94700G、旧checkpoint・通常save拒否を確認。全境界網羅は未実施。
@@ -27,3 +27,4 @@ U6 d2-floor: A-06 D-2 floor従来runner120日。D-3a保存原本と初期・全�
 U6 d2-lot: A-06 D-2 reorder_lot従来runner、120日全日・期末・次RNG一致。実行元 d5dad4ef9aa8912be98c05611fe895a20d9071ea、次RNG 197902706、原本SHA256 51c63190ecc4dd6dfb1b8c414686f41edd180b801cb60fa2383e808a9dc8dc51。細目はsummary。
 U6 off-idle: A-06 sandbox off非介入、D-3a原本と120日全日・期末・次RNG一致。実行元 b1387129d2dbef3c430beda165662c53df8d8254、次RNG 197902706、原本SHA256 709ebeb8bbcaaf578c1f4a2eef8aa4672b536326de1e1878ba5014fad61ef447。細目はsummary。
 U6 off-play: A-06/A-07 sandbox off遅延通常売買、既存120日原本と全行の操作・日次状態・期末・次RNG一致。独立検算OK。実行元 834ce28b6054d36583358f90cba3a8157650e977、次RNG 197902706、原本SHA256 69a750d18d2d4b68a4ee87900f483bc83ec9ac83365a6a83018e2c350fc18d7b。細目はsummary。
+U6 idle: A-06 procurement有効無受諾120日、掲示のみ生成。従来経済状態・日次/期末・次RNG一致。実行元 310e2978226e07c9b523be28265efb26bafe6570、次RNG 197902706、原本SHA256 dff45c0ab8f47f85eec13d57d2684c39b9c4468207125c16a2822f3bf634b9c2。細目はsummary。

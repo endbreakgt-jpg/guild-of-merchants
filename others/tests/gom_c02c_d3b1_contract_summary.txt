@@ -38,3 +38,15 @@ off-play / A-06/A-07 sandbox off遅延通常売買、既存120日原本と全行
   原本SHA256 69a750d18d2d4b68a4ee87900f483bc83ec9ac83365a6a83018e2c350fc18d7b
   地理指紋 a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55 / 観測schema 1
   主コマンド引数 d3a floor_v1 120 play core quiet
+
+idle / A-06 procurement有効無受諾120日、掲示のみ生成。従来経済状態・日次/期末・次RNG一致
+  実行元 310e2978226e07c9b523be28265efb26bafe6570 / seed40401 / 120日 / 次RNG 197902706 / 10687590 B / 80.153秒。
+  原本SHA256 dff45c0ab8f47f85eec13d57d2684c39b9c4468207125c16a2822f3bf634b9c2
+  地理指紋 a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55 / 観測schema 1
+  主コマンド引数 floor_v1 120 idle off quiet
+  口座・商品・信用・レシート独立検算OK。商品別最大残差 None（nullは観測off）。
+  受諾0、納品0、失効0、取消0、期末受諾中0、掲示5180・取下げ5104。
+  現地掲示確認日120・空掲示日1、通常売買購入0/売却0、出発不能記録0、納品都市・商品組0。
+  現金500.000G（最低500.000G）、未売仕入原価0.000G、旅費込み実現損益+0.000G、信用{}。
+  商品対価0.000G、手数料0.000G、納品原価0.000G、通常売却総額0.000G、仕入0.000G、税0.000G、旅費0.000G、確保金最大0.000G、返金0.000G。
+  期末経済digest 6c0b340fddeaf0ce7f95a4cce61fb537ca02ca6d18dc00de3f8e3845fe9fefcb / 契約digest f10ac63ad5e5348667cfa767a9cb8d749146484bf4dcb72db26d85d9c3be928c
