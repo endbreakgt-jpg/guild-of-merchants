@@ -1,5 +1,5 @@
 Guild of Merchants / D-3b-1 作業進捗・中断再開点
-2026-12-09 / 追加レビュー / review-idle完了
+2026-12-09 / 追加レビュー / review-browse完了
 PR: #63 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/63
 ブランチ: docs/phase4c02c-d3b1-contract-foundation-20261209
 基準SHA: 6c84634f03b595f2d61129154d506556265969f8
@@ -15,7 +15,7 @@ U5 契約UI 完了。
 U6 回帰・実介入検証 完了。結果・対象外はsummary。
 A-01/A-02局所OK。Godot 4.3 Linux x86_64、分離XDG_DATA_HOME。既存D-3a startはU1のA-01でOK。
 残課題: D-3b-2委託輸送（別PR）、通常save/腐敗/屋台、情報/イベント、信用解放、報酬/バランス。D-3a赤字は診断、利益保証なし。ユーザー試遊はD-3b-2後。
-次回: floor併用の閲覧30日。
+次回: PR本文・最終結果を更新。
 U2再現: --headless --script res://others/tests/gom_c02c_d3b1_offer_cases.gd。floor/seed40401/Day119→120。実掲示、rank上限、数量/容量/期限/期日/報酬と公開範囲、同日再抽選なし、移動中非表示、コピーと閲覧のRNG/資金/物量非変異確認。候補消失等の境界の網羅は未実施。
 U3再現: --headless --script res://others/tests/gom_c02c_d3b1_accept_cases.gd。floor/reorder_lot、seed40401 Day119→121。受諾・旧見積/重複/不正ID拒否、決済失敗注入の非変異、資金94700Gと帳簿、order割当・確定入荷/unknown ETA・予約非物量・翌日の報酬確保持を局所確認。重複掲示や予算の全境界は未実施。
 U4再現: --headless --script res://others/tests/gom_c02c_d3b1_delivery_cases.gd。局所fixtureで位置/供給/期限を固定。実売買取得、混在来歴と納品先購入品の除外、期限当日の到着AUTO、通知前DONE、報酬支払・上限で信用+0.5、決済失敗非変異、取消/期限翌日返金と信用-1、重複拒否、総資金94700G、旧checkpoint・通常save拒否を確認。全境界網羅は未実施。
@@ -45,3 +45,4 @@ A-08: Linux headlessで両モード起動、PowerShell構文確認。結果・Wi
 追加レビュー review-rotation: floor交代制、独立収支検算OK。同都市募集・受諾・納品0。実行元b5bc1077648a3b7fee52f16370f4b08c4646c308、原本SHA256 9e59e07d4a1b4bcbbca6a9f089b45fcca2741e06b3b03406ee4d14a81c5942be。
 追加レビュー review-lot: reorder_lot契約優先併用、独立収支検算OK。同都市募集・受諾・納品0。実行元002ab4bb699b57eea539eb33a136a2587ea9bec2、原本SHA256 fbba04283c615319f4c85c411aad3dd36a88d520e49f2d23a41b4167e61011fb。
 追加レビュー review-idle: floor無受諾12日、経済日次と次RNGが旧off原本と一致。同都市募集・受諾・納品0。実行元b7eee2976176e9d393fc3f58035ca8146fb75f79、原本SHA256 d2c124152e7e04379c0624ca834cebbdfcd8ca7677843a9f459ca2787cac0187。
+追加レビュー review-browse: floor併用、観測off・閲覧・ターン待機の代表短期回帰で日次・契約・レシート・次RNG一致（共通期間）。同都市募集・受諾・納品0。実行元5e883a630c5bb7ce2d8c4ee9165391ebae5591b9、原本SHA256 16e069d19743206032a41198fe9842e3af9f2918a3fd903b55ca77bf37e222e0。
