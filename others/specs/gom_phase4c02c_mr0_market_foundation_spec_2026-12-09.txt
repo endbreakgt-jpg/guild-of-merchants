@@ -1,0 +1,31 @@
+Guild of Merchants / Phase 4-C-02c-1 MR-0 市場再構築準備・共通境界 仕様書
+2026-12-09 / 計画承認済 / 実装前
+基準main 8211cfc6635f14f662dd0cd0c15e279b0760d838
+参照: ../はじめに.txt、../引継.txt、../00_Guild_of_Merchants_憲法_v1.0_2026-03-16.txt、../reference/gom_market_trade_rethink_notes_2026-12-09.txt、gom_phase4c02c_mr_market_reconstruction_plan_2026-12-09.txt、../tests/economy_test_policy.txt、既存D-1/D-2b/D-2c/D-3a/D-3b-1仕様と再現票。
+目的: MR-1以降に向けて必要な境界を小規模に整備。旧市場の実行結果を変えない。新市場の在庫/価格/注文式・実取引・金融/劣化/UI・全面リファクタは対象外。
+
+【U1 移転/依存監査】
+現行コードを直接確認し others/specs/gom_c02c_mr0_boundary_audit.txt を作成。パス/関数、profile・起動条件、正本の参照/変更、物量/予約/決済/通知、日次順序、後続接続工程、維持/切替/未対応拒否、必要fixtureを表形式または簡潔な行台帳で記す。grepだけで完了とせず実際の呼出・書込を確認。全スクリプト/シーン/設定/テスト起動点を検索し、関連する商品移転経路を監査。対象外legacyはどのガードで隔離か記録、未確認を明示。
+重点:
+- world.gd _configure_market_trial, select_d3a_sandbox, _ready_market_trial, _market_trial_modes_valid, prepare/commit_market_trial_day, step_land_trial_day, _run_land_actors, d3a_step_day, _d3a_trade_quote/d3a_trade, _classified_incoming_cargo, _land_can_receive, _finite_npc_sale, _plan_and_depart, _best_trade_profit_from, _dual_offer, carrier finish/pickup, register_market, player buy/sell, debug/DEV/event/legacy、_apply_player_decay、checkpoint/restore。既存日次: core prepare/adopt→契約失効→予測→注文→NPC→完了→player到着/AUTO→週報→掲示更新。coreと完了日/通知の境界差を記録。
+- economy_market_trial.gd prepare/adopt/register_market/price_quote/prepare_restore、production_system.gd prepare_market_day/_run_day/維持/基礎/加工、household_demand_system.gd prepare_market_day/step_day/代替、economic_flow_ledger.gd。現状はB維持/基礎/加工→C→サービス消費。同じ総在庫を使う。カテゴリ配分へ将来変更する箇所を特定、MR-0で順序変更禁止。
+- economy_land_trial.gd project/basis/acceptance/_update_basis/checkpoint/restore/quantities、land_order_comparison.gd、order_system.gd evaluate/open_order/allocate/valid。現行キーcity/pid/side・日次更新・買い優先・予約の寿命/ETAの根拠を記録。
+- finance_system.gd quote/settle/available/escrow、player_contract_system.gd accept/_commit_resolution/include_reservations/expire/deliver_at_arrival/purchase_cargo/remove_cargo、player_procurement_contract.gd candidates/prepare_accept/prepare_resolution/apply_resolution。確保金、未取得予約、現物、取得都市来歴を区別。
+- mixed_transport, relay_transport, relay_recovery, warehouse_system, carrier_search, carrier_efficiency、外部/水運・屋台（現off）、d3a_market_intel、d3a_sandbox/view/contract_panel、map_layer、save_manager、観測runner/observer schema、現行マスター用途フラグ。stock/qty/price/cargo/予約/口座変更の直接経路と未対応操作のguard。
+監査で旧バグが見つかっても範囲外修正は混ぜず報告。後続に影響する重大な矛盾があれば進行前に報告。
+
+【U2 設定・安全境界】
+実装の最小案: economy_v1の起動前設定に market_reconstruction_mode を追加し、現在は off のみ受付。未指定と明示offは同じ。未知・空文字・非文字列・on/observe_v1等未実装モードは明示拒否し設定/World状態/乱数を変更しない。起動後変更不可。legacyの既定/起動、既存sandbox引数・選択・内部設定を壊さない。必要ならテスト専用World設定経路からoffを検証、プレイヤーUI・新コマンドライン・新profileは追加しない。現行 _market_trial_options / signature / status / checkpointとの関係を監査し、offの正規化を既存指紋・schema・保存データと互換にする（既存出力を不用意に変えない）。状態保持が不要なら起動時validateのみに留めてよい。新modeの有効化はMR-1以降の個別承認で行う。offのためだけに全商品移転をラッパー化・全面リファクタしない。
+既存の設定/起動ガードに最小変更、設定読み取りは非変異。Worldを変更しない読み取りだけで後続API案を記述できる場合は新クラス不要。命名変更が必要なら進捗に記録。既存のland/sandboxの有効条件とlegacyを維持。未知設定の拒否は副作用発生前。
+
+【U3 共通境界契約（文書）】
+監査文書に後続が守る契約を明記する。MR-0では新しい稼働API/台帳を実装しない。
+- 物量正本と用途区分、引渡確保は別在庫の二重計上でなく物理在庫の内訳/拘束。非負、部分集合合計一致、予約は未取得現物ではない。用途に紐付いた納品は一般販売へ戻さない。新規生産/実消費/損失/物理移転の違い。整数貨物と小数都市在庫、将来ロット拡張、初期化・未登録市場、商業中継を区別。MR-1で配分表/日次順を具体化。
+- 注文は主体/用途/場所/商品/希望/実行可能/未受諾/確定予約、価格/観測時点を区別。未観測/なし/0Gを混同しない。同日約定後の残量、予約IDと納品対応。資金口座は主体と分離、共通資金の重複支出禁止。金融A案。
+- quote/prepareは非変異、commitは所在・商品・数量・所有/用途・予約・口座・価格・容量・revision・日を再検査し、決済/現物/割当/注文/来歴を一体確定。失敗時は部分変更・通知なし。既存core候補とland失敗停止/完了checkpointの境界を維持。将来のバッチ失効・荷主貨物・中継も考慮。新市場を部分有効化する際は未対応経路を明示停止。詳細型/関数名は後続仕様で確定する。
+- 設定と保存: 既存profile/版/指紋/旧保存互換を維持。新状態を永続化する場合は明示schema/検証/復元・無効モードとの隔離。MR-0は新保存schemaや通常saveを作らない。
+- 情報/観測: 真値/現地/観測済週報、開発診断を区別。観測ON/OFFが制御・乱数に影響しない。既存schema/ビューアを維持、今は変更しない。後続に必要な用途別物量/注文/資金/価格理由/拒否理由の観測項目を提案。
+- 実装順と残課題をMR-1〜6に配分し、後続コード接続で必須となる点と参考案を区別。未決のカテゴリ・価格式・期限・予算配分を勝手に確定しない。
+
+【U4 検証・引継】
+gom_phase4c02c_mr0_market_foundation_test_2026-12-09.txt に従う。Godot4.3、スペース、C式三項演算子禁止。既存runner/checkerを再利用し不要な長期試験を避ける。U1/U2/U3/U4の完了ごとに gom_c02c_mr0_market_foundation_work_progress.txt に対象SHA、完了/未完了、試験状態、次の作業を保存。必要な局所fixture/再現手順/summaryを登録。MR-1の詳細設計は本工程レビュー後。変更は文書、設定guard、最小fixtureに限定し、稼働CSV、価格/需要/生産/移動/契約/腐敗/金融挙動、save/schema、既定値に変更なし。既存モードの120日回帰、設定拒否・観測非変異の保証を完了条件とする。ユーザーマージは実装担当が行わない。

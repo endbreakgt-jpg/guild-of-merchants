@@ -1,0 +1,15 @@
+Guild of Merchants / MR-0 作業進捗
+2026-12-09 / 文書登録時点（実装未着手）
+ブランチ docs/phase4c02c-mr0-market-foundation-20261209
+基準main 8211cfc6635f14f662dd0cd0c15e279b0760d838
+仕様 others/specs/gom_phase4c02c_mr0_market_foundation_spec_2026-12-09.txt
+検証票 others/tests/gom_phase4c02c_mr0_market_foundation_test_2026-12-09.txt
+全体計画 others/specs/gom_phase4c02c_mr_market_reconstruction_plan_2026-12-09.txt
+PR番号・最新headはPR作成後に実装担当が記入。文書コミットは実装・検証完了を意味しない。
+U1 移転/依存監査: 未着手
+U2 設定・安全境界: 未着手
+U3 共通境界契約: 未着手
+U4 検証・引継: 未着手
+A-01〜05、B-01〜04: 未実施。C-01: 対象外（挙動不変工程）。
+既存PR #63/#65マージ済。MR-0では旧挙動の維持、MR-1以降に安全に接続する境界確認に限定。長期試験を不要に追加しない。
+次作業: U1監査を実施し台帳を保存。その後U2→U3→U4。各単位・各run終了ごとに対象SHA/条件/合否/再現情報/残課題を追記しコミット。mainマージはユーザー。
