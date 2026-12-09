@@ -15,7 +15,7 @@ U5 契約UI 完了。
 U6 回帰・実介入検証 未着手
 A-01/A-02局所OK。Godot 4.3 Linux x86_64、分離XDG_DATA_HOME。既存D-3a startはU1のA-01でOK。
 残課題: D-3b-2委託輸送（別PR）、通常save/腐敗/屋台、情報/イベント、信用解放、報酬/バランス。D-3a赤字は診断、利益保証なし。ユーザー試遊はD-3b-2後。
-次回: A-08 検証結果の比較・Windows起動確認・引継。
+次回: floorの交代制併用120日を実行し、A-08を完了。
 U2再現: --headless --script res://others/tests/gom_c02c_d3b1_offer_cases.gd。floor/seed40401/Day119→120。実掲示、rank上限、数量/容量/期限/期日/報酬と公開範囲、同日再抽選なし、移動中非表示、コピーと閲覧のRNG/資金/物量非変異確認。候補消失等の境界の網羅は未実施。
 U3再現: --headless --script res://others/tests/gom_c02c_d3b1_accept_cases.gd。floor/reorder_lot、seed40401 Day119→121。受諾・旧見積/重複/不正ID拒否、決済失敗注入の非変異、資金94700Gと帳簿、order割当・確定入荷/unknown ETA・予約非物量・翌日の報酬確保持を局所確認。重複掲示や予算の全境界は未実施。
 U4再現: --headless --script res://others/tests/gom_c02c_d3b1_delivery_cases.gd。局所fixtureで位置/供給/期限を固定。実売買取得、混在来歴と納品先購入品の除外、期限当日の到着AUTO、通知前DONE、報酬支払・上限で信用+0.5、決済失敗非変異、取消/期限翌日返金と信用-1、重複拒否、総資金94700G、旧checkpoint・通常save拒否を確認。全境界網羅は未実施。
@@ -36,3 +36,4 @@ U6 mixed: A-07 floor調達と通常売買併用120日。通常公開情報、独
 U6 browse: A-06 併用120日core/直接 と off/閲覧/ターン。経済・契約・来歴・信用・全receipt・次RNG一致。実行元 e0f442cda48b212bee1e02be66020e2acdcaa277、次RNG 197902706、原本SHA256 b65f7e9b58fd04a3694b0a7ccf525ca7f25d92fa88104d5fae73df075af7e278。細目はsummary。
 U6 lot-mixed: A-07 reorder_lot併用120日。通常公開情報、独立収支検算OK。実行元 6c7104c3bf3b622b0bdd9577ed3b5b8d36abe34f、次RNG 197902706、原本SHA256 b89af3ef1a874e167b29376358418c14a041da56dad5b9c7e56dfd201c433bcc。細目はsummary。
 U6 mixed-long: A-07 floor併用代表360日。通常公開情報、独立収支検算OK。実行元 e7ce71367603fbf37f0ccb314c69d2cdb4126b84、次RNG 197902706、原本SHA256 2152f55e408585dd3ba48ca6113d0b11d1d06bf9f8610eb76bc897f80d361c4e。細目はsummary。
+追加比較の根拠: floor契約優先120日では通常売買が発生せず調達専業と同値。通常売買を優先する7日間を納品4件ごとに設ける再現条件を追加。4日計測スモークOK。ゲームコード差分なし。

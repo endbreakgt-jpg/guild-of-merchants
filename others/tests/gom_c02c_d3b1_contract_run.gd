@@ -8,12 +8,14 @@ class DiagnosticIntel extends "res://scripts/d3a_market_intel.gd":
 
 
 var _roads := {}
+var _rotation_completed := 0
+var _ordinary_until := -1
 
 
 func run() -> void:
     var args := OS.get_cmdline_user_args()
     assert(args.size() == 7 and OS.has_environment("XDG_DATA_HOME"))
-    assert(args[0] in ["floor_v1", "reorder_lot_v1"] and args[2] in ["idle", "diagnostic", "procurement", "mixed"])
+    assert(args[0] in ["floor_v1", "reorder_lot_v1"] and args[2] in ["idle", "diagnostic", "procurement", "mixed", "rotation"])
     assert(args[3] in ["off", "core"] and args[4] in ["quiet", "browse"])
     assert(args[2] != "diagnostic" or args[4] == "quiet")
     assert(args[6].length() == 40 and args[6].is_valid_hex_number(false))
@@ -55,7 +57,9 @@ func run() -> void:
         if not w.player.enroute and args[2] != "idle":
             if args[2] == "diagnostic":
                 act(w, START + count)
-            elif not contract_act(w, advertised, START + count) and args[2] == "mixed":
+            elif args[2] == "rotation" and ordinary_window(w):
+                act(w, START + count)
+            elif not contract_act(w, advertised, START + count) and args[2] in ["mixed", "rotation"]:
                 act(w, START + count)
         var after_actions := LAND.funds(w)
         var step: Dictionary = w.d3a_step_day(args[3]) if args[4] == "quiet" else advance_by_turn(w, args[3])
@@ -94,6 +98,21 @@ func run() -> void:
     scene.free()
     print("D-3b-1 complete ", args)
     quit()
+
+
+func ordinary_window(w: World) -> bool:
+    if w.day <= _ordinary_until:
+        return true
+    var completed := 0
+    for entry in w.d3b_contract_history():
+        if entry.status == "ACTIVE":
+            return false
+        completed += int(entry.status == "DONE")
+    if completed < _rotation_completed + 4:
+        return false
+    _rotation_completed = completed
+    _ordinary_until = w.day + 6
+    return true
 
 
 func contract_act(w: World, board: Array, final_day: int) -> bool:

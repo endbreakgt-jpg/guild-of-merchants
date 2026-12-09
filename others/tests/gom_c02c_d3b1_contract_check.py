@@ -194,11 +194,30 @@ def verify(header, days, footer):
     return result
 
 
+def compare_replay(left, right):
+    start, rows, end = left
+    other_start, other_rows, other_end = right
+    for field in ("initial", "settings", "geography_sha256", "master_sha256", "run", "contract_mode"):
+        assert start[field] == other_start[field], field
+    for a, b in zip(rows, other_rows, strict=True):
+        for field in ("day", "digest", "core_digest", "contract_digest", "actions", "contracts", "funds", "cargo", "origins", "credit"):
+            assert a[field] == b[field], (a["day"], field)
+    for field in ("final", "rng", "contract_final_digest", "cost_basis"):
+        assert end[field] == other_end[field], field
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("original", type=Path)
+    parser.add_argument("--compare", type=Path, metavar="REPLAY")
     args = parser.parse_args()
-    result = verify(*read(args.original))
+    original = read(args.original)
+    result = verify(*original)
+    if args.compare:
+        replay = read(args.compare)
+        verify(*replay)
+        compare_replay(original, replay)
+        result["replay_equivalent"] = True
     with args.original.open("rb") as original:
         result["sha256"] = hashlib.file_digest(original, "sha256").hexdigest()
     result["bytes"] = args.original.stat().st_size

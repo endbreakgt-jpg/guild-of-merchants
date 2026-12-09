@@ -48,9 +48,11 @@ run mixed floor_v1 120 mixed core quiet
 run browse floor_v1 120 mixed off browse
 run lot-mixed reorder_lot_v1 120 mixed core quiet
 run mixed-long floor_v1 360 mixed core quiet
+run rotation floor_v1 120 rotation core quiet
+python "$S/gom_c02c_d3b1_contract_check.py" "$OUT/mixed.jsonl" --compare "$OUT/browse.jsonl"
 ```
 
-`diagnostic` は観測時点の全国市況を使うテスト専用の通常売買です。未来値は読みません。`procurement` は現在地の掲示・訪問・受信済み週報と公開陸路で正の見込差益の契約を選び、一度に1件を追います。成立条件を満たす経路がなければ待機します。`mixed` は追っている案件や受諾候補がないときにD-3aの遅延通常売買を行います。戦略ごとの結果であり、収益上限の推計ではありません。比較は同一seed、Day119、500G、容量40、Pilton圏内です。
+`diagnostic` は観測時点の全国市況を使うテスト専用の通常売買です。未来値は読みません。`procurement` は現在地の掲示・訪問・受信済み週報と公開陸路で正の見込差益の契約を選び、一度に1件を追います。成立条件を満たす経路がなければ待機します。`mixed` は追っている案件や受諾候補がないときにD-3aの遅延通常売買を行います。`rotation` は4件納品するごとに7日間の遅延通常売買を優先する補足条件です。契約優先の併用で通常売買が発生しなかったため、両方を実際に行う場合の比較に使います。戦略ごとの結果であり、収益上限の推計ではありません。比較は同一seed、Day119、500G、容量40、Pilton圏内です。
 
 JSONL schema1の `scope: d3b1` はD-3b-1試遊用です。日次D-2状態は `digest/core_digest`、契約・プレイヤーを含む最終境界は `contract_digest`。 `pre_auto_funds` は期限処理・NPCフェーズの後、到着AUTO前です。原本はGitHubに登録せず、収支・レシートと結果を独立checkerで照合します。
 
