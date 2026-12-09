@@ -29,3 +29,4 @@ U6 off-idle: A-06 sandbox off非介入、D-3a原本と120日全日・期末・�
 U6 off-play: A-06/A-07 sandbox off遅延通常売買、既存120日原本と全行の操作・日次状態・期末・次RNG一致。独立検算OK。実行元 834ce28b6054d36583358f90cba3a8157650e977、次RNG 197902706、原本SHA256 69a750d18d2d4b68a4ee87900f483bc83ec9ac83365a6a83018e2c350fc18d7b。細目はsummary。
 U6 idle: A-06 procurement有効無受諾120日、掲示のみ生成。従来経済状態・日次/期末・次RNG一致。実行元 310e2978226e07c9b523be28265efb26bafe6570、次RNG 197902706、原本SHA256 dff45c0ab8f47f85eec13d57d2684c39b9c4468207125c16a2822f3bf634b9c2。細目はsummary。
 U6拡張境界再点検: 受諾時の注文予約を任意化。納品・失効・取消が共通の型別prepare_resolution/apply_resolutionを通り、委託貨物返却向けの接続点を文書化。既存調達の条件・決済・公開掲示は等価。A-01〜05の局所4fixture再実行OK。
+A-07診断の初回原本は開発専用sourceラベルが既存UIに届きスクリプトエラーとなったため除外。diagnostic専用runnerがUIを外すよう修正し、4日局所スモークと独立検算OK。次は診断120日再試験。

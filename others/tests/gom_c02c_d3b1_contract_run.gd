@@ -15,6 +15,7 @@ func run() -> void:
     assert(args.size() == 7 and OS.has_environment("XDG_DATA_HOME"))
     assert(args[0] in ["floor_v1", "reorder_lot_v1"] and args[2] in ["idle", "diagnostic", "procurement", "mixed"])
     assert(args[3] in ["off", "core"] and args[4] in ["quiet", "browse"])
+    assert(args[2] != "diagnostic" or args[4] == "quiet")
     assert(args[6].length() == 40 and args[6].is_valid_hex_number(false))
     var count := int(args[1])
     assert(count >= 1 and count <= 360)
@@ -25,6 +26,8 @@ func run() -> void:
     var w: World = scene.world
     assert(w != null, scene.startup_error)
     if args[2] == "diagnostic":
+        # Developer-only market intelligence must never reach the player UI.
+        scene.get_node("SandboxView").free()
         w._d3a_intel = DiagnosticIntel.new()
     for city in w.cities:
         _roads[city] = w._orders._travel_days(w, city)
