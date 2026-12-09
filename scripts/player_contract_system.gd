@@ -348,3 +348,14 @@ func view_with_eligibility(w, entry: Dictionary) -> Dictionary:
     var view := _view(entry)
     view.eligible_qty = _handlers[entry.kind].eligible(w, entry, self)
     return view
+
+
+func sale_shortfalls(w, pid: String, qty: int) -> PackedStringArray:
+    var affected := PackedStringArray()
+    var plan := remove_cargo(w, pid, qty)
+    if plan.is_empty():
+        return affected
+    for entry in _active.values():
+        if _handlers[entry.kind].sale_shortfall(w, entry, pid, plan, self):
+            affected.append(str(entry.id))
+    return affected

@@ -150,3 +150,14 @@ func deliver(w, transfer: Dictionary, ledger) -> void:
 
 func eligible(w, offer: Dictionary, ledger) -> int:
     return ledger.eligible_cargo(w, offer.payload.pid, offer.payload.dst)
+
+
+func sale_shortfall(w, offer: Dictionary, pid: String, plan: Dictionary, ledger) -> bool:
+    var p: Dictionary = offer.payload
+    if p.pid != pid:
+        return false
+    var removed := 0
+    for city in plan.consumed:
+        if city != p.dst:
+            removed += int(plan.consumed[city])
+    return removed > 0 and eligible(w, offer, ledger) - removed < p.qty
