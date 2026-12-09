@@ -1,0 +1,22 @@
+Guild of Merchants / D-3b-1 契約共通基盤・商品調達・信用
+PR #63 / 2026-12-09 / 基準main 6c84634f03b595f2d61129154d506556265969f8
+Linux x86_64 / Godot 4.3.stable.official.77dcf97d8 / Python 3.12 / 分離XDG_DATA_HOME
+長期試験の候補コード・原本SHAは条件別。再現とWindowsは gom_c02c_d3b1_contract_reproduce.md。
+
+【局所検証】
+A-01〜02: 監査、実掲示、日次・rank上限・報酬・コピー・移動中無効。全異常系は未網羅。
+A-03: floor/reorder_lotで報酬確保、決済失敗非変異、注文割当、予約の1回加算、物量からの分離、資金94700G。
+A-04: 到着日AUTO、同都市仕入品の排除、決済失敗、期限当日と翌日、取消・返金、信用の実適用、通常保存拒否。位置・供給・期限の一部は明示fixture。
+A-05: Linux headlessの実sceneで開閉・フォーカス、受諾/取消・履歴・MAP導線・移動中ゲート。D-3a UI局所回帰OK。Windows実機は未実施。
+
+【回帰・実介入の条件別記録】
+legacy既定120日: 27404ed、D-3a既存原本と日次・期末・次RNG1430250789一致。原本SHA256 086e49968713feb07ac2892f0269dd5f7500606fbf28734be65e937aa53cb79d。
+legacy有限120日・旧v3: 候補928d5c9、既存Day180セーブ復元と再保存、日次・期末・次RNG1046784844一致。原本SHA256 63a20e31cf7e45e3350aa5bcd9b8085c1b0cd8ab2b95868731c2849744b72acb。
+旧v2: 実ファイルe9e087eの移行digest c49362bf3ebbcb08092a6dda053ffa225ee08a2c228e799a2aface8112b8672cを再確認。
+D-2別プロセス復元: Day128から同じDay129〜135、次RNG 197902706。Day135 digest 36d122a668ed997f9bb7d19e22574f70cecaf20a695f7b5d8929f298c6bb45a7。
+
+d2-floor / A-06 D-2 floor従来runner120日。D-3a保存原本と初期・全日core/land・期末/RNG一致
+  実行元 db287fb849100ffa1428a27110fca833dfd86eb5 / seed40401 / 120日 / 次RNG 197902706 / 3028140 B / 57.254秒。
+  原本SHA256 d1968e3ed5a889f89c87c2d4302e6554b944b0a84e26e3c3161c224d2df79948
+  地理指紋 a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55 / 観測schema 3
+  主コマンド引数 gom_c02c_d2c_order_run.gd floor_v1 policy_default 120 off continuous
