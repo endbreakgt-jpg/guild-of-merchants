@@ -674,6 +674,8 @@ var _d3a_owner: Node
 var _d3a_day_active := false
 var _d3a_stop_reason := ""
 var _d3a_action_revision := 0
+const PlayerContracts = preload("res://scripts/player_contract_system.gd")
+var _player_contracts: PlayerContracts
 var _d3a_intel := preload("res://scripts/d3a_market_intel.gd").new()
 
 
@@ -762,11 +764,11 @@ func select_economy_profile(profile: String, options: Dictionary = {}) -> Dictio
     return _configure_market_trial(options)
 
 
-func select_d3a_sandbox(scene: Node, policy: String) -> Dictionary:
+func select_d3a_sandbox(scene: Node, policy: String, contract_mode: String = "off") -> Dictionary:
     if _economy_profile_locked or is_inside_tree() or _is_market_trial() or get_child_count() != 0:
         return MarketTrial.failure("sandbox configuration is only available for an unconfigured World")
-    if not _d3a_scene_valid(scene) or not policy in ["floor_v1", "reorder_lot_v1"]:
-        return MarketTrial.failure("invalid D-3a scene or order policy")
+    if not _d3a_scene_valid(scene) or not policy in ["floor_v1", "reorder_lot_v1"] or not contract_mode in PlayerContracts.MODES:
+        return MarketTrial.failure("invalid sandbox scene, order policy or contract mode")
     finance_mode = "finite"
     external_trade_mode = "off"
     enable_external_signal = false
@@ -779,6 +781,8 @@ func select_d3a_sandbox(scene: Node, policy: String) -> Dictionary:
         "order_quantity_policy": policy, "arrival_policy": "policy_default"})
     if selected.ok:
         _d3a_owner = scene
+        if contract_mode == "procurement_v1":
+            _player_contracts = PlayerContracts.new()
     return selected
 
 
@@ -946,6 +950,8 @@ func _ready_market_trial() -> void:
         _land.configure(self, _market_trial_options)
     if is_d3a_sandbox():
         _d3a_intel.visit(self)
+    if _player_contracts != null:
+        _player_contracts.configure(self)
     world_updated.emit()
 
 
@@ -6718,10 +6724,18 @@ func d3a_step_day(level: String = "off", fail_at: String = "") -> Dictionary:
         _d3a_intel.visit(self)
         _world_message("%sに到着した。" % get_city_name(player.city))
         player_arrived.emit(player.city)
+    if _player_contracts != null:
+        _player_contracts.update_boards(self)
     day_advanced.emit(day)
     _d3a_day_active = false
     world_updated.emit()
     return result
+
+
+func d3b_contract_board() -> Array:
+    if _player_contracts == null or not _d3a_ready_for_action() or player.enroute:
+        return []
+    return _player_contracts.board(player.city)
 
 
 func d3a_market_observation(city: String) -> Dictionary:
