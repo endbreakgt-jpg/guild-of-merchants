@@ -5,11 +5,13 @@ Guild of Merchants / MR-0 作業進捗
 仕様 others/specs/gom_phase4c02c_mr0_market_foundation_spec_2026-12-09.txt
 検証票 others/tests/gom_phase4c02c_mr0_market_foundation_test_2026-12-09.txt
 全体計画 others/specs/gom_phase4c02c_mr_market_reconstruction_plan_2026-12-09.txt
-PR番号・最新headはPR作成後に実装担当が記入。文書コミットは実装・検証完了を意味しない。
-U1 移転/依存監査: 未着手
+PR #66。開始head 0b07b4ead5d1f52dad845246e2ec4744146ca910。最新headはPRのコミット一覧を参照。
+U1 移転/依存監査: 完了（静的照合）。台帳 ../specs/gom_c02c_mr0_boundary_audit.txt。
 U2 設定・安全境界: 未着手
 U3 共通境界契約: 未着手
 U4 検証・引継: 未着手
 A-01〜05、B-01〜04: 未実施。C-01: 対象外（挙動不変工程）。
 既存PR #63/#65マージ済。MR-0では旧挙動の維持、MR-1以降に安全に接続する境界確認に限定。長期試験を不要に追加しない。
-次作業: U1監査を実施し台帳を保存。その後U2→U3→U4。各単位・各run終了ごとに対象SHA/条件/合否/再現情報/残課題を追記しコミット。mainマージはユーザー。
+次作業: U2 起動前のoff検証と局所fixture。その後U3→U4。各単位・各run終了ごとに対象SHA/条件/合否/再現情報/残課題を追記しコミット。mainマージはユーザー。
+
+2026-12-09 U1（対象 0b07b4e）: 直接書込・呼出側guard・日次順・通知/観測段階を台帳19行に記録。A-03の現行経路を照合済、後続契約の照合はU3で完了する。旧外部/水運等とWindows実機は静的範囲。
