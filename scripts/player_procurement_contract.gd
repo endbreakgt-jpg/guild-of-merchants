@@ -110,7 +110,8 @@ func prepare_accept(w, offer: Dictionary, incoming: Dictionary) -> Dictionary:
     if reward.goods != p.bid * p.qty or reward.fee != 3.0 + 0.25 * p.capacity * p.transport_days \
             or reward.gross != reward.goods + reward.fee or not valid(w, offer, incoming):
         return {}
-    return {"dst": p.dst, "product": p.pid, "qty": p.qty, "eta": null, "order_id": offer.references.order_id}
+    return {"ok": true, "reservation": {"dst": p.dst, "product": p.pid, "qty": p.qty,
+        "eta": null, "order_id": offer.references.order_id}}
 
 
 func accept_warnings(w, offer: Dictionary) -> Array:
@@ -122,17 +123,22 @@ func accept_warnings(w, offer: Dictionary) -> Array:
     return warnings
 
 
-func prepare_delivery(w, offer: Dictionary, ledger) -> Dictionary:
+func prepare_resolution(w, offer: Dictionary, status: String, ledger) -> Dictionary:
+    if status != "DONE":
+        return {"ok": true}
     var p: Dictionary = offer.payload
     if p.dst != w.player.city or w.day > offer.deadline or not w._land_can_receive(p.dst, p.pid, p.qty):
         return {}
     var origins: Dictionary = ledger.remove_cargo(w, p.pid, p.qty, p.dst)
     if origins.is_empty():
         return {}
-    return {"city": p.dst, "pid": p.pid, "qty": p.qty, "origins": origins}
+    return {"ok": true, "transfer": {"city": p.dst, "pid": p.pid, "qty": p.qty, "origins": origins}}
 
 
-func deliver(w, transfer: Dictionary, ledger) -> void:
+func apply_resolution(w, plan: Dictionary, ledger) -> void:
+    var transfer: Dictionary = plan.get("transfer", {})
+    if transfer.is_empty():
+        return
     var pid: String = transfer.pid
     var city: String = transfer.city
     var qty: int = transfer.qty

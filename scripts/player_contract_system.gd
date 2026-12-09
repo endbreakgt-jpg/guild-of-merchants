@@ -159,8 +159,8 @@ func quote_accept(w, id: Variant) -> Dictionary:
     var entry: Dictionary = _entries[id]
     if not _handlers.has(entry.kind):
         return _failure("未対応の契約種別です")
-    var reservation: Dictionary = _handlers[entry.kind].prepare_accept(w, entry, w._classified_incoming_cargo())
-    if reservation.is_empty():
+    var plan: Dictionary = _handlers[entry.kind].prepare_accept(w, entry, w._classified_incoming_cargo())
+    if not plan.get("ok", false):
         return _failure("募集の需要・供給・期限・予算を満たしません")
     var ref := _ref(id)
     var pending := {"id": id, "reserved_reward": 0.0}
@@ -168,7 +168,7 @@ func quote_accept(w, id: Variant) -> Dictionary:
     if not Finance.quote(w, legs, {"player_contract": pending}).ok:
         return _failure("報酬を確保できません")
     return {"ok": true, "id": id, "day": w.day, "turn": w.turn, "revision": w._d3a_action_revision,
-        "contract": _view(entry), "reservation": reservation,
+        "contract": _view(entry), "reservation": plan.get("reservation", {}),
         "warnings": _handlers[entry.kind].accept_warnings(w, entry)}
 
 
@@ -256,16 +256,24 @@ func commit_origins(pid: String, plan: Dictionary) -> void:
 
 
 func _resolution(w, entry: Dictionary, status: String) -> Dictionary:
+    var plan: Dictionary = _handlers[entry.kind].prepare_resolution(w, entry, status, self)
+    if not plan.get("ok", false):
+        return {}
     var paid: float = entry.reserved_reward
     if paid != entry.reward.gross or not is_finite(paid) or paid <= 0.0 or entry.escrow != _ref(entry.id):
         return {}
     var to: Array = Finance.actor(w.player, true) if status == "DONE" else entry.payer_account
     var reason := {"DONE": "deliver", "CANCELLED": "cancel", "EXPIRED": "expire"}
-    return {"status": status, "event": reason[status], "legs": [Finance.leg(entry.escrow, to, paid,
+    return {"status": status, "event": reason[status], "plan": plan, "legs": [Finance.leg(entry.escrow, to, paid,
         "player_contract_" + reason[status])]}
 
 
 func _commit_resolution(w, entry: Dictionary, receipt: Dictionary) -> Dictionary:
+    var plan: Dictionary = receipt.plan
+    _handlers[entry.kind].apply_resolution(w, plan, self)
+    receipt.erase("plan")
+    if plan.has("transfer"):
+        receipt["transfer"] = plan.transfer
     var province: String = entry.issuer_province
     var previous: float = w.get_province_reputation(province)
     var wanted: float = entry.credit_success if receipt.status == "DONE" else entry.credit_failure
@@ -309,16 +317,12 @@ func deliver_at_arrival(w) -> Array:
     ids.sort()
     for id in ids:
         var entry: Dictionary = _active[id]
-        var handler: RefCounted = _handlers[entry.kind]
-        var transfer: Dictionary = handler.prepare_delivery(w, entry, self)
-        if transfer.is_empty():
-            continue
         var receipt := _resolution(w, entry, "DONE")
-        if receipt.is_empty() or not w._settle_player_contract(receipt.legs):
+        if receipt.is_empty():
+            continue
+        if not w._settle_player_contract(receipt.legs):
             event("reject", entry, w.day, {"reason": "delivery_settlement"})
             continue
-        handler.deliver(w, transfer, self)
-        receipt["transfer"] = transfer
         resolved.append(_commit_resolution(w, entry, receipt))
     return resolved
 
