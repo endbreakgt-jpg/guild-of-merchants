@@ -674,6 +674,9 @@ var _d3a_owner: Node
 var _d3a_day_active := false
 var _d3a_stop_reason := ""
 var _d3a_action_revision := 0
+const PlayerContracts = preload("res://scripts/player_contract_system.gd")
+var _player_contracts: PlayerContracts
+var _d3b_day_notices: Array = []
 var _d3a_intel := preload("res://scripts/d3a_market_intel.gd").new()
 
 
@@ -762,11 +765,11 @@ func select_economy_profile(profile: String, options: Dictionary = {}) -> Dictio
     return _configure_market_trial(options)
 
 
-func select_d3a_sandbox(scene: Node, policy: String) -> Dictionary:
+func select_d3a_sandbox(scene: Node, policy: String, contract_mode: String = "off") -> Dictionary:
     if _economy_profile_locked or is_inside_tree() or _is_market_trial() or get_child_count() != 0:
         return MarketTrial.failure("sandbox configuration is only available for an unconfigured World")
-    if not _d3a_scene_valid(scene) or not policy in ["floor_v1", "reorder_lot_v1"]:
-        return MarketTrial.failure("invalid D-3a scene or order policy")
+    if not _d3a_scene_valid(scene) or not policy in ["floor_v1", "reorder_lot_v1"] or not contract_mode in PlayerContracts.MODES:
+        return MarketTrial.failure("invalid sandbox scene, order policy or contract mode")
     finance_mode = "finite"
     external_trade_mode = "off"
     enable_external_signal = false
@@ -779,6 +782,8 @@ func select_d3a_sandbox(scene: Node, policy: String) -> Dictionary:
         "order_quantity_policy": policy, "arrival_policy": "policy_default"})
     if selected.ok:
         _d3a_owner = scene
+        if contract_mode == "procurement_v1":
+            _player_contracts = PlayerContracts.new()
     return selected
 
 
@@ -946,6 +951,8 @@ func _ready_market_trial() -> void:
         _land.configure(self, _market_trial_options)
     if is_d3a_sandbox():
         _d3a_intel.visit(self)
+    if _player_contracts != null:
+        _player_contracts.configure(self)
     world_updated.emit()
 
 
@@ -1050,10 +1057,12 @@ func step_land_trial_day(candidate_day: Variant, level: String = "core", fail_at
     _land.reject_samples = 0
     _adopt_market_day(core)
     _land.event_day = day
+    var expired := _player_contracts.expire(self) if _player_contracts != null and fail_at != "land_after_core" else {"ok": true}
+    _d3b_day_notices = expired.get("receipts", [])
     var opening_arrivals := _land.arrivals(self) if level != "off" else []
     var mass := d3a_quantities() if is_d3a_sandbox() else LandTrial.quantities(self)
     var opening := LandTrial.funds(self)
-    var projection := {} if fail_at == "land_after_core" else _land.project(self)
+    var projection := {} if fail_at == "land_after_core" or not expired.ok else _land.project(self)
     var completed: bool = projection.get("ok", false)
     if completed:
         _orders.evaluate(self, _land.forecast)
@@ -1064,7 +1073,7 @@ func step_land_trial_day(candidate_day: Variant, level: String = "core", fail_at
     _land.phase = "complete" if completed else "failed"
     if not completed:
         _land_stepping = false
-        return MarketTrial.failure("land phase stopped after core; restore the preceding completed day")
+        return expired if not expired.ok else MarketTrial.failure("land phase stopped after core; restore the preceding completed day")
     var result := {"ok": true, "day": day, "phase": "after_land_commit", "funds": LandTrial.funds(self)}
     if level != "off":
         result.merge({"core": core.report, "forecast": _land.forecast.duplicate(true), "orders": _orders.snapshot(),
@@ -4543,6 +4552,8 @@ func _classified_incoming_cargo() -> Dictionary:
     if _land != null and _land.comparison != null and _land.comparison.reorders():
         for arrival in _land.arrivals(self):
             LandTrial.Comparison.add_arrival(incoming, arrival)
+    if _player_contracts != null:
+        _player_contracts.include_reservations(incoming, _land.comparison != null and _land.comparison.reorders())
     return incoming
 
 func _commission_incoming() -> Dictionary:
@@ -6708,20 +6719,101 @@ func d3a_step_day(level: String = "off", fail_at: String = "") -> Dictionary:
         _d3a_day_active = false
         world_updated.emit()
         return MarketTrial.failure(_d3a_stop_reason)
-    _d3a_intel.completed_day(self)
-    if player.enroute and player.arrival_day == day:
+    var arrived: bool = player.enroute and player.arrival_day == day
+    if arrived:
         player.city = player.dest
         player.dest = ""
         player.enroute = false
         player.last_arrival_day = day
         player.arrival_day_base = 0
+        if _player_contracts != null:
+            _d3b_day_notices.append_array(_player_contracts.deliver_at_arrival(self))
         _d3a_intel.visit(self)
         _world_message("%sに到着した。" % get_city_name(player.city))
+    _d3a_intel.completed_day(self)
+    if _player_contracts != null:
+        _player_contracts.update_boards(self)
+        for notice in _d3b_day_notices:
+            _d3b_publish_resolution(notice)
+        if level != "off":
+            result["sandbox_final_funds"] = LandTrial.funds(self)
+            result["sandbox_contract_schema"] = PlayerContracts.SCHEMA
+    if arrived:
         player_arrived.emit(player.city)
     day_advanced.emit(day)
     _d3a_day_active = false
     world_updated.emit()
     return result
+
+
+func d3b_contract_board() -> Array:
+    if _player_contracts == null or not _d3a_ready_for_action() or player.enroute:
+        return []
+    var offers := []
+    for offer in _player_contracts.board(player.city):
+        offers.append(_player_contracts.view_with_eligibility(self, offer))
+    return offers
+
+
+func d3b_contract_quote(id: Variant) -> Dictionary:
+    if _player_contracts == null or not _d3a_ready_for_action() or player.enroute:
+        return MarketTrial.failure("この状態では契約できません")
+    return _player_contracts.quote_accept(self, id)
+
+
+func d3b_contract_accept(id: Variant, quote: Dictionary) -> Dictionary:
+    if _player_contracts == null or not _d3a_ready_for_action() or player.enroute:
+        return MarketTrial.failure("この状態では契約できません")
+    var result := _player_contracts.accept(self, id, quote)
+    if result.ok:
+        _d3a_action_revision += 1
+        _world_message("契約 %d を受諾しました" % id)
+        world_updated.emit()
+    return result
+
+
+func d3b_contract_history() -> Array:
+    if _player_contracts == null or not _d3a_ready_for_action() or player.enroute:
+        return []
+    return _player_contracts.active_and_history(self)
+
+
+func d3b_contract_cancel_quote(id: Variant) -> Dictionary:
+    if _player_contracts == null or not _d3a_ready_for_action() or player.enroute:
+        return MarketTrial.failure("この状態では契約を取り消せません")
+    return _player_contracts.quote_cancel(self, id)
+
+
+func d3b_contract_cancel(id: Variant, quote: Dictionary) -> Dictionary:
+    if _player_contracts == null or not _d3a_ready_for_action() or player.enroute:
+        return MarketTrial.failure("この状態では契約を取り消せません")
+    var result := _player_contracts.cancel(self, id, quote)
+    if result.ok:
+        _d3b_publish_resolution(result.receipt)
+        world_updated.emit()
+    return result
+
+
+func d3b_contract_checkpoint() -> Dictionary:
+    if _player_contracts == null or _d3a_day_active or _land.phase != "complete" or not _d3a_stop_reason.is_empty():
+        return {}
+    return {"schema": PlayerContracts.SCHEMA, "economy": make_market_trial_checkpoint(),
+        "contracts": _player_contracts.snapshot(), "funds": LandTrial.funds(self),
+        "player": player.duplicate(true), "credit": rep_by_province.duplicate(),
+        "action_revision": _d3a_action_revision}
+
+
+func _d3b_publish_resolution(receipt: Dictionary) -> void:
+    _d3a_action_revision += 1
+    if receipt.credit_delta != 0.0:
+        reputation_changed.emit(receipt.province, receipt.old_credit, receipt.credit, receipt.credit_delta, receipt.event)
+    var label: String = {"DONE": "納品完了", "EXPIRED": "期限切れ", "CANCELLED": "取消"}[receipt.status]
+    _world_message("契約 %d / %s / %s 信用 %+.3f" % [receipt.id, label, receipt.province, receipt.credit_delta])
+
+
+func _settle_player_contract(legs: Array, staged: Dictionary = {}) -> bool:
+    return _player_contracts != null and not _land.block_settlement_for_fixture \
+        and Finance.settle(self, legs, staged, false)
 
 
 func d3a_market_observation(city: String) -> Dictionary:
@@ -7156,6 +7248,11 @@ func d3a_trade(direction: String, pid: String, quantity: Variant, quote: Diction
     var next_carry: int = current.carry + (-qty if selling else qty)
     if not MarketTrial.quantity_valid(next_stock) or next_carry < 0:
         return MarketTrial.failure("取引後の数量が不正です")
+    var provenance := {}
+    if _player_contracts != null:
+        provenance = _player_contracts.remove_cargo(self, pid, qty) if selling else _player_contracts.purchase_cargo(self, pid, qty, city)
+        if provenance.is_empty():
+            return MarketTrial.failure("貨物の取得都市を確認できません")
     var gross: float = current.unit_price * qty
     var tax: float = gross * current.tax_rate
     var legs := _market_sale_legs(player, city, gross, tax) if selling else [
@@ -7167,6 +7264,8 @@ func d3a_trade(direction: String, pid: String, quantity: Variant, quote: Diction
         player.cargo.erase(pid)
     else:
         player.cargo[pid] = next_carry
+    if _player_contracts != null:
+        _player_contracts.commit_origins(pid, provenance)
     if current.registered:
         stock[city][pid].qty = next_stock
     else:

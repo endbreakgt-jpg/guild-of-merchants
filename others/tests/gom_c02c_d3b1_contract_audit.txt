@@ -1,0 +1,15 @@
+D-3b-1 / U1 接続監査 / 2026-12-09
+参照head ec6a519a4de94bfc641aa91a6f965adc4486e8a0、基準main 6c84634f03b595f2d61129154d506556265969f8。
+
+境界                       既存の入口・実測対象                  D-3b-1の接続
+起動・互換                 World.select_economy_profile / select_d3a_sandbox / _d3a_scene_valid、d3a_sandbox._ready   専用sceneだけで契約モード固定。従来scene runnerがorder_policyを注入する経路は明示off、裸headless不可。A-01/A-06。
+旧契約                     World._contracts_generate_monthly_offers / _contracts_rng / _contracts_offers_count / contracts_accept / contracts_try_auto_deliver_at / _contracts_sweep_expired / _contracts_apply_result   旧月次3〜5枠、契約用RNG、信用・AUTO・期限・TUT、旧セーブを維持。専用UI/台帳からのみ接続。A-01/A-05/A-06。
+日次                       World.step_land_trial_day / d3a_step_day / _run_land_actors   core確定直後、予測前に期限超過の返金。NPC実処理後にプレイヤー到着/契約AUTO、掲示更新、一回の通常通知。途中失敗は既存停止境界。A-04。
+金融                       Finance.snapshot / accounts_exist/_exists / quote / settle / _resolve、World._real_settle、LandTrial.funds   既存管理escrowへplayer_contract連番とreward pocket。ステージされた受諾用残高0を見積/決済で検証し、成功後だけ台帳公開。旧NPC escrowと衝突分離。A-03/A-04。
+需要                       OrderSystem.open_order / allocate / evaluate、LandTrial.project / basis / acceptance   締結時に現存購入open_qtyと非変異basisを再検証、その日だけallocate。次日以降は予定をforecastへ反映して再計算。解除後は次日評価で再利用。A-02/A-03。
+ETA・所有                 World._classified_incoming_cargo / LandTrial.arrivals / LandOrderComparison.add_arrival   未取得契約予約はconfirmed・ETA不明を1回更新。実貨物を返すLandTrial.arrivalsとNPC job/物量には入れない。D-3b-2の荷主cargoは独立所有/納品・返却境界。A-03/A-04。
+売買・移動                 World._d3a_trade_quote / d3a_trade / d3a_depart / d3a_quantities   既存金融決済と市場登録を利用。取得都市を購入/売却に接続、出発で来歴を変えない。契約納品は市場所有移転とescrow決済。A-04/A-05。
+UI                         ui/menu_panel.gd _on_contracts / _open_contracts_window / close_contract_windows、d3a_sandbox_view.gd   募集・受諾/履歴の操作構成のみ継承。現在地、非移動時の公開掲示とコピーを提供。A-05。
+保存・観測                 World.make_market_trial_checkpoint / restore_market_trial_checkpoint / _save_boundary_safe / _make_save_payload、LandTrial.checkpoint   旧試験schema3/4とlegacy save維持。sandbox契約・来歴・人物を独立digestとして付加。通常save・区間復元は後続。A-04/A-06/A-08。
+
+監査の再現: world.gdでcontracts/d3a/settle/arrivals/save、ui/menu_panel.gdでcontract、scripts/finance_system.gd、economy_land_trial.gd、order_system.gd、land_order_comparison.gdで上記関数をrgし、シグナルと実行順を確認。経済試験運用 economy_test_policy.txt。

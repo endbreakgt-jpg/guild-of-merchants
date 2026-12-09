@@ -82,3 +82,4 @@
 
 - [O-1b 物流・注文・NPC観測 検証票](gom_phase4c_observer_o1b_test_2026-12-08.txt)／[作業進捗](gom_observer_o1b_work_progress.txt)／[検証結果・再現](gom_observer_o1b_summary.txt)。Windows実機：計算/DB/直接serve/閲覧成功、bat未解決。
 - [D-3a 通常売買・移動・ゲーム画面 検証票](gom_phase4c02c_d3a_game_test_2026-12-08.txt)／[作業進捗](gom_c02c_d3a_game_work_progress.txt)／[検証結果](gom_c02c_d3a_game_summary.txt)／[Windows起動・再現](gom_c02c_d3a_game_reproduce.md)。
+- [D-3b-1 契約共通基盤・商品調達 検証票](gom_phase4c02c_d3b1_contract_foundation_test_2026-12-09.txt)／[進捗](gom_c02c_d3b1_contract_work_progress.txt)／[結果](gom_c02c_d3b1_contract_summary.txt)／[起動と再現](gom_c02c_d3b1_contract_reproduce.md)。

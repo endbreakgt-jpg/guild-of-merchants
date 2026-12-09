@@ -1,0 +1,36 @@
+Guild of Merchants / Phase 4-C-02c-1 D-3b-1 契約共通基盤・商品調達
+2026-12-09 / ユーザー方針承認済（契約拡充・アービトラージ困難時の仕事、調達/委託輸送の段階実装）
+基準main 6c84634f03b595f2d61129154d506556265969f8
+参照: はじめに、引継、憲法、gom_phase4c02c_d3_game_save_design_2026-12-08.txt §3、D-3a仕様/検証/結果、D-2b/D-2c仕様/観測契約、../reference/gom_player_information_and_playtest_notes_2026-12-08.txt、../tests/economy_test_policy.txt。先行設計との差は本書優先。
+目的: 契約を旅の主軸かつ通常売買の商機が乏しい局面の実需に基づく仕事とする。常時契約/利益/破綻回避を保証せず、架空需要や資金を生成しない。平時の行商成立は遊戯性評価。D-3b-1で共通基盤と自己資金調達、D-3b-2で同基盤に荷主所有貨物の委託輸送を追加（別PR、レビュー/ユーザーマージ後）。両方接続後をユーザー本格試遊の節目とする。代理購入/委託販売/調査/書簡/特殊契約は後続。
+
+【1. U1 接続監査・共通基盤】
+- legacy既定、旧契約/Story/TUT/旧save/従来headless/観測schemaを維持。D-3a専用sandboxの明示入口に contract_mode=off/procurement_v1 を追加。新sandbox通常はprocurement_v1、offを再現比較用に明示選択、従来runnerはoff固定。裸headlessでは無効。ready前に固定、未知組合せ拒否。Day119、seed40401、500G/cap40/RE0001、94700G、floor_v1既定/reorder_lot_v1比較、D-3a他条件不変。水運/外部/腐敗/屋台/通常save/Story/外乱/情報コマンドoff。NPC人数・価格・マスター・旅費調整なし。
+- world.gdの旧_contracts_*（月次生成・rank別3〜5件・個別rng・AUTO納品・期限・信用）、ui/menu_panel.gd、d3a_sandbox_view.gd、Finance.snapshot/_resolve/_exists/quote/settle、LandTrial.funds/arrivals/project/basis/acceptance/checkpoint、OrderSystem.evaluate/allocate、D-2c時点入荷、_classified_incoming_cargo、step_land_trial_day/d3a_step_day、d3a_trade/移動、通常saveを監査し接続表を記録。旧ガードの無条件撤廃・二重通知なし。
+- 独立モジュールに共通契約台帳（例 player_contract_system.gd、実装名を記録）。Worldはゲーム操作/経済決済境界、UIは非変異の表示用コピー。型別候補生成・受諾検証/準備・達成検証/準備・終了/取消・表示payloadを明示dispatch/handlerに分離。共通台帳はID・状態・期限・当事者・報酬確保・信用・通知管理。全種類を配送前提の必須pid/qtyで縛らない。不正kind/payload拒否。未実装種別のダミー実行や過大な汎用スクリプトエンジン不要。
+- 共通項目: 一意の非再利用ID（乱数非消費連番、上限検査）、kind/schema、board_city（受諾場所）、issuer_province、payer_account、created/posted/offer_until/deadline/accepted/resolved day、status、報酬内訳/gross/税/net、escrow識別子、信用予定/適用値、根拠参照（order_id等）、kind固有payload。調達はdst,pid,qty,size/総容量,報酬算定根拠,必要日数。掲示地・依頼主・納品先・信用帰属・支払口座は同一と仮定しない。OFFERED→ACTIVE→DONE/EXPIRED/CANCELLED（取消は失敗扱い）、未受諾はWITHDRAWN/EXPIRED_OFFER等の非信用イベント。終了/通知一度のみ。専用rngまたは決定的選択、経済乱数非消費、閲覧でID/RNG/状態変化なし。
+- 契約escrowはFinance管理口座（例 escrow/player_contract:<id>/reward）としてresolve/exists/snapshot/quote/settleへ接続、staged opening検証、NPC jobとのID衝突禁止。LandTrial.fundsと独立検算で94700G±1e-6、全管理口座非負。商品別収支±1e-6、資金/所有/注文/予約/信用/状態/通知の原子性。通常saveはD-3d。契約を欠く旧checkpointを新sandboxの復旧として扱わない。旧checkpoint3/4はoffで不変。新契約検証用の版付きdigestは台帳/確保金/予約/自己貨物来歴/信用/player移動等を含む。同等性未保証の区間再開なし。
+
+【2. U2 募集・情報】
+- rank式 clamp(2+floor(rank/3),3,5) を都市掲示上限として維持。件数保証なし。初回Day120の日次完了後。以降1日1回、core→予測/注文→NPC→player到着/AUTO納品→掲示更新。残存需要から補充。有効な募集を翌日も維持、受諾/期限/需要・予算不足等で空いた枠のみ次の日次で補充。閲覧/同日受諾で再抽選・即補充なし。ID/数量/金額維持、不成立は取下げ、新IDで補充。受諾時再検証。募集期限は納品期限を越えず調達/移動余裕がなくなれば取下げ。月次全面再生成廃止は新sandboxのみ。
+- 掲示都市と同provinceの他都市を納品候補（Pilton重点、到達可能陸路）。現在地の掲示のみ閲覧/受諾、移動中不可。公募はギルドの日次公開情報。最新遠隔相場/他都市掲示/供給元在庫・現金・未公募需要・予測を漏らさない。公募の条件・出典/掲示日・既知地理のみ。週報7日遅延維持。情報収集コマンドは後続。
+- 実在するD-2購入注文open_qtyと現在の非変異basisのbuy_qty（floorはbuy_floor）のmin、通常商品、他都市の登録市場に実供給可能な現物、到達可能な期限、依頼主実資金を候補条件とする。受諾時再検査。候補比較は安定順、必要なら日/都市/seed専用rngで選出。レアリティ普通相当、旧数量/倍率無効。候補0件可、架空fallbackなし。数量は未受注需要・供給候補現物floor・契約容量30以下（初期cap40）・予算で切る。容量10〜30目安、小口1個可。同時受諾3件、全契約同時積載保証なし。現荷物・必要容量表示、単体cap超え拒否、自己資金/空き不足のみでは将来調達を一律拒否しない（警告）。供給判定は利益保証でない。
+- 暫定報酬: 商品対価=掲示時納品先bid×qty、調達手数料=3G+0.25G×qty×size×基準輸送日数（D-2物流係数借用、自己資金リスクへの十分性は未確認）。基準日数は実在供給候補→納品先の最短陸路、最短候補を安定ID順で選出し掲示時固定。供給元の最新価格/在庫を公開しない。仕入先自由。期限8〜20日、掲示地→供給候補→納品先の移動+調達余裕2日以上、20日超必要なら除外。期限当日可。契約税は暫定0、商品対価/手数料/税/総額明示、税制後続。受諾時報酬再計算なし、不足なら拒否。利益保証のための価格/数量/報酬操作なし。
+
+【3. U3 受諾・金融・予約】
+- quote/acceptは現在地・非enroute・日次完了・mode・offer ID/版・期限・状態・qty/通常商品・依頼主・予算・最新未受注需要を検証。stale/不足は全量拒否、勝手な数量縮小なし。依頼主民間→契約escrowへ全額確保、active化、未受注枠割当、掲示除外、action revision更新を一括。未受諾は資金/現物/需要を確保しない。共有需要の複数掲示は可、二重確約不可。
+- 契約確約は実貨物と別の未取得調達予定。注文上は確定予約として都市商品ごと一度だけ控除。OrderSystem.allocate と LandTrial.basis/acceptance双方に接続、NPC購入/販売起点・混載/中継/通常売却と整合。reorder_lotは確定ETA不明、deadlineをETAにしない。unknown控除へ一度のみ。_classified_incoming_cargo と LandTrial.arrivals の二重計上注意。player_contract予約を実物流/物量/実入荷/NPC job件数に算入しない。受諾/解除で生産消費/価格を直接変更しない。解除後注文枠の再利用を次回日次評価で保証、同日再開する場合は対象残余のみ整合、全体二重評価禁止。自己の契約予約を通常市場売却で勝手に取り戻さない。
+- 受諾だけで現物生成なし。D-3b-2の委託貨物は独立所有/所在、容量/日次物量/移動/決済の接続点を文書化、今回は未実装。
+
+【4. U4 AUTO納品・来歴・期限/信用】
+- 既存到着AUTO納品を接続（player.city更新後、player_arrived通知/UI更新前、日次成功後）。一括全量、同一destinationの複数契約は安定ID順、重複利用不可。受諾前取得の適格自己貨物も使用可。取得都市別数量の薄い補助台帳（購入加算、通常売却/納品で実消費分控除、決定的選択順、cargo合計一致）。納品先で購入した商品を同じ市場へ納品して手数料を得ることは禁止、持ち出し戻りでも取得都市不変。別都市取得品を実際に運ぶ。来歴捏造/再初期化禁止、腐敗lotとの統合点を記録。offの旧cargo/fixtureを壊さない。自己貨物の売却は可（契約不足警告）、拘束は今回なし。
+- 所在/active/期限/適格自己貨物/全量/escrow/市場登録可能性を検証し、cargo/来歴控除、納品市場へ全量（D-2登録API、次core消費、同日価格更新なし）、escrow→player、DONE、予約解除、発行州信用+1（既存0..100、実適用値表示）を一括。架空contract_client決済/旧trace二重記録なし。受諾後の需要縮小/買主残高0でも確約履行。決済失敗/不整合/貨物不足は全状態不変、成功通知なし。day==deadline可。不足はactive維持、再訪可。到着以外の手動納品/同都市受諾即納品なし。
+- day>deadlineのactiveはcore完了後、予測/注文/NPC判断より前に失効・返金・予約解除・信用-1。core前失敗は無変異、途中失敗は既存停止境界、二重日次/終了不可。現在地・非enroute・activeで確認のうえ手動取消可、同じ返金/信用-1、自己貨物残る。月跨ぎ/掲示更新でactive消去なし。信用は増減/表示のみ、都市解放/契約格付け/情報権限後続。閲覧でsweepしない。
+- NPCフェーズ後AUTO納品を含むsandbox最終状態・全レシート/資金/物量を別schemaに記録し既存D-2契約/schemaの意味を変えない。契約イベントpost/withdraw/accept/deliver/expire/cancel/reject、ID/根拠/理由/日/qty/escrow legs/信用/予約/商品移転。計測offでも同一状態、通常行動ログ既存上限、長期保持はD-3d/O-2。
+
+【5. U5 UI】
+旧menu_panelの募集/受諾済一覧の操作構成を踏襲、sandboxに旧World/Story/月次生成を混入させない。共通表示行+kind別詳細、種別・掲示都市・納品先・商品/数量/容量・総額と内訳（利益でない）・期限/掲示日・受諾可否・所持適格量・信用・受諾数・成功/失敗/取消理由。地図/移動準備への導線、未実装kind選択不可、受諾/取消確認、到着AUTO通知、一覧更新。閲覧無料、能動情報後続。MAP/都市/契約の排他/フォーカス/閉じる/戻る/連打、遠隔掲示/見積不可。公募非保証明示、D-3a売買/週報/容量表示維持。
+
+【6. U6 検証・次工程】
+検証票参照。D-3a既存遅延通常売買120日基準はoff条件と同一性確認して再利用。floorで当日完全情報通常売買（開発診断、未来なし、off）、調達のみ、調達+通常売買各120日、代表360日1本。reorder_lot併用120日代表比較。全直積不要。通常情報runnerは公募・現在地・週報/訪問・地理のみ、完全情報でも戦略限界あり収益上限でない。候補/空欄/成立/期限/信用/対価/手数料/旅費/仕入/未売原価/現金/収益/行動不能/多様性/予約競合/情報遅延を記録。赤字/自然契約不足は診断、整合性保証NGと区別、架空救済なし。T1/T2/T3/旧互換優先。
+D-3b-2別PR: NPC委託purchase/sale-origin決済/escrow/混載を参考に荷主所有/貨物実確保/受領・納品/容量/旅費/商品代と報酬の分離/売却不可/失効返却・所在・損失責任を詳細設計。未実装委託を合格扱いしない。D-3b-2レビュー/マージ後ユーザー30日目安の手動試遊、D-3b-1短期確認は任意。情報・イベント・他契約・恒久バランス後続。U1〜U6直列、単位/条件ごと進捗commit。mainはユーザー。

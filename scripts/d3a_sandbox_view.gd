@@ -2,6 +2,7 @@ extends Control
 ## Sandbox uses the real map and native Godot controls. Legacy HUD/Story stay separate.
 
 const MapView = preload("res://scripts/map_layer.gd")
+const ContractPanel = preload("res://scripts/d3b_contract_panel.gd")
 var world: World
 var _title := Label.new()
 var _notice := Label.new()
@@ -18,6 +19,10 @@ var _prepare := Button.new()
 var _day := Button.new()
 var _turn := Button.new()
 var _map_switch := Button.new()
+var _contracts_button: Button
+var _contracts_panel: ContractPanel
+var _market_pane: VBoxContainer
+var _contract_notice: Label
 var _map_container := SubViewportContainer.new()
 var _map := MapView.new()
 var _quote := {}
@@ -59,6 +64,7 @@ func _ready() -> void:
     body.size_flags_vertical = SIZE_EXPAND_FILL
     root_box.add_child(body)
     var left := VBoxContainer.new()
+    _market_pane = left
     left.custom_minimum_size.x = 435
     body.add_child(left)
     left.add_child(_cities)
@@ -89,6 +95,24 @@ func _ready() -> void:
         _direction.select(1)
         _select_product(str(_cargo.get_item_metadata(index))))
 
+    if world._player_contracts != null:
+        _contracts_button = Button.new()
+        _button(buttons, _contracts_button, "契約", _toggle_contracts)
+        _contract_notice = Label.new()
+        _contract_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+        root_box.add_child(_contract_notice)
+        world.supply_event.connect(func(_city_id, _product_id, _qty, mode, message):
+            if mode == "system" and str(message).begins_with("契約 "):
+                _contract_notice.text = str(message))
+        _contracts_panel = ContractPanel.new()
+        _contracts_panel.world = world
+        _contracts_panel.hide()
+        body.add_child(_contracts_panel)
+        _contracts_panel.close_requested.connect(_close_contracts)
+        _contracts_panel.destination_requested.connect(func(city):
+            _toggle_map()
+            _select_city(city)
+            _prepare.grab_focus())
     body.add_child(_map_container)
     _map_container.stretch = true
     _map_container.custom_minimum_size = Vector2(500, 350)
@@ -132,7 +156,28 @@ func _select_product(pid: String) -> void:
     _refresh_quote()
 
 
+func _toggle_contracts() -> void:
+    if _contracts_panel.visible:
+        _close_contracts()
+        return
+    _move_quote.clear()
+    _market_pane.hide()
+    _contracts_panel.open_board()
+    _refresh()
+
+
+func _close_contracts() -> void:
+    if _contracts_panel == null or not _contracts_panel.visible:
+        return
+    _contracts_panel.hide()
+    _market_pane.show()
+    _refresh()
+    if not _contracts_button.disabled:
+        _contracts_button.grab_focus()
+
+
 func _toggle_map() -> void:
+    _close_contracts()
     _map_mode = not _map_mode
     _move_quote.clear()
     _map.set_map_input_enabled(_map_mode and not world.player.enroute)
@@ -143,7 +188,12 @@ func _toggle_map() -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-    if _map_mode and not _map_switch.disabled and event.is_action_pressed("ui_cancel"):
+    if not event.is_action_pressed("ui_cancel"):
+        return
+    if _contracts_panel != null and _contracts_panel.visible:
+        _close_contracts()
+        get_viewport().set_input_as_handled()
+    elif _map_mode and not _map_switch.disabled:
         _toggle_map()
         _map_switch.grab_focus()
         get_viewport().set_input_as_handled()
@@ -187,7 +237,17 @@ func _refresh() -> void:
     _day.disabled = stopped
     _turn.disabled = stopped
     _map_switch.disabled = stopped
-    _prepare.disabled = stopped or travelling or _city == world.player.city
+    var contracts_visible := _contracts_panel != null and _contracts_panel.visible
+    if _contracts_button != null:
+        _contracts_button.disabled = stopped or travelling or _map_mode or not local
+        _contracts_button.text = "契約を閉じる" if contracts_visible else "契約"
+        if contracts_visible and _contracts_button.disabled:
+            _contracts_panel.hide()
+            _market_pane.show()
+            contracts_visible = false
+        if contracts_visible:
+            _contracts_panel.render()
+    _prepare.disabled = stopped or travelling or contracts_visible or _city == world.player.city
     _move.disabled = _move_quote.is_empty() or stopped or travelling
     _map.set_map_input_enabled(_map_mode and not stopped and not travelling)
     _title.text = "D-3a sandbox  %s  Day %d / Turn %d  %s  %.3fG  積載 %d/%d" % [
@@ -199,6 +259,8 @@ func _refresh() -> void:
         _notice.text = "%sへ移動中 / Day %d 到着予定" % [world.get_city_name(world.player.dest), world.player.arrival_day]
     elif _move_quote.is_empty():
         _notice.text = "契約・護衛・水運・腐敗・通常保存は対象外。遠隔情報は観測日を確認してください。"
+        if _contracts_button != null:
+            _notice.text = "商品調達は現在地の「契約」から受諾できます。護衛・水運・腐敗・通常保存は対象外。遠隔情報は観測日を確認してください。"
 
     for index in range(_cities.item_count):
         if _cities.get_item_metadata(index) == _city:
@@ -240,7 +302,7 @@ func _refresh() -> void:
 
 func _refresh_quote() -> void:
     _quote = {}
-    if not _map_mode and not _pid.is_empty() and _city == world.player.city and not world.player.enroute:
+    if _market_pane.visible and not _map_mode and not _pid.is_empty() and _city == world.player.city and not world.player.enroute:
         _quote = world.quote_player_trade("buy" if _direction.selected == 0 else "sell", _pid)
     _quantity.max_value = maxi(1, int(_quote.get("limit", 0)))
     _render_quote()
@@ -266,6 +328,10 @@ func _render_quote() -> void:
             _quote_details.text += "（未登録。売却が成立すると登録）"
         _quote_details.text += "\n容量 %d/個 / 選択 %d個で %d（%+d） / 取引後の積載 %d/%d" % [
             unit_size, quantity, selected_size, change, used_after, world.player.cap]
+        if _quote.direction == "sell" and world._player_contracts != null:
+            var affected := world._player_contracts.sale_shortfalls(world, _pid, quantity)
+            if not affected.is_empty():
+                _quote_details.text += "\n売却すると納品に使える貨物が不足します（契約 %s）" % ", ".join(affected)
 
 
 func _trade() -> void:
