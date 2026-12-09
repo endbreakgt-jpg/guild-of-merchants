@@ -61,3 +61,10 @@ JSONL schema1の `scope: d3b1` はD-3b-1試遊用です。日次D-2状態は `di
 - 台帳は `PlayerContracts`、調達の型別処理は `player_procurement_contract.gd`。候補、受諾準備と警告、納品準備、実移転、適格貨物・表示を扱う型別ハンドラを登録する構成です。共通項目はID、状態、掲示、依頼主、期限、報酬確保、信用。商品と容量は型固有payloadです。
 - 荷主所有貨物の受領・返品・所在は自己貨物の `player.cargo` と取得都市表から分離します。実貨物を積む段階で、積載と `d3a_quantities` の物量に一度だけ加えます。未取得の注文予約には物量を持たせません。
 - 報酬はFinance管理口座と一括決済を利用できます。荷主貨物と商品代・報酬の帰属、受領時点、期限・破損・返却時の所在はD-3b-2で決定します。型別の prepare_resolution / apply_resolution は納品・失効・取消で呼ばれます。荷主貨物を返す準備・移転をこの境界に追加します。受諾準備のreservationは任意です。
+
+
+## 追加レビュー後の再検証範囲
+
+掲示都市と納品先が同じ調達契約を除外した後の120日は、上記の `procurement`、`mixed`、`lot-mixed`、`rotation` を実行。保存済み原本を日次で走査し、`contracts` の `post`、`accept`、`deliver` すべてで `contract.board_city != contract.payload.dst` を確認します。
+無受諾は `idle off quiet` を12日、観測・閲覧は `mixed off browse` を30日実行しました。閲覧条件は120日版との共通操作期間で日次・契約digest、レシート、資金、貨物と来歴、信用を照合しました。
+360日の数値は追加レビュー前の原本に由来します。
