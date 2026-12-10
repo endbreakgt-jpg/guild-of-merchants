@@ -1,5 +1,6 @@
 extends RefCounted
 
+const PurposeOrders = preload("res://scripts/purpose_orders.gd")
 const OrderDemand = preload("res://scripts/purpose_order_demand.gd")
 const PurposeStock = preload("res://scripts/purpose_stock.gd")
 const Master = preload("res://scripts/economy_master.gd")
@@ -20,6 +21,8 @@ const QUANTITIES := ["incoming", "base_output", "processing_output", "processing
     "deferred_substitute_used", "business_used", "public_used"]
 
 var _purpose: PurposeStock
+var _purpose_orders: PurposeOrders
+var _purpose_book := {}
 var _master: Master
 var _production: Production
 var _household: Household
@@ -179,6 +182,19 @@ func initialize(opts: Dictionary, map: Dictionary, fixed_funds: Dictionary) -> D
         _purpose.protect(_production.purpose_claims(first) + opening.claims, _production.purpose_base_floor(first))
         if not _purpose.error.is_empty():
             return failure(_purpose.error)
+    if opts.get("market_reconstruction_mode") == OrderDemand.MODE:
+        var orders := PurposeOrders.new()
+        if not orders.configure(canonical, products, nominal, map):
+            return failure("invalid purpose order geography")
+        var starting: int = opts.start_day
+        var prepared := orders.prepare(starting, PurposeOrders.Book.empty(starting - 1), _purpose,
+            _production, _household, _services, prices, fixed_funds, false)
+        if not prepared.ok:
+            return prepared
+        _purpose_orders = orders
+        _purpose_book = prepared.book
+        _metadata.merge({"schema": PurposeOrders.SCHEMA, "market_reconstruction_mode": OrderDemand.MODE,
+            "order_fingerprint": orders.fingerprint(_metadata.purpose_fingerprint)}, true)
     return {"ok": true, "products": products, "stock": initial, "price": prices}
 
 
@@ -198,7 +214,8 @@ func get_catalog() -> Dictionary:
 func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionary, incoming: Dictionary,
     detail: bool, fail_at: String) -> Dictionary:
     if not (fail_at in ["", "production", "household", "service", "commit"]
-            or (_price_system != null and fail_at == "price") or (_purpose != null and fail_at == "purpose")):
+            or (_price_system != null and fail_at == "price") or (_purpose != null and fail_at == "purpose")
+            or (_purpose_orders != null and fail_at == "orders")):
         return failure("unknown trial failure injection point")
     var validated := _validate_market(markets, prices, funds)
     if not validated.ok:
@@ -355,6 +372,16 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
             report["purpose"] = {"balances": purpose.observed_balances(),
                 "protection": protected, "activity": purpose.observed_activity(),
                 "substitution_limits": _purpose_substitution_limits(c.report, b.report.flows, household_stock)}
+    if _purpose_orders != null:
+        var orders := _purpose_orders.prepare(day, _purpose_book, purpose, b.candidate, c.candidate,
+            _services, candidate.price, funds, detail)
+        if not orders.ok:
+            return orders
+        if fail_at == "orders":
+            return failure("injected failure after purpose order validation")
+        candidate["purpose_book"] = orders.book
+        if detail:
+            report["purpose_orders"] = orders.observation
     if detail:
         var industry: Dictionary = b.report
         var household: Dictionary = c.report
@@ -369,6 +396,8 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
 
 
 func adopt(candidate: Dictionary) -> void:
+    if candidate.has("purpose_book"):
+        _purpose_book = candidate.purpose_book
     if candidate.has("purpose"):
         _purpose = candidate.purpose
     _production = candidate.production
@@ -424,6 +453,14 @@ func _purpose_substitution_limits(report: Dictionary, industry: Dictionary, perm
     return result
 
 
+func purpose_order_snapshot() -> Dictionary:
+    return _purpose_book.duplicate(true)
+
+
+func purpose_orders_unchanged(before: Dictionary) -> bool:
+    return _purpose_book == before
+
+
 func purpose_view(city: String, pid: String) -> Dictionary:
     return {} if _purpose == null else _purpose.view(city, pid)
 
@@ -465,11 +502,13 @@ func checkpoint(day: int, turn: int, stock: Dictionary, price: Dictionary, funds
         result["price_state"] = _price_system.snapshot()
     if _purpose != null:
         result["purpose_state"] = {"day": day, "rows": purpose_snapshot()}
+    if _purpose_orders != null:
+        result["purpose_orders"] = purpose_order_snapshot()
     return result
 
 
 func prepare_restore(state: Dictionary) -> Dictionary:
-    var extra := int(_price_system != null) + int(_purpose != null)
+    var extra := int(_price_system != null) + int(_purpose != null) + int(_purpose_orders != null)
     if state.size() != _metadata.size() + 7 + extra:
         return failure("invalid trial checkpoint fields")
     for field in _metadata:
@@ -533,6 +572,11 @@ func prepare_restore(state: Dictionary) -> Dictionary:
         result.funds = state.funds.duplicate(true)
     if purpose != null:
         result["purpose"] = purpose
+    if _purpose_orders != null:
+        var orders := _purpose_orders.restore(state.get("purpose_orders"), int(state.day), _metadata.start_day, purpose, state.price)
+        if orders.is_empty():
+            return failure("invalid purpose order checkpoint")
+        result["purpose_book"] = orders
     return result
 
 

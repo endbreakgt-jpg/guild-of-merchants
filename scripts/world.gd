@@ -1029,6 +1029,10 @@ func _read_market_trial_geography() -> Dictionary:
     return map
 
 
+func get_market_purpose_orders() -> Dictionary:
+    return {} if _market_trial == null else _market_trial.purpose_order_snapshot()
+
+
 func get_market_purpose_stock(cid: String, pid: String) -> Dictionary:
     return {} if _market_trial == null else _market_trial.purpose_view(cid, pid)
 
@@ -1194,6 +1198,7 @@ func prepare_market_trial_day(candidate_day: Variant, incoming: Dictionary = {},
         "before_price": price.duplicate(true), "before_funds": funding.duplicate(true), "day": day, "fail_at": fail_at}
     if _is_purpose_stock_trial():
         _market_trial_pending["before_purpose"] = _market_trial.purpose_snapshot()
+        _market_trial_pending["before_purpose_orders"] = _market_trial.purpose_order_snapshot()
     return {"ok": true, "ticket": ticket}
 
 
@@ -1206,6 +1211,8 @@ func commit_market_trial_day(ticket: RefCounted) -> Dictionary:
         return MarketTrial.failure("D-1 state changed after preparation")
     if pending.has("before_purpose") and not _market_trial.purpose_unchanged(pending.before_purpose):
         return MarketTrial.failure("purpose stock changed after preparation")
+    if pending.has("before_purpose_orders") and not _market_trial.purpose_orders_unchanged(pending.before_purpose_orders):
+        return MarketTrial.failure("purpose orders changed after preparation")
     if pending.fail_at == "commit":
         return MarketTrial.failure("injected failure before commit")
     var candidate: Dictionary = pending.candidate

@@ -162,7 +162,7 @@ static func _receipts(reservations: Array, day: int, end: int, buyers: Dictionar
         else:
             row.valid += units
             var offset: int = reservation.eta - day + 1
-            if offset > end:
+            if offset > end + 1:
                 row.outside += units
             row.scheduled[offset] = row.scheduled.get(offset, 0) + units
     return result
@@ -238,7 +238,8 @@ static func project(buyers: Dictionary, ranking: String, physical: Dictionary, s
             for buyer in projections:
                 var row: Dictionary = projections[buyer]
                 var eta: Dictionary = receipts.get(buyer, {})
-                row["end_owned"] = assigned.get(buyer, 0.0) + received.get(buyer, 0.0)
+                var end_receipt: int = eta.get("scheduled", {}).get(end + 1, 0)
+                row["end_owned"] = assigned.get(buyer, 0.0) + received.get(buyer, 0.0) + end_receipt
                 row["raw"] = maxf(0.0, row.deficit - row.end_owned)
                 if not Stock.quantity(row.raw) or row.raw > MAX_QUANTITY:
                     return {}
@@ -259,7 +260,8 @@ static func project(buyers: Dictionary, ranking: String, physical: Dictionary, s
             extended = true
     for buyer in small:
         var row: Dictionary = projections[buyer]
-        row.small_net = maxf(0.0, small[buyer] - assigned.get(buyer, 0.0) - received.get(buyer, 0.0))
+        var end_receipt: int = receipts.get(buyer, {}).get("scheduled", {}).get(max_day + 1, 0)
+        row.small_net = maxf(0.0, small[buyer] - assigned.get(buyer, 0.0) - received.get(buyer, 0.0) - end_receipt)
         if row.small_net >= 1.0 - EPS:
             row.qty = 1
             row.small_lot = true
