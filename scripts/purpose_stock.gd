@@ -133,3 +133,212 @@ func view(city: String, pid: String) -> Dictionary:
     result.merge({"registered": true, "circulating": true, "sale_quantity": sellable,
         "purchase_limit": floori(sellable)})
     return result
+
+
+# Claims share a phase, physical address and purpose. Technology and demand
+# stay in their existing systems; this ledger only allocates quantities.
+var _allowances := {}
+var _spare := {}
+var _planned_free := {}
+var activity := {}
+var observe := false
+var error := ""
+
+
+static func claim(stage: int, city: String, pid: String, purpose: String, amount: float) -> Dictionary:
+    return {"stage": stage, "city": city, "pid": pid, "purpose": purpose, "qty": amount}
+
+
+func _group(claims: Array, stage: int) -> Dictionary:
+    var grouped := {}
+    for item in claims:
+        if item.stage < stage or item.qty == 0.0:
+            continue
+        if not quantity(item.qty) or not rows.has(item.city) or not eligible(item.city, item.pid, item.purpose):
+            error = "invalid purpose claim: %s/%s/%s" % [item.city, item.pid, item.purpose]
+            return {}
+        if not rows[item.city].has(item.pid):
+            continue
+        var phases: Dictionary = grouped.get_or_add(item.city, {}).get_or_add(item.pid, {})
+        var purposes: Dictionary = phases.get_or_add(item.stage, {})
+        purposes[item.purpose] = purposes.get(item.purpose, 0.0) + item.qty
+    return grouped
+
+
+# Take from assigned stock in phase order before apportioning any unassigned stock.
+static func _net(phases: Dictionary, assigned: Dictionary) -> Dictionary:
+    var remaining := assigned.duplicate()
+    var result := {}
+    var stages := phases.keys()
+    stages.sort()
+    for stage in stages:
+        result[stage] = {}
+        for purpose in phases[stage]:
+            var desired: float = phases[stage][purpose]
+            var owned := minf(desired, remaining.get(purpose, 0.0))
+            remaining[purpose] = remaining.get(purpose, 0.0) - owned
+            result[stage][purpose] = {"assigned": owned, "need": desired - owned}
+    return result
+
+
+static func _split(needs: Dictionary, order: String, supply: float) -> Dictionary:
+    var amounts := {}
+    for rank in order:
+        var total := 0.0
+        for purpose in needs:
+            if category(purpose) == rank:
+                total += needs[purpose]
+        if total <= 0.0:
+            continue
+        var allocated := minf(supply, total)
+        for purpose in needs:
+            if category(purpose) == rank:
+                amounts[purpose] = needs[purpose] * (allocated / total)
+        supply -= allocated
+    return {"amounts": amounts, "remaining": supply}
+
+
+func allocate(claims: Array, stage: int) -> bool:
+    _allowances = {}
+    _spare = {}
+    _planned_free = {}
+    var grouped := _group(claims, stage)
+    if not error.is_empty():
+        return false
+    for city in grouped:
+        for pid in grouped[city]:
+            var row: Dictionary = rows[city][pid]
+            var phases := _net(grouped[city][pid], row.assigned)
+            var totals := {}
+            for later in phases:
+                for purpose in phases[later]:
+                    totals[purpose] = totals.get(purpose, 0.0) + phases[later][purpose].need
+            var free := _split(totals, priority[pid], row.free - row.handoff)
+            _spare.get_or_add(city, {})[pid] = free.remaining
+            var current: Dictionary = _allowances.get_or_add(city, {}).get_or_add(pid, {})
+            for purpose in phases.get(stage, {}):
+                var plan: Dictionary = phases[stage][purpose]
+                var free_granted := minf(plan.need, free.amounts.get(purpose, 0.0))
+                _planned_free.get_or_add(city, {}).get_or_add(pid, {})[purpose] = free_granted
+                current[purpose] = plan.assigned + free_granted
+                if observe:
+                    var detail := _activity(city, pid, purpose)
+                    detail.requested += plan.assigned + plan.need
+                    detail.temporary += current[purpose] - plan.assigned
+    return true
+
+
+func available(city: String, pid: String, purpose: String, include_spare: bool = false) -> float:
+    if not eligible(city, pid, purpose):
+        return 0.0
+    var row: Dictionary = rows.get(city, {}).get(pid, {})
+    if row.is_empty():
+        return 0.0
+    var limit: float = _allowances.get(city, {}).get(pid, {}).get(purpose, 0.0)
+    if include_spare:
+        var assigned: float = row.assigned.get(purpose, 0.0)
+        var granted: float = _planned_free.get(city, {}).get(pid, {}).get(purpose, 0.0)
+        limit = assigned + granted + _spare.get(city, {}).get(pid, row.free - row.handoff)
+    return limit
+
+
+func use(city: String, pid: String, purpose: String, amount: float, day: int, include_spare: bool = false) -> bool:
+    if amount == 0.0:
+        return true
+    if not quantity(amount) or amount > available(city, pid, purpose, include_spare) + EPSILON:
+        error = "purpose debit exceeds allocation: %s/%s/%s" % [city, pid, purpose]
+        return false
+    var row: Dictionary = rows[city][pid]
+    var limit: Dictionary = _allowances.get_or_add(city, {}).get_or_add(pid, {})
+    var allowed: float = limit.get(purpose, 0.0)
+    var assigned := minf(amount, row.assigned.get(purpose, 0.0))
+    var unassigned := minf(row.free - row.handoff, amount - assigned)
+    if assigned > 0.0:
+        row.assigned[purpose] -= assigned
+        row.last_used[purpose] = day
+    row.free -= unassigned
+    limit[purpose] = maxf(0.0, allowed - amount)
+    var grants: Dictionary = _planned_free.get_or_add(city, {}).get_or_add(pid, {})
+    var granted: float = grants.get(purpose, 0.0)
+    grants[purpose] = maxf(0.0, granted - unassigned)
+    if include_spare:
+        var spare: Dictionary = _spare.get_or_add(city, {})
+        spare[pid] = maxf(0.0, spare.get(pid, row.free + unassigned - row.handoff) - maxf(0.0, unassigned - granted))
+    if observe:
+        var detail := _activity(city, pid, purpose)
+        detail.assigned_used += assigned
+        detail.free_used += unassigned
+        detail.temporary_used += minf(unassigned, granted)
+    return true
+
+
+func produce(output: Dictionary) -> bool:
+    for city in output:
+        for pid in output[city]:
+            var amount: float = output[city][pid]
+            if amount == 0.0:
+                continue
+            if not quantity(amount) or not rows.get(city, {}).has(pid):
+                error = "purpose output outside physical markets: %s/%s" % [city, pid]
+                return false
+            rows[city][pid].free += amount
+    return true
+
+
+func _activity(city: String, pid: String, purpose: String) -> Dictionary:
+    return activity.get_or_add(city, {}).get_or_add(pid, {}).get_or_add(purpose, {
+        "requested": 0.0, "temporary": 0.0, "assigned_used": 0.0, "free_used": 0.0, "temporary_used": 0.0})
+
+
+# Stock available at the start must cover the peak of the cumulative shortfall.
+# At stage 2, conservative base output can serve that or later phases only.
+func protect(claims: Array, supply: Dictionary, detail: bool = false) -> Dictionary:
+    var grouped := _group(claims, 0)
+    var report := {}
+    for city in rows:
+        for pid in rows[city]:
+            var row: Dictionary = rows[city][pid]
+            var phases := _net(grouped.get(city, {}).get(pid, {}), row.assigned)
+            var opening := 0.0
+            var required := 0.0
+            var demand := 0.0
+            var own := 0.0
+            var carry := 0.0
+            var lower: float = supply.get(city, {}).get(pid, 0.0)
+            var timeline := []
+            var allocation := {}
+            var remaining: float = row.free - row.handoff
+            for stage in range(5):
+                if stage == 2:
+                    carry += lower
+                var needs := {}
+                if not phases.has(stage):
+                    if detail:
+                        timeline.append(required)
+                    continue
+                for purpose in phases[stage]:
+                    var item: Dictionary = phases[stage][purpose]
+                    demand += item.assigned + item.need
+                    own += item.assigned
+                    opening += item.need
+                    needs[purpose] = item.need
+                var funded := _split(needs, priority[pid], carry)
+                carry = funded.remaining
+                for purpose in needs:
+                    needs[purpose] = maxf(0.0, needs[purpose] - funded.amounts.get(purpose, 0.0))
+                    required += needs[purpose]
+                var split := _split(needs, priority[pid], remaining)
+                remaining = split.remaining
+                for purpose in split.amounts:
+                    var granted: float = split.amounts[purpose]
+                    if granted > 0.0:
+                        allocation[purpose] = allocation.get(purpose, 0.0) + granted
+                if detail:
+                    timeline.append(required)
+            row.protected = clampf(row.free - row.handoff - remaining, 0.0, row.free - row.handoff)
+            if detail and (demand > 0.0 or lower > 0.0):
+                report.get_or_add(city, {})[pid] = {"demand": demand, "assigned": own,
+                    "base_floor": lower, "without_supply": opening, "required": required,
+                    "prefix": timeline, "by_purpose": allocation,
+                    "unprotected": maxf(0.0, required - row.protected)}
+    return report
