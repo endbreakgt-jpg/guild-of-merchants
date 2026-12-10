@@ -43,7 +43,7 @@ static func account(city: String, purpose: String) -> Array:
 static func suppression(surplus: float, rate: float, days: int) -> float:
     if rate <= 0.0:
         return 1.0
-    return clampf(POLICY.saturation_end - surplus / rate / days, 0.0, 1.0)
+    return clampf(POLICY.saturation_end - surplus / (rate * days), 0.0, 1.0)
 
 
 func snapshot(day: int, production: ProductionSystem, household, services: Dictionary,

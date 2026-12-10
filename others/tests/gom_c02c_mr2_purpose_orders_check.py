@@ -69,6 +69,7 @@ def supply_sources(model, stock, distance, adjacency):
             live = []
             structural = []
             qty = Counter()
+            by_source = {}
             for src, (units, nominal) in offers.items():
                 if city == src:
                     continue
@@ -80,6 +81,7 @@ def supply_sources(model, stock, distance, adjacency):
                     path = distance[city][src], src
                     if units:
                         live.append(path)
+                        by_source[src] = units
                         qty["adjacent_units" if src in adjacency[city] else "remote_units"] += units
                     if nominal:
                         structural.append(path)
@@ -87,7 +89,7 @@ def supply_sources(model, stock, distance, adjacency):
             travel, src = min(candidates) if candidates else (None, "")
             lookup[city, pid] = dict(kind="actual" if live else "structural" if structural else "unknown",
                                      city=src, lead=travel + 1 if candidates else (2 if model.products[pid]["decay_review"] == "H" else 5),
-                                     distance=travel, reachable_sources=len(live),
+                                     distance=travel, reachable_sources=len(live), units_by_source=by_source,
                                      **{k: qty[k] for k in ("adjacent_units", "remote_units", "blocked_units", "capacity_blocked_units")})
     return lookup
 
@@ -176,7 +178,6 @@ def audit(path, baseline, destination):
         demand_by_city = defaultdict(Counter)
         today = {scope: Counter() for scope in ("world", "Pilton")}
         predicted = {}
-        small_actual = set()
         processes_reduced = set()
         for key, (prediction, source, obs, intent, multi) in report["buyers"].items():
             city, purpose, pid, side = address(key)
@@ -188,7 +189,7 @@ def audit(path, baseline, destination):
             i = fields(columns["intent"], intent)
             expected = sources.get(pair)
             if expected is None:
-                assert s["kind"] == "unknown" and s["lead"] == (2 if model.products[pid]["decay_review"] == "H" else 5)
+                assert s["kind"] == "unknown" and not s["units_by_source"] and s["lead"] == (2 if model.products[pid]["decay_review"] == "H" else 5)
             else:
                 assert s == expected, (context, s, expected)
             product = model.products[pid]
@@ -223,14 +224,16 @@ def audit(path, baseline, destination):
             assert o["finance_limit"] == expected_price_qty
             available = s["adjacent_units"] + s["remote_units"]
             assert o["alternative_sources_limit"] == min(f["qty"], available)
-            assert o["reference_trip_limit"] == min(expected_price_qty, available, 30 // int(product["carry_size"]))
+            per_seller = {
+                seller: min(expected_price_qty, units, 30 // int(product["carry_size"]))
+                for seller, units in s["units_by_source"].items()
+            }
+            assert o["per_seller_limits"] == per_seller and o["reference_trip_limit"] == per_seller.get(s["city"], 0)
             assert o["same_city_sale"] == bool(inventory.get(pair, {}).get("purchase_limit", 0))
             if f["qty"]:
                 predicted[key] = f["qty"]
                 wanted["/".join(i["payer"])].append(f["qty"] * i["price"])
                 demand_by_city[pid][city] += f["qty"]
-                if f["small_lot"]:
-                    small_actual.add(key)
             for key2 in ("free", "local"):
                 pair_use[pair][key2] += f[key2]
             pair_use[pair]["free_opening"] = f["free_opening"]
@@ -240,6 +243,10 @@ def audit(path, baseline, destination):
                 row["open_days"] += bool(f["qty"])
                 row["quantity"] += f["qty"]
                 row["control_quantity"] += o["without_suppression_qty"]
+                row["raw_sum"] += f["raw"]
+                row["control_raw_sum"] += o["without_suppression_raw"]
+                row["lead_deficit_sum"] += f["lead_deficit"]
+                row["same_city_sale_days"] += bool(f["qty"] and o["same_city_sale"])
                 row["control_open_days"] += bool(o["without_suppression_qty"])
                 row["small_days"] += f["small_lot"]
                 row["no_actual_source_days"] += bool(f["qty"] and s["kind"] != "actual")
@@ -317,7 +324,9 @@ def audit(path, baseline, destination):
             for scope in ("world", "Pilton") if province[city] == "Pilton" else ("world",):
                 stats[scope, city, pid, purpose][event["kind"] + "_events"] += 1
                 if event["kind"] == "close" and side == "buy":
-                    longevity[scope, "closed"].append(day - event["issued"])
+                    age = day - event["issued"]
+                    longevity[scope, "closed"].append(age)
+                    stats[scope, city, pid, purpose]["closed_age_sum"] += age
         previous = book
     end = next(data)
     assert end["complete"] and end["day"] == h["days"] + h["start_day"] and end["rng"] == 197902706
@@ -345,7 +354,7 @@ def audit(path, baseline, destination):
             daily.update(row)
         closed = longevity[scope, "closed"]
         summaries[scope] = dict(
-            buys={k: v for k, v in totals.items() if k not in ("quantity", "control_quantity", "suppressed_inputs_per_day_sum")},
+            buys={k: v for k, v in totals.items() if k not in ("quantity", "control_quantity", "suppressed_inputs_per_day_sum", "raw_sum", "control_raw_sum", "lead_deficit_sum")},
             sells={k: v for k, v in sales.items() if k != "quantity"}, daily=daily,
             closed_buy_orders=len(closed), mean_closed_lifetime=sum(closed)/len(closed) if closed else None,
             max_closed_lifetime=max(closed, default=0), active_buy_orders=len(live), max_active_age=max(live, default=0),

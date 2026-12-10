@@ -4,9 +4,9 @@ const Market = preload("res://scripts/economy_market_trial.gd")
 const BUY := ["qty", "raw", "requested", "deficit", "lead_deficit", "lead_empty", "end_owned", "assigned",
     "free", "local", "arrivals", "first_short", "free_opening", "local_total", "trigger", "small_lot", "small_net", "eta", "reasons"]
 const SOURCE := ["kind", "city", "lead", "distance", "adjacent_units", "remote_units", "blocked_units",
-    "capacity_blocked_units", "reachable_sources"]
+    "capacity_blocked_units", "reachable_sources", "units_by_source"]
 const OBSERVATION := ["registered", "without_suppression_qty", "without_suppression_raw", "without_suppression_demand",
-    "finance_limit", "alternative_sources_limit", "reference_trip_limit", "same_city_sale"]
+    "finance_limit", "alternative_sources_limit", "reference_trip_limit", "same_city_sale", "per_seller_limits"]
 const INTENT := ["payer", "price", "window", "reason"]
 const OPEN := ["id", "open_qty", "issued", "reserved", "delivered"]
 const SELL := ["reachable_demand", "blocked_demand", "same_city_demand"]

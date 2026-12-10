@@ -54,10 +54,12 @@ func sources(stock: Stock, nominal: Dictionary, products: Dictionary) -> Diction
     return offers
 
 
-func source_for(city: String, candidates: Dictionary, size: int, fresh: bool) -> Dictionary:
+func source_for(city: String, candidates: Dictionary, size: int, fresh: bool, detail: bool = false) -> Dictionary:
     var result := {"kind": "unknown", "city": "", "lead": 2 if fresh else 5,
         "distance": null, "adjacent_units": 0, "remote_units": 0, "blocked_units": 0,
         "capacity_blocked_units": 0, "reachable_sources": 0}
+    if detail:
+        result["units_by_source"] = {}
     var structural := ""
     var structural_days := MAX_QUANTITY
     for src in candidates:
@@ -73,6 +75,8 @@ func source_for(city: String, candidates: Dictionary, size: int, fresh: bool) ->
         var days: int = distances[city][src]
         if offer.units >= 1:
             result.reachable_sources += 1
+            if detail:
+                result.units_by_source[src] = offer.units
             if adjacent[city].has(src):
                 result.adjacent_units += offer.units
             else:

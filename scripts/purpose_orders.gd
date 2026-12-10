@@ -55,7 +55,7 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
             for purpose in group:
                 if previous.open.has(Book.key(city, purpose, pid, "buy")):
                     open[purpose] = true
-            var source := _roads.source_for(city, sources.get(pid, {}), _products[pid].size, _demand.fresh(pid))
+            var source := _roads.source_for(city, sources.get(pid, {}), _products[pid].size, _demand.fresh(pid), detail)
             var w := _demand.window(pid)
             var receipts: Array = arrivals.get(city, {}).get(pid, [])
             var forecasts := Forecast.project(group, stock.priority[pid], market, physical, receipts,
@@ -133,8 +133,11 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
             var units: int = item.source.adjacent_units + item.source.remote_units
             var lot: int = floori(float(Demand.POLICY.comparison_capacity) / _products[item.intent.pid].size)
             var single: int = budgets.orders.get(address, 0)
+            var per_seller := {}
+            for seller in item.source.units_by_source:
+                per_seller[seller] = mini(mini(single, item.source.units_by_source[seller]), lot)
             item.merge({"finance_limit": single, "alternative_sources_limit": mini(item.intent.open_qty, units),
-                "reference_trip_limit": mini(mini(single, units), lot),
+                "reference_trip_limit": per_seller.get(item.source.city, 0), "per_seller_limits": per_seller,
                 "same_city_sale": intents.has(Book.key(item.intent.city, "free", item.intent.pid, "sell"))})
         result["observation"] = {"buy": observations, "sell": sellers, "budget": budgets.accounts,
             "events": next.events, "suppression": planned.suppression, "book": next.book.duplicate(true)}

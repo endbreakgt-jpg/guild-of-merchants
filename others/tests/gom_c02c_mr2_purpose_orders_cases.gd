@@ -25,6 +25,20 @@ func run() -> void:
     assert(Demand.suppression(21, 2, 5) == 0.0 and Demand.suppression(100, 0, 5) == 1.0)
     assert(not world.player_buy("PR003", 1) and not world.player_move("RE0002"))
     assert(not world.prepare_market_trial_day(120, {"RE0001": {"PR003": 1.0}}).ok)
+    var fixture: Demand.Stock = core._purpose.fork()
+    var rate: float = core.get_nominal().RE0005.PR024.s
+    var target := plan.window("PR024")
+    var product: Dictionary = fixture.rows.RE0005.PR024
+    product.free = 2.0 * target * rate + 0.125
+    product.protected = 0.125
+    var reduced := plan.snapshot(START, core._production, core._household, core._services,
+        world.price, fixture, 90)
+    var key := "RE0005:SMOKE:1"
+    assert(reduced.ok and reduced.suppression[key].factor == 0.0)
+    assert(reduced.suppression[key].inputs.PR023.planned == 0.0)
+    assert(is_equal_approx(reduced.suppression[key].inputs.PR023.nominal, 1.95))
+    var keep := reduced.demand.RE0005.PR006["industry:RE0005:SMOKE"] as Array
+    assert(keep.any(func(line): return line.reason == "processing" and line.nominal > 0.0 and line.qty == 0.0))
     assert(world.make_market_trial_checkpoint_json() == before)
     print("MR-2 U1 demand, periods, account and suppression OK")
     forecast_cases()
@@ -57,6 +71,13 @@ func forecast_cases() -> void:
     var slow := {"public": [{"stage": 4, "offset": 0, "nominal": 0.02, "qty": 0.02, "reason": "service"}]}
     assert(Forecast.project(slow, "P", {}, [0.0, 0.0], [], 119, 5, 21, false, {}).public.small_lot)
     assert(not Forecast.project(slow, "P", {}, [0.0, 0.0], [], 119, 5, 21, true, {}).public.small_lot)
+    var pending := [{"eta": 175, "purpose": "public", "remaining": 1}]
+    var smaller := Forecast.project(slow, "P", {}, [0.0, 0.0], pending, 119, 5, 21, false, {})
+    assert(smaller.public.eta.outside == 1 and smaller.public.raw > 0 and smaller.public.qty == 0)
+    var exactly := Forecast.project(lifestyle, "H", {"assigned": {"household": 2.4}}, [0.0, 0.0],
+        [], 119, 3, 2, true, {})
+    assert(exactly.household.lead_deficit < 1e-9 and exactly.household.lead_empty and exactly.household.qty == 1)
+
     var route := Forecast.new()
     assert(route.configure({"cities": {"a": {}, "b": {}, "c": {}, "d": {}}, "routes": [
         {"from": "a", "to": "b", "days": 2}, {"from": "b", "to": "c", "days": 3}]}))
