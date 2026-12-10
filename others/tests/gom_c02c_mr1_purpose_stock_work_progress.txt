@@ -7,7 +7,7 @@ Guild of Merchants / MR-1 作業進捗
 全体計画 others/specs/gom_phase4c02c_mr_market_reconstruction_plan_2026-12-09.txt
 MR-0監査 others/specs/gom_c02c_mr0_boundary_audit.txt
 PR #67（開始head 0a60b6b、最新headはPRを参照）。U1台帳/分類/設定、U2配分/保護、U3コア接続、U4保存/観測: 完了。U5試験/引継: 進行中。
-A-01〜06: OK。B-01 OK、B-02未実施。T3/T4対象外。
+A-01〜06: OK。B-01・B-02: OK。T3/T4対象外。
 重要評価: 商人が触れる販売可能現物の数量・品目・継続性と、地元用途保護の影響。MR-1隔離条件は収益性の最終評価ではない。
 運用: U1から直列。条件別に対象SHA/検証/再現/残課題を保存してcommit。mainマージはユーザー。
 2026-12-10 U1 完了（0a60b6b＋本差分、PR #67）。分類82品・複数24品、初期全free、登録差・破損台帳と起動/隔離を局所確認。既存MR-0 off同値/拒否fixtureもOK。Godot 4.3 Linux。現段階の日次/復元は明示停止、接続はU3/U4。A-01/02は統合後に確定。次: U2 配分・保護。
@@ -23,3 +23,4 @@ A-01〜06: OK。B-01 OK、B-02未実施。T3/T4対象外。
 2026-12-10 A-03 OK（同上）。H/I/P優先、同順位比例、塩0.125で燻製魚0.5・魚0.75のみ消費、未使用確定魚保持。8日原本で従来Cの代替・延期と実引落、当日加工産出に依存しない投入を独立検算。
 2026-12-10 A-04 OK（同上）。維持予定実配置の期日/未到来、補助なし基礎出力下限、順序付きprefix、小数、確定・地元供給の重複控除なし。非変異・不足時の保護上限を照合。共有fixture 7.79秒、RSS247676 KiB。追加で旧ver.2→3読込・旧調達納品fixture OK。次: B-01。
 2026-12-10 B-01 OK（対象 b5c4059b266281ff2611e232e6bdc94875aa0d7f）。floor_v1 120 play core quiet、Day119→239、seed40401、standard/phased_v1/local_v1/mixed_relay_v1/paid_v1/policy_default/finite、契約off。基準main ef1c8ea の稼働コードはMR-0確認後同一。MR-0 B-02原本（実行483ccf8、SHA256 8e5cbe148ef5d69c37d83feb6410394658197ba56d68538fc1d1bc8936707c4c）と日次/期末・操作・raw資金/貨物/物量/フロー/価格込み状態・次RNG 197902706完全一致。既存D-3a checkerとMR-0追加照合。最大物量残差9.95e-13、期末現金115.685623G、Day239 digest c91e67016a368dc6e1ea9a830cce29caf47a3ca1d1697bafbf4b6fc2614f0605。候補SHA256 d55f70d1fce5934c179522803323c9b582339d2d55aa2c9080221c2cb606ecac、6032662 B、107.37秒、RSS435328 KiB。legacy120日MR-0候補原本 04a7b9b800f50ff66f4a5e7abb1435f3ca38936706cc78ae86085aa922565a00 を参照、legacyは日次/移転の新分岐に入らず通常起動/旧saveは局所再検証済。次: B-02 新mode隔離120日。
+2026-12-10 B-02 OK（実行対象 a2791a9f81aeb9e28ffacb388c5c29eb9ae362c8）。Day119→239 seed40401 purpose_stock_v1・standard/phased_v1/local_v1・land off/floor_v1/policy_default/finite、24都市、総資金92900G固定。追加checkerで全日・738組の総物量、用途、確保と価格を独立検算。最大残差 都市商品8.83e-13/世界商品1.22e-12、期末digest d587cf2ef8bb7dc7f28e95c4f1759e0610bf488549b58860db54fc7c2f6f3cdf、次RNG197902706。原本SHA256 aebf5b905aef073ad7c3893bbac9256f9921ef3eb1abdd8af077456a13b1a672、82191297 B、82.47秒、RSS284796 KiB、checker 4.14秒。世界48〜62品目、Pilton31〜39品目/日で整数仕入れ可能。stockあり・整数0は世界4272/22560、Pilton1181/7445都市商品日。原本に基づく結果/再現と都市・商品集計をU5最終コミットに登録。次: U5引継・索引・PRを更新。

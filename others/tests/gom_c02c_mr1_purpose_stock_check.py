@@ -147,7 +147,7 @@ def track(stats, row, balance, activity, protection):
 def write_csv(path, rows):
     keys = list(dict.fromkeys(key for row in rows for key in row))
     with path.open("w", encoding="utf-8", newline="") as target:
-        writer = csv.DictWriter(target, keys)
+        writer = csv.DictWriter(target, keys, lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
 
