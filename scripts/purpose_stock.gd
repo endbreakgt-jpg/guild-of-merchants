@@ -2,6 +2,7 @@ extends RefCounted
 ## MR-1 partitions the existing physical balance. Reservations are bounds on free stock.
 
 const MODE := "purpose_stock_v1"
+const POLICY := "purpose_priority_20261210_prefix_v1"
 const PRIORITY_PATH := "res://data/economy_v1/mr/purpose_priority.csv"
 const HORSE := "PR081"
 const EPSILON := 0.000000001
@@ -113,18 +114,43 @@ func valid(quantities: Dictionary) -> bool:
                 return false
             if row.handoff != 0.0 or row.protected + row.handoff > row.free:
                 return false
-            var total: float = row.free
             for purpose in row.assigned:
                 if not purpose is String or not eligible(city, pid, purpose) or not quantity(row.assigned[purpose]):
                     return false
-                total += row.assigned[purpose]
             for purpose in row.last_used:
                 var day: Variant = row.last_used[purpose]
                 if not purpose is String or not eligible(city, pid, purpose) or not quantity(day) or floor(day) != day:
                     return false
-            if not quantity(total) or absf(total - quantities[city][pid]) > EPSILON:
+            var sum := total(row)
+            if not quantity(sum) or absf(sum - quantities[city][pid]) > EPSILON:
                 return false
     return true
+
+
+static func total(row: Dictionary) -> float:
+    var result: float = row.free
+    var keys: Array = row.assigned.keys()
+    keys.sort()
+    for key in keys:
+        result += row.assigned[key]
+    return result
+
+
+func restore(state: Variant, quantities: Dictionary, day: int, start_day: int):
+    if not state is Dictionary or state.size() != 2 or state.get("day") != day or not state.get("rows") is Dictionary:
+        return null
+    var candidate = fork()
+    candidate.rows = state.rows.duplicate(true)
+    if not candidate.valid(quantities):
+        return null
+    for city in candidate.rows:
+        for row in candidate.rows[city].values():
+            for purpose in row.last_used:
+                var last: int = int(row.last_used[purpose])
+                if last <= start_day or last > day:
+                    return null
+                row.last_used[purpose] = last
+    return candidate
 
 
 func view(city: String, pid: String) -> Dictionary:
@@ -134,7 +160,8 @@ func view(city: String, pid: String) -> Dictionary:
     var result := row.duplicate(true)
     var sellable := maxf(0.0, row.free - row.protected - row.handoff)
     result.merge({"registered": true, "circulating": true, "sale_quantity": sellable,
-        "purchase_limit": floori(sellable)})
+        "purchase_limit": floori(sellable), "all_stock_limit": floori(total(row)),
+        "all_protected_limit": 0})
     return result
 
 
@@ -227,7 +254,8 @@ func allocate(claims: Array, stage: int) -> bool:
                 if observe:
                     var detail := _activity(city, pid, purpose)
                     detail.requested += plan.assigned + plan.need
-                    detail.temporary += current[purpose] - plan.assigned
+                    detail.temporary += free_granted
+                    detail.unallocated += maxf(0.0, plan.need - free_granted)
     return true
 
 
@@ -290,7 +318,7 @@ func produce(output: Dictionary) -> bool:
 
 func _activity(city: String, pid: String, purpose: String) -> Dictionary:
     return activity.get_or_add(city, {}).get_or_add(pid, {}).get_or_add(purpose, {
-        "requested": 0.0, "temporary": 0.0, "assigned_used": 0.0, "free_used": 0.0, "temporary_used": 0.0})
+        "requested": 0.0, "temporary": 0.0, "unallocated": 0.0, "assigned_used": 0.0, "free_used": 0.0, "temporary_used": 0.0})
 
 
 # Stock available at the start must cover the peak of the cumulative shortfall.
@@ -309,6 +337,7 @@ func protect(claims: Array, supply: Dictionary, detail: bool = false) -> Diction
             var carry := 0.0
             var lower: float = supply.get(city, {}).get(pid, 0.0)
             var timeline := []
+            var deficits := []
             var allocation := {}
             var remaining: float = row.free - row.handoff
             for stage in range(5):
@@ -318,12 +347,15 @@ func protect(claims: Array, supply: Dictionary, detail: bool = false) -> Diction
                 if not phases.has(stage):
                     if detail:
                         timeline.append(required)
+                        deficits.append(0.0)
                     continue
+                var net_demand := 0.0
                 for purpose in phases[stage]:
                     var item: Dictionary = phases[stage][purpose]
                     demand += item.assigned + item.need
                     own += item.assigned
                     opening += item.need
+                    net_demand += item.need
                     needs[purpose] = item.need
                 var funded := _split(needs, priority[pid], carry)
                 carry = funded.remaining
@@ -338,10 +370,29 @@ func protect(claims: Array, supply: Dictionary, detail: bool = false) -> Diction
                         allocation[purpose] = allocation.get(purpose, 0.0) + granted
                 if detail:
                     timeline.append(required)
+                    deficits.append(net_demand)
             row.protected = clampf(row.free - row.handoff - remaining, 0.0, row.free - row.handoff)
             if detail and (demand > 0.0 or lower > 0.0):
                 report.get_or_add(city, {})[pid] = {"demand": demand, "assigned": own,
                     "base_floor": lower, "without_supply": opening, "required": required,
-                    "prefix": timeline, "by_purpose": allocation,
+                    "prefix": timeline, "net_by_stage": deficits, "by_purpose": allocation,
                     "unprotected": maxf(0.0, required - row.protected)}
     return report
+
+func observed_balances() -> Dictionary:
+    var result := {}
+    for city in rows:
+        result[city] = {}
+        for pid in rows[city]:
+            result[city][pid] = view(city, pid)
+    return result
+
+
+func observed_activity() -> Dictionary:
+    var result := activity.duplicate(true)
+    for city in result:
+        for pid in result[city]:
+            for row in result[city][pid].values():
+                row["released"] = maxf(0.0, row.temporary - row.temporary_used)
+                row["unmet"] = maxf(0.0, row.requested - row.assigned_used - row.free_used)
+    return result

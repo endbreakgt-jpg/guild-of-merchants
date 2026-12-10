@@ -75,6 +75,7 @@ func _run() -> void:
     assert(not fixture.valid(totals))
     _allocation_cases()
     _core_cases(isolated)
+    _atomic_cases(isolated, old)
     print("MR-1 U1 category, isolation and allocation validation OK")
     old.free()
     isolated.free()
@@ -153,7 +154,7 @@ func _core_cases(w: World) -> void:
     var result := w.commit_market_trial_day(prepared.ticket)
     assert(result.ok and notices == [120] and w.day == 120, str(result.get("error")))
     assert(not w.commit_market_trial_day(prepared.ticket).ok)
-    assert(result.purpose.balances == w._market_trial._purpose.rows)
+    assert(result.purpose.balances == w._market_trial._purpose.observed_balances())
     var recipe: Dictionary = result.industry.recipes["RE0005:SMOKE:1"]
     assert(recipe.output > 0.0 and recipe.inputs.PR023.used == recipe.output * 1.5)
     assert(recipe.inputs.PR006.used == recipe.output * 0.25)
@@ -167,3 +168,63 @@ func _core_cases(w: World) -> void:
             flow_count += int(row.processing_output > 0.0)
     assert(flow_count > 0)
     print("MR-1 U3 city flows, production and atomic core commit OK")
+
+func _atomic_cases(w: World, old: World) -> void:
+    var original := w.make_market_trial_checkpoint_json()
+    var cp := w.make_market_trial_checkpoint()
+    assert(cp.schema == 3 and cp.purpose_state.day == 120)
+    assert(old.make_market_trial_checkpoint().schema == 2)
+    assert(not w.restore_market_trial_checkpoint(old.make_market_trial_checkpoint()).ok)
+    assert(not old.restore_market_trial_checkpoint(cp).ok)
+    assert(not w.restore_market_trial_checkpoint_json("{\"schema\":3," + original.substr(1)).ok)
+    var copy := w.get_market_purpose_stock("RE0005", "PR023")
+    copy.assigned.clear()
+    assert(not w.get_market_purpose_stock("RE0005", "PR023").assigned.is_empty())
+
+    seed(1837)
+    var expected := randi()
+    seed(1837)
+    var hits := []
+    w.world_updated.connect(func(): hits.append(w.day))
+    for kind in ["production", "household", "service", "price", "purpose", "commit"]:
+        assert(not w.step_market_trial_day(121, {}, false, kind).ok)
+        assert(w.make_market_trial_checkpoint_json() == original)
+    var stale := w.prepare_market_trial_day(121)
+    assert(stale.ok, str(stale))
+    var live: Dictionary = w._market_trial._purpose.rows.RE0005.PR023
+    live.last_used["industry:RE0005:SMOKE"] = 121
+    assert(not w.commit_market_trial_day(stale.ticket).ok)
+    live.last_used["industry:RE0005:SMOKE"] = 120
+    assert(w.make_market_trial_checkpoint_json() == original)
+    for field in ["fingerprint", "date", "overprotect", "total", "purpose", "last_used", "funds"]:
+        var broken := cp.duplicate(true)
+        var row: Dictionary = broken.purpose_state.rows.RE0005.PR023
+        match field:
+            "fingerprint":
+                broken.purpose_fingerprint = "incorrect"
+            "date":
+                broken.purpose_state.day += 1
+            "overprotect":
+                row.protected = row.free + 0.1
+            "total":
+                row.free += 0.1
+            "purpose":
+                row.assigned["industry:missing"] = 0.0
+            "last_used":
+                row.last_used["industry:RE0005:SMOKE"] = 121
+            "funds":
+                broken.funds.player += 1
+        assert(not w.restore_market_trial_checkpoint(broken).ok, field)
+        assert(w.make_market_trial_checkpoint_json() == original)
+    assert(randi() == expected and hits.is_empty())
+    var restored := world()
+    assert(restored.restore_market_trial_checkpoint_json(original).ok)
+    assert(restored.make_market_trial_checkpoint_json() == original)
+    for day in range(121, 124):
+        var detail := w.step_market_trial_day(day)
+        var quiet := restored.step_market_trial_day(day, {}, false)
+        assert(detail.ok and quiet.ok and detail.has("purpose") and not quiet.has("purpose"))
+        assert(w.make_market_trial_checkpoint_json() == restored.make_market_trial_checkpoint_json())
+    assert(hits == [121, 122, 123])
+    restored.free()
+    print("MR-1 U4 failure, stale ticket, restore, state and detail gate OK")

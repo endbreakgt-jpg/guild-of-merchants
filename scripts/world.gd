@@ -1026,6 +1026,10 @@ func _read_market_trial_geography() -> Dictionary:
     return map
 
 
+func get_market_purpose_stock(cid: String, pid: String) -> Dictionary:
+    return {} if _market_trial == null else _market_trial.purpose_view(cid, pid)
+
+
 func get_market_trial_nominal() -> Dictionary:
     return _market_trial.get_nominal() if _market_trial != null else {}
 
@@ -1185,6 +1189,8 @@ func prepare_market_trial_day(candidate_day: Variant, incoming: Dictionary = {},
     var ticket := RefCounted.new()
     _market_trial_pending = {"ticket": ticket, "candidate": prepared, "before_stock": stock.duplicate(true),
         "before_price": price.duplicate(true), "before_funds": funding.duplicate(true), "day": day, "fail_at": fail_at}
+    if _is_purpose_stock_trial():
+        _market_trial_pending["before_purpose"] = _market_trial.purpose_snapshot()
     return {"ok": true, "ticket": ticket}
 
 
@@ -1195,6 +1201,8 @@ func commit_market_trial_day(ticket: RefCounted) -> Dictionary:
     _market_trial_pending = {}
     if not _market_trial_modes_valid() or day != pending.day or turn != 0 or stock != pending.before_stock or price != pending.before_price or _market_trial_funds() != pending.before_funds:
         return MarketTrial.failure("D-1 state changed after preparation")
+    if pending.has("before_purpose") and not _market_trial.purpose_unchanged(pending.before_purpose):
+        return MarketTrial.failure("purpose stock changed after preparation")
     if pending.fail_at == "commit":
         return MarketTrial.failure("injected failure before commit")
     var candidate: Dictionary = pending.candidate
@@ -1240,7 +1248,7 @@ func make_market_trial_checkpoint_json() -> String:
 
 
 func restore_market_trial_checkpoint_json(source: String) -> Dictionary:
-    var state := LandTrial.read_json(source) if _land != null else MarketTrial.read_checkpoint_json(source)
+    var state := LandTrial.read_json(source) if _land != null else MarketTrial.read_checkpoint_json(source, _is_purpose_stock_trial())
     return restore_market_trial_checkpoint(state)
 
 

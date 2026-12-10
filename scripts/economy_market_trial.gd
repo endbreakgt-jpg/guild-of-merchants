@@ -6,6 +6,7 @@ const Production = preload("res://scripts/production_system.gd")
 const Household = preload("res://scripts/household_demand_system.gd")
 const MarketPrice = preload("res://scripts/market_price_system.gd")
 const LOCAL_SCHEMA := 2
+const PURPOSE_SCHEMA := 3
 const PROFILE := "economy_v1"
 const SCHEMA := 1
 const EPSILON := 0.000001
@@ -145,15 +146,19 @@ func initialize(opts: Dictionary, map: Dictionary, fixed_funds: Dictionary) -> D
             quantities[cid] = {}
             for pid in initial[cid]:
                 quantities[cid][pid] = initial[cid][pid].qty
+        var source := FileAccess.get_file_as_string(PurposeStock.PRIORITY_PATH)
         var purpose := PurposeStock.new()
-        if not purpose.initialize(canonical, quantities, FileAccess.get_file_as_string(PurposeStock.PRIORITY_PATH),
-                production.purpose_inputs()):
+        if not purpose.initialize(canonical, quantities, source, production.purpose_inputs()):
             return failure("invalid purpose priority or opening allocation")
         _purpose = purpose
     _meta_init(opts, canonical, requirements, map, fixed_funds)
     if _price_system != null:
         _metadata.merge({"schema": LOCAL_SCHEMA, "price_policy": opts.price_policy,
             "price_fingerprint": _price_system.fingerprint()}, true)
+    if _purpose != null:
+        var csv_hash := FileAccess.get_sha256(PurposeStock.PRIORITY_PATH)
+        _metadata.merge({"schema": PURPOSE_SCHEMA, "market_reconstruction_mode": PurposeStock.MODE,
+            "purpose_fingerprint": (PurposeStock.POLICY + ":" + csv_hash).sha256_text()}, true)
     _master = master
     _production = production
     _household = household
@@ -191,7 +196,8 @@ func get_catalog() -> Dictionary:
 
 func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionary, incoming: Dictionary,
     detail: bool, fail_at: String) -> Dictionary:
-    if not (fail_at in ["", "production", "household", "service", "commit"] or (_price_system != null and fail_at == "price")):
+    if not (fail_at in ["", "production", "household", "service", "commit"]
+            or (_price_system != null and fail_at == "price") or (_purpose != null and fail_at == "purpose")):
         return failure("unknown trial failure injection point")
     var validated := _validate_market(markets, prices, funds)
     if not validated.ok:
@@ -267,10 +273,7 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
             var in_c: Dictionary = c.report.flows.get(cid, {}).get(pid, {})
             var available: float = quantities.get(cid, {}).get(pid, 0.0)
             if purpose != null:
-                var parts: Dictionary = purpose.rows[cid][pid]
-                available = parts.free
-                for amount in parts.assigned.values():
-                    available += amount
+                available = PurposeStock.total(purpose.rows[cid][pid])
             var row := {"opening": opening, "closing": available, "correction": in_b.get("correction", 0.0) + in_c.get("correction", 0.0)}
             for field in QUANTITIES:
                 row[field] = in_c.get(field, 0.0) if field in C_PHASES else in_b.get(field, 0.0)
@@ -344,10 +347,13 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
             b.candidate.purpose_base_floor(next_day), detail)
         if not purpose.error.is_empty() or not purpose.valid(closing_quantities):
             return failure("invalid closing purpose stock: " + purpose.error)
+        if fail_at == "purpose":
+            return failure("injected failure after purpose validation")
         candidate["purpose"] = purpose
         if detail:
-            report["purpose"] = {"balances": purpose.rows.duplicate(true),
-                "protection": protected, "activity": purpose.activity}
+            report["purpose"] = {"balances": purpose.observed_balances(),
+                "protection": protected, "activity": purpose.observed_activity(),
+                "substitution_limits": _purpose_substitution_limits(c.report, b.report.flows, household_stock)}
     if detail:
         var industry: Dictionary = b.report
         var household: Dictionary = c.report
@@ -388,6 +394,47 @@ func _purpose_later_claims(household: Household, prices: Dictionary) -> Dictiona
     return {"ok": true, "claims": claims}
 
 
+# A zero household allocation after earlier production is a diagnostic, not a
+# claim that the blocked candidate would satisfy the lot if production were rerun.
+func _purpose_substitution_limits(report: Dictionary, industry: Dictionary, permitted: Dictionary) -> Array:
+    var result := []
+    for address in report.classes:
+        var city: String = address.get_slice(":", 0)
+        var group: String = address.get_slice(":", 1)
+        for tier in report.classes[address]:
+            var row: Dictionary = report.classes[address][tier]
+            if row.current.unmet <= EPSILON and row.deferred.consumption.unmet <= EPSILON:
+                continue
+            var info := _household.get_substitution_info(group, city, tier)
+            for source in info.get("eligible_targets", {}):
+                var current: Dictionary = row.current.products.get(source, {})
+                var overdue: Dictionary = row.deferred.consumption.products.get(source, {})
+                if maxf(current.get("unmet_before_substitution", 0.0), overdue.get("unmet_before_substitution", 0.0)) <= EPSILON:
+                    continue
+                for target in info.eligible_targets[source]:
+                    if permitted.get(city, {}).get(target, 0.0) > EPSILON:
+                        continue
+                    var used: Dictionary = industry.get(city, {}).get(target, {})
+                    var earlier: float = used.get("maintenance_used", 0.0) + used.get("supplement_used", 0.0) + used.get("processing_input", 0.0)
+                    if earlier > EPSILON:
+                        result.append({"city": city, "group": group, "tier": tier, "source": source,
+                            "target": target, "earlier_industry_use": earlier,
+                            "household_precedes_industry": _purpose.priority[target].begins_with("H")})
+    return result
+
+
+func purpose_view(city: String, pid: String) -> Dictionary:
+    return {} if _purpose == null else _purpose.view(city, pid)
+
+
+func purpose_snapshot() -> Dictionary:
+    return {} if _purpose == null else _purpose.rows.duplicate(true)
+
+
+func purpose_unchanged(before: Dictionary) -> bool:
+    return _purpose != null and _purpose.rows == before
+
+
 func price_parameters() -> Dictionary:
     return {"policy": MarketPrice.FIXED} if _price_system == null else _price_system.parameters()
 
@@ -415,13 +462,13 @@ func checkpoint(day: int, turn: int, stock: Dictionary, price: Dictionary, funds
         "funds": funds.duplicate(true), "production": _production.snapshot(), "household": _household.snapshot()})
     if _price_system != null:
         result["price_state"] = _price_system.snapshot()
+    if _purpose != null:
+        result["purpose_state"] = {"day": day, "rows": purpose_snapshot()}
     return result
 
 
 func prepare_restore(state: Dictionary) -> Dictionary:
-    if _purpose != null:
-        return failure("purpose stock restore is unavailable")
-    var extra := 0 if _price_system == null else 1
+    var extra := int(_price_system != null) + int(_purpose != null)
     if state.size() != _metadata.size() + 7 + extra:
         return failure("invalid trial checkpoint fields")
     for field in _metadata:
@@ -455,6 +502,22 @@ func prepare_restore(state: Dictionary) -> Dictionary:
     for saved in [b.snapshot(), c.snapshot()]:
         if saved.start_day != _metadata.start_day + 1 or saved.last_day != int(state.day):
             return failure("inconsistent trial checkpoint component date")
+    var purpose: PurposeStock
+    if _purpose != null:
+        purpose = _purpose.restore(state.get("purpose_state"), validated.quantities, int(state.day), _metadata.start_day)
+        if purpose == null:
+            return failure("invalid trial checkpoint purpose state")
+        var planned := _purpose_later_claims(c, state.price)
+        if not planned.ok:
+            return planned
+        var next_day := int(state.day) + 1
+        purpose.protect(b.purpose_claims(next_day) + planned.claims, b.purpose_base_floor(next_day))
+        if not purpose.error.is_empty():
+            return failure(purpose.error)
+        for cid in purpose.rows:
+            for pid in purpose.rows[cid]:
+                if purpose.rows[cid][pid].protected != state.purpose_state.rows[cid][pid].protected:
+                    return failure("inconsistent trial checkpoint next-day protection")
     var stock := {}
     for cid in _markets:
         stock[cid] = {}
@@ -467,6 +530,8 @@ func prepare_restore(state: Dictionary) -> Dictionary:
         result.merge({"price": state.price.duplicate(true), "price_state": price_state}, true)
     if _land_transport:
         result.funds = state.funds.duplicate(true)
+    if purpose != null:
+        result["purpose"] = purpose
     return result
 
 
@@ -477,9 +542,13 @@ static func checkpoint_json(state: Dictionary) -> String:
     return JSON.stringify(_encode_floats(state), "", true)
 
 
-static func read_checkpoint_json(source: String) -> Dictionary:
+static func read_checkpoint_json(source: String, canonical: bool = false) -> Dictionary:
     var parser := JSON.new()
     if parser.parse(source) != OK or not parser.data is Dictionary:
+        return {}
+    # MR-1 accepts the exact exporter format so duplicate JSON members cannot
+    # be silently overwritten by Godot's dictionary parser.
+    if canonical and JSON.stringify(parser.data, "", true) != source.strip_edges():
         return {}
     var state: Variant = _decode_floats(parser.data)
     return state if state is Dictionary else {}
