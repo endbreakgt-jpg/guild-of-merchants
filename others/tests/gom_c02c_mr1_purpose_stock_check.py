@@ -153,7 +153,24 @@ def write_csv(path, rows):
         writer.writerows(rows)
 
 
-def audit(path, destination):
+def without_supply(balance, protection):
+    free = max(0, balance["free"] - balance["handoff"])
+    demand = protection["without_supply"] if protection else 0
+    protected = min(free, demand)
+    sale = free - protected
+    current = balance["purchase_limit"]
+    assert protected + EPS >= balance["protected"]
+    # Prefer the recorded floor when the protection is unchanged at log precision.
+    if math.isclose(protected, balance["protected"], rel_tol=0, abs_tol=1e-11):
+        return protected, balance["sale_quantity"], current, current, current
+    limit = min(current, math.floor(sale))
+    nearest = round(sale)
+    if nearest > 0 and math.isclose(sale, nearest, rel_tol=0, abs_tol=1e-10):
+        return protected, sale, limit, min(current, nearest - 1), min(current, nearest)
+    return protected, sale, limit, limit, limit
+
+
+def audit(path, destination, compare_without_supply=False):
     started = perf_counter()
     data = records(path)
     header = next(data)
@@ -178,6 +195,9 @@ def audit(path, destination):
     max_balance = 0.0
     max_world = 0.0
     max_rounding = 0
+    no_supply = defaultdict(Counter)
+    no_supply_daily = defaultdict(list)
+    no_supply_products = defaultdict(set)
     for date in range(120, 120 + header["days"]):
         frame = next(data)
         assert frame["day"] == date and frame["funds"] == header["funds"]
@@ -203,6 +223,7 @@ def audit(path, destination):
         available_products = Counter()
         capacity_per_group = Counter()
         products_in_scope = defaultdict(set)
+        no_supply_today = defaultdict(set)
         world_residual = defaultdict(list)
         for pair, row in flows.items():
             city, pid = pair
@@ -249,6 +270,8 @@ def audit(path, destination):
             mids[pair] = price[pair]["mid"]
             track(summaries[pair], row, b, part, p)
             available_products[city] += int(b["purchase_limit"] > 0)
+            if compare_without_supply:
+                protected, sale, limit, lower, upper = without_supply(b, p)
             for scope in ("world", "Pilton") if header["province"][city] == "Pilton" else ("world",):
                 if b["purchase_limit"]:
                     products_in_scope[scope].add(pid)
@@ -257,12 +280,29 @@ def audit(path, destination):
                 caps_removed[scope] += (b["all_stock_limit"] - b["purchase_limit"]) * size
                 withheld_capacity[scope] += b["protected"] * size
                 free_capacity[scope] += b["free"] * size
+                if compare_without_supply:
+                    metric = no_supply[scope]
+                    if limit:
+                        no_supply_today[scope].add(pid)
+                    metric["capacity"] += limit * size
+                    metric["capacity_lower"] += lower * size
+                    metric["capacity_upper"] += upper * size
+                    metric["fractional_capacity"] += sale * size
+                    metric["protected_capacity"] += protected * size
+                    metric["protection_to_zero_days"] += int(b["all_stock_limit"] >= 1 and limit == 0)
+                    metric["extra_zero_days"] += int(b["purchase_limit"] >= 1 and limit == 0)
+                    metric["boundary_rows"] += int(lower != upper)
+                    assert bool(lower) == bool(limit) == bool(upper), ("ambiguous first unit", context)
         for pid, parts in world_residual.items():
             residual = math.fsum(parts)
             close(residual, 0, (date, pid))
             max_world = max(max_world, abs(residual))
         for key in ("world", "Pilton"):
             daily_groups[key].append((len(products_in_scope[key]), capacity_per_group[key]))
+            if compare_without_supply:
+                assert no_supply_today[key] <= products_in_scope[key]
+                no_supply_daily[key].append(len(no_supply_today[key]))
+                no_supply_products[key].update(no_supply_today[key])
             for item in order:
                 presence[key, item].append(item in products_in_scope[key])
         for city in header["province"]:
@@ -279,6 +319,25 @@ def audit(path, destination):
                           price_policy=header["price_policy"], next_rng=footer["rng"], end_digest=footer["final_digest"],
                           funds=500 + sum(sum(header["funds"][kind].values()) for kind in FUNDS),
                           max_market_residual=max_balance, max_world_residual=max_world), ensure_ascii=False))
+    if compare_without_supply:
+        result = {}
+        for scope in ("world", "Pilton"):
+            days = header["days"]
+            metric = no_supply[scope]
+            products = no_supply_daily[scope]
+            result[scope] = {
+                "sale_products_min": min(products), "sale_products_max": max(products),
+                "sale_products_mean": sum(products) / days,
+                "ever_sale_products": len(no_supply_products[scope]),
+                "integer_capacity_mean": metric["capacity"] / days,
+                "integer_capacity_mean_bounds": [metric["capacity_lower"] / days, metric["capacity_upper"] / days],
+                "fractional_capacity_mean": metric["fractional_capacity"] / days,
+                "protected_capacity_mean": metric["protected_capacity"] / days,
+                "protection_to_zero_market_days": metric["protection_to_zero_days"],
+                "extra_zero_market_days": metric["extra_zero_days"],
+                "integer_boundary_rows": metric["boundary_rows"],
+            }
+        print(json.dumps({"without_supply": result}, ensure_ascii=False))
     if destination:
         destination.mkdir(parents=True, exist_ok=True)
         output(header, summaries, daily_groups, caps_removed, withheld_capacity, free_capacity, presence,
@@ -377,7 +436,8 @@ if __name__ == "__main__":
     parser.add_argument("trace", type=Path)
     parser.add_argument("--output", type=Path)
     parser.add_argument("--compare-off", type=Path)
+    parser.add_argument("--without-supply", action="store_true", help="compare a reserve with no future local output credit")
     options = parser.parse_args()
-    audit(options.trace, options.output)
+    audit(options.trace, options.output, options.without_supply)
     if options.compare_off:
         compare(options.trace, options.compare_off)

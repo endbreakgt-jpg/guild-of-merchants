@@ -84,3 +84,15 @@ wc -c "$OUT/"*.jsonl
 集計には day 120〜239 の終値を使用し、Day119の開始は分母から除きます。小数数量・整数購入上限・容量換算・品目数は別指標です。保護で除かれた日次数量の合計は、累積で別の物資が何個流通したかを表しません。全在庫購入上限と全量保護対照は各日同じ物理在庫に対する比較です。
 
 生JSONLはGitに登録しません。MR-1専用観測schema 1、試験checkpoint schema 3です。詳細ありの flows・balances・price はヘッダ列定義を使います。check.py は1日ずつ読み、物量・用途/保護・従来価格・資金・既存フローを照合して city.csv、city_product.csv、product.csv、regions.json を出力します。観測offの行は詳細を省略します。保存原本は既存の無損失float表現です。
+
+## 追加レビュー 地元生産を控除しない保護の対照
+
+既存B-02の詳細あり原本だけを使います。原本がない場合は未集計として引き継ぎます。
+
+~~~bash
+B02=/absolute/path/to/isolated.jsonl
+printf '%s  %s\n' aebf5b905aef073ad7c3893bbac9256f9921ef3eb1abdd8af077456a13b1a672 "$B02" | sha256sum -c -
+python3 others/tests/gom_c02c_mr1_purpose_stock_check.py "$B02" --without-supply
+~~~
+
+標準出力の `without_supply` が全国・Pilton圏の追加集計です。保護行の `without_supply` は用途確定控除後・供給控除前の翌日需要です。詳細あり原本の疎な保護行がない場合は0として扱います。小数・整数容量と丸め境界の扱いは結果文書に記録しています。
