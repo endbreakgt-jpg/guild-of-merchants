@@ -1,5 +1,6 @@
 extends RefCounted
 
+const PurposeStock = preload("res://scripts/purpose_stock.gd")
 const Master = preload("res://scripts/economy_master.gd")
 const Production = preload("res://scripts/production_system.gd")
 const Household = preload("res://scripts/household_demand_system.gd")
@@ -16,6 +17,7 @@ const QUANTITIES := ["incoming", "base_output", "processing_output", "processing
     "supplement_used", "current_normal_used", "current_substitute_used", "deferred_normal_used",
     "deferred_substitute_used", "business_used", "public_used"]
 
+var _purpose: PurposeStock
 var _master: Master
 var _production: Production
 var _household: Household
@@ -137,6 +139,16 @@ func initialize(opts: Dictionary, map: Dictionary, fixed_funds: Dictionary) -> D
         if not policy.initialize(opts.price_policy, products, initial, opts.start_day):
             return failure("invalid or incomplete market price classification")
         _price_system = policy
+    if opts.has("market_reconstruction_mode"):
+        var quantities := {}
+        for cid in initial:
+            quantities[cid] = {}
+            for pid in initial[cid]:
+                quantities[cid][pid] = initial[cid][pid].qty
+        var purpose := PurposeStock.new()
+        if not purpose.initialize(canonical, quantities, FileAccess.get_file_as_string(PurposeStock.PRIORITY_PATH)):
+            return failure("invalid purpose priority or opening allocation")
+        _purpose = purpose
     _meta_init(opts, canonical, requirements, map, fixed_funds)
     if _price_system != null:
         _metadata.merge({"schema": LOCAL_SCHEMA, "price_policy": opts.price_policy,
@@ -171,6 +183,9 @@ func get_catalog() -> Dictionary:
 
 func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionary, incoming: Dictionary,
     detail: bool, fail_at: String) -> Dictionary:
+    if _purpose != null:
+        # This mode stays isolated until the purpose-aware core is connected.
+        return failure("purpose stock day is unavailable")
     if not (fail_at in ["", "production", "household", "service", "commit"] or (_price_system != null and fail_at == "price")):
         return failure("unknown trial failure injection point")
     var validated := _validate_market(markets, prices, funds)
@@ -316,6 +331,8 @@ func checkpoint(day: int, turn: int, stock: Dictionary, price: Dictionary, funds
 
 
 func prepare_restore(state: Dictionary) -> Dictionary:
+    if _purpose != null:
+        return failure("purpose stock restore is unavailable")
     var extra := 0 if _price_system == null else 1
     if state.size() != _metadata.size() + 7 + extra:
         return failure("invalid trial checkpoint fields")

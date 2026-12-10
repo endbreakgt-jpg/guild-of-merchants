@@ -806,9 +806,11 @@ func _configure_market_trial(options: Dictionary) -> Dictionary:
     for key in options:
         if key == "market_reconstruction_mode":
             var mode: Variant = options[key]
-            if not mode is String or mode != "off":
-                return MarketTrial.failure("market_reconstruction_mode only supports off")
-            # Validation only: implicit and explicit off keep the same options and fingerprints.
+            if not mode is String or not mode in ["off", MarketTrial.PurposeStock.MODE]:
+                return MarketTrial.failure("unknown market_reconstruction_mode")
+            if mode != "off":
+                defaults[key] = mode
+            # Explicit off keeps the existing options and fingerprints.
             continue
         if not defaults.has(key):
             return MarketTrial.failure("unknown D-1 option: " + str(key))
@@ -844,6 +846,10 @@ func _configure_market_trial(options: Dictionary) -> Dictionary:
             return MarketTrial.failure("invalid D-1 data directory: " + key)
     if not _market_trial_modes_valid():
         return MarketTrial.failure("D-1 requires external/warehouse/order/relay/carrier/recirculation/public-spending off and legacy or finite finance")
+    if defaults.has("market_reconstruction_mode") and (defaults.land_policy != "off" \
+            or defaults.price_policy != "local_v1" or finance_mode != "finite" \
+            or defaults.order_quantity_policy != "floor_v1" or defaults.arrival_policy != "policy_default"):
+        return MarketTrial.failure("purpose_stock_v1 requires standalone finite/local_v1/floor_v1/policy_default")
     defaults.start_day = int(defaults.start_day)
     _market_trial_options = defaults
     return {"ok": true}
@@ -854,6 +860,10 @@ func _is_market_trial() -> bool:
 
 
 func _market_trial_modes_valid() -> bool:
+    if _market_trial_options.has("market_reconstruction_mode"):
+        if finance_mode != "finite" or (_market_trial != null and (enable_water_logistics \
+                or enable_travel_events or use_event_dice or enable_player_decay or enable_external_signal)):
+            return false
     if _land != null:
         return finance_mode == "finite" and external_trade_mode == "off" and npc_recirculation_mode == "off" \
             and public_spending_mode == "off" and _land.profile_signature == _land.signature(self)
@@ -928,6 +938,12 @@ func _ready_market_trial() -> void:
         route_id_to_key[route.route_id] = _route_key(route.from, route.to)
     city_ports = geography.ports
     _warehouse.definitions = geography.warehouses
+    if _market_trial_options.has("market_reconstruction_mode"):
+        enable_water_logistics = false
+        enable_travel_events = false
+        use_event_dice = false
+        enable_player_decay = false
+        enable_external_signal = false
     products = prepared.products
     stock = prepared.stock
     price = prepared.price
