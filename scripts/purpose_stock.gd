@@ -9,6 +9,7 @@ const CROSS_CITY := ["household", "business", "public"]
 
 var priority := {}
 var placements := {}
+var placement_inputs := {}
 var rows := {}
 
 
@@ -46,10 +47,11 @@ static func read_priority(source: String, products: Dictionary) -> Dictionary:
     return result
 
 
-func initialize(catalog: Dictionary, quantities: Dictionary, source: String) -> bool:
+func initialize(catalog: Dictionary, quantities: Dictionary, source: String, inputs: Dictionary) -> bool:
     priority = read_priority(source, catalog.products)
     if priority.is_empty():
         return false
+    placement_inputs = inputs
     for table in [catalog.base_placements, catalog.processing_placements]:
         for id in table:
             if placements.has(id):
@@ -67,6 +69,7 @@ func fork():
     var candidate = get_script().new()
     candidate.priority = priority
     candidate.placements = placements
+    candidate.placement_inputs = placement_inputs
     candidate.rows = rows.duplicate(true)
     return candidate
 
@@ -84,7 +87,7 @@ func eligible(city: String, pid: String, purpose: String) -> bool:
         if not purpose.begins_with("industry:"):
             return false
         var id := purpose.trim_prefix("industry:")
-        if not placements.has(id) or placements[id] != city:
+        if placements.get(id) != city or not placement_inputs.get(id, {}).has(pid):
             return false
     return category(purpose) in priority.get(pid, "")
 

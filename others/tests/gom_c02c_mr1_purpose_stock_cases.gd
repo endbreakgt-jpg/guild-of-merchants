@@ -74,6 +74,7 @@ func _run() -> void:
     row.free += 1.0
     assert(not fixture.valid(totals))
     _allocation_cases()
+    _core_cases(isolated)
     print("MR-1 U1 category, isolation and allocation validation OK")
     old.free()
     isolated.free()
@@ -83,6 +84,7 @@ func _allocation_cases() -> void:
     var p := PurposeStock.new()
     p.priority = {"fish": "HI", "wheat": "IH", "board": "PI", "paper": "PIH"}
     p.placements = {"a": "town", "b": "town"}
+    p.placement_inputs = {"a": p.priority, "b": p.priority}
     p.rows = {"town": {}}
     for pid in p.priority:
         p.rows.town[pid] = {"free": 6.0, "assigned": {}, "last_used": {}, "protected": 0.0, "handoff": 0.0}
@@ -125,3 +127,43 @@ func _allocation_cases() -> void:
     p.protect([after], {}, true)
     assert(fish.protected == 0.25 and p.view("town", "fish").purchase_limit == 0)
     print("MR-1 U2 priority, proportional allocation, assigned-first, prefix protection OK")
+
+func _core_cases(w: World) -> void:
+    var notices := []
+    w.world_updated.connect(func(): notices.append(w.day))
+    assert(not w._external_transfer("RE0001", "PR003", "import", 10, 1.0, "test", "test"))
+    assert(not w.step_market_trial_day(120, {"RE0001": {"PR003": 1.0}}).ok)
+    assert(w.day == 119 and notices.is_empty())
+    var opening := w.stock.duplicate(true)
+    var ledger: PurposeStock = w._market_trial._purpose
+    var smoke := "industry:RE0005:SMOKE"
+    assert(ledger.eligible("RE0005", "PR023", smoke))
+    assert(not ledger.eligible("RE0005", "PR003", smoke))
+    for sample in [["PR023", 15.0], ["PR006", 1.25]]:
+        var pid: String = sample[0]
+        var amount: float = sample[1]
+        w.stock.RE0005[pid].qty = amount
+        ledger.rows.RE0005[pid].free = 0.0
+        ledger.rows.RE0005[pid].protected = 0.0
+        ledger.rows.RE0005[pid].assigned[smoke] = amount
+    opening = w.stock.duplicate(true)
+    var prepared := w.prepare_market_trial_day(120)
+    assert(prepared.ok, str(prepared))
+    assert(opening == w.stock and notices.is_empty())
+    var result := w.commit_market_trial_day(prepared.ticket)
+    assert(result.ok and notices == [120] and w.day == 120, str(result.get("error")))
+    assert(not w.commit_market_trial_day(prepared.ticket).ok)
+    assert(result.purpose.balances == w._market_trial._purpose.rows)
+    var recipe: Dictionary = result.industry.recipes["RE0005:SMOKE:1"]
+    assert(recipe.output > 0.0 and recipe.inputs.PR023.used == recipe.output * 1.5)
+    assert(recipe.inputs.PR006.used == recipe.output * 0.25)
+    assert(is_equal_approx(result.purpose.balances.RE0005.PR023.assigned[smoke], 15.0 - recipe.inputs.PR023.used))
+    assert(is_equal_approx(result.purpose.balances.RE0005.PR006.assigned[smoke], 1.25 - recipe.inputs.PR006.used))
+    var flow_count := 0
+    for city in result.flows:
+        for pid in result.flows[city]:
+            var row: Dictionary = result.flows[city][pid]
+            assert(absf(row.closing - w.stock[city][pid].qty) < 1e-9)
+            flow_count += int(row.processing_output > 0.0)
+    assert(flow_count > 0)
+    print("MR-1 U3 city flows, production and atomic core commit OK")

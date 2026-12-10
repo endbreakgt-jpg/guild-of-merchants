@@ -859,10 +859,14 @@ func _is_market_trial() -> bool:
     return not _market_trial_options.is_empty()
 
 
+func _is_purpose_stock_trial() -> bool:
+    return _market_trial_options.has("market_reconstruction_mode")
+
+
 func _market_trial_modes_valid() -> bool:
-    if _market_trial_options.has("market_reconstruction_mode"):
-        if finance_mode != "finite" or (_market_trial != null and (enable_water_logistics \
-                or enable_travel_events or use_event_dice or enable_player_decay or enable_external_signal)):
+    if _is_purpose_stock_trial() and _market_trial != null:
+        if finance_mode != "finite" or enable_water_logistics \
+                or enable_travel_events or use_event_dice or enable_player_decay or enable_external_signal:
             return false
     if _land != null:
         return finance_mode == "finite" and external_trade_mode == "off" and npc_recirculation_mode == "off" \
@@ -882,6 +886,9 @@ func _ready_market_trial() -> void:
     _paused = true
     var sandbox_context := is_d3a_sandbox() and get_parent() == _d3a_owner and _d3a_scene_valid(_d3a_owner)
     var trial_context := not is_d3a_sandbox() and DisplayServer.get_name() == "headless"
+    if _is_purpose_stock_trial() and (not trial_context or finance_mode != "finite"):
+        _market_trial_error = "purpose_stock_v1 requires a bare headless World with finite finance"
+        return
     if get_child_count() != 0 or not (sandbox_context or trial_context) or not _market_trial_modes_valid():
         _market_trial_error = "D-1 is only available in a bare headless World with supported modes"
         return
@@ -938,7 +945,7 @@ func _ready_market_trial() -> void:
         route_id_to_key[route.route_id] = _route_key(route.from, route.to)
     city_ports = geography.ports
     _warehouse.definitions = geography.warehouses
-    if _market_trial_options.has("market_reconstruction_mode"):
+    if _is_purpose_stock_trial():
         enable_water_logistics = false
         enable_travel_events = false
         use_event_dice = false
@@ -1590,12 +1597,16 @@ var _external_profiles := {}
 var _external_csv_hashes := {}
 
 func set_external_route_multiplier(route_id: String, multiplier: float) -> bool:
+    if _is_purpose_stock_trial():
+        return false
     if _day_in_progress:
         return false
     return _external_trade.set_multiplier(route_id,multiplier)
 
 func _external_transfer(city: String, pid: String, direction: String, quantity: int,
         unit_price: float, market: String, route: String) -> bool:
+    if _is_purpose_stock_trial():
+        return false
     if not cities.has(city) or not products.has(pid) or quantity <= 0 or direction not in ["import", "export"]:
         return false
     if finance_mode == "finite" and (not is_finite(unit_price) or unit_price < 0.0):
@@ -2522,6 +2533,8 @@ func begin_roll(kind: String) -> int:
     return roll
 
 func resolve_daily_with_roll(roll: int) -> void:
+    if _is_purpose_stock_trial():
+        return
     var tier: String = _dice_tier_from_roll(roll)
     if tier == "normal":
         _world_message("今日は特に何も起こらなかった。")
@@ -2681,6 +2694,8 @@ func generate_rumors(current_city: String, count: int = 3) -> Array[Dictionary]:
     return res
 
 func apply_rumor(r: Dictionary, truth_prob: float = 1.0, _false_mode: String = "none") -> void:
+    if _is_purpose_stock_trial():
+        return
     if is_d3a_sandbox():
         return
     if randf() > clamp(truth_prob, 0.0, 1.0):
@@ -3875,6 +3890,8 @@ func _target_eff_for(cid: String, pid: String, base_target: float) -> float:
 
 
 func _tick_water_logistics() -> void:
+    if _is_purpose_stock_trial():
+        return
     if not enable_ports or not enable_water_logistics:
         return
     if water_routes.is_empty():
@@ -9602,6 +9619,8 @@ func _contracts_debug_auto_delivery(
 
 
 func contracts_try_auto_deliver_at(city_id: String) -> void:
+    if _is_purpose_stock_trial():
+        return
     if is_d3a_sandbox():
         return
     if _contracts_active.is_empty():

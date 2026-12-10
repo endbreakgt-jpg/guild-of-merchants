@@ -146,7 +146,8 @@ func initialize(opts: Dictionary, map: Dictionary, fixed_funds: Dictionary) -> D
             for pid in initial[cid]:
                 quantities[cid][pid] = initial[cid][pid].qty
         var purpose := PurposeStock.new()
-        if not purpose.initialize(canonical, quantities, FileAccess.get_file_as_string(PurposeStock.PRIORITY_PATH)):
+        if not purpose.initialize(canonical, quantities, FileAccess.get_file_as_string(PurposeStock.PRIORITY_PATH),
+                production.purpose_inputs()):
             return failure("invalid purpose priority or opening allocation")
         _purpose = purpose
     _meta_init(opts, canonical, requirements, map, fixed_funds)
@@ -165,6 +166,13 @@ func initialize(opts: Dictionary, map: Dictionary, fixed_funds: Dictionary) -> D
     _markets = markets
     _fixed_price = prices.duplicate(true)
     _fixed_funds = fixed_funds.duplicate(true)
+    if _purpose != null:
+        var opening := _purpose_later_claims(_household, prices)
+        if not opening.ok:
+            return opening
+        _purpose.protect(_production.purpose_claims(first) + opening.claims, _production.purpose_base_floor(first))
+        if not _purpose.error.is_empty():
+            return failure(_purpose.error)
     return {"ok": true, "products": products, "stock": initial, "price": prices}
 
 
@@ -183,9 +191,6 @@ func get_catalog() -> Dictionary:
 
 func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionary, incoming: Dictionary,
     detail: bool, fail_at: String) -> Dictionary:
-    if _purpose != null:
-        # This mode stays isolated until the purpose-aware core is connected.
-        return failure("purpose stock day is unavailable")
     if not (fail_at in ["", "production", "household", "service", "commit"] or (_price_system != null and fail_at == "price")):
         return failure("unknown trial failure injection point")
     var validated := _validate_market(markets, prices, funds)
@@ -199,34 +204,73 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
         for pid in incoming[cid]:
             if not pid is String or not markets[cid].has(pid) or not quantity_valid(incoming[cid][pid]):
                 return failure("invalid incoming product or quantity: %s:%s" % [cid, pid])
-    var b := _production.prepare_market_day(day, validated.quantities, incoming)
+            if _purpose != null and incoming[cid][pid] != 0.0:
+                return failure("purpose_stock_v1 rejects unattributed incoming stock")
+    var purpose: PurposeStock
+    var later := []
+    if _purpose != null:
+        if not _purpose.valid(validated.quantities):
+            return failure("opening purpose stock does not match physical markets")
+        purpose = _purpose.fork()
+        purpose.observe = detail
+        var planned := _purpose_later_claims(_household, prices)
+        if not planned.ok:
+            return planned
+        later = planned.claims
+    var b := _production.prepare_market_day(day, validated.quantities, incoming, purpose, later)
     if not b.ok:
         return b
     if fail_at == "production":
         return failure("injected failure after production")
+    var household_stock: Dictionary = b.report.closing_stock
+    if purpose != null:
+        if not purpose.allocate(later, 3):
+            return failure(purpose.error)
+        household_stock = {}
+        for cid in purpose.rows:
+            household_stock[cid] = {}
+            for pid in purpose.rows[cid]:
+                household_stock[cid][pid] = purpose.available(cid, pid, "household", true)
     var c: Dictionary
     if _price_system == null:
-        c = _household.prepare_market_day(day, b.report.closing_stock)
+        c = _household.prepare_market_day(day, household_stock)
     else:
-        c = _household.prepare_market_day(day, b.report.closing_stock, prices)
+        c = _household.prepare_market_day(day, household_stock, prices)
     if not c.ok:
         return c
     if fail_at == "household":
         return failure("injected failure after household")
     var quantities: Dictionary = c.report.closing_stock
+    if purpose != null:
+        for cid in c.report.flows:
+            for pid in c.report.flows[cid]:
+                var used := 0.0
+                for key in C_PHASES:
+                    used += c.report.flows[cid][pid].get(key, 0.0)
+                if not purpose.use(cid, pid, "household", used, day, true):
+                    return failure(purpose.error)
+        if not purpose.allocate(later, 4):
+            return failure(purpose.error)
     var service_rows := {}
     var flows := {}
     var world := {}
     var closing := {}
     var max_residual := 0.0
+    var closing_quantities := {}
     for cid in markets:
         closing[cid] = {}
+        closing_quantities[cid] = {}
         flows[cid] = {}
         for pid in sorted_keys(markets[cid]):
             var opening: float = markets[cid][pid].qty
             var in_b: Dictionary = b.report.flows.get(cid, {}).get(pid, {})
             var in_c: Dictionary = c.report.flows.get(cid, {}).get(pid, {})
             var available: float = quantities.get(cid, {}).get(pid, 0.0)
+            if purpose != null:
+                var parts: Dictionary = purpose.rows[cid][pid]
+                available = parts.free
+                for amount in parts.assigned.values():
+                    available += amount
             var row := {"opening": opening, "closing": available, "correction": in_b.get("correction", 0.0) + in_c.get("correction", 0.0)}
             for field in QUANTITIES:
                 row[field] = in_c.get(field, 0.0) if field in C_PHASES else in_b.get(field, 0.0)
@@ -237,8 +281,17 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
             if not quantity_valid(total):
                 return failure("nonfinite service total: " + cid + ":" + pid)
             var ratio := available / total if available < total else 1.0
+            var purpose_ratios := {}
+            if purpose != null:
+                for claim in claims:
+                    purpose_ratios[claim.kind] = purpose_ratios.get(claim.kind, 0.0) + claim.desired
+                for kind in purpose_ratios:
+                    var need: float = purpose_ratios[kind]
+                    purpose_ratios[kind] = minf(1.0, purpose.available(cid, pid, kind) / need)
             for claim in claims:
-                var used: float = claim.desired * ratio
+                var used: float = claim.desired * (ratio if purpose == null else purpose_ratios[claim.kind])
+                if purpose != null and not purpose.use(cid, pid, claim.kind, used, day):
+                    return failure(purpose.error)
                 row[claim.kind + "_used"] += used
                 if detail:
                     service_rows[cid + ":" + claim.id] = {"city": cid, "product": pid, "kind": claim.kind,
@@ -253,6 +306,8 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
             max_residual = maxf(max_residual, residual)
             closing[cid][pid] = _market_fields(cid, pid)
             closing[cid][pid]["qty"] = row.closing
+            if purpose != null:
+                closing_quantities[cid][pid] = row.closing
             flows[cid][pid] = row
             if not world.has(pid):
                 world[pid] = row.duplicate()
@@ -280,6 +335,19 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
         candidate.merge({"price": priced.price, "price_state": priced.state})
         if detail:
             report["prices"] = priced.observation
+    if purpose != null:
+        var planned := _purpose_later_claims(c.candidate, candidate.price)
+        if not planned.ok:
+            return planned
+        var next_day := day + 1
+        var protected := purpose.protect(b.candidate.purpose_claims(next_day) + planned.claims,
+            b.candidate.purpose_base_floor(next_day), detail)
+        if not purpose.error.is_empty() or not purpose.valid(closing_quantities):
+            return failure("invalid closing purpose stock: " + purpose.error)
+        candidate["purpose"] = purpose
+        if detail:
+            report["purpose"] = {"balances": purpose.rows.duplicate(true),
+                "protection": protected, "activity": purpose.activity}
     if detail:
         var industry: Dictionary = b.report
         var household: Dictionary = c.report
@@ -294,10 +362,30 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
 
 
 func adopt(candidate: Dictionary) -> void:
+    if candidate.has("purpose"):
+        _purpose = candidate.purpose
     _production = candidate.production
     _household = candidate.household
     if _price_system != null:
         _price_system.adopt(candidate.price_state)
+
+
+func _purpose_later_claims(household: Household, prices: Dictionary) -> Dictionary:
+    var projection := household.get_price_projection(prices)
+    if not projection.ok:
+        return projection
+    var repayment := household.land_dated_repayment(projection, 1)
+    var claims := []
+    for cid in projection.quantities:
+        for pid in projection.quantities[cid]:
+            var amount: float = projection.quantities[cid][pid] + repayment.get(cid, {}).get(pid, {}).get("1", 0.0)
+            if amount > 0.0:
+                claims.append(PurposeStock.claim(3, cid, pid, "household", amount))
+    for cid in _services:
+        for pid in _services[cid]:
+            for service in _services[cid][pid]:
+                claims.append(PurposeStock.claim(4, cid, pid, service.kind, service.desired))
+    return {"ok": true, "claims": claims}
 
 
 func price_parameters() -> Dictionary:

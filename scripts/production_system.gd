@@ -1,6 +1,7 @@
 extends RefCounted
 class_name ProductionSystem
 
+const PurposeStock = preload("res://scripts/purpose_stock.gd")
 const Master = preload("res://scripts/economy_master.gd")
 const STATE_SCHEMA := 1
 const MARKET_SCHEDULES := ["phased_v1", "synchronized_v1"]
@@ -176,7 +177,8 @@ func step_day(day: Variant, incoming: Dictionary = {}) -> Dictionary:
 
 
 # The candidate shares only immutable definitions and starts from a separate state root.
-func prepare_market_day(day: Variant, opening: Dictionary, incoming: Dictionary = {}) -> Dictionary:
+func prepare_market_day(day: Variant, opening: Dictionary, incoming: Dictionary = {},
+    purpose: PurposeStock = null, later: Array = []) -> Dictionary:
     if not _state.has("schedule"):
         return _error("market production is not configured")
     var quantities := _normalize_stock(opening, _model)
@@ -185,13 +187,14 @@ func prepare_market_day(day: Variant, opening: Dictionary, incoming: Dictionary 
     var candidate = get_script().new()
     candidate._model = _model
     candidate._state = _state.duplicate()
-    var report: Dictionary = candidate._run_day(day, quantities.value, incoming)
+    var report: Dictionary = candidate._run_day(day, quantities.value, incoming, purpose, later)
     if not report.ok:
         return report
     return {"ok": true, "candidate": candidate, "report": report}
 
 
-func _run_day(day: Variant, opening: Dictionary, incoming: Dictionary) -> Dictionary:
+func _run_day(day: Variant, opening: Dictionary, incoming: Dictionary,
+    purpose: PurposeStock = null, later: Array = []) -> Dictionary:
     if not _integer(day, _state.last_day + 1, _state.last_day + 1) or int(day) >= MAX_DAY:
         return _error("expected the next production day")
     var normalized := _normalize_stock(incoming, _model)
@@ -204,10 +207,20 @@ func _run_day(day: Variant, opening: Dictionary, incoming: Dictionary) -> Dictio
     var result := {
         "ok": true, "day": int(day), "maintenance": {}, "supplements": {}, "base": {}, "recipes": {}, "equipment": {}
     }
-    var maintenance_error := _maintain(int(day), maintenance, ledger, result)
+    if purpose != null and not purpose.allocate(purpose_claims(int(day)) + later, 0):
+        return _error(purpose.error)
+    var maintenance_error := _maintain(int(day), maintenance, ledger, result, purpose)
     if not maintenance_error.is_empty():
         return _error(maintenance_error)
-    if not _produce_base(ledger, result) or not _produce_processing(ledger, result) or not ledger.reconcile():
+    if purpose == null:
+        if not _produce_base(ledger, result) or not _produce_processing(ledger, result):
+            return _error(ledger.error)
+    else:
+        var claims := purpose_claims(int(day), result.equipment) + later
+        if (not purpose.allocate(claims, 1) or not _produce_base(ledger, result, purpose)
+                or not purpose.allocate(claims, 2) or not _produce_processing(ledger, result, purpose)):
+            return _error(purpose.error if not purpose.error.is_empty() else ledger.error)
+    if not ledger.reconcile():
         return _error(ledger.error)
     _state["last_day"] = int(day)
     if _state.has("stock"):
@@ -220,7 +233,8 @@ func _run_day(day: Variant, opening: Dictionary, incoming: Dictionary) -> Dictio
     return result
 
 
-func _maintain(day: int, maintenance: Dictionary, ledger: Ledger, result: Dictionary) -> String:
+func _maintain(day: int, maintenance: Dictionary, ledger: Ledger, result: Dictionary,
+    purpose: PurposeStock = null) -> String:
     var claims := {}
     for id in _model.maintenance:
         var rule: Dictionary = _model.maintenance[id]
@@ -240,7 +254,7 @@ func _maintain(day: int, maintenance: Dictionary, ledger: Ledger, result: Dictio
         claims[id] = {"city_id": rule.city_id, "products": {rule.product_id: claim}}
         result.maintenance[id] = {"desired": claim, "expired": expired}
 
-    var ratios := _allocation_ratios(claims, ledger)
+    var ratios := _allocation_ratios(claims, ledger) if purpose == null else {}
     if not ledger.error.is_empty():
         return ledger.error
     var used := {}
@@ -251,6 +265,11 @@ func _maintain(day: int, maintenance: Dictionary, ledger: Ledger, result: Dictio
         var state: Dictionary = maintenance[id]
         var row: Dictionary = result.maintenance[id]
         var actual: float = row.desired * _ratio(ratios, rule.city_id, rule.product_id)
+        if purpose != null:
+            var key: String = "industry:" + rule.placement
+            actual = minf(row.desired, purpose.available(rule.city_id, rule.product_id, key))
+            if not purpose.use(rule.city_id, rule.product_id, key, actual, day):
+                return purpose.error
         state.cycle_fulfilled = minf(state.cycle_required, state.cycle_fulfilled + actual)
         var fulfillment := 1.0
         if state.cycle_started:
@@ -268,15 +287,15 @@ func _maintain(day: int, maintenance: Dictionary, ledger: Ledger, result: Dictio
     return ledger.error
 
 
-func _produce_base(ledger: Ledger, result: Dictionary) -> bool:
+func _produce_base(ledger: Ledger, result: Dictionary, purpose: PurposeStock = null) -> bool:
     var claims := {}
     for id in _model.base:
         var base: Dictionary = _model.base[id]
         var products := {}
         for pid in base.supplements:
             products[pid] = base.supplements[pid] * result.equipment[id]
-        claims[id] = {"city_id": base.city_id, "products": products}
-    var ratios := _allocation_ratios(claims, ledger)
+        claims[id] = {"city_id": base.city_id, "products": products, "placement": id}
+    var ratios := _allocation_ratios(claims, ledger) if purpose == null else _purpose_ratios(claims, purpose)
     if not ledger.error.is_empty():
         return false
 
@@ -285,9 +304,11 @@ func _produce_base(ledger: Ledger, result: Dictionary) -> bool:
     for id in _model.base:
         var base: Dictionary = _model.base[id]
         var desired: Dictionary = claims[id].products
-        var allocation := _allocate(desired, ratios, base.city_id)
+        var allocation := _allocate(desired, ratios if purpose == null else ratios[id], base.city_id)
         for pid in desired:
             var consumed: float = desired[pid] * allocation.factor
+            if purpose != null and not purpose.use(base.city_id, pid, "industry:" + id, consumed, result.day):
+                return false
             _accumulate(used, base.city_id, pid, consumed)
             result.supplements[id + ":" + pid + ":supplement"] = {
                 "nominal_daily": base.supplements[pid], "desired": desired[pid],
@@ -304,10 +325,11 @@ func _produce_base(ledger: Ledger, result: Dictionary) -> bool:
             "equipment": equipment, "supplement_fraction": allocation.factor, "rate": rate,
             "nominal_outputs": base.outputs.duplicate(), "outputs": actual
         }
-    return ledger.apply("supplement_used", used) and ledger.apply("base_output", output)
+    return (ledger.apply("supplement_used", used) and ledger.apply("base_output", output)
+        and (purpose == null or purpose.produce(output)))
 
 
-func _produce_processing(ledger: Ledger, result: Dictionary) -> bool:
+func _produce_processing(ledger: Ledger, result: Dictionary, purpose: PurposeStock = null) -> bool:
     var claims := {}
     for id in _model.recipes:
         var recipe: Dictionary = _model.recipes[id]
@@ -315,8 +337,9 @@ func _produce_processing(ledger: Ledger, result: Dictionary) -> bool:
         var products := {}
         for pid in recipe.inputs:
             products[pid] = desired * recipe.inputs[pid]
-        claims[id] = {"city_id": recipe.city_id, "products": products, "output": desired}
-    var ratios := _allocation_ratios(claims, ledger)
+        claims[id] = {"city_id": recipe.city_id, "products": products, "output": desired,
+            "placement": recipe.placement}
+    var ratios := _allocation_ratios(claims, ledger) if purpose == null else _purpose_ratios(claims, purpose)
     if not ledger.error.is_empty():
         return false
     var used := {}
@@ -324,11 +347,13 @@ func _produce_processing(ledger: Ledger, result: Dictionary) -> bool:
     for id in _model.recipes:
         var recipe: Dictionary = _model.recipes[id]
         var desired: Dictionary = claims[id].products
-        var allocation := _allocate(desired, ratios, recipe.city_id)
+        var allocation := _allocate(desired, ratios if purpose == null else ratios[recipe.placement], recipe.city_id)
         var actual: float = claims[id].output * allocation.factor
         var inputs := {}
         for pid in recipe.inputs:
             var consumed: float = actual * recipe.inputs[pid]
+            if purpose != null and not purpose.use(recipe.city_id, pid, "industry:" + str(recipe.placement), consumed, result.day):
+                return false
             _accumulate(used, recipe.city_id, pid, consumed)
             inputs[pid] = {
                 "nominal": recipe.nominal * recipe.inputs[pid], "desired": desired[pid],
@@ -341,7 +366,81 @@ func _produce_processing(ledger: Ledger, result: Dictionary) -> bool:
             "nominal": recipe.nominal, "desired": claims[id].output, "output": actual,
             "input_fraction": allocation.factor, "product_id": recipe.product_id, "inputs": inputs
         }
-    return ledger.apply("processing_input", used) and ledger.apply("processing_output", output)
+    return (ledger.apply("processing_input", used) and ledger.apply("processing_output", output)
+        and (purpose == null or purpose.produce(output)))
+
+
+static func _purpose_ratios(claims: Dictionary, purpose: PurposeStock) -> Dictionary:
+    var result := {}
+    for claim in claims.values():
+        var totals: Dictionary = result.get_or_add(claim.placement, {})
+        for pid in claim.products:
+            _accumulate(totals, claim.city_id, pid, claim.products[pid])
+    for id in result:
+        for cid in result[id]:
+            for pid in result[id][cid]:
+                var total: float = result[id][cid][pid]
+                var available := purpose.available(cid, pid, "industry:" + str(id))
+                result[id][cid][pid] = available / total if available < total else 1.0
+    return result
+
+
+func purpose_inputs() -> Dictionary:
+    var inputs := {}
+    for rule in _model.maintenance.values():
+        inputs.get_or_add(rule.placement, {})[rule.product_id] = true
+    for id in _model.base:
+        for pid in _model.base[id].supplements:
+            inputs.get_or_add(id, {})[pid] = true
+    for recipe in _model.recipes.values():
+        for pid in recipe.inputs:
+            inputs.get_or_add(recipe.placement, {})[pid] = true
+    return inputs
+
+
+# Use nominal equipment until today's maintenance fixes the coefficient.
+func purpose_claims(day: int, equipment: Dictionary = {}) -> Array:
+    var claims := []
+    for id in _model.maintenance:
+        var rule: Dictionary = _model.maintenance[id]
+        var state: Dictionary = _state.maintenance[id]
+        var due := 0.0
+        if state.next_due_day == day:
+            due = state.cycle_required
+        elif state.cycle_started:
+            due = state.cycle_required - state.cycle_fulfilled
+        claims.append(PurposeStock.claim(0, rule.city_id, rule.product_id, "industry:" + str(rule.placement), due))
+    for id in _model.base:
+        var base: Dictionary = _model.base[id]
+        for pid in base.supplements:
+            claims.append(PurposeStock.claim(1, base.city_id, pid, "industry:" + str(id),
+                base.supplements[pid] * equipment.get(id, 1.0)))
+    for recipe in _model.recipes.values():
+        var desired: float = recipe.nominal * equipment.get(recipe.placement, 1.0)
+        for pid in recipe.inputs:
+            claims.append(PurposeStock.claim(2, recipe.city_id, pid, "industry:" + str(recipe.placement),
+                desired * recipe.inputs[pid]))
+    return claims
+
+
+func purpose_base_floor(day: int) -> Dictionary:
+    var equipment := {}
+    for id in _model.maintenance:
+        var rule: Dictionary = _model.maintenance[id]
+        var state: Dictionary = _state.maintenance[id]
+        var fulfilled := 1.0
+        if state.next_due_day == day:
+            fulfilled = 0.0
+        elif state.cycle_started:
+            fulfilled = state.cycle_fulfilled / state.cycle_required
+        var lower: float = POLICY.minimum_equipment + (1.0 - POLICY.minimum_equipment) * fulfilled
+        equipment[rule.placement] = minf(equipment.get(rule.placement, 1.0), lower)
+    var supply := {}
+    for id in _model.base:
+        var base: Dictionary = _model.base[id]
+        for pid in base.outputs:
+            _accumulate(supply, base.city_id, pid, base.outputs[pid] * equipment.get(id, 1.0) * base.self_supply)
+    return supply
 
 
 static func _allocation_ratios(claims: Dictionary, ledger: Ledger) -> Dictionary:
