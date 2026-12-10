@@ -2,6 +2,7 @@ extends "res://others/tests/gom_c02c_d1_market_run.gd"
 
 const Demand = preload("res://scripts/purpose_order_demand.gd")
 const Forecast = preload("res://scripts/purpose_order_forecast.gd")
+const Book = preload("res://scripts/purpose_order_book.gd")
 const PROFILE := {"start_day": START, "price_policy": "local_v1", "market_reconstruction_mode": Demand.MODE}
 
 
@@ -26,6 +27,7 @@ func run() -> void:
     assert(world.make_market_trial_checkpoint_json() == before)
     print("MR-2 U1 demand, periods, account and suppression OK")
     forecast_cases()
+    book_cases(world)
     world.free()
     quit()
 
@@ -54,3 +56,55 @@ func forecast_cases() -> void:
     assert(source.city == "c" and source.lead == 6 and source.remote_units == 4 and source.blocked_units == 5)
     assert(route.source_for("a", sources, 31, false).kind == "unknown")
     print("MR-2 U2 allocation, dated receipts, restock, small lots and roads OK")
+
+func book_cases(w: World) -> void:
+    var core = w._market_trial
+    var stock = core._purpose
+    var before := w.make_market_trial_checkpoint_json()
+    var address := Book.key("RE0001", "household", "PR003", "buy")
+    var sell := Book.key("RE0001", "free", "PR003", "sell")
+    var buy := {"city": "RE0001", "purpose": "household", "pid": "PR003", "side": "buy", "open_qty": 3,
+        "payer": Demand.account("RE0001", "household")}
+    var intents := {address: buy, sell: {"city": "RE0001", "purpose": "free", "pid": "PR003", "side": "sell", "open_qty": 1}}
+    var result := Book.evaluate(Book.empty(118), 119, intents)
+    var first := int(result.book.open[address].id)
+    assert(result.book.open.size() == 2)
+    assert(Book.evaluate(result.book, 119, intents).is_empty())
+    buy.open_qty = 2
+    var continuing := Book.evaluate(result.book, 120, intents)
+    assert(continuing.book.open[address].id == first and continuing.events.any(func(e): return e.kind == "shrink"))
+    var closed := Book.evaluate(continuing.book, 121, {})
+    assert(closed.book.open.is_empty())
+    var reissued := Book.evaluate(closed.book, 122, intents)
+    assert(reissued.book.open[address].id > first)
+
+    var routes := Forecast.new()
+    assert(routes.configure({"cities": w.cities, "routes": w.routes}))
+    assert(Book.reserve_candidate(continuing.book, address, "RE0004", 3, 121, 125, stock, routes, 3).is_empty())
+    var accepted := Book.reserve_candidate(continuing.book, address, "RE0004", 2, 121, 125, stock, routes, 3)
+    assert(not accepted.is_empty() and not accepted.open.has(address) and accepted.reservations["1"].remaining == 2)
+    assert(Book.reserve_candidate(accepted, address, "RE0004", 1, 121, 125, stock, routes, 3).is_empty())
+    assert(Book.release_candidate(accepted, "1", true).is_empty())
+    var expired := accepted.duplicate(true)
+    expired.day = 126
+    assert(Book.release_candidate(expired, "1", true).reservations["1"].released == 2)
+
+    assert(Book.deliver_candidate(accepted, "1", 3, stock).is_empty())
+    var delivery := Book.deliver_candidate(accepted, "1", 2, stock)
+    assert(not delivery.is_empty() and not delivery.registration_candidate)
+    assert(delivery.stock.rows.RE0001.PR003.assigned.household == 2.0)
+    assert(stock.rows.RE0004.PR003.free - delivery.stock.rows.RE0004.PR003.free == 2.0)
+    assert(Book.deliver_candidate(delivery.book, "1", 1, delivery.stock).is_empty())
+    var registration = stock.fork()
+    registration.rows.RE0001.erase("PR003")
+    assert(Book.deliver_candidate(accepted, "1", 2, registration).registration_candidate)
+    assert(w.make_market_trial_checkpoint_json() == before)
+
+    w.stock.RE0004.PR003.qty -= 2.0
+    w.stock.RE0001.PR003.qty += 2.0
+    core._purpose = delivery.stock
+    var after := w.step_market_trial_day(120)
+    assert(after.ok, str(after))
+    assert(w.get_market_purpose_stock("RE0001", "PR003").assigned.household < 2.0)
+    assert(w.get_market_purpose_stock("RE0001", "PR003").last_used.household == 120)
+    print("MR-2 U3 lifecycle, reservation and physical delivery candidate OK")
