@@ -137,16 +137,19 @@ def expand_book(book, columns):
     return {**book, "open": {key: fields(columns, row) for key, row in book["open"].items()}}
 
 
-def audit(path, baseline, destination):
+def audit(path, baseline, destination, baseline_sha=None):
     started = perf_counter()
     data = records(path)
     old = records(baseline) if baseline else None
     h = next(data)
     assert (h["scope"], h["order_schema"], h["checkpoint_schema"], h["seed"]) == ("mr2_purpose_orders", 1, 4, 40401)
     assert h["days"] in (8, 120) and h["detail"]
+    baseline_digest = hash_file(baseline) if baseline else None
     if old:
-        if h["days"] == 120:
-            assert hash_file(baseline) == BASE_SHA
+        expected_baseline = baseline_sha or (BASE_SHA if h["days"] == 120 else None)
+        assert expected_baseline is None or baseline_digest == expected_baseline, (
+            "MR-1 baseline SHA256", baseline_digest, expected_baseline
+        )
         compare_header(h, next(old))
     model = Definition()
     distance, adjacency = road_graph(model)
@@ -335,7 +338,7 @@ def audit(path, baseline, destination):
         base = next(old)
         assert next(old, None) is None and base["complete"] and base["day"] == end["day"]
         assert end["mr1_final_digest"] == base["final_digest"] and end["rng"] == base["rng"]
-    result = dict(source=h["source"], days=h["days"], sha256=hash_file(path), baseline=hash_file(baseline) if baseline else None,
+    result = dict(source=h["source"], days=h["days"], sha256=hash_file(path), baseline=baseline_digest,
                   bytes=path.stat().st_size, rng=end["rng"], final_digest=end["final_digest"], mr1_digest=end["mr1_final_digest"],
                   engine=h["engine"], master=h["master"], geography=h["geography"],
                   priority=h["priority"], order_fingerprint=h["order_fingerprint"],
@@ -399,9 +402,12 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("trace", type=Path)
     cli.add_argument("--baseline", type=Path)
+    cli.add_argument("--baseline-sha", help="SHA256 of a reproduced MR-1 baseline")
     cli.add_argument("--off", type=Path)
     cli.add_argument("--output", type=Path)
     args = cli.parse_args()
-    audit(args.trace, args.baseline, args.output)
+    if args.baseline_sha and not args.baseline:
+        cli.error("--baseline-sha requires --baseline")
+    audit(args.trace, args.baseline, args.output, args.baseline_sha)
     if args.off:
         compare_detail(args.trace, args.off)
