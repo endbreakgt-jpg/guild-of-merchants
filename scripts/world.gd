@@ -806,7 +806,7 @@ func _configure_market_trial(options: Dictionary) -> Dictionary:
     for key in options:
         if key == "market_reconstruction_mode":
             var mode: Variant = options[key]
-            if not mode is String or not mode in ["off", MarketTrial.PurposeStock.MODE]:
+            if not mode is String or not mode in ["off", MarketTrial.PurposeStock.MODE, MarketTrial.OrderDemand.MODE]:
                 return MarketTrial.failure("unknown market_reconstruction_mode")
             if mode != "off":
                 defaults[key] = mode
@@ -850,6 +850,9 @@ func _configure_market_trial(options: Dictionary) -> Dictionary:
             or defaults.price_policy != "local_v1" or finance_mode != "finite" \
             or defaults.order_quantity_policy != "floor_v1" or defaults.arrival_policy != "policy_default"):
         return MarketTrial.failure("purpose_stock_v1 requires standalone finite/local_v1/floor_v1/policy_default")
+    if defaults.get("market_reconstruction_mode") == MarketTrial.OrderDemand.MODE \
+            and defaults.start_day > MarketTrial.OrderDemand.MAX_DAY - MarketTrial.OrderDemand.POLICY.small_days:
+        return MarketTrial.failure("purpose order forecast date out of range")
     defaults.start_day = int(defaults.start_day)
     _market_trial_options = defaults
     return {"ok": true}

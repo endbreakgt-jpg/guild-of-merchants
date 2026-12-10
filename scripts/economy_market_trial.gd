@@ -1,5 +1,6 @@
 extends RefCounted
 
+const OrderDemand = preload("res://scripts/purpose_order_demand.gd")
 const PurposeStock = preload("res://scripts/purpose_stock.gd")
 const Master = preload("res://scripts/economy_master.gd")
 const Production = preload("res://scripts/production_system.gd")

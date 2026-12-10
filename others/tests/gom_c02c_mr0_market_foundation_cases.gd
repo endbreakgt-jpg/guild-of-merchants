@@ -52,6 +52,8 @@ func _run() -> void:
             "unknown market_reconstruction_mode")
     _reject(explicit, "economy_v1", PROFILE.merged({"market_reconstruction_mode": "purpose_stock_v1"}),
         "purpose_stock_v1 requires standalone finite/local_v1/floor_v1/policy_default")
+    _reject(explicit, "economy_v1", PROFILE.merged({"market_reconstruction_mode": "purpose_orders_v1"}),
+        "purpose_stock_v1 requires standalone finite/local_v1/floor_v1/policy_default")
     _reject(explicit, "economy_v1", OFF.merged({"unknown_option": "off"}), "unknown D-1 option: unknown_option")
 
     var checkpoints := []
