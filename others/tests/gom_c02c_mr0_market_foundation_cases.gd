@@ -47,9 +47,11 @@ func _run() -> void:
     var original := supplied.duplicate(true)
     assert(explicit.select_economy_profile("economy_v1", supplied).ok and supplied == original)
     assert(_state(implicit) == _state(explicit) and not explicit._market_trial_options.has("market_reconstruction_mode"))
-    for invalid in ["on", "observe_v1", "future_mode", "", "OFF", null, false, 0, [], {}, &"off"]:
+    for invalid in ["on", "purpose_stock_v2", "observe_v1", "future_mode", "", "OFF", null, false, 0, [], {}, &"off"]:
         _reject(explicit, "economy_v1", {"start_day": 245, "market_reconstruction_mode": invalid},
-            "market_reconstruction_mode only supports off")
+            "unknown market_reconstruction_mode")
+    _reject(explicit, "economy_v1", PROFILE.merged({"market_reconstruction_mode": "purpose_stock_v1"}),
+        "purpose_stock_v1 requires standalone finite/local_v1/floor_v1/policy_default")
     _reject(explicit, "economy_v1", OFF.merged({"unknown_option": "off"}), "unknown D-1 option: unknown_option")
 
     var checkpoints := []

@@ -84,3 +84,4 @@
 - [D-3a 通常売買・移動・ゲーム画面 検証票](gom_phase4c02c_d3a_game_test_2026-12-08.txt)／[作業進捗](gom_c02c_d3a_game_work_progress.txt)／[検証結果](gom_c02c_d3a_game_summary.txt)／[Windows起動・再現](gom_c02c_d3a_game_reproduce.md)。
 - [D-3b-1 契約共通基盤・商品調達 検証票](gom_phase4c02c_d3b1_contract_foundation_test_2026-12-09.txt)／[進捗](gom_c02c_d3b1_contract_work_progress.txt)／[結果](gom_c02c_d3b1_contract_summary.txt)／[起動と再現](gom_c02c_d3b1_contract_reproduce.md)。
 - [MR-0 市場再構築準備・共通境界 検証票](gom_phase4c02c_mr0_market_foundation_test_2026-12-09.txt)／[進捗](gom_c02c_mr0_market_foundation_work_progress.txt)／[結果](gom_c02c_mr0_market_foundation_summary.txt)／[再現](gom_c02c_mr0_market_foundation_reproduce.md)。T1/T2代表OK、T3/T4対象外。
+- [MR-1 在庫・用途別配分 検証票](gom_phase4c02c_mr1_purpose_stock_test_2026-12-10.txt)／[進捗](gom_c02c_mr1_purpose_stock_work_progress.txt)／[結果](gom_c02c_mr1_purpose_stock_summary.txt)／[再現](gom_c02c_mr1_purpose_stock_reproduce.md)／[都市・商品集計](gom_c02c_mr1_purpose_stock_120/README.md)。T1/代表T2 OK、T3/T4対象外。

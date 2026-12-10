@@ -806,9 +806,11 @@ func _configure_market_trial(options: Dictionary) -> Dictionary:
     for key in options:
         if key == "market_reconstruction_mode":
             var mode: Variant = options[key]
-            if not mode is String or mode != "off":
-                return MarketTrial.failure("market_reconstruction_mode only supports off")
-            # Validation only: implicit and explicit off keep the same options and fingerprints.
+            if not mode is String or not mode in ["off", MarketTrial.PurposeStock.MODE]:
+                return MarketTrial.failure("unknown market_reconstruction_mode")
+            if mode != "off":
+                defaults[key] = mode
+            # Explicit off keeps the existing options and fingerprints.
             continue
         if not defaults.has(key):
             return MarketTrial.failure("unknown D-1 option: " + str(key))
@@ -844,6 +846,10 @@ func _configure_market_trial(options: Dictionary) -> Dictionary:
             return MarketTrial.failure("invalid D-1 data directory: " + key)
     if not _market_trial_modes_valid():
         return MarketTrial.failure("D-1 requires external/warehouse/order/relay/carrier/recirculation/public-spending off and legacy or finite finance")
+    if defaults.has("market_reconstruction_mode") and (defaults.land_policy != "off" \
+            or defaults.price_policy != "local_v1" or finance_mode != "finite" \
+            or defaults.order_quantity_policy != "floor_v1" or defaults.arrival_policy != "policy_default"):
+        return MarketTrial.failure("purpose_stock_v1 requires standalone finite/local_v1/floor_v1/policy_default")
     defaults.start_day = int(defaults.start_day)
     _market_trial_options = defaults
     return {"ok": true}
@@ -853,7 +859,15 @@ func _is_market_trial() -> bool:
     return not _market_trial_options.is_empty()
 
 
+func _is_purpose_stock_trial() -> bool:
+    return _market_trial_options.has("market_reconstruction_mode")
+
+
 func _market_trial_modes_valid() -> bool:
+    if _is_purpose_stock_trial() and _market_trial != null:
+        if finance_mode != "finite" or enable_water_logistics \
+                or enable_travel_events or use_event_dice or enable_player_decay or enable_external_signal:
+            return false
     if _land != null:
         return finance_mode == "finite" and external_trade_mode == "off" and npc_recirculation_mode == "off" \
             and public_spending_mode == "off" and _land.profile_signature == _land.signature(self)
@@ -872,6 +886,9 @@ func _ready_market_trial() -> void:
     _paused = true
     var sandbox_context := is_d3a_sandbox() and get_parent() == _d3a_owner and _d3a_scene_valid(_d3a_owner)
     var trial_context := not is_d3a_sandbox() and DisplayServer.get_name() == "headless"
+    if _is_purpose_stock_trial() and (not trial_context or finance_mode != "finite"):
+        _market_trial_error = "purpose_stock_v1 requires a bare headless World with finite finance"
+        return
     if get_child_count() != 0 or not (sandbox_context or trial_context) or not _market_trial_modes_valid():
         _market_trial_error = "D-1 is only available in a bare headless World with supported modes"
         return
@@ -928,6 +945,12 @@ func _ready_market_trial() -> void:
         route_id_to_key[route.route_id] = _route_key(route.from, route.to)
     city_ports = geography.ports
     _warehouse.definitions = geography.warehouses
+    if _is_purpose_stock_trial():
+        enable_water_logistics = false
+        enable_travel_events = false
+        use_event_dice = false
+        enable_player_decay = false
+        enable_external_signal = false
     products = prepared.products
     stock = prepared.stock
     price = prepared.price
@@ -1001,6 +1024,10 @@ func _read_market_trial_geography() -> Dictionary:
         return MarketTrial.failure("invalid trial warehouse definitions")
     map["warehouses"] = warehouse.definitions
     return map
+
+
+func get_market_purpose_stock(cid: String, pid: String) -> Dictionary:
+    return {} if _market_trial == null else _market_trial.purpose_view(cid, pid)
 
 
 func get_market_trial_nominal() -> Dictionary:
@@ -1162,6 +1189,8 @@ func prepare_market_trial_day(candidate_day: Variant, incoming: Dictionary = {},
     var ticket := RefCounted.new()
     _market_trial_pending = {"ticket": ticket, "candidate": prepared, "before_stock": stock.duplicate(true),
         "before_price": price.duplicate(true), "before_funds": funding.duplicate(true), "day": day, "fail_at": fail_at}
+    if _is_purpose_stock_trial():
+        _market_trial_pending["before_purpose"] = _market_trial.purpose_snapshot()
     return {"ok": true, "ticket": ticket}
 
 
@@ -1172,6 +1201,8 @@ func commit_market_trial_day(ticket: RefCounted) -> Dictionary:
     _market_trial_pending = {}
     if not _market_trial_modes_valid() or day != pending.day or turn != 0 or stock != pending.before_stock or price != pending.before_price or _market_trial_funds() != pending.before_funds:
         return MarketTrial.failure("D-1 state changed after preparation")
+    if pending.has("before_purpose") and not _market_trial.purpose_unchanged(pending.before_purpose):
+        return MarketTrial.failure("purpose stock changed after preparation")
     if pending.fail_at == "commit":
         return MarketTrial.failure("injected failure before commit")
     var candidate: Dictionary = pending.candidate
@@ -1217,7 +1248,7 @@ func make_market_trial_checkpoint_json() -> String:
 
 
 func restore_market_trial_checkpoint_json(source: String) -> Dictionary:
-    var state := LandTrial.read_json(source) if _land != null else MarketTrial.read_checkpoint_json(source)
+    var state := LandTrial.read_json(source) if _land != null else MarketTrial.read_checkpoint_json(source, _is_purpose_stock_trial())
     return restore_market_trial_checkpoint(state)
 
 
@@ -1574,12 +1605,16 @@ var _external_profiles := {}
 var _external_csv_hashes := {}
 
 func set_external_route_multiplier(route_id: String, multiplier: float) -> bool:
+    if _is_purpose_stock_trial():
+        return false
     if _day_in_progress:
         return false
     return _external_trade.set_multiplier(route_id,multiplier)
 
 func _external_transfer(city: String, pid: String, direction: String, quantity: int,
         unit_price: float, market: String, route: String) -> bool:
+    if _is_purpose_stock_trial():
+        return false
     if not cities.has(city) or not products.has(pid) or quantity <= 0 or direction not in ["import", "export"]:
         return false
     if finance_mode == "finite" and (not is_finite(unit_price) or unit_price < 0.0):
@@ -2506,6 +2541,8 @@ func begin_roll(kind: String) -> int:
     return roll
 
 func resolve_daily_with_roll(roll: int) -> void:
+    if _is_purpose_stock_trial():
+        return
     var tier: String = _dice_tier_from_roll(roll)
     if tier == "normal":
         _world_message("今日は特に何も起こらなかった。")
@@ -2665,6 +2702,8 @@ func generate_rumors(current_city: String, count: int = 3) -> Array[Dictionary]:
     return res
 
 func apply_rumor(r: Dictionary, truth_prob: float = 1.0, _false_mode: String = "none") -> void:
+    if _is_purpose_stock_trial():
+        return
     if is_d3a_sandbox():
         return
     if randf() > clamp(truth_prob, 0.0, 1.0):
@@ -3859,6 +3898,8 @@ func _target_eff_for(cid: String, pid: String, base_target: float) -> float:
 
 
 func _tick_water_logistics() -> void:
+    if _is_purpose_stock_trial():
+        return
     if not enable_ports or not enable_water_logistics:
         return
     if water_routes.is_empty():
@@ -9586,6 +9627,8 @@ func _contracts_debug_auto_delivery(
 
 
 func contracts_try_auto_deliver_at(city_id: String) -> void:
+    if _is_purpose_stock_trial():
+        return
     if is_d3a_sandbox():
         return
     if _contracts_active.is_empty():
