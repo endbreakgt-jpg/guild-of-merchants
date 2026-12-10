@@ -120,6 +120,7 @@ def track(stats, row, balance, activity, protection):
     stats["stock_days"] += int(row["closing"] > EPS)
     stats["stock_without_lot_days"] += int(row["closing"] > EPS and balance["purchase_limit"] == 0)
     stats["empty_days"] += int(row["closing"] <= EPS)
+    stats["protection_to_zero_days"] += int(balance["all_stock_limit"] >= 1 and balance["purchase_limit"] == 0)
     stats["stock_sum"] += row["closing"]
     stats["free_sum"] += balance["free"]
     stats["assigned_sum"] += math.fsum(balance["assigned"].values())
@@ -173,6 +174,7 @@ def audit(path, destination):
     free_capacity = Counter()
     presence = defaultdict(list)
     diagnostics = Counter()
+    priority_diagnostics = Counter()
     max_balance = 0.0
     max_world = 0.0
     max_rounding = 0
@@ -189,7 +191,9 @@ def audit(path, destination):
             assert event["quantity"] >= 0 and event["source"] != event["target"]
             substitutions[event["city_id"], event["target"]] += event["quantity"]
         for blocked in frame["purpose"]["substitution_limits"]:
-            diagnostics[(blocked["city"], blocked["target"])] += 1
+            pair = blocked["city"], blocked["target"]
+            diagnostics[pair] += 1
+            priority_diagnostics[pair] += blocked["household_precedes_industry"]
         price = unpack(frame["price"], columns["price"])
         normal = flat(frame["household_desired"])
         repayment = flat(frame["household_repayment"])
@@ -277,27 +281,37 @@ def audit(path, destination):
                           max_market_residual=max_balance, max_world_residual=max_world), ensure_ascii=False))
     if destination:
         destination.mkdir(parents=True, exist_ok=True)
-        output(header, summaries, daily_groups, caps_removed, withheld_capacity, free_capacity, presence, diagnostics, destination)
+        output(header, summaries, daily_groups, caps_removed, withheld_capacity, free_capacity, presence,
+               diagnostics, priority_diagnostics, destination)
 
 
-def output(header, stats, daily, removed, withheld, free, presence, diagnostics, destination):
+def output(header, stats, daily, removed, withheld, free, presence, diagnostics, priority_diagnostics, destination):
     count = header["days"]
     def ratio(num, den):
         return num / den if den else ""
     pairs = []
     groups = defaultdict(Counter)
+    producer_groups = defaultdict(Counter)
     for (city, pid), values in sorted(stats.items()):
         public = {k: v for k, v in values.items() if not k.startswith("run_")}
         province = header["province"][city]
         pairs.append(dict(city=city, province=province, product=pid, **public,
                           stock_without_lot_ratio=ratio(values["stock_without_lot_days"], values["stock_days"]),
-                          earlier_substitution_candidates=diagnostics[city, pid]))
+                          earlier_substitution_candidates=diagnostics[city, pid],
+                          higher_priority_substitution_candidates=priority_diagnostics[city, pid]))
         for scope in ("world", "Pilton") if province == "Pilton" else ("world",):
             groups[scope, pid].update(public)
             groups[scope, pid]["registered_markets"] += 1
             groups[scope, pid]["ever_sale_markets"] += bool(values["positive_days"])
+            producer_groups[scope]["earlier_substitution_candidates"] += diagnostics[city, pid]
+            producer_groups[scope]["higher_priority_substitution_candidates"] += priority_diagnostics[city, pid]
+            if values["base_output_sum"] + values["processing_output_sum"] > EPS:
+                producer_groups[scope]["producers"] += 1
+                if values["positive_days"] == 0:
+                    producer_groups[scope]["producers_never_sale"] += 1
+                    producer_groups[scope]["producers_never_sale_even_without_protection"] += not values["all_stock_limit_sum"]
     write_csv(destination / "city_product.csv", pairs)
-    fields = ["positive_days", "stock_days", "stock_without_lot_days", "empty_days", "stock_sum",
+    fields = ["positive_days", "stock_days", "stock_without_lot_days", "empty_days", "protection_to_zero_days", "stock_sum",
               "free_sum", "assigned_sum", "protected_sum", "sale_sum", "sale_limit_sum", "all_stock_limit_sum",
               "unprotected_sum", "base_output_days", "processing_output_days", "base_output_sum", "processing_output_sum",
               "industry_unmet_sum", "business_unmet_sum", "public_unmet_sum", "household_unmet_sum",
@@ -331,12 +345,14 @@ def output(header, stats, daily, removed, withheld, free, presence, diagnostics,
             ever_sale_product_types=sum(bool(row["ever_sale_markets"]) for row in rows),
             stock_market_days=metrics["stock_days"], zero_stock_market_days=metrics["empty_days"],
             stock_without_lot_market_days=metrics["stock_without_lot_days"],
+            protection_to_zero_market_days=metrics["protection_to_zero_days"],
             stock_without_lot_ratio=ratio(metrics["stock_without_lot_days"], metrics["stock_days"]),
             min_sale_products=min(products), max_sale_products=max(products), mean_sale_products=sum(products) / count,
             mean_sale_capacity=sum(capacities) / count, mean_capacity_removed=removed[scope] / count,
             mean_protected_capacity=withheld[scope] / count,
             mean_free_capacity=free[scope] / count,
             protection_share_of_free_capacity=ratio(withheld[scope], free[scope]),
+            **producer_groups[scope],
         )
     (destination / "regions.json").write_text(json.dumps(region, indent=2) + "\n", encoding="utf-8")
 
