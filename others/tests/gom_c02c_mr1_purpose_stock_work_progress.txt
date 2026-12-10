@@ -1,0 +1,12 @@
+Guild of Merchants / MR-1 作業進捗
+2026-12-10 / 文書登録時点・未実装
+ブランチ docs/phase4c02c-mr1-purpose-stock-20261210
+基準main ef1c8eadb1e075fc7a2014fd7de9445229530399（PR #66マージ済）
+仕様 others/specs/gom_phase4c02c_mr1_purpose_stock_spec_2026-12-10.txt
+検証 others/tests/gom_phase4c02c_mr1_purpose_stock_test_2026-12-10.txt
+全体計画 others/specs/gom_phase4c02c_mr_market_reconstruction_plan_2026-12-09.txt
+MR-0監査 others/specs/gom_c02c_mr0_boundary_audit.txt
+PR番号・headは作成後に記入。U1台帳/分類/設定、U2配分/保護、U3コア接続、U4保存/観測、U5試験/引継: 未着手。
+A-01〜06/B-01〜02: 未実施。T3/T4対象外。
+重要評価: 商人が触れる販売可能現物の数量・品目・継続性と、地元用途保護の影響。MR-1隔離条件は収益性の最終評価ではない。
+次: U1から直列。条件別に対象SHA/検証/再現/残課題を保存してcommit。mainマージはユーザー。
