@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 from collections import Counter, defaultdict
+from itertools import groupby
 from pathlib import Path
 from time import perf_counter
 
@@ -169,6 +170,8 @@ def audit(path, destination):
     supply_floors = {}
     caps_removed = Counter()
     withheld_capacity = Counter()
+    free_capacity = Counter()
+    presence = defaultdict(list)
     diagnostics = Counter()
     max_balance = 0.0
     max_world = 0.0
@@ -193,7 +196,7 @@ def audit(path, destination):
         assert flows.keys() == balances.keys() == price.keys() == previous.keys()
         assert set(activity) <= flows.keys() and set(protection) <= flows.keys()
         stock_next = {}
-        food_per_city = Counter()
+        available_products = Counter()
         capacity_per_group = Counter()
         products_in_scope = defaultdict(set)
         world_residual = defaultdict(list)
@@ -205,6 +208,10 @@ def audit(path, destination):
             quantities = (*row.values(), b["free"], b["protected"], b["sale_quantity"])
             assert all(q >= 0 and math.isfinite(q) for q in quantities), context
             assert row["incoming"] == 0 and row["correction"] <= 1e-9
+            # Same-stage processing outputs cannot feed any recipe on that day.
+            assert row["processing_input"] <= math.fsum([
+                row["opening"], row["base_output"], -row["maintenance_used"], -row["supplement_used"]
+            ]) + EPS, context
             close(row["opening"], previous[pair], context)
             close(row["closing"], b["free"] + math.fsum(b["assigned"].values()), context)
             delta = math.fsum([row["closing"], -row["opening"], *(-row[k] for k in CREATED), *(row[k] for k in USED)])
@@ -237,7 +244,7 @@ def audit(path, destination):
                 close(price[pair][key], value, (context, key))
             mids[pair] = price[pair]["mid"]
             track(summaries[pair], row, b, part, p)
-            food_per_city[city] += int(b["purchase_limit"] > 0)
+            available_products[city] += int(b["purchase_limit"] > 0)
             for scope in ("world", "Pilton") if header["province"][city] == "Pilton" else ("world",):
                 if b["purchase_limit"]:
                     products_in_scope[scope].add(pid)
@@ -245,14 +252,17 @@ def audit(path, destination):
                 capacity_per_group[scope] += b["purchase_limit"] * size
                 caps_removed[scope] += (b["all_stock_limit"] - b["purchase_limit"]) * size
                 withheld_capacity[scope] += b["protected"] * size
+                free_capacity[scope] += b["free"] * size
         for pid, parts in world_residual.items():
             residual = math.fsum(parts)
             close(residual, 0, (date, pid))
             max_world = max(max_world, abs(residual))
         for key in ("world", "Pilton"):
             daily_groups[key].append((len(products_in_scope[key]), capacity_per_group[key]))
+            for item in order:
+                presence[key, item].append(item in products_in_scope[key])
         for city in header["province"]:
-            daily_groups[city].append(food_per_city[city])
+            daily_groups[city].append(available_products[city])
         previous = stock_next
         supply_floors = {pair: p["base_floor"] for pair, p in protection.items()}
     footer = next(data)
@@ -267,10 +277,10 @@ def audit(path, destination):
                           max_market_residual=max_balance, max_world_residual=max_world), ensure_ascii=False))
     if destination:
         destination.mkdir(parents=True, exist_ok=True)
-        output(header, summaries, daily_groups, caps_removed, withheld_capacity, diagnostics, destination)
+        output(header, summaries, daily_groups, caps_removed, withheld_capacity, free_capacity, presence, diagnostics, destination)
 
 
-def output(header, stats, daily, removed, withheld, diagnostics, destination):
+def output(header, stats, daily, removed, withheld, free, presence, diagnostics, destination):
     count = header["days"]
     def ratio(num, den):
         return num / den if den else ""
@@ -294,7 +304,12 @@ def output(header, stats, daily, removed, withheld, diagnostics, destination):
               "industry_unallocated_sum", "business_unallocated_sum", "public_unallocated_sum", "household_unallocated_sum"]
     write_csv(destination / "product.csv", [
         dict(scope=scope, product=pid, registered_markets=v["registered_markets"], ever_sale_markets=v["ever_sale_markets"],
-             **{key: v[key] for key in fields},
+             **{key: v[key] for key in fields}, days_with_lot=sum(presence[scope, pid]),
+             max_consecutive_zero_days=max((sum(1 for _ in group) for value, group in groupby(presence[scope, pid])
+                                            if not value), default=0),
+             free_ratio=ratio(v["free_sum"], v["stock_sum"]),
+             assigned_ratio=ratio(v["assigned_sum"], v["stock_sum"]),
+             protection_share_of_free=ratio(v["protected_sum"], v["free_sum"]),
              stock_without_lot_ratio=ratio(v["stock_without_lot_days"], v["stock_days"]))
         for (scope, pid), v in sorted(groups.items())
     ])
@@ -320,6 +335,8 @@ def output(header, stats, daily, removed, withheld, diagnostics, destination):
             min_sale_products=min(products), max_sale_products=max(products), mean_sale_products=sum(products) / count,
             mean_sale_capacity=sum(capacities) / count, mean_capacity_removed=removed[scope] / count,
             mean_protected_capacity=withheld[scope] / count,
+            mean_free_capacity=free[scope] / count,
+            protection_share_of_free_capacity=ratio(withheld[scope], free[scope]),
         )
     (destination / "regions.json").write_text(json.dumps(region, indent=2) + "\n", encoding="utf-8")
 

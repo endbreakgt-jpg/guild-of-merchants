@@ -73,7 +73,23 @@ func _run() -> void:
     row.assigned.erase("invalid")
     row.free += 1.0
     assert(not fixture.valid(totals))
+    for invalid in [-1.0, INF, NAN]:
+        row.free = invalid
+        assert(not fixture.valid(totals))
+    row.free = totals.RE0001.PR003 - 0.75
+    row.handoff = 0.75
+    assert(not fixture.valid(totals))
+    row.handoff = 0.0
+    assert(fixture.valid(totals))
+    var zero := false
+    for city in totals:
+        for pid in totals[city]:
+            if totals[city][pid] == 0.0:
+                zero = true
+                assert(fixture.view(city, pid).registered and fixture.view(city, pid).purchase_limit == 0)
+    assert(zero and not fixture.view("RE0001", "PR081").registered)
     _allocation_cases()
+    _protection_calendar(isolated)
     _core_cases(isolated)
     _atomic_cases(isolated, old)
     print("MR-1 U1 category, isolation and allocation validation OK")
@@ -135,19 +151,18 @@ func _core_cases(w: World) -> void:
     assert(not w._external_transfer("RE0001", "PR003", "import", 10, 1.0, "test", "test"))
     assert(not w.step_market_trial_day(120, {"RE0001": {"PR003": 1.0}}).ok)
     assert(w.day == 119 and notices.is_empty())
-    var opening := w.stock.duplicate(true)
     var ledger: PurposeStock = w._market_trial._purpose
     var smoke := "industry:RE0005:SMOKE"
     assert(ledger.eligible("RE0005", "PR023", smoke))
     assert(not ledger.eligible("RE0005", "PR003", smoke))
-    for sample in [["PR023", 15.0], ["PR006", 1.25]]:
+    for sample in [["PR023", 15.0], ["PR006", 0.125]]:
         var pid: String = sample[0]
         var amount: float = sample[1]
         w.stock.RE0005[pid].qty = amount
         ledger.rows.RE0005[pid].free = 0.0
         ledger.rows.RE0005[pid].protected = 0.0
         ledger.rows.RE0005[pid].assigned[smoke] = amount
-    opening = w.stock.duplicate(true)
+    var opening := w.stock.duplicate(true)
     var prepared := w.prepare_market_trial_day(120)
     assert(prepared.ok, str(prepared))
     assert(opening == w.stock and notices.is_empty())
@@ -156,10 +171,10 @@ func _core_cases(w: World) -> void:
     assert(not w.commit_market_trial_day(prepared.ticket).ok)
     assert(result.purpose.balances == w._market_trial._purpose.observed_balances())
     var recipe: Dictionary = result.industry.recipes["RE0005:SMOKE:1"]
-    assert(recipe.output > 0.0 and recipe.inputs.PR023.used == recipe.output * 1.5)
+    assert(is_equal_approx(recipe.output, 0.5) and recipe.inputs.PR023.used == recipe.output * 1.5)
     assert(recipe.inputs.PR006.used == recipe.output * 0.25)
     assert(is_equal_approx(result.purpose.balances.RE0005.PR023.assigned[smoke], 15.0 - recipe.inputs.PR023.used))
-    assert(is_equal_approx(result.purpose.balances.RE0005.PR006.assigned[smoke], 1.25 - recipe.inputs.PR006.used))
+    assert(is_equal_approx(result.purpose.balances.RE0005.PR006.assigned[smoke], 0.125 - recipe.inputs.PR006.used))
     var flow_count := 0
     for city in result.flows:
         for pid in result.flows[city]:
@@ -228,3 +243,35 @@ func _atomic_cases(w: World, old: World) -> void:
     assert(hits == [121, 122, 123])
     restored.free()
     print("MR-1 U4 failure, stale ticket, restore, state and detail gate OK")
+
+
+func _protection_calendar(w: World) -> void:
+    var b: ProductionSystem = w._market_trial._production
+    var expected: Dictionary = b.snapshot()
+    var day := 120
+    var due := 0
+    var later := 0
+    var claims := b.purpose_claims(day)
+    for id in b._model.maintenance:
+        var rule: Dictionary = b._model.maintenance[id]
+        var stored: Dictionary = expected.maintenance[id]
+        assert(not stored.cycle_started)
+        var matching := claims.filter(func(row):
+            return row.stage == 0 and row.city == rule.city_id and row.pid == rule.product_id \
+                and row.purpose == "industry:" + rule.placement)
+        assert(matching.size() == 1)
+        if stored.next_due_day == day:
+            assert(matching[0].qty == stored.cycle_required)
+            due += 1
+        else:
+            assert(matching[0].qty == 0.0 and stored.next_due_day > day)
+            later += 1
+    assert(due > 0 and later > 0)
+    var lower := b.purpose_base_floor(day)
+    var projection := b.get_nominal_projection()
+    for city in lower:
+        for pid in lower[city]:
+            var nominal: float = projection[city][pid].base_output
+            assert(lower[city][pid] <= nominal + 1e-9 and lower[city][pid] >= 0.0)
+    assert(expected == b.snapshot())
+    print("MR-1 A-04 maintenance calendar, conservative base floor and pure forecast OK")
