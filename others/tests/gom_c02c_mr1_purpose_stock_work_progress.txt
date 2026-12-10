@@ -18,3 +18,4 @@ A-05・A-06 OK。A-01〜04は局所確認済み、U5で最終照合。B-01〜02�
   observation-full.jsonl 6083022 B SHA256 42362827c0e69da6a6d94a652dcc3a74744cac1776046824b3b519c5dcd59eef
   observation-off.jsonl 147163 B SHA256 bc544b37d627e572a558b991a22a8682921f82238497b405bf7683eb694cbe0f
   Godot 4.3 Linux/XDG分離、再現: mr1_purpose_stock_run.gd の write/resume・8 full/off、mr1_purpose_stock_check.py --compare-off。次: U5 局所最終照合、B-01、B-02。
+2026-12-10 A-01 OK（1e12e91）。legacy通常起動のログはMR-0と同一（既存Linux MAP大小文字・終了時警告のみ）。既存MR-0 config、D-3a start、D-3b-1 offerで明示off/未指定、floor/reorder、procurement既存起動を確認。U1 fixtureで新mode隔離/82品分類、U3 fixtureで用途なし非ゼロincoming拒否。2.02/4.68/2.02/1.47秒。次: A-02〜04確認・代表T2。
