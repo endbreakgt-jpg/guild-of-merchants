@@ -4,7 +4,8 @@ Guild of Merchants / MR-3 作業進捗
 仕様 others/specs/gom_phase4c02c_mr3_regional_price_spec_2026-12-11.txt
 検証 others/tests/gom_phase4c02c_mr3_regional_price_test_2026-12-11.txt
 静的試算 others/reference/gom_mr3_static_price_trial_2026-12-11.txt
-U0 設計時試算済（既存資料による。実行時nominal照合・独立再計算は未実施）
+U0 実行時nominal照合・静的独立再計算: 完了 / OK。
 U1 共通物流費/経路、U2 有限供給/地域相場、U3 提示価格/C連携、U4 保存/観測、U5 試験/引継: 未着手。
-A01〜06/B01〜02未実施。T3/T4対象外。PR番号/headは作成後に記入。
-次: U0の実行時nominal照合から直列。標準対価B案承認、重要アイテム共通化は後続接続。価格影響のある新mode、旧mode不変。実売買/物流/契約なし。各U/run完了時に対象SHA/合否/再現/原本hash/残課題を追記・commit。ユーザーマージ。
+A01〜06/B01〜02未実施。T3/T4対象外。PR #69。
+運用:標準対価B案承認、重要アイテム共通化は後続接続。価格影響のある新mode、旧mode不変。実売買/物流/契約なし。各U/run完了時に対象SHA/合否/再現/原本hash/残課題を追記・commit。ユーザーマージ。
+2026-12-11 U0 OK（対象95be9b9444d97d60495dee721a8544229aed8d2e＋観測コード）。Godot4.3でDay119、82品×24都市・30陸路、設計時定格との最大差1e-6個/日。標準のCityRANKとWorldのrank_candidateが異なる7都市を記録。A/B/C、積載率、主体税等の対照、相場未充足、加工材料差益まで経済日次を進めず再計算。原本SHA256 9ad7c43d8aebf2a30c92bf687a80fad82c5c7d65516694ad1403a9f3ba798560、181096B、実行1.62秒/RSS192912 KiB・checker 0.13秒。再現・小集計 gom_c02c_mr3_nominal_summary.txt。次: U1共通物流費と経路（標準CityRANK・主体別境界・A02）。
