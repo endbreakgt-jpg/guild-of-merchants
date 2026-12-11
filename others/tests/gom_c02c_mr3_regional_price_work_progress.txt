@@ -1,0 +1,10 @@
+Guild of Merchants / MR-3 作業進捗
+2026-12-11 / 設計登録時点（未実装）
+基準main 8c3efbd922bd70390abda7eab8d63ead97f7ec44（PR #68マージ済）、ブランチ docs/phase4c02c-mr3-regional-price-20261211
+仕様 others/specs/gom_phase4c02c_mr3_regional_price_spec_2026-12-11.txt
+検証 others/tests/gom_phase4c02c_mr3_regional_price_test_2026-12-11.txt
+静的試算 others/reference/gom_mr3_static_price_trial_2026-12-11.txt
+U0 設計時試算済（既存資料による。実行時nominal照合・独立再計算は未実施）
+U1 共通物流費/経路、U2 有限供給/地域相場、U3 提示価格/C連携、U4 保存/観測、U5 試験/引継: 未着手。
+A01〜06/B01〜02未実施。T3/T4対象外。PR番号/headは作成後に記入。
+次: U0の実行時nominal照合から直列。標準対価B案承認、重要アイテム共通化は後続接続。価格影響のある新mode、旧mode不変。実売買/物流/契約なし。各U/run完了時に対象SHA/合否/再現/原本hash/残課題を追記・commit。ユーザーマージ。
