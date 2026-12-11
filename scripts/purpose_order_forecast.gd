@@ -173,7 +173,7 @@ static func _receipts(reservations: Array, day: int, end: int, buyers: Dictionar
 
 
 static func project(buyers: Dictionary, ranking: String, physical: Dictionary, supply: Array, reservations: Array,
-    day: int, lead: int, window: int, fresh: bool, open: Dictionary, baseline: bool = false) -> Dictionary:
+    day: int, lead: int, window: int, fresh: bool, open: Dictionary, baseline: bool = false, count_lead: bool = false) -> Dictionary:
     var end := lead + window
     var max_day := maxi(end, Demand.POLICY.small_days)
     if lead < 1 or window < 1 or max_day > MAX_FORECAST or day > Demand.MAX_DAY - max_day:
@@ -190,6 +190,8 @@ static func project(buyers: Dictionary, ranking: String, physical: Dictionary, s
         projections[buyer] = {"requested": 0.0, "deficit": 0.0, "lead_deficit": 0.0,
             "assigned": 0.0, "free": 0.0, "local": 0.0, "arrivals": 0.0,
             "first_short": null, "lead_empty": false, "reasons": calendar.reasons[buyer].keys()}
+        if count_lead:
+            projections[buyer]["lead_requested"] = 0.0
     var small := {}
     var extended := false
     var added := 0.0
@@ -235,6 +237,8 @@ static func project(buyers: Dictionary, ranking: String, physical: Dictionary, s
                     row.first_short = day + offset
                 if offset <= lead:
                     row.lead_deficit += missing
+                    if count_lead:
+                        row.lead_requested += qty
         if offset == lead:
             for buyer in buyers:
                 projections[buyer].lead_empty = float_free + local + assigned.get(buyer, 0.0) + received.get(buyer, 0.0) <= EPS

@@ -385,6 +385,10 @@ static func _purpose_ratios(claims: Dictionary, purpose: PurposeStock) -> Dictio
     return result
 
 
+func nominal_recipe_rows() -> Dictionary:
+    return _model.get("recipes", {}).duplicate(true)
+
+
 func purpose_inputs() -> Dictionary:
     var inputs := {}
     for rule in _model.maintenance.values():

@@ -806,7 +806,7 @@ func _configure_market_trial(options: Dictionary) -> Dictionary:
     for key in options:
         if key == "market_reconstruction_mode":
             var mode: Variant = options[key]
-            if not mode is String or not mode in ["off", MarketTrial.PurposeStock.MODE, MarketTrial.OrderDemand.MODE]:
+            if not mode is String or not mode in ["off", MarketTrial.PurposeStock.MODE, MarketTrial.OrderDemand.MODE, MarketTrial.Regional.MODE]:
                 return MarketTrial.failure("unknown market_reconstruction_mode")
             if mode != "off":
                 defaults[key] = mode
@@ -850,7 +850,7 @@ func _configure_market_trial(options: Dictionary) -> Dictionary:
             or defaults.price_policy != "local_v1" or finance_mode != "finite" \
             or defaults.order_quantity_policy != "floor_v1" or defaults.arrival_policy != "policy_default"):
         return MarketTrial.failure("purpose_stock_v1 requires standalone finite/local_v1/floor_v1/policy_default")
-    if defaults.get("market_reconstruction_mode") == MarketTrial.OrderDemand.MODE \
+    if defaults.get("market_reconstruction_mode") in [MarketTrial.OrderDemand.MODE, MarketTrial.Regional.MODE] \
             and defaults.start_day > MarketTrial.OrderDemand.MAX_DAY - MarketTrial.OrderDemand.POLICY.small_days:
         return MarketTrial.failure("purpose order forecast date out of range")
     defaults.start_day = int(defaults.start_day)
@@ -922,7 +922,12 @@ func _ready_market_trial() -> void:
             return
     var funds := {"public": public, "private": private, "treasury": {}, "player": 500.0}
     var trial := MarketTrial.new()
-    var prepared := trial.initialize(_market_trial_options, geography, funds)
+    var regional_costs := {}
+    if _market_trial_options.get("market_reconstruction_mode") == MarketTrial.Regional.MODE:
+        regional_costs = {"travel_per_day": travel_cost_per_day, "tax_per_capacity": travel_tax_per_cap,
+            "pay_toll": pay_toll_on_depart, "sale_tax": trade_tax_rate, "rank_tax_k": rank_tax_k,
+            "rank_multipliers": rank_travel_multipliers}
+    var prepared := trial.initialize(_market_trial_options, geography, funds, regional_costs)
     if not prepared.ok:
         _market_trial_error = prepared.error
         if not prepared.get("errors", []).is_empty():
@@ -1056,6 +1061,18 @@ func get_market_trial_price_info(cid: String, pid: String) -> Dictionary:
 
 func get_market_trial_price_history(cid: String, pid: String) -> Dictionary:
     return {} if _market_trial == null else _market_trial.price_history(cid, pid)
+
+
+func get_market_trial_regional_structure() -> Dictionary:
+    return {} if _market_trial == null else _market_trial.regional_structure()
+
+
+func get_market_trial_regional_margins() -> Dictionary:
+    return {} if _market_trial == null else _market_trial.regional_margins()
+
+
+func get_market_trial_regional_offers() -> Dictionary:
+    return {} if _market_trial == null else _market_trial.regional_offers()
 
 
 func get_market_trial_price_parameters() -> Dictionary:

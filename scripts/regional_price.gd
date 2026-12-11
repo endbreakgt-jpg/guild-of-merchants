@@ -119,6 +119,13 @@ func row(city: String, pid: String) -> Dictionary:
     return _rows.get(city, {}).get(pid, {}).duplicate(true)
 
 
+func quote_basis(city: String, pid: String) -> Dictionary:
+    var basis: Dictionary = _rows.get(city, {}).get(pid, {})
+    if basis.is_empty():
+        return {}
+    return {"reference": basis.reference, "reference_fallback": basis.reference_fallback, "supply": basis.supply}
+
+
 func reference_map() -> Dictionary:
     return _references.duplicate(true)
 

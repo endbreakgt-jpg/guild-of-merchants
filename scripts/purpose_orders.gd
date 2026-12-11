@@ -6,6 +6,8 @@ const Demand = preload("res://scripts/purpose_order_demand.gd")
 const Forecast = preload("res://scripts/purpose_order_forecast.gd")
 const Stock = preload("res://scripts/purpose_stock.gd")
 const Finance = preload("res://scripts/finance_system.gd")
+const Regional = preload("res://scripts/regional_price.gd")
+const Offers = preload("res://scripts/regional_price_offers.gd")
 const SCHEMA := 4
 const REVISION := "mr2_purpose_orders_20261210_v1"
 const ORDER_FIELDS := ["city", "purpose", "pid", "side", "open_qty", "payer", "raw", "price", "reason",
@@ -32,7 +34,7 @@ func fingerprint(purpose_fingerprint: String) -> String:
 
 
 func prepare(day: int, previous: Dictionary, stock: Stock, production: ProductionSystem,
-    household, services: Dictionary, prices: Dictionary, funds: Dictionary, detail: bool) -> Dictionary:
+    household, services: Dictionary, prices: Dictionary, funds: Dictionary, detail: bool, regional: Regional = null) -> Dictionary:
     var planned := _demand.snapshot(day, production, household, services, prices, stock, _roads.horizon)
     if not planned.ok:
         return planned
@@ -46,6 +48,8 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
     var intents := {}
     var observations := {}
     var buyers_by_product := {}
+    var leads := {}
+    var windows := {}
     for city in planned.demand:
         for pid in planned.demand[city]:
             var group: Dictionary = planned.demand[city][pid]
@@ -59,7 +63,7 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
             var w := _demand.window(pid)
             var receipts: Array = arrivals.get(city, {}).get(pid, [])
             var forecasts := Forecast.project(group, stock.priority[pid], market, physical, receipts,
-                day, source.lead, w, _demand.fresh(pid), open)
+                day, source.lead, w, _demand.fresh(pid), open, false, regional != null)
             if forecasts.is_empty():
                 return {"ok": false, "error": "invalid purpose forecast: " + city + "/" + pid}
             var control := forecasts
@@ -88,6 +92,8 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
                     "lead": source.lead, "window": w, "source_kind": source.kind, "source_city": source.city,
                     "first_short": row.first_short, "reasons": row.reasons, "small_lot": row.small_lot}
                 intents[address] = intent
+                if regional != null and row.qty > 0:
+                    leads[address] = [row.lead_deficit, row.lead_requested]
                 if not detail:
                     continue
                 observations[address] = {"forecast": row, "source": source, "without_suppression_qty": control[purpose].qty,
@@ -105,6 +111,8 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
                 continue
             var address := Book.key(city, "free", pid, "sell")
             var market: Dictionary = stock.rows[city][pid]
+            if regional != null and not windows.has(pid):
+                windows[pid] = _demand.window(pid)
             var surplus: float = market.free - market.protected - market.handoff
             intents[address] = {"city": city, "purpose": "free", "pid": pid, "side": "sell", "open_qty": units,
                 "payer": Finance.private_account(city), "raw": surplus, "price": prices[city][pid], "reason": "surplus",
@@ -126,8 +134,13 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
     if next.is_empty():
         return {"ok": false, "error": "invalid order book day or exhausted ID counter"}
     var result := {"ok": true, "book": next.book}
+    if regional != null:
+        var offers := Offers.build(next.book, regional, leads, windows)
+        if offers.size() != next.book.open.size():
+            return {"ok": false, "error": "invalid regional offers"}
+        result["offers"] = offers
     if detail:
-        var budgets := budget_diagnostics(next.book.open, funds)
+        var budgets := budget_diagnostics(next.book.open, funds, result.get("offers", {}))
         for address in observations:
             var item: Dictionary = observations[address]
             var units: int = item.source.adjacent_units + item.source.remote_units
@@ -152,7 +165,7 @@ static func _has_suppression(group: Dictionary) -> bool:
     return false
 
 
-static func budget_diagnostics(open: Dictionary, funds: Dictionary) -> Dictionary:
+static func budget_diagnostics(open: Dictionary, funds: Dictionary, offers: Dictionary = {}) -> Dictionary:
     var accounts := {}
     var limits := {}
     for address in open:
@@ -161,12 +174,13 @@ static func budget_diagnostics(open: Dictionary, funds: Dictionary) -> Dictionar
             continue
         var kind := "public" if row.payer[0] == "city_public" else "private"
         var available: float = funds[kind][row.city]
-        var cost: float = row.open_qty * row.price
+        var unit_price: float = offers[address].price if offers.has(address) else row.price
+        var cost: float = row.open_qty * unit_price
         var key := "/".join(row.payer)
         var aggregate: Dictionary = accounts.get_or_add(key, {"available": available, "wanted": 0.0, "shortfall": 0.0})
         aggregate.wanted += cost
         aggregate.shortfall = maxf(0.0, aggregate.wanted - available)
-        limits[address] = Finance.affordable_quantity(available, 0, row.price, row.open_qty)
+        limits[address] = Finance.affordable_quantity(available, 0, unit_price, row.open_qty)
     return {"accounts": accounts, "orders": limits}
 
 
