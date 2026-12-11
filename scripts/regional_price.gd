@@ -5,7 +5,6 @@ const MODE := "regional_price_v1"
 const SCHEMA := 5
 const EPSILON := Routes.EPSILON
 
-var _routes: Routes
 var _rows := {}
 var _references := {}
 var _fingerprint := ""
@@ -100,7 +99,6 @@ func configure(cities: Dictionary, roads: Array, costs: Dictionary, products: Di
             row["reference_fallback"] = row.regional == null
             row["reference"] = row.base if row.reference_fallback else row.regional
             refs[city][pid] = row.reference
-    _routes = routes
     _rows = rows
     _references = refs
     _fingerprint = JSON.stringify([MODE, routes.fingerprint(), products, nominal, rows], "", true, true).sha256_text()
