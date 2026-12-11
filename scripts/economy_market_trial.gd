@@ -7,6 +7,7 @@ const Master = preload("res://scripts/economy_master.gd")
 const Production = preload("res://scripts/production_system.gd")
 const Household = preload("res://scripts/household_demand_system.gd")
 const MarketPrice = preload("res://scripts/market_price_system.gd")
+const Regional = preload("res://scripts/regional_price.gd")
 const LOCAL_SCHEMA := 2
 const PURPOSE_SCHEMA := 3
 const PROFILE := "economy_v1"
@@ -14,6 +15,7 @@ const SCHEMA := 1
 const EPSILON := 0.000001
 const ROUNDING_EPSILON := 0.000000001
 const THRESHOLD := 0.000000001
+const REGIONAL_HISTORY_DAYS := 60
 const DAYS_BY_STOCK := {"low": [2.0, 3.0], "standard": [3.0, 5.0], "high": [5.0, 10.0]}
 const C_PHASES := ["current_normal_used", "current_substitute_used", "deferred_normal_used", "deferred_substitute_used"]
 const QUANTITIES := ["incoming", "base_output", "processing_output", "processing_input", "maintenance_used",
@@ -23,6 +25,12 @@ const QUANTITIES := ["incoming", "base_output", "processing_output", "processing
 var _purpose: PurposeStock
 var _purpose_orders: PurposeOrders
 var _purpose_book := {}
+var _regional: Regional
+var _regional_reference := {}
+var _regional_offers := {}
+var _regional_settings := {}
+var _regional_history := {}
+var _regional_models := {}
 var _master: Master
 var _production: Production
 var _household: Household
@@ -38,7 +46,7 @@ var _normal: Dictionary = {}
 var _fixed_funds: Dictionary = {}
 
 
-func initialize(opts: Dictionary, map: Dictionary, fixed_funds: Dictionary) -> Dictionary:
+func initialize(opts: Dictionary, map: Dictionary, fixed_funds: Dictionary, regional_costs: Dictionary = {}) -> Dictionary:
     var master := Master.new()
     var loaded := master.load_profile(opts.master_dir)
     if not loaded.ok:
@@ -139,7 +147,20 @@ func initialize(opts: Dictionary, map: Dictionary, fixed_funds: Dictionary) -> D
             initial[cid][pid] = {"qty": qty, "target": target, "prod": base, "cons": h}
             prices[cid][pid] = products[pid].base
 
-    if opts.get("price_policy", MarketPrice.FIXED) != MarketPrice.FIXED:
+    var mode: String = opts.get("market_reconstruction_mode", "")
+    if mode == Regional.MODE:
+        var regional := Regional.new()
+        if not regional.configure(map.cities, map.routes, regional_costs, products, nominal):
+            return failure("invalid regional price structure")
+        _regional = regional
+        _regional_settings = {"cities": map.cities.duplicate(true), "roads": map.routes.duplicate(true),
+            "costs": regional_costs.duplicate(true), "products": products.duplicate(true)}
+        _regional_history = {"day": opts.start_day, "segments": [
+            {"day": opts.start_day, "closed": [], "structure": regional.fingerprint()}]}
+        _regional_models[regional.fingerprint()] = regional
+        _regional_reference = regional.reference_map()
+        prices = regional.market_references(initial)
+    elif opts.get("price_policy", MarketPrice.FIXED) != MarketPrice.FIXED:
         var policy := MarketPrice.new()
         if not policy.initialize(opts.price_policy, products, initial, opts.start_day):
             return failure("invalid or incomplete market price classification")
@@ -175,26 +196,32 @@ func initialize(opts: Dictionary, map: Dictionary, fixed_funds: Dictionary) -> D
     _markets = markets
     _fixed_price = prices.duplicate(true)
     _fixed_funds = fixed_funds.duplicate(true)
+    var references := _regional_reference if _regional != null else prices
     if _purpose != null:
-        var opening := _purpose_later_claims(_household, prices)
+        var opening := _purpose_later_claims(_household, references)
         if not opening.ok:
             return opening
         _purpose.protect(_production.purpose_claims(first) + opening.claims, _production.purpose_base_floor(first))
         if not _purpose.error.is_empty():
             return failure(_purpose.error)
-    if opts.get("market_reconstruction_mode") == OrderDemand.MODE:
+    if mode in [OrderDemand.MODE, Regional.MODE]:
         var orders := PurposeOrders.new()
         if not orders.configure(canonical, products, nominal, map):
             return failure("invalid purpose order geography")
         var starting: int = opts.start_day
         var prepared := orders.prepare(starting, PurposeOrders.Book.empty(starting - 1), _purpose,
-            _production, _household, _services, prices, fixed_funds, false)
+            _production, _household, _services, references, fixed_funds, false, _regional)
         if not prepared.ok:
             return prepared
         _purpose_orders = orders
         _purpose_book = prepared.book
         _metadata.merge({"schema": PurposeOrders.SCHEMA, "market_reconstruction_mode": OrderDemand.MODE,
             "order_fingerprint": orders.fingerprint(_metadata.purpose_fingerprint)}, true)
+        if _regional != null:
+            _regional_offers = prepared.offers
+            _metadata.merge({"schema": Regional.SCHEMA, "market_reconstruction_mode": Regional.MODE,
+                "price_policy": Regional.MODE, "price_fingerprint": _regional.fingerprint(),
+                "offer_fingerprint": JSON.stringify(PurposeOrders.Offers.POLICY, "", true, true).sha256_text()}, true)
     return {"ok": true, "products": products, "stock": initial, "price": prices}
 
 
@@ -212,14 +239,18 @@ func get_catalog() -> Dictionary:
 
 
 func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionary, incoming: Dictionary,
-    detail: bool, fail_at: String) -> Dictionary:
+    detail: bool, fail_at: String, revised_roads: Variant = null) -> Dictionary:
     if not (fail_at in ["", "production", "household", "service", "commit"]
-            or (_price_system != null and fail_at == "price") or (_purpose != null and fail_at == "purpose")
-            or (_purpose_orders != null and fail_at == "orders")):
+            or ((_price_system != null or _regional != null) and fail_at == "price") or (_purpose != null and fail_at == "purpose")
+            or (_purpose_orders != null and fail_at == "orders") or (_regional != null and fail_at == "offer")):
         return failure("unknown trial failure injection point")
+    if revised_roads != null and (_regional == null or not revised_roads is Array):
+        return failure("invalid regional road revision")
     var validated := _validate_market(markets, prices, funds)
     if not validated.ok:
         return validated
+    if _regional != null and (_regional_history.day != day - 1 or prices != _regional.market_references(markets)):
+        return failure("invalid opening regional price or day")
     if _price_system != null and not _price_system.accepts_opening(day - 1, prices):
         return failure("invalid opening price or price day")
     for cid in incoming:
@@ -232,12 +263,13 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
                 return failure("purpose_stock_v1 rejects unattributed incoming stock")
     var purpose: PurposeStock
     var later := []
+    var references := _regional_reference if _regional != null else prices
     if _purpose != null:
         if not _purpose.valid(validated.quantities):
             return failure("opening purpose stock does not match physical markets")
         purpose = _purpose.fork()
         purpose.observe = detail
-        var planned := _purpose_later_claims(_household, prices)
+        var planned := _purpose_later_claims(_household, references)
         if not planned.ok:
             return planned
         later = planned.claims
@@ -256,10 +288,10 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
             for pid in purpose.rows[cid]:
                 household_stock[cid][pid] = purpose.available(cid, pid, "household", true)
     var c: Dictionary
-    if _price_system == null:
+    if _price_system == null and _regional == null:
         c = _household.prepare_market_day(day, household_stock)
     else:
-        c = _household.prepare_market_day(day, household_stock, prices)
+        c = _household.prepare_market_day(day, household_stock, references)
     if not c.ok:
         return c
     if fail_at == "household":
@@ -349,7 +381,24 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
         return failure("injected failure after service")
     var report := {"ok": true, "day": day, "schema": _metadata.schema, "max_residual": max_residual}
     var candidate := {"ok": true, "stock": closing, "production": b.candidate, "household": c.candidate, "report": report}
-    if _price_system != null:
+    var closing_regional := _regional
+    var closing_reference := references
+    if _regional != null:
+        var state := _prepare_regional_revision(day, revised_roads)
+        if state.is_empty():
+            return failure("invalid regional road revision")
+        if fail_at == "price":
+            return failure("injected failure after regional price")
+        closing_regional = state.model
+        closing_reference = _regional_reference if closing_regional == _regional else closing_regional.reference_map()
+        candidate["price"] = closing_regional.market_references(closing)
+        candidate["regional_model"] = closing_regional
+        candidate["regional_reference"] = closing_reference
+        candidate["regional_history"] = state.history
+        candidate["regional_models"] = state.models
+        if detail:
+            report["regional_structure"] = closing_regional.fingerprint()
+    elif _price_system != null:
         var priced := _price_system.prepare(day, prices, closing, detail)
         if priced.is_empty() or fail_at == "price":
             return failure("injected failure after price" if fail_at == "price" else "invalid closing price")
@@ -357,7 +406,7 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
         if detail:
             report["prices"] = priced.observation
     if purpose != null:
-        var planned := _purpose_later_claims(c.candidate, candidate.price)
+        var planned := _purpose_later_claims(c.candidate, closing_reference if _regional != null else candidate.price)
         if not planned.ok:
             return planned
         var next_day := day + 1
@@ -374,12 +423,18 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
                 "substitution_limits": _purpose_substitution_limits(c.report, b.report.flows, household_stock)}
     if _purpose_orders != null:
         var orders := _purpose_orders.prepare(day, _purpose_book, purpose, b.candidate, c.candidate,
-            _services, candidate.price, funds, detail)
+            _services, closing_reference if _regional != null else candidate.price, funds, detail, closing_regional)
         if not orders.ok:
             return orders
         if fail_at == "orders":
             return failure("injected failure after purpose order validation")
         candidate["purpose_book"] = orders.book
+        if _regional != null:
+            if fail_at == "offer":
+                return failure("injected failure after regional offer validation")
+            candidate["regional_offers"] = orders.offers
+            if detail:
+                report["regional_offers"] = orders.offers.duplicate(true)
         if detail:
             report["purpose_orders"] = orders.observation
     if detail:
@@ -396,6 +451,12 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
 
 
 func adopt(candidate: Dictionary) -> void:
+    if candidate.has("regional_model"):
+        _regional = candidate.regional_model
+        _regional_reference = candidate.regional_reference
+        _regional_history = candidate.regional_history
+        _regional_models = candidate.regional_models
+        _regional_offers = candidate.regional_offers
     if candidate.has("purpose_book"):
         _purpose_book = candidate.purpose_book
     if candidate.has("purpose"):
@@ -473,11 +534,114 @@ func purpose_unchanged(before: Dictionary) -> bool:
     return _purpose != null and _purpose.rows == before
 
 
+func _regional_for_roads(closed: Array) -> Regional:
+    var model := Regional.new()
+    if not model.configure(_regional_settings.cities, _regional_settings.roads, _regional_settings.costs,
+            _regional_settings.products, _nominal, closed):
+        return null
+    return model
+
+
+func _prepare_regional_revision(day: int, closed: Variant) -> Dictionary:
+    var segments: Array = _regional_history.segments.duplicate()
+    var models := _regional_models.duplicate()
+    var model := _regional
+    if closed != null:
+        var ordered: Array = closed.duplicate()
+        if not ordered.all(func(id): return id is String):
+            return {}
+        ordered.sort()
+        if ordered != segments.back().closed:
+            model = _regional_for_roads(ordered)
+            if model == null:
+                return {}
+            segments.append({"day": day, "closed": ordered, "structure": model.fingerprint()})
+            models[model.fingerprint()] = model
+    var first := maxi(_metadata.start_day, day - REGIONAL_HISTORY_DAYS + 1)
+    while segments.size() > 1 and segments[1].day <= first:
+        segments.pop_front()
+    if segments[0].day != first:
+        segments[0] = segments[0].merged({"day": first}, true)
+    for key in models.keys():
+        if not segments.any(func(segment): return segment.structure == key):
+            models.erase(key)
+    return {"model": model, "models": models, "history": {"day": day, "segments": segments}}
+
+
+func _restore_regional(value: Variant, day: int, prices: Dictionary, stock: Dictionary) -> Dictionary:
+    if not value is Dictionary or value.size() != 2 or not integer_valid(value.get("day"), day, day) or not value.get("segments") is Array:
+        return {}
+    var segments: Array = value.segments.duplicate(true)
+    if segments.is_empty() or segments.size() > REGIONAL_HISTORY_DAYS:
+        return {}
+    var first := maxi(_metadata.start_day, day - REGIONAL_HISTORY_DAYS + 1)
+    var previous := first - 1
+    var previous_key := ""
+    var models := {}
+    var model: Regional
+    for segment in segments:
+        if not segment is Dictionary or segment.size() != 3 or not integer_valid(segment.get("day"), previous + 1, day)                 or not segment.get("structure") is String or not segment.get("closed") is Array:
+            return {}
+        if previous == first - 1 and int(segment.day) != first:
+            return {}
+        var ordered: Array = segment.closed.duplicate()
+        if not ordered.all(func(id): return id is String):
+            return {}
+        ordered.sort()
+        if ordered != segment.closed or segment.structure == previous_key:
+            return {}
+        model = _regional_for_roads(ordered)
+        if model == null or model.fingerprint() != segment.structure:
+            return {}
+        models[segment.structure] = model
+        previous = int(segment.day)
+        segment.day = previous
+        previous_key = segment.structure
+    if model.market_references(stock) != prices:
+        return {}
+    return {"model": model, "models": models, "history": {"day": day, "segments": segments}}
+
+
+func regional_signature() -> Dictionary:
+    return {"history": _regional_history.duplicate(true), "offers": regional_offers()}
+
+
+func regional_structure() -> Dictionary:
+    return {} if _regional == null else _regional.structure()
+
+
+func regional_margins() -> Dictionary:
+    if _regional == null:
+        return {}
+    return PurposeOrders.Offers.material_margins(_regional, _production.nominal_recipe_rows(), _regional_offers)
+
+
+func regional_offers() -> Dictionary:
+    return _regional_offers.duplicate(true)
+
+
 func price_parameters() -> Dictionary:
+    if _regional != null:
+        return {"policy": Regional.MODE, "structure": _regional.fingerprint(), "standard_capacity": Regional.Routes.CAPACITY,
+            "load_factor": Regional.Routes.LOAD_FACTOR, "service_per_day": Regional.Routes.SERVICE_PER_DAY,
+            "service_per_product": Regional.Routes.SERVICE_PER_PRODUCT, "offers": PurposeOrders.Offers.POLICY.duplicate()}
     return {"policy": MarketPrice.FIXED} if _price_system == null else _price_system.parameters()
 
 
 func price_info(cid: String, pid: String, day: int, base: float, mid: float, market: Dictionary) -> Dictionary:
+    if _regional != null:
+        var row := _regional.row(cid, pid)
+        var bids := {}
+        var ask: Variant = null
+        for key in _regional_offers:
+            var order: Dictionary = _purpose_book.open[key]
+            if order.city == cid and order.pid == pid:
+                if order.side == "buy":
+                    bids[order.purpose] = _regional_offers[key].duplicate(true)
+                else:
+                    ask = _regional_offers[key].duplicate(true)
+        return row.merged({"registered": not market.is_empty(), "day": day, "mid": row.reference,
+            "ask": null if ask == null else ask.price, "ask_order": ask, "bid": null, "bids": bids})
     if _price_system != null:
         return _price_system.info(cid, pid, day, mid, market)
     return {"registered": not market.is_empty(), "reference_only": market.is_empty(), "day": day,
@@ -487,10 +651,25 @@ func price_info(cid: String, pid: String, day: int, base: float, mid: float, mar
 
 
 func price_history(cid: String, pid: String) -> Dictionary:
+    if _regional != null:
+        if not _markets.get(cid, {}).has(pid):
+            return {}
+        var history := {}
+        var segments: Array = _regional_history.segments
+        for index in range(segments.size()):
+            var segment: Dictionary = segments[index]
+            var value: float = _regional_models[segment.structure].quote_basis(cid, pid).reference
+            var last: int = _regional_history.day + 1 if index + 1 == segments.size() else int(segments[index + 1].day)
+            for date in range(int(segment.day), last):
+                history[str(date)] = value
+        return history
     return {} if _price_system == null else _price_system.get_history(cid, pid)
 
 
 func price_quote(cid: String, pid: String, mid: float, ask: bool) -> float:
+    if _regional != null:
+        # The old scalar API cannot express a missing quote or a purpose-specific bid.
+        return 0.0
     return mid if _price_system == null else _price_system.get_quote(cid, pid, mid, ask)
 
 
@@ -504,11 +683,13 @@ func checkpoint(day: int, turn: int, stock: Dictionary, price: Dictionary, funds
         result["purpose_state"] = {"day": day, "rows": purpose_snapshot()}
     if _purpose_orders != null:
         result["purpose_orders"] = purpose_order_snapshot()
+    if _regional != null:
+        result["regional_state"] = regional_signature()
     return result
 
 
 func prepare_restore(state: Dictionary) -> Dictionary:
-    var extra := int(_price_system != null) + int(_purpose != null) + int(_purpose_orders != null)
+    var extra := int(_price_system != null) + int(_purpose != null) + int(_purpose_orders != null) + int(_regional != null)
     if state.size() != _metadata.size() + 7 + extra:
         return failure("invalid trial checkpoint fields")
     for field in _metadata:
@@ -526,6 +707,16 @@ func prepare_restore(state: Dictionary) -> Dictionary:
     var validated := _validate_market(state.stock, state.price, state.funds)
     if not validated.ok:
         return validated
+    var regional_state := {}
+    var reference := state.price as Dictionary
+    if _regional != null:
+        var stored: Variant = state.get("regional_state")
+        if not stored is Dictionary or stored.size() != 2 or not stored.get("offers") is Dictionary:
+            return failure("invalid regional checkpoint fields")
+        regional_state = _restore_regional(stored.get("history"), int(state.day), state.price, state.stock)
+        if regional_state.is_empty():
+            return failure("invalid regional checkpoint structure, price or history")
+        reference = regional_state.model.reference_map()
     var price_state := {}
     if _price_system != null:
         price_state = _price_system.prepare_restore(state.get("price_state"), int(state.day), state.price, state.stock)
@@ -547,7 +738,7 @@ func prepare_restore(state: Dictionary) -> Dictionary:
         purpose = _purpose.restore(state.get("purpose_state"), validated.quantities, int(state.day), _metadata.start_day)
         if purpose == null:
             return failure("invalid trial checkpoint purpose state")
-        var planned := _purpose_later_claims(c, state.price)
+        var planned := _purpose_later_claims(c, reference)
         if not planned.ok:
             return planned
         var next_day := int(state.day) + 1
@@ -573,10 +764,17 @@ func prepare_restore(state: Dictionary) -> Dictionary:
     if purpose != null:
         result["purpose"] = purpose
     if _purpose_orders != null:
-        var orders := _purpose_orders.restore(state.get("purpose_orders"), int(state.day), _metadata.start_day, purpose, state.price)
+        var orders := _purpose_orders.restore(state.get("purpose_orders"), int(state.day), _metadata.start_day, purpose, reference)
         if orders.is_empty():
             return failure("invalid purpose order checkpoint")
         result["purpose_book"] = orders
+        if _regional != null:
+            var offers: Dictionary = state.regional_state.offers.duplicate(true)
+            if not _purpose_orders.verify_regional_offers(orders, regional_state.model, offers):
+                return failure("invalid regional checkpoint offers")
+            result.merge({"regional_model": regional_state.model, "regional_reference": reference,
+                "regional_models": regional_state.models, "regional_history": regional_state.history,
+                "regional_offers": offers.duplicate(true), "price": state.price.duplicate(true)}, true)
     return result
 
 
@@ -628,7 +826,7 @@ static func _decode_floats(value: Variant) -> Variant:
 
 
 func _validate_market(markets: Dictionary, prices: Dictionary, funds: Dictionary) -> Dictionary:
-    if (_price_system == null and not equivalent(_fixed_price, prices)) or (not _land_transport and not equivalent(_fixed_funds, funds)) or markets.size() != _markets.size():
+    if (_price_system == null and _regional == null and not equivalent(_fixed_price, prices)) or (not _land_transport and not equivalent(_fixed_funds, funds)) or markets.size() != _markets.size():
         return failure("invalid trial price, fixed funds or cities")
     var quantities := {}
     for cid in _markets:

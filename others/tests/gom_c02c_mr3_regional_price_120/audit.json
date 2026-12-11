@@ -1,0 +1,129 @@
+{
+  "source": "27b24639fc71dbec94b8ccbb910fc6ee5010684b",
+  "engine": "4.3-stable (official)",
+  "master": "54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2",
+  "geography": "a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55",
+  "priority": "cfdfd51154808a7334fd42772c9a327cb8a76b0a214dcbd0b823e0dfccc0b803",
+  "price_parameters": {
+    "load_factor": 0.75,
+    "offers": {
+      "buy_premium": 0.1,
+      "sell_discount": 0.15
+    },
+    "policy": "regional_price_v1",
+    "service_per_day": 0.5,
+    "service_per_product": 0.02,
+    "standard_capacity": 30,
+    "structure": "36770c4d2cbd72ce5c1bf1e9e987cf30e0d087c8a65b3c3addd2fec46aefc77c"
+  },
+  "order_fingerprint": "fb662f0f4ef6e8de047b2119e78fc4fef5339846d794fbb31cddae093dcf747a",
+  "offer_fingerprint": "07d7490a745d37e9219b875c2906a79ee697687ea393acdfa158400468f61ab8",
+  "settings": {
+    "arrival_policy": "policy_default",
+    "carrier_cost_policy": "paid_v1",
+    "household_dir": "res://data/economy_v1/household/",
+    "land_policy": "off",
+    "land_seed": 40401,
+    "market_reconstruction_mode": "regional_price_v1",
+    "master_dir": "res://data/economy_v1/",
+    "order_quantity_policy": "floor_v1",
+    "price_policy": "local_v1",
+    "reserve": "standard",
+    "schedule": "phased_v1",
+    "service_dir": "res://data/economy_v1/",
+    "start_day": 119
+  },
+  "days": 120,
+  "seed": 40401,
+  "start_day": 119,
+  "checkpoint_schema": 5,
+  "observation_schema": 1,
+  "opening_digest": "63cab91c3ad4385087eed7b8bbe7e234fcdc72b426cd2cedb35e485840b329db",
+  "rng": 197902706,
+  "final_digest": "011809a31b3bb40e43acfdbb5582e84fdc96d62f1ca576657d69615f45521024",
+  "elapsed_usec": 114333716,
+  "sha256": "df21604c9d0d9cdc1f4240883336ea1173279ab4f91e9a96fa49be575df351bb",
+  "bytes": 54594409,
+  "max_mass_residual": 9.379164112033322e-13,
+  "structure": {
+    "local": 199,
+    "inactive": 491,
+    "allocated": 1065,
+    "no_structural_supply": 193,
+    "partially_allocated": 6,
+    "supply_allocated_elsewhere": 14
+  },
+  "orders": {
+    "world": {
+      "household_desired_capacity": 20151.658365045158,
+      "household_base_capacity": 20534.79256261654,
+      "household_consumed_capacity": 6325.16167526309,
+      "processing_output_capacity": 4095.0711736224466,
+      "sell_opens": 18151,
+      "sell_capacity_qty": 1583232,
+      "buy_opens": 56556,
+      "buy_capacity_qty": 437203,
+      "small": 36637,
+      "real_source_missing": 3096,
+      "unregistered_buy": 12626,
+      "full_urgency": 53050
+    },
+    "Pilton": {
+      "household_desired_capacity": 6234.995604101921,
+      "household_base_capacity": 6377.572760711454,
+      "household_consumed_capacity": 1539.794843670541,
+      "processing_output_capacity": 727.6820976357932,
+      "sell_opens": 6223,
+      "sell_capacity_qty": 554514,
+      "buy_opens": 17060,
+      "buy_capacity_qty": 163269,
+      "small": 10323,
+      "real_source_missing": 791,
+      "unregistered_buy": 3212,
+      "full_urgency": 16186
+    }
+  },
+  "trips": {
+    "Pilton_cross": {
+      "pairs": 69561,
+      "costed": 69561,
+      "spread_lost_to_costs": 65199,
+      "positive_one_way": 3457,
+      "positive_round_trip": 709,
+      "fresh_risk": 4825,
+      "no_positive_spread": 905,
+      "same_route_multi_product_day": 344
+    },
+    "other": {
+      "pairs": 75449,
+      "costed": 75449,
+      "spread_lost_to_costs": 59775,
+      "positive_one_way": 15590,
+      "positive_round_trip": 6570,
+      "fresh_risk": 5103,
+      "no_positive_spread": 84,
+      "same_route_multi_product_day": 3188
+    },
+    "Pilton_internal": {
+      "pairs": 14341,
+      "costed": 14341,
+      "spread_lost_to_costs": 7691,
+      "positive_one_way": 6485,
+      "positive_round_trip": 3221,
+      "fresh_risk": 590,
+      "no_positive_spread": 165,
+      "same_route_multi_product_day": 1139
+    },
+    "all": {
+      "same_city_pair": 278,
+      "same_city_bid_at_least_ask": 278,
+      "buy_without_other_city_sell": 3096
+    }
+  },
+  "negative_materials": {
+    "RE0003:SALT_FISH:1": 1.16149876135425,
+    "RE0007:BAKE:1": 1.04455325025048,
+    "RE0022:OIL:1": 1.03331502837269
+  },
+  "checker_seconds": 3.2361972879998575
+}
