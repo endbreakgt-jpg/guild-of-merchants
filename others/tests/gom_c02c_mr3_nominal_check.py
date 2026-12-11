@@ -27,7 +27,7 @@ def table(path):
         return list(csv.DictReader(source))
 
 
-def routes(roads, ranks, costs, used=22.5, tax_factor=1.0, travel_factor=1.0):
+def routes(roads, ranks, costs, used=22.5, tax_factor=1.0, travel_factor=1.0, service=0.5):
     graph = defaultdict(list)
     for row in roads:
         for a, b in ((row["from"], row["to"]), (row["to"], row["from"])):
@@ -50,7 +50,7 @@ def routes(roads, ranks, costs, used=22.5, tax_factor=1.0, travel_factor=1.0):
             found[start, city] = (days, cities, travel, tax, toll, old_fee)
             for nxt, route, duration, tr, tx, tl in graph[city]:
                 if nxt not in visited:
-                    cost = travel + tr + tax + tx + toll + tl + 0.5 * (days + duration)
+                    cost = travel + tr + tax + tx + toll + tl + service * (days + duration)
                     heapq.heappush(queue, (round(cost, 10), days + duration, ids + (route,), nxt, cities + (nxt,),
                         travel + tr, tax + tx, toll + tl, old_fee + 3 + 0.25 * used * duration))
     return found

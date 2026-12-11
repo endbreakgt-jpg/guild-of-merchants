@@ -157,6 +157,34 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
     return result
 
 
+func verify_regional_offers(book: Dictionary, regional: Regional, offers: Dictionary) -> bool:
+    if offers.size() != book.open.size():
+        return false
+    var leads := {}
+    var windows := {}
+    for key in book.open:
+        var row: Dictionary = book.open[key]
+        if not offers.get(key) is Dictionary:
+            return false
+        if row.side == "sell":
+            windows[row.pid] = _demand.window(row.pid)
+        else:
+            leads[key] = [offers[key].get("lead_deficit"), offers[key].get("lead_requested")]
+    var expected := Offers.build(book, regional, leads, windows)
+    if expected.size() != offers.size():
+        return false
+    for key in expected:
+        var normalized: Dictionary = offers[key].duplicate()
+        for field in ["order_id", "day", "quantity"]:
+            if not _integer(normalized.get(field), expected[key][field], expected[key][field]):
+                return false
+            normalized[field] = int(normalized[field])
+        if normalized != expected[key]:
+            return false
+        offers[key] = normalized
+    return true
+
+
 static func _has_suppression(group: Dictionary) -> bool:
     for entries in group.values():
         for row in entries:

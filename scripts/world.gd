@@ -1200,14 +1200,14 @@ func _market_trial_funds() -> Dictionary:
 
 
 func prepare_market_trial_day(candidate_day: Variant, incoming: Dictionary = {}, detail: bool = true,
-    fail_at: String = "") -> Dictionary:
+    fail_at: String = "", regional_closed_roads: Variant = null) -> Dictionary:
     _market_trial_pending = {}
     if _land != null or _market_trial == null or not _market_trial_modes_valid():
         return MarketTrial.failure("standalone market preparation is unavailable")
     if not MarketTrial.integer_valid(candidate_day, day + 1, day + 1) or turn != 0:
         return MarketTrial.failure("expected the next D-1 day at turn zero")
     var funding := _market_trial_funds()
-    var prepared := _market_trial.prepare(int(candidate_day), stock, price, funding, incoming, detail, fail_at)
+    var prepared := _market_trial.prepare(int(candidate_day), stock, price, funding, incoming, detail, fail_at, regional_closed_roads)
     if not prepared.ok:
         return prepared
     var ticket := RefCounted.new()
@@ -1216,6 +1216,8 @@ func prepare_market_trial_day(candidate_day: Variant, incoming: Dictionary = {},
     if _is_purpose_stock_trial():
         _market_trial_pending["before_purpose"] = _market_trial.purpose_snapshot()
         _market_trial_pending["before_purpose_orders"] = _market_trial.purpose_order_snapshot()
+    if _market_trial_options.get("market_reconstruction_mode") == MarketTrial.Regional.MODE:
+        _market_trial_pending["before_regional"] = _market_trial.regional_signature()
     return {"ok": true, "ticket": ticket}
 
 
@@ -1230,6 +1232,8 @@ func commit_market_trial_day(ticket: RefCounted) -> Dictionary:
         return MarketTrial.failure("purpose stock changed after preparation")
     if pending.has("before_purpose_orders") and not _market_trial.purpose_orders_unchanged(pending.before_purpose_orders):
         return MarketTrial.failure("purpose orders changed after preparation")
+    if pending.has("before_regional") and _market_trial.regional_signature() != pending.before_regional:
+        return MarketTrial.failure("regional state changed after preparation")
     if pending.fail_at == "commit":
         return MarketTrial.failure("injected failure before commit")
     var candidate: Dictionary = pending.candidate
