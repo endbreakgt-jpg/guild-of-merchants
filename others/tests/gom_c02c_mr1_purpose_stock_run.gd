@@ -14,7 +14,7 @@ func run() -> void:
     var args := OS.get_cmdline_user_args()
     assert(OS.has_environment("XDG_DATA_HOME"))
     seed(40401)
-    var world := make_world(SETTINGS)
+    var world := make_world(settings())
     if args.size() == 2 and args[0] in ["write", "resume"]:
         _resume_case(world, args)
     else:
@@ -24,6 +24,22 @@ func run() -> void:
         _measure(world, count, args[1] == "full", args[2], args[3])
     world.free()
     quit()
+
+
+func settings() -> Dictionary:
+    return SETTINGS
+
+
+func header_fields(_world: WorldScript, _checkpoint: Dictionary) -> Dictionary:
+    return {}
+
+
+func detail_fields(_report: Dictionary) -> Dictionary:
+    return {}
+
+
+func footer_fields(_world: WorldScript) -> Dictionary:
+    return {}
 
 
 func _resume_case(world: WorldScript, args: PackedStringArray) -> void:
@@ -52,7 +68,7 @@ func _measure(world: WorldScript, count: int, detail: bool, path: String, source
     var province := {}
     for cid in world.cities:
         province[cid] = world.get_city_province_id(cid)
-    write(output, {"observation_schema": 1, "scope": "mr1_purpose_stock", "days": count, "start_day": START,
+    var header := {"observation_schema": 1, "scope": "mr1_purpose_stock", "days": count, "start_day": START,
         "seed": 40401, "detail": detail, "source": source, "engine": Engine.get_version_info().string,
         "settings": world._market_trial_options, "price_parameters": world.get_market_trial_price_parameters(),
         "stock": start.stock, "price": start.price, "funds": start.funds, "purpose": start.purpose_state.rows,
@@ -60,7 +76,8 @@ func _measure(world: WorldScript, count: int, detail: bool, path: String, source
         "geography": JSON.stringify([world.cities, world.routes, world.city_ports, world._warehouse.definitions], "", true, true).sha256_text(),
         "priority": start.purpose_fingerprint, "price_policy": start.price_fingerprint, "checkpoint_schema": start.schema,
         "columns": {"flows": FLOW_COLUMNS, "balances": STOCK_COLUMNS, "price": PRICE_COLUMNS},
-        "opening_digest": world.make_market_trial_checkpoint_json().sha256_text()})
+        "opening_digest": world.make_market_trial_checkpoint_json().sha256_text()}
+    write(output, header.merged(header_fields(world, start), true))
     var started := Time.get_ticks_usec()
     for date in range(START + 1, START + count + 1):
         var result := world.step_market_trial_day(date, {}, detail)
@@ -78,10 +95,12 @@ func _measure(world: WorldScript, count: int, detail: bool, path: String, source
             row["household_desired"] = result.household.desired_quantities
             row["household_repayment"] = result.household.repayment_quantities
             row["max_residual"] = result.max_residual
+            row.merge(detail_fields(result))
         write(output, row)
-    write(output, {"complete": true, "day": world.day, "rng": randi(), "funds": world._market_trial_funds(),
+    var footer := {"complete": true, "day": world.day, "rng": randi(), "funds": world._market_trial_funds(),
         "final_digest": world.make_market_trial_checkpoint_json().sha256_text(),
-        "elapsed_usec": Time.get_ticks_usec() - started})
+        "elapsed_usec": Time.get_ticks_usec() - started}
+    write(output, footer.merged(footer_fields(world)))
     assert(output.get_error() == OK)
     output.close()
     print("MR-1 measure complete ", count, " days")
