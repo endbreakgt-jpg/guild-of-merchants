@@ -263,7 +263,7 @@ def audit(path, output):
         estimated = {(c, p): q for c, items in frame["household_desired"].items() for p, q in items.items()}
         for pair in desired.keys() | estimated.keys():
             close(estimated.get(pair, 0), desired.get(pair, 0), (day, pair, "C price projection"))
-        for city, pid in estimated.keys() | base_desired.keys():
+        for city, pid in sorted(estimated.keys() | base_desired.keys()):
             if pid not in sizes:
                 continue
             x = estimated.get((city, pid), 0) * sizes[pid]
@@ -381,6 +381,45 @@ def audit(path, output):
     print(json.dumps(info, ensure_ascii=False))
 
 
+def compare_households(full, mr2, output):
+    _, provinces, _ = market_geography()
+    sizes = {row["product_id"]: int(row["carry_size"]) for row in table(DATA / "economy_v1/products.csv")
+        if row["carry_size"]}
+    totals = {}
+    headers = []
+    for name, path in (("MR2", mr2), ("MR3", full)):
+        series = records(path)
+        h = next(series)
+        assert h["detail"]
+        headers.append(h)
+        totals[name] = defaultdict(Counter)
+        for day in range(h["start_day"] + 1, h["start_day"] + h["days"] + 1):
+            row = next(series)
+            assert row["day"] == day
+            flows = unpack(row["flows"], h["columns"]["flows"])
+            for (city, pid), flow in flows.items():
+                for area in ("world", "Pilton") if provinces[city] == "Pilton" else ("world",):
+                    result = totals[name][area]
+                    result["household_consumed_capacity"] += sizes[pid] * sum(flow[field] for field in DESIRED)
+                    result["substitute_used_capacity"] += sizes[pid] * (flow["current_substitute_used"] + flow["deferred_substitute_used"])
+                    result["processing_output_capacity"] += sizes[pid] * flow["processing_output"]
+            for column, metric in (("household_desired", "household_desired_capacity"),
+                    ("household_repayment", "household_repay_requested_capacity")):
+                for city, items in row[column].items():
+                    for area in ("world", "Pilton") if provinces[city] == "Pilton" else ("world",):
+                        totals[name][area][metric] += sum(sizes[pid] * quantity for pid, quantity in items.items())
+        assert next(series)["complete"] and next(series, None) is None
+    old, new = headers
+    assert old["settings"]["market_reconstruction_mode"] == "purpose_orders_v1"
+    for key in ("seed", "start_day", "days", "master", "geography", "stock", "funds"):
+        assert old[key] == new[key], key
+    assert {k: v for k, v in old["settings"].items() if k != "market_reconstruction_mode"} == {
+        k: v for k, v in new["settings"].items() if k != "market_reconstruction_mode"}
+    if output:
+        (output / "mr2_comparison.json").write_text(json.dumps(totals, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(totals, ensure_ascii=False))
+
+
 def trip_fixture():
     model = Trips({"a": 5, "b": 5}, {"a": "Pilton", "b": "Pilton"},
         [{"from": "a", "to": "b", "route_id": "ab", "toll": 1.0, "days": 2}])
@@ -416,7 +455,10 @@ if __name__ == "__main__":
     cli.add_argument("--fixture", action="store_true")
     cli.add_argument("--output", type=Path)
     cli.add_argument("--off", type=Path)
+    cli.add_argument("--mr2", type=Path)
     args = cli.parse_args()
+    if (args.off or args.mr2 or args.output) and not args.trace:
+        cli.error("--off, --mr2 and --output require a trace")
     if args.fixture:
         trip_fixture()
     if args.trace:
@@ -425,3 +467,5 @@ if __name__ == "__main__":
         cli.error("trace or --fixture required")
     if args.off:
         detail_parity(args.trace, args.off)
+    if args.mr2:
+        compare_households(args.trace, args.mr2, args.output)

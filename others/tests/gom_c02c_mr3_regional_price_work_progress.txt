@@ -9,7 +9,7 @@ U1 共通物流費/経路: 完了（A02局所OK）。
 U2 有限供給/地域相場: 完了（A03局所OK）。
 U3 提示価格/C連携: 完了（新mode隔離、提示・C・資金の局所検証OK）。
 U4 保存/観測: 完了（schema5、60日、観測・独立検算）。
-U5 試験/引継: 未着手。
+U5 試験/引継: 完了（T1/B01/B02合格、結果・再現・集計・引継登録）。
 T1 A01〜06 OK。B01/B02: OK。T3/T4対象外。PR #69。
 運用:標準対価B案承認、重要アイテム共通化は後続接続。価格影響のある新mode、旧mode不変。実売買/物流/契約なし。各U/run完了時に対象SHA/合否/再現/原本hash/残課題を追記・commit。ユーザーマージ。
 2026-12-11 U0 OK（対象95be9b9444d97d60495dee721a8544229aed8d2e＋観測コード）。Godot4.3でDay119、82品×24都市・30陸路、設計時定格との最大差1e-6個/日。標準のCityRANKとWorldのrank_candidateが異なる7都市を記録。A/B/C、積載率、主体税等の対照、相場未充足、加工材料差益まで経済日次を進めず再計算。原本SHA256 9ad7c43d8aebf2a30c92bf687a80fad82c5c7d65516694ad1403a9f3ba798560、181096B、実行1.62秒/RSS192912 KiB・checker 0.13秒。再現・小集計 gom_c02c_mr3_nominal_summary.txt。次: U1共通物流費と経路（標準CityRANK・主体別境界・A02）。
@@ -21,3 +21,4 @@ T1 A01〜06 OK。B01/B02: OK。T3/T4対象外。PR #69。
 2026-12-11 B01 OK（対象 ca26d5d928f8485140864bee7e071d64fb796083、基準 8c3efbd922bd70390abda7eab8d63ead97f7ec44）。旧D-3a floor_v1 120 play core quiet、Day119→239、seed40401、契約off。基準再取得 0a1ed25f09c64f99e6dfd855a0dcd1c0843ef193387f23ce99d43d3b1d395c80、候補 261e01341f53badf8c2cd985d17282fc5cf88d153e2bea6216c01cb703faf204、各6032662 B。105.70/105.22秒、RSS437988/441204 KiB。開始・日次core/land・操作・資金/貨物/物量/フロー/NPC納品・期末原価・次RNG197902706一致。期末 c91e67016a368dc6e1ea9a830cce29caf47a3ca1d1697bafbf4b6fc2614f0605 はMR-2で記録した値と一致、買31/売45/移動108、手元115.685623G。独立checker合格。legacy120日再走行なし（旧起動とMR-0〜2回帰根拠）。次: B02新mode隔離120日。
 2026-12-11 B02前確認: 地域構造確定後に参照しない経路モデル保持を除去。U0照合・局所A03を再確認、構造・価格計算式の変更なし。
 2026-12-11 B02 OK（対象 27b24639fc71dbec94b8ccbb910fc6ee5010684b）。regional_price_v1、Day119→239 seed40401、24都市、standard/phased_v1/land off/floor_v1/policy_default/finite。外部・腐敗・実売買・物流・契約off。初期物量・総資金92900G、全日物量/用途・C価格反応・価格/ID/数量・資金を独立照合。最大残差9.38e-13、次RNG197902706。期末 011809a31b3bb40e43acfdbb5582e84fdc96d62f1ca576657d69615f45521024。生原本 df21604c9d0d9cdc1f4240883336ea1173279ab4f91e9a96fa49be575df351bb、54594409 B。116.31秒、RSS283456 KiB、checker 2.87秒、正常footer確認。R/B最大5.858、加工材料差益負3/90、復路込プラス全国10500/159351・Pilton圏内3221/14341（重複を含む）。次: U5結果・再現・引継・索引登録。
+2026-12-11 U5完了（B02進捗 bff42fc後）。結果 gom_c02c_mr3_regional_price_summary.txt、再現 gom_c02c_mr3_regional_price_reproduce.md、集計 gom_c02c_mr3_regional_price_120/README.md、引継・索引更新。短期MR-2生原本とのC/加工比較をcheckerで再現し、既存B02の全日集計を再検算。経済runの追加なし。次: PR #69レビュー・ユーザーマージ、MR-4詳細設計は別承認。T3/T4対象外、Windows実画面は未実施。

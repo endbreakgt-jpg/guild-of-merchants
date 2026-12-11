@@ -133,3 +133,4 @@
 - [MR市場再構築の工程計画](gom_phase4c02c_mr_market_reconstruction_plan_2026-12-09.txt)／[MR-0仕様](gom_phase4c02c_mr0_market_foundation_spec_2026-12-09.txt)／[経路監査・共通境界契約](gom_c02c_mr0_boundary_audit.txt)。PR #66。
 - [MR-1 在庫・用途別配分 仕様](gom_phase4c02c_mr1_purpose_stock_spec_2026-12-10.txt)／[結果](../tests/gom_c02c_mr1_purpose_stock_summary.txt)。PR #67。
 - [MR-2 需要・注文管理 仕様](gom_phase4c02c_mr2_purpose_orders_spec_2026-12-10.txt)／[検証票](../tests/gom_phase4c02c_mr2_purpose_orders_test_2026-12-10.txt)／[結果](../tests/gom_c02c_mr2_purpose_orders_summary.txt)。PR #68。
+- [MR-3 地域相場・価格形成 仕様](gom_phase4c02c_mr3_regional_price_spec_2026-12-11.txt)／[結果](../tests/gom_c02c_mr3_regional_price_summary.txt)／[実行時定格の照合](../tests/gom_c02c_mr3_nominal_summary.txt)。PR #69。
