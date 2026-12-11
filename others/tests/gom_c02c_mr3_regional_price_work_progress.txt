@@ -1,0 +1,24 @@
+Guild of Merchants / MR-3 作業進捗
+2026-12-11 / 設計登録時点（未実装）
+基準main 8c3efbd922bd70390abda7eab8d63ead97f7ec44（PR #68マージ済）、ブランチ docs/phase4c02c-mr3-regional-price-20261211
+仕様 others/specs/gom_phase4c02c_mr3_regional_price_spec_2026-12-11.txt
+検証 others/tests/gom_phase4c02c_mr3_regional_price_test_2026-12-11.txt
+静的試算 others/reference/gom_mr3_static_price_trial_2026-12-11.txt
+U0 実行時nominal照合・静的独立再計算: 完了 / OK。
+U1 共通物流費/経路: 完了（A02局所OK）。
+U2 有限供給/地域相場: 完了（A03局所OK）。
+U3 提示価格/C連携: 完了（新mode隔離、提示・C・資金の局所検証OK）。
+U4 保存/観測: 完了（schema5、60日、観測・独立検算）。
+U5 試験/引継: 完了（T1/B01/B02合格、結果・再現・集計・引継登録）。
+T1 A01〜06 OK。B01/B02: OK。T3/T4対象外。PR #69。
+運用:標準対価B案承認、重要アイテム共通化は後続接続。価格影響のある新mode、旧mode不変。実売買/物流/契約なし。各U/run完了時に対象SHA/合否/再現/原本hash/残課題を追記・commit。ユーザーマージ。
+2026-12-11 U0 OK（対象95be9b9444d97d60495dee721a8544229aed8d2e＋観測コード）。Godot4.3でDay119、82品×24都市・30陸路、設計時定格との最大差1e-6個/日。標準のCityRANKとWorldのrank_candidateが異なる7都市を記録。A/B/C、積載率、主体税等の対照、相場未充足、加工材料差益まで経済日次を進めず再計算。原本SHA256 9ad7c43d8aebf2a30c92bf687a80fad82c5c7d65516694ad1403a9f3ba798560、181096B、実行1.62秒/RSS192912 KiB・checker 0.13秒。再現・小集計 gom_c02c_mr3_nominal_summary.txt。次: U1共通物流費と経路（標準CityRANK・主体別境界・A02）。
+2026-12-11 U1/A02 OK（対象 f222747＋本差分、Godot4.3 Linux）。CityRANK標準の純粋見積、旅費・通行税・toll、売上税内数、経路指紋と切断/迂回/再開。旧Worldとrankを揃え30道路×2方向×4積載の費用・売上税を照合。塩B案12.47537228G、75%使用容量、対価1回、主体の既存2通行証で有利な.9（旧player .81は変更なし）。最小費用・日数/ID、順序の同一性、非有限・無効費用/容量、標準特権なしをfixtureで確認。次: U2有限供給と地域基準相場。
+2026-12-11 U2/A03 OK（対象 4bb4caa＋本差分、Godot4.3 Linux）。有限定格供給の残量を共有する価格順割当、日数/都市IDの安定順、基準B・地域R・fallbackと未充足理由を独立算出。近隣1＋遠方7、競合/不通/再計算/部分不足/未活動/容量超過、参照mapの市場登録分離を局所確認。実nominalの1968行と代表相場/分類数がU0の独立計算と一致。未接続の新設定はまだ受付せず、次のU3でC/MR-2と一体接続。
+2026-12-11 U3 OK（対象 5c5e859＋本差分、Godot4.3 Linux）。regional_price_v1をbare headlessに接続。Day119の初期物量/資金はMR-2と一致、R→既存C→保護→発注→用途別提示・bid資金診断へ接続。未登録参照は市場登録と分離、旧スカラーquote無効、実売買拒否。MR-2予測と同じ走査でL内需要を計上、未受注数/IDと提示mapを分離。材料差益90レシピ、提示境界、民間630/500G不足・公共別、8注入点と通知・乱数を確認。旧MR-0/1/2の局所fixture OK。schema5復元・60日履歴・経路改訂の候補採用・商機観測はU4。
+2026-12-11 U4 OK（対象 9916936＋本差分、Godot4.3 Linux）。経路改訂を価格/保護/注文/提示と同一ticketで採用。無効改訂/失敗/古いticket/重複commitを拒否。日初Cは旧参照、日終候補に改訂、新規/再開価格・60日境界・破損保存拒否を局所確認。構造と履歴はschema5から再計算、実提示は現行日のみ保存。readyな同日実費診断はPythonで再集計、単一便の容量/500G/売上税/空荷復路を手計算fixtureと比較。8日詳細原本 2815338dd8ef51506111bafe609c0a2e9c69705f3c265a0dc414acead3963d08（5438222B）、次RNG 197902706、最大物量残差 9.24e-14、Godot 7.01秒、独立checker 0.29秒。次: U5の最終T1、B01、B02を直列。
+2026-12-11 U5/T1 OK（対象 48daeb2c4f0ea02f8fcedf68c8e068fdef33caed）。A01〜06と旧MR-0/1/2・D-3a起動fixture、単一便独立fixture OK。旧legacy起動は基準8c3efbdと出力同一。Linuxの既存 Worldmap.png 大小文字不一致と終了時残存リソースログは双方で再現、本PRの範囲外。Day123のschema5を別プロセスに復元しDay124〜127のdigestと次RNG197902706が一致。MR-3 full/off Day120〜127の日次/期末/RNG同一。期末 93a55222554ec1f3a1ca14c498b890f8b3969ccc945c48e3544ad777a5f931ec、最大物量残差 9.24e-14。full/off 9.70/7.89秒、RSS276292/207660 KiB。原本 checkpoint 5168bb7fdddc554e49b9f2a49df2af015406c91028c61fbdbdac70494e97e504、full 45acddfbdccc31b980caa2e2d6796ac84e30bed747aa5c444d8d6037ab17f82c、off ec160e92a9c41d97effce080898c74011807a13f503876faf7773f5ebe71566c、MR-2短期対照 95440df40f876fb5f56b984b56cc7d61f2311b13bc7ba071fd13874fa4c18fb0。次: B01。前回B01/B02生原本は現作業領域・保存ファイル検索で確認できず、B01は同一稼働差分の基準mainで最小限再取得。B02は登録済みMR-2集計と短期対照を利用。
+2026-12-11 B01 OK（対象 ca26d5d928f8485140864bee7e071d64fb796083、基準 8c3efbd922bd70390abda7eab8d63ead97f7ec44）。旧D-3a floor_v1 120 play core quiet、Day119→239、seed40401、契約off。基準再取得 0a1ed25f09c64f99e6dfd855a0dcd1c0843ef193387f23ce99d43d3b1d395c80、候補 261e01341f53badf8c2cd985d17282fc5cf88d153e2bea6216c01cb703faf204、各6032662 B。105.70/105.22秒、RSS437988/441204 KiB。開始・日次core/land・操作・資金/貨物/物量/フロー/NPC納品・期末原価・次RNG197902706一致。期末 c91e67016a368dc6e1ea9a830cce29caf47a3ca1d1697bafbf4b6fc2614f0605 はMR-2で記録した値と一致、買31/売45/移動108、手元115.685623G。独立checker合格。legacy120日再走行なし（旧起動とMR-0〜2回帰根拠）。次: B02新mode隔離120日。
+2026-12-11 B02前確認: 地域構造確定後に参照しない経路モデル保持を除去。U0照合・局所A03を再確認、構造・価格計算式の変更なし。
+2026-12-11 B02 OK（対象 27b24639fc71dbec94b8ccbb910fc6ee5010684b）。regional_price_v1、Day119→239 seed40401、24都市、standard/phased_v1/land off/floor_v1/policy_default/finite。外部・腐敗・実売買・物流・契約off。初期物量・総資金92900G、全日物量/用途・C価格反応・価格/ID/数量・資金を独立照合。最大残差9.38e-13、次RNG197902706。期末 011809a31b3bb40e43acfdbb5582e84fdc96d62f1ca576657d69615f45521024。生原本 df21604c9d0d9cdc1f4240883336ea1173279ab4f91e9a96fa49be575df351bb、54594409 B。116.31秒、RSS283456 KiB、checker 2.87秒、正常footer確認。R/B最大5.858、加工材料差益負3/90、復路込プラス全国10500/159351・Pilton圏内3221/14341（重複を含む）。次: U5結果・再現・引継・索引登録。
+2026-12-11 U5完了（B02進捗 bff42fc後）。結果 gom_c02c_mr3_regional_price_summary.txt、再現 gom_c02c_mr3_regional_price_reproduce.md、集計 gom_c02c_mr3_regional_price_120/README.md、引継・索引更新。短期MR-2生原本とのC/加工比較をcheckerで再現し、既存B02の全日集計を再検算。経済runの追加なし。次: PR #69レビュー・ユーザーマージ、MR-4詳細設計は別承認。T3/T4対象外、Windows実画面は未実施。
