@@ -35,7 +35,7 @@ func fingerprint(purpose_fingerprint: String) -> String:
 
 
 func prepare(day: int, previous: Dictionary, stock: Stock, production: ProductionSystem,
-    household, services: Dictionary, prices: Dictionary, funds: Dictionary, detail: bool, regional: Regional = null, local := false) -> Dictionary:
+    household, services: Dictionary, prices: Dictionary, funds: Dictionary, detail: bool, regional: Regional = null, local := false, fail_at := "") -> Dictionary:
     var planned := _demand.snapshot(day, production, household, services, prices, stock, _roads.horizon)
     if not planned.ok:
         return planned
@@ -49,7 +49,7 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
     var local_plan := {}
     var initial_sources := sources
     if local:
-        local_plan = _local_plan(day, previous, stock, production, household, services, prices, detail, planned, sources, arrivals)
+        local_plan = _local_plan(day, previous, stock, production, household, services, prices, detail, planned, sources, arrivals, fail_at)
         if local_plan.is_empty():
             return {"ok": false, "error": "invalid local supply projection"}
         sources = local_plan.sources
@@ -373,7 +373,7 @@ func _valid_reservation(id, row: Dictionary, book: Dictionary, stock: Stock, fir
 
 func _local_plan(day: int, previous: Dictionary, stock: Stock, production: ProductionSystem,
         household, services: Dictionary, prices: Dictionary, detail: bool, planned: Dictionary,
-        sources: Dictionary, arrivals: Dictionary) -> Dictionary:
+        sources: Dictionary, arrivals: Dictionary, fail_at: String) -> Dictionary:
     var export_stock: Stock = stock.fork()
     var simulations := {}
     var terms := {}
@@ -394,7 +394,11 @@ func _local_plan(day: int, previous: Dictionary, stock: Stock, production: Produ
                 stock.priority, arrivals.get(city, {}), day, terms[city], detail):
             return {}
         sim.advance(sim.horizon)
+        if fail_at == "forecast":
+            return {}
         sim.protect(export_stock.rows[city])
+    if fail_at == "external":
+        return {}
     var adjusted := _demand.snapshot(day, production, household, services, prices, export_stock, _roads.horizon)
     if not adjusted.ok:
         return {}
@@ -417,7 +421,7 @@ func _local_plan(day: int, previous: Dictionary, stock: Stock, production: Produ
             var t: Dictionary = terms[city][pid]
             var end := _roads.source_for(city, final.get(pid, {}), _products[pid].size, t.fresh)
             if end.kind != t.kind or end.city != t.city:
-                state.sources[city][pid] = [t.kind, t.city, t.lead, end.kind, end.city, end.lead]
+                state.sources[city][pid] = [t.kind, t.city, str(t.lead), end.kind, end.city, str(end.lead)]
         if detail:
             traces[city] = {"normal": sim.horizon, "days": sim.elapsed, "trace": sim.trace}
     return {"stock": export_stock, "sources": final, "projection": projection, "state": state,

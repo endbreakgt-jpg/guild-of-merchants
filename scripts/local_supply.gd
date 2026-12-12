@@ -13,6 +13,7 @@ var cycles := []
 var elapsed := 0
 var horizon := 0
 var trace := []
+var last_trace := [{}, {}, {}, {}, {}, {}, {}]
 var detail := false
 
 
@@ -88,7 +89,7 @@ func _allocate(p: Dictionary, stage: int, taken: Dictionary) -> void:
         if stage <= 2:
             taken.get_or_add(buyer, {})[p.pid] = allocated
         if detail:
-            trace.append([elapsed, stage, p.pid, buyer, q, own, eta, opening, made])
+            _record(stage, p.pid, buyer, [q, own, eta, opening, made])
 
 
 func _equipment(taken: Dictionary) -> Dictionary:
@@ -133,7 +134,19 @@ func _produce(stage: int, equipment: Dictionary, taken: Dictionary) -> void:
         else:
             _output(r.product_id, r.nominal * rate)
         if detail:
-            trace.append([elapsed, stage + 4, id, cap, rate])
+            _record(stage + 4, id, "", [cap, rate])
+
+
+# Consecutive equal rows only. No approximation or dropped idle days.
+func _record(stage: int, id: String, buyer: String, values: Array) -> void:
+    var by_buyer: Dictionary = last_trace[stage].get_or_add(id, {})
+    var prior: Array = by_buyer.get(buyer, [])
+    if not prior.is_empty() and prior[1] == elapsed - 1 and prior[5] == values:
+        prior[1] = elapsed
+        return
+    var entry := [elapsed, elapsed, stage, id, buyer, values]
+    by_buyer[buyer] = entry
+    trace.append(entry)
 
 
 func advance(until: int) -> void:
