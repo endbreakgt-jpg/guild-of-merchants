@@ -1,6 +1,7 @@
 extends RefCounted
 ## Observes the completed MR-1 candidate and builds a separate order candidate.
 
+const Local = preload("res://scripts/local_supply.gd")
 const Book = preload("res://scripts/purpose_order_book.gd")
 const Demand = preload("res://scripts/purpose_order_demand.gd")
 const Forecast = preload("res://scripts/purpose_order_forecast.gd")
@@ -34,7 +35,7 @@ func fingerprint(purpose_fingerprint: String) -> String:
 
 
 func prepare(day: int, previous: Dictionary, stock: Stock, production: ProductionSystem,
-    household, services: Dictionary, prices: Dictionary, funds: Dictionary, detail: bool, regional: Regional = null) -> Dictionary:
+    household, services: Dictionary, prices: Dictionary, funds: Dictionary, detail: bool, regional: Regional = null, local := false, fail_at := "") -> Dictionary:
     var planned := _demand.snapshot(day, production, household, services, prices, stock, _roads.horizon)
     if not planned.ok:
         return planned
@@ -45,6 +46,13 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
         if reservation.state == "reserved":
             var group: Array = arrivals.get_or_add(reservation.city, {}).get_or_add(reservation.pid, [])
             group.append(reservation)
+    var local_plan := {}
+    var initial_sources := sources
+    if local:
+        local_plan = _local_plan(day, previous, stock, production, household, services, prices, detail, planned, sources, arrivals, fail_at)
+        if local_plan.is_empty():
+            return {"ok": false, "error": "invalid local supply projection"}
+        sources = local_plan.sources
     var intents := {}
     var observations := {}
     var buyers_by_product := {}
@@ -62,12 +70,20 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
             var source := _roads.source_for(city, sources.get(pid, {}), _products[pid].size, _demand.fresh(pid), detail)
             var w := _demand.window(pid)
             var receipts: Array = arrivals.get(city, {}).get(pid, [])
-            var forecasts := Forecast.project(group, stock.priority[pid], market, physical, receipts,
+            var initial := source
+            if local:
+                initial = _roads.source_for(city, initial_sources.get(pid, {}), _products[pid].size, _demand.fresh(pid))
+            var forecasts: Dictionary = local_plan.projection[city][pid] if local else Forecast.project(group, stock.priority[pid], market, physical, receipts,
                 day, source.lead, w, _demand.fresh(pid), open, false, regional != null)
             if forecasts.is_empty():
                 return {"ok": false, "error": "invalid purpose forecast: " + city + "/" + pid}
             var control := forecasts
-            if detail and _has_suppression(group):
+            if detail and local:
+                control = Forecast.project(group, stock.priority[pid], market, physical, receipts,
+                    day, initial.lead, w, _demand.fresh(pid), open, false, true)
+                if control.is_empty():
+                    return {"ok": false, "error": "invalid MR3 comparison"}
+            elif detail and _has_suppression(group):
                 control = Forecast.project(group, stock.priority[pid], market, physical, receipts,
                     day, source.lead, w, _demand.fresh(pid), open, true)
                 if control.is_empty():
@@ -89,7 +105,7 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
                     small_buyers += 1
                 var intent := {"city": city, "purpose": purpose, "pid": pid, "side": "buy", "open_qty": row.qty,
                     "payer": Demand.account(city, purpose), "raw": row.raw, "price": price, "reason": reason,
-                    "lead": source.lead, "window": w, "source_kind": source.kind, "source_city": source.city,
+                    "lead": initial.lead, "window": w, "source_kind": initial.kind, "source_city": initial.city,
                     "first_short": row.first_short, "reasons": row.reasons, "small_lot": row.small_lot}
                 intents[address] = intent
                 if regional != null and row.qty > 0:
@@ -113,6 +129,8 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
             var market: Dictionary = stock.rows[city][pid]
             if regional != null and not windows.has(pid):
                 windows[pid] = _demand.window(pid)
+            if local:
+                market = local_plan.stock.rows[city][pid]
             var surplus: float = market.free - market.protected - market.handoff
             intents[address] = {"city": city, "purpose": "free", "pid": pid, "side": "sell", "open_qty": units,
                 "payer": Finance.private_account(city), "raw": surplus, "price": prices[city][pid], "reason": "surplus",
@@ -134,6 +152,8 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
     if next.is_empty():
         return {"ok": false, "error": "invalid order book day or exhausted ID counter"}
     var result := {"ok": true, "book": next.book}
+    if local:
+        result["external"] = local_plan.state
     if regional != null:
         var offers := Offers.build(next.book, regional, leads, windows)
         if offers.size() != next.book.open.size():
@@ -154,6 +174,9 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
                 "same_city_sale": intents.has(Book.key(item.intent.city, "free", item.intent.pid, "sell"))})
         result["observation"] = {"buy": observations, "sell": sellers, "budget": budgets.accounts,
             "events": next.events, "suppression": planned.suppression, "book": next.book.duplicate(true)}
+        if local:
+            result.observation["local_trace"] = local_plan.trace
+            result.observation.suppression = local_plan.suppression
     return result
 
 
@@ -346,3 +369,60 @@ func _valid_reservation(id, row: Dictionary, book: Dictionary, stock: Stock, fir
         "expired", "cancelled":
             return row.remaining == 0 and row.released > 0 and (row.state != "expired" or day > row.deadline)
     return false
+
+
+func _local_plan(day: int, previous: Dictionary, stock: Stock, production: ProductionSystem,
+        household, services: Dictionary, prices: Dictionary, detail: bool, planned: Dictionary,
+        sources: Dictionary, arrivals: Dictionary, fail_at: String) -> Dictionary:
+    var export_stock: Stock = stock.fork()
+    var simulations := {}
+    var terms := {}
+    var maintenance: Dictionary = production.snapshot().maintenance
+    for city in planned.demand:
+        var sim := Local.new()
+        simulations[city] = sim
+        terms[city] = {}
+        for pid in planned.demand[city]:
+            var source := _roads.source_for(city, sources.get(pid, {}), _products[pid].size, _demand.fresh(pid))
+            var open := {}
+            for purpose in planned.demand[city][pid]:
+                if previous.open.has(Book.key(city, purpose, pid, "buy")):
+                    open[purpose] = true
+            terms[city][pid] = {"lead": source.lead, "window": _demand.window(pid), "fresh": _demand.fresh(pid),
+                "open": open, "kind": source.kind, "city": source.city}
+        if not sim.configure(city, production._model, maintenance, planned.demand[city], stock.rows[city],
+                stock.priority, arrivals.get(city, {}), day, terms[city], detail):
+            return {}
+        sim.advance(sim.horizon)
+        if fail_at == "forecast":
+            return {}
+        sim.protect(export_stock.rows[city])
+    if fail_at == "external":
+        return {}
+    var adjusted := _demand.snapshot(day, production, household, services, prices, export_stock, _roads.horizon)
+    if not adjusted.ok:
+        return {}
+    var final := _roads.sources(export_stock, _nominal, _products)
+    var projection := {}
+    var state := {"day": day, "protection": {}, "sources": {}}
+    var traces := {}
+    for city in simulations:
+        var sim: Local = simulations[city]
+        projection[city] = sim.project(day, adjusted.demand[city], terms[city], stock.rows[city])
+        if projection[city].is_empty():
+            return {}
+        state.protection[city] = {}
+        state.sources[city] = {}
+        for pid in export_stock.rows[city]:
+            var protected: float = export_stock.rows[city][pid].protected
+            if protected > stock.rows[city][pid].protected:
+                state.protection[city][pid] = protected
+        for pid in terms[city]:
+            var t: Dictionary = terms[city][pid]
+            var end := _roads.source_for(city, final.get(pid, {}), _products[pid].size, t.fresh)
+            if end.kind != t.kind or end.city != t.city:
+                state.sources[city][pid] = [t.kind, t.city, str(t.lead), end.kind, end.city, str(end.lead)]
+        if detail:
+            traces[city] = {"normal": sim.horizon, "days": sim.elapsed, "trace": sim.trace}
+    return {"stock": export_stock, "sources": final, "projection": projection, "state": state,
+        "trace": traces, "suppression": adjusted.suppression}

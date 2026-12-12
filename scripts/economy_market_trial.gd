@@ -7,6 +7,8 @@ const Master = preload("res://scripts/economy_master.gd")
 const Production = preload("res://scripts/production_system.gd")
 const Household = preload("res://scripts/household_demand_system.gd")
 const MarketPrice = preload("res://scripts/market_price_system.gd")
+const Local = preload("res://scripts/local_supply.gd")
+var _external := {}
 const Regional = preload("res://scripts/regional_price.gd")
 const LOCAL_SCHEMA := 2
 const PURPOSE_SCHEMA := 3
@@ -148,7 +150,7 @@ func initialize(opts: Dictionary, map: Dictionary, fixed_funds: Dictionary, regi
             prices[cid][pid] = products[pid].base
 
     var mode: String = opts.get("market_reconstruction_mode", "")
-    if mode == Regional.MODE:
+    if mode in [Regional.MODE, Local.MODE]:
         var regional := Regional.new()
         if not regional.configure(map.cities, map.routes, regional_costs, products, nominal):
             return failure("invalid regional price structure")
@@ -204,13 +206,13 @@ func initialize(opts: Dictionary, map: Dictionary, fixed_funds: Dictionary, regi
         _purpose.protect(_production.purpose_claims(first) + opening.claims, _production.purpose_base_floor(first))
         if not _purpose.error.is_empty():
             return failure(_purpose.error)
-    if mode in [OrderDemand.MODE, Regional.MODE]:
+    if mode in [OrderDemand.MODE, Regional.MODE, Local.MODE]:
         var orders := PurposeOrders.new()
         if not orders.configure(canonical, products, nominal, map):
             return failure("invalid purpose order geography")
         var starting: int = opts.start_day
         var prepared := orders.prepare(starting, PurposeOrders.Book.empty(starting - 1), _purpose,
-            _production, _household, _services, references, fixed_funds, false, _regional)
+            _production, _household, _services, references, fixed_funds, false, _regional, mode == Local.MODE)
         if not prepared.ok:
             return prepared
         _purpose_orders = orders
@@ -222,6 +224,10 @@ func initialize(opts: Dictionary, map: Dictionary, fixed_funds: Dictionary, regi
             _metadata.merge({"schema": Regional.SCHEMA, "market_reconstruction_mode": Regional.MODE,
                 "price_policy": Regional.MODE, "price_fingerprint": _regional.fingerprint(),
                 "offer_fingerprint": JSON.stringify(PurposeOrders.Offers.POLICY, "", true, true).sha256_text()}, true)
+        if mode == Local.MODE:
+            _external = prepared.external
+            _metadata.merge({"schema": 6, "market_reconstruction_mode": mode,
+                "local_fingerprint": (Local.POLICY + _metadata.order_fingerprint).sha256_text()}, true)
     return {"ok": true, "products": products, "stock": initial, "price": prices}
 
 
@@ -242,6 +248,7 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
     detail: bool, fail_at: String, revised_roads: Variant = null) -> Dictionary:
     if not (fail_at in ["", "production", "household", "service", "commit"]
             or ((_price_system != null or _regional != null) and fail_at == "price") or (_purpose != null and fail_at == "purpose")
+            or (not _external.is_empty() and fail_at in ["forecast", "external"])
             or (_purpose_orders != null and fail_at == "orders") or (_regional != null and fail_at == "offer")):
         return failure("unknown trial failure injection point")
     if revised_roads != null and (_regional == null or not revised_roads is Array):
@@ -423,11 +430,15 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
                 "substitution_limits": _purpose_substitution_limits(c.report, b.report.flows, household_stock)}
     if _purpose_orders != null:
         var orders := _purpose_orders.prepare(day, _purpose_book, purpose, b.candidate, c.candidate,
-            _services, closing_reference if _regional != null else candidate.price, funds, detail, closing_regional)
+            _services, closing_reference if _regional != null else candidate.price, funds, detail, closing_regional, not _external.is_empty(), fail_at)
         if not orders.ok:
             return orders
         if fail_at == "orders":
             return failure("injected failure after purpose order validation")
+        if orders.has("external"):
+            candidate["external"] = orders.external
+            if detail:
+                report["external"] = orders.external.duplicate(true)
         candidate["purpose_book"] = orders.book
         if _regional != null:
             if fail_at == "offer":
@@ -452,6 +463,8 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
 
 func adopt(candidate: Dictionary) -> void:
     if candidate.has("regional_model"):
+        if candidate.has("external"):
+            _external = candidate.external
         _regional = candidate.regional_model
         _regional_reference = candidate.regional_reference
         _regional_history = candidate.regional_history
@@ -603,7 +616,23 @@ func _restore_regional(value: Variant, day: int, prices: Dictionary, stock: Dict
 
 
 func regional_signature() -> Dictionary:
-    return {"history": _regional_history.duplicate(true), "offers": regional_offers()}
+    var state := {"history": _regional_history.duplicate(true), "offers": regional_offers()}
+    if not _external.is_empty():
+        state["external"] = _external.duplicate(true)
+    return state
+
+
+func external_view(city: String, pid: String) -> Dictionary:
+    if _external.is_empty():
+        return {}
+    var view := purpose_view(city, pid)
+    if view.get("registered", false):
+        var total: float = _external.protection.get(city, {}).get(pid, view.protected)
+        view["extra_protection"] = total - view.protected
+        view["sale_quantity"] = maxf(0, view.free - total - view.handoff)
+        view["purchase_limit"] = floori(view.sale_quantity)
+    return view
+
 
 
 func regional_structure() -> Dictionary:
@@ -711,7 +740,7 @@ func prepare_restore(state: Dictionary) -> Dictionary:
     var reference := state.price as Dictionary
     if _regional != null:
         var stored: Variant = state.get("regional_state")
-        if not stored is Dictionary or stored.size() != 2 or not stored.get("offers") is Dictionary:
+        if not stored is Dictionary or stored.size() != 2 + int(not _external.is_empty()) or not stored.get("offers") is Dictionary:
             return failure("invalid regional checkpoint fields")
         regional_state = _restore_regional(stored.get("history"), int(state.day), state.price, state.stock)
         if regional_state.is_empty():
@@ -764,7 +793,21 @@ func prepare_restore(state: Dictionary) -> Dictionary:
     if purpose != null:
         result["purpose"] = purpose
     if _purpose_orders != null:
-        var orders := _purpose_orders.restore(state.get("purpose_orders"), int(state.day), _metadata.start_day, purpose, reference)
+        var sale_stock: PurposeStock = purpose
+        if not _external.is_empty():
+            var external: Variant = state.regional_state.get("external")
+            if not external is Dictionary or not external.get("protection") is Dictionary:
+                return failure("missing external protection")
+            sale_stock = purpose.fork()
+            for city in external.protection:
+                if not sale_stock.rows.has(city) or not external.protection[city] is Dictionary:
+                    return failure("invalid external city")
+                for pid in external.protection[city]:
+                    var amount: Variant = external.protection[city][pid]
+                    if not sale_stock.rows[city].has(pid) or not PurposeStock.quantity(amount):
+                        return failure("invalid external quantity")
+                    sale_stock.rows[city][pid].protected = amount
+        var orders := _purpose_orders.restore(state.get("purpose_orders"), int(state.day), _metadata.start_day, sale_stock, reference)
         if orders.is_empty():
             return failure("invalid purpose order checkpoint")
         result["purpose_book"] = orders
@@ -772,6 +815,29 @@ func prepare_restore(state: Dictionary) -> Dictionary:
             var offers: Dictionary = state.regional_state.offers.duplicate(true)
             if not _purpose_orders.verify_regional_offers(orders, regional_state.model, offers):
                 return failure("invalid regional checkpoint offers")
+            if not _external.is_empty():
+                # Rebuild using continuing OPEN keys only. Newly issued rows must trigger independently.
+                var prior := orders.duplicate(true)
+                prior.day -= 1
+                for key in prior.open.keys():
+                    if prior.open[key].issued == orders.day:
+                        prior.open.erase(key)
+                var check := _purpose_orders.prepare(orders.day, prior, purpose, b, c, _services,
+                    reference, state.funds, false, regional_state.model, true)
+                var saved_external: Dictionary = state.regional_state.external.duplicate(true)
+                if not integer_valid(saved_external.get("day"), orders.day, orders.day):
+                    return failure("invalid external day")
+                saved_external.day = orders.day
+                if not check.ok or check.external != saved_external or check.book.open.size() != orders.open.size():
+                    return failure("inconsistent external supply")
+                for key in orders.open:
+                    if not check.book.open.has(key):
+                        return failure("invalid external order")
+                    check.book.open[key].id = orders.open[key].id
+                    check.offers[key].order_id = orders.open[key].id
+                if check.book.open != orders.open or check.offers != offers:
+                    return failure("inconsistent local order or offer")
+                result["external"] = check.external
             result.merge({"regional_model": regional_state.model, "regional_reference": reference,
                 "regional_models": regional_state.models, "regional_history": regional_state.history,
                 "regional_offers": offers.duplicate(true), "price": state.price.duplicate(true)}, true)
