@@ -1,0 +1,9 @@
+MR-4 通常売買・移動・早期試遊 / 2026-12-13
+基準 66ef355c51f2326dc0b63e65781659a6726f2add
+ブランチ docs/phase4c02c-mr4-player-trade-20261213
+仕様 others/specs/gom_phase4c02c_mr4_player_trade_spec_2026-12-13.txt
+検証 others/tests/gom_phase4c02c_mr4_player_trade_test_2026-12-13.txt
+設計承認済。起票時点は文書のみ。PR番号/headはPR参照。
+U0 設計側の主要関数確認済、全入口監査未着手。U1原子的売買、U2同日再評価・性能、U3日次・移動、U4 UI・情報、U5試験・試遊: 未着手。
+T1 A01〜05、B00、T2 B01〜03: 未実施。T3/T4・NPC・契約・通常保存・品質・Windows実機対象外。
+次: U0→U1、Godot4.3局所fixture先行。各作業単位/条件の完了SHA、実測、原本hash、再現、残課題、次の再開点をコミット。既存原本を再利用。レビュー・ユーザーマージ後MR5。
