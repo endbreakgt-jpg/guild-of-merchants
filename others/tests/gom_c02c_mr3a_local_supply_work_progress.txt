@@ -1,0 +1,10 @@
+MR-3a 地元供給・外部調達整合 / 2026-12-12
+ブランチ docs/phase4c02c-mr3a-local-supply-20261212
+基準main 9ea897a0cc6cf973c77b4a2fbb8b05da4ec2ce74
+仕様 others/specs/gom_phase4c02c_mr3a_local_supply_spec_2026-12-12.txt
+検証 others/tests/gom_phase4c02c_mr3a_local_supply_test_2026-12-12.txt
+設計方針承認済。PR作成時点は文書のみ、番号/headはPRを参照。
+U0 現行監査: 設計側で該当コードとMR3集計確認、実装側の詳細監査未着手。
+U1 予測、U2 外販/注文、U3 候補/保存/観測、U4 検証: 未着手。
+T1 A01〜05、B00、T2 B01/B02: 未実施。T3/T4/Windows/実売買/品質: 対象外。
+次: U0→U1、Godot4.3で小fixture先行。単位ごと実装SHA・検証条件/結果/再現・残課題・次をコミット。旧原本を再利用し、長期の重複再走行は避ける。レビュー・ユーザーマージ後MR4詳細設計へ。
