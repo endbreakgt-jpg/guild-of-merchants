@@ -139,4 +139,4 @@
 ## 移動イベントの先行構想
 - [移動イベント再構想・検討記録](reference/gom_travel_event_design_notes_2026-12-11.txt)：都市間ルート単位の複数d100、最大1件、ルーレット（？枠は候補）、危険度レイヤー、護衛分岐、経済とのバランス、短いイベントUI。2026-12-11議論の記録。実装未承認、日次イベントは別途検討。
 
-- MR-3a 地元供給・外部調達整合（MR-4前置、承認済み・実装待ち）：[仕様](specs/gom_phase4c02c_mr3a_local_supply_spec_2026-12-12.txt) / [検証](tests/gom_phase4c02c_mr3a_local_supply_test_2026-12-12.txt) / [進捗](tests/gom_c02c_mr3a_local_supply_work_progress.txt)
+- MR-3a 地元供給・外部調達整合（PR #71、U0〜U4完了）：[仕様](specs/gom_phase4c02c_mr3a_local_supply_spec_2026-12-12.txt) / [検証](tests/gom_phase4c02c_mr3a_local_supply_test_2026-12-12.txt) / [進捗](tests/gom_c02c_mr3a_local_supply_work_progress.txt) / [結果](tests/gom_c02c_mr3a_local_supply_summary.txt) / [再現](tests/gom_c02c_mr3a_local_supply_reproduce.md)

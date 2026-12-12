@@ -300,8 +300,8 @@ if __name__ == "__main__":
             assert b["protected"] <= protected <= b["free"] + EPS
             sale[c, p] = b["free"] - protected
             add(c, "extra_cap", (protected - b["protected"]) * sizes[p])
-            add(c, "zeroed", int(b["purchase_limit"] > 0 and sale[c, p] < 1 - EPS))
             sell = book["open"].get(f"{c}/free/{p}/sell", {})
+            add(c, "zeroed", int(b["purchase_limit"] > 0 and not sell))
             assert -EPS <= sale[c, p] - sell.get("open_qty", 0) <= 1 + EPS
             if sell:
                 close(sell["raw"], sale[c, p], p)

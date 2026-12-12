@@ -46,7 +46,7 @@
   "totals": {
     "world": {
       "extra_cap": 154338.2031086141,
-      "zeroed": 1458,
+      "zeroed": 1459,
       "actual_processing_cap": 4095.0711736224466,
       "actual_base_cap": 28774.138564201832,
       "source_changes": 6715,
@@ -166,5 +166,5 @@
     "final_digest": "aebd0205a358f3d27406cf9dbab4f642b111aad56d5456c83e7ddf772016a255",
     "rng": 197902706
   },
-  "seconds": 30.305442631000005
+  "seconds": 30.019691513999987
 }
