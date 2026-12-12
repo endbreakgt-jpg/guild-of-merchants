@@ -14,3 +14,4 @@ U2 Godot4.3 局所OK。現物10/30で保護10/20、外部希望10/0、係数.5�
 U3 schema6と外販API、故障注入・stale・破損・JSON復元局所OK（Godot4.3）。日付を整数正規化、候補変更のLは文字列保存。予測明細は連続同値圧縮、次U4で全日検算。
 U4 A01 108b332 Godot4.3 Linux seed40401、MR0/1/2/3全7 casesと新隔離cases OK、旧価格/初期状態、設定拒否・旧経路ガード。
 A02 local_supply_test OK。設備周期、補助有無、片原料不足・翌日連鎖、ETA、共有投入、物理需要と発注点の差を検証。
+A03 同fixtureで初期free保護、カテゴリ優先と同順位、90日小口・handoff確認。
