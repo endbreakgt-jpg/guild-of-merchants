@@ -24,6 +24,8 @@ def add(city, key, value=1):
 def production(city, pid, n, qty, stage, local):
     local[pid] += qty
     if n == 1:
+        prediction[city, pid, stage] += qty
+    if n == 1:
         chain[city, pid]["next_" + stage] += qty
         add(city, "next_" + stage + "_cap", qty * sizes[pid])
 
@@ -59,6 +61,8 @@ def simulate(city, sim, frame, forecast, previous):
     for k, row in forecast.items():
         close(row[2], required[k], k)
     empty = {}
+    cap_by_product = Counter()
+    made_by_product = Counter()
     for n, phases_today in enumerate(phases[1:], 1):
         equipment = {}
         for stage in range(5):
@@ -114,6 +118,9 @@ def simulate(city, sim, frame, forecast, previous):
                     for p, qty in r["outputs"].items():
                         production(city, p, n, qty * (rate + (cap - rate) * r["self_supply"]), "base", local)
                 else:
+                    if n <= normal:
+                        cap_by_product[r["product_id"]] += cap * r["nominal"]
+                        made_by_product[r["product_id"]] += rate * r["nominal"]
                     production(city, r["product_id"], n, r["nominal"] * rate, "processing", local)
             for k, (_, got) in allocated.items():
                 assert used[k] <= got + EPS
@@ -151,6 +158,17 @@ def simulate(city, sim, frame, forecast, previous):
         if quote:
             close(quote[5], a[5], key)
             close(quote[6], a[4], key)
+        if qty and cap_by_product[p] > 0:
+            add(city, "processed_buy")
+            add(city, "processed_no_output", int(made_by_product[p] == 0))
+            add(city, "processed_input_limited", int(made_by_product[p] + EPS < cap_by_product[p]))
+            add(city, "processed_early", int(first <= frame["day"] + lead))
+            inputs = {pid for r in recipes[city, p] for pid in r["inputs"]}
+            simultaneous = any((city, pid) in buying for pid in inputs)
+            add(city, "processed_and_input", int(simultaneous))
+            chain[city, p]["input_order_together"] += int(simultaneous)
+        if control:
+            chain[city, p]["control_buy"] += 1
         add(city, "control_buy", int(control > 0))
         add(city, "control_buy_cap", control * sizes[p])
         if control and not qty:
@@ -173,6 +191,19 @@ def orders(frame, label):
     for group in totals:
         totals[group][label + "_distinct_pid_days"] += len(goods[group])
     budgets = Counter()
+    pressure = Counter()
+    counts = Counter()
+    for key, quote in offers.items():
+        c, buyer, p, side = key.split("/")
+        if side == "buy":
+            counts[c, buyer == "public"] += 1
+            if quote[11] == "actual":
+                assert quote[12] in sellers[p] - {c}
+                pressure[quote[12], p] += quote[1]
+    for (c, p), qty in pressure.items():
+        add(c, label + "_overlap", int(qty > offers[f"{c}/free/{p}/sell"][1]))
+    for (c, public), number in counts.items():
+        add(c, label + "_shared_account", int(number > 1))
     for key, quote in offers.items():
         c, buyer, p, side = key.split("/")
         row = frame["book"]["open"][key]
@@ -212,6 +243,8 @@ def orders(frame, label):
     assert budgets.keys() == frame["budget"].keys()
     for account, wanted in budgets.items():
         b = frame["budget"][account]
+        kind, city, _ = account.split("/")
+        close(b["available"], header["funds"][kind.removeprefix("city_")][city], account)
         close(wanted, b["wanted"], account)
         close(max(0, wanted - b["available"]), b["shortfall"], account)
         c = account.split("/")[1]
@@ -242,6 +275,10 @@ if __name__ == "__main__":
     stock = {(c, p): r["qty"] for c, rows in header["stock"].items() for p, r in rows.items()}
     totals = {"world": Counter(), "Pilton": Counter()}
     chain, pairs = defaultdict(Counter), []
+    recipes = defaultdict(list)
+    for r in model["recipes"].values():
+        recipes[r["city_id"], r["product_id"]].append(r)
+    prediction = Counter()
     peak = 0
     for day in range(120, 120 + header["days"]):
         frame, before = next(series), next(base)
@@ -272,6 +309,16 @@ if __name__ == "__main__":
                 q = flows[c, p][name + "_output"]
                 chain[c, p]["actual_" + name] += q
                 add(c, "actual_" + name + "_cap", q * sizes[p])
+        if day > 120:
+            for (c, p), flow in flows.items():
+                for stage in ("processing", "base"):
+                    actual = flow[stage + "_output"]
+                    value = prediction[c, p, stage]
+                    add(c, "matched_" + stage, value * sizes[p])
+                    add(c, "real_" + stage, actual * sizes[p])
+                    add(c, "absolute_error_" + stage, abs(actual - value) * sizes[p])
+        prediction.clear()
+        buying = {(v[0], v[2]) for v in map(lambda k: k.split("/"), book["open"]) if v[3] == "buy"}
         lead_days = defaultdict(lambda: defaultdict(set))
         groups = defaultdict(dict)
         for key, row in frame["forecast"].items():
@@ -282,6 +329,12 @@ if __name__ == "__main__":
         for c, sim in frame["simulation"].items():
             add(c, "source_changes", len(frame["external"]["sources"][c]))
             simulate(c, sim, frame, groups[c], previous["open"])
+        for c, changes in frame["external"]["sources"].items():
+            for p, (a, origin, lead, b, final, days) in changes.items():
+                assert (a, origin) != (b, final)
+                assert int(lead) > 0 and int(days) > 0
+                if a == "actual" and b != "actual":
+                    add(c, "lost_actual")
         orders(before, "old")
         orders(frame, "new")
         previous = book
