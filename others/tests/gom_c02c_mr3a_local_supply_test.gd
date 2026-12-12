@@ -21,6 +21,7 @@ func simulation(raw: float, basic: float, second := false, receipts := [], days 
 
 
 func _initialize():
+    _orders()
     for n in [0, 5, 10]:
         var sim = simulation(n, 0)
         assert(sim.pools.food.supply == n and sim.pools.food.buyers.household.local == n)
@@ -35,3 +36,20 @@ func _initialize():
     assert(test.pools.food.supply == 5 and test.pools.food.buyers.household.log[0][3] == 0)
     print("local physical OK")
     quit()
+
+
+func _orders():
+    var demand := {}
+    D._add(demand, "c", "x", "household", 3, 0, "household", 2)
+    var terms := {"x": {"lead": 5, "window": 5, "open": {}, "fresh": false}}
+    for n in [10, 30]:
+        var sim := Local.new()
+        var market := {"x": {"free": n, "protected": 2, "handoff": 0}}
+        assert(sim.configure("c", {"maintenance": {}, "base": {}, "recipes": {}}, {}, demand.c,
+            market, {"x": "H"}, {}, 119, terms, true))
+        sim.advance(sim.horizon)
+        sim.protect(market)
+        assert(market.x.protected == mini(n, 20))
+        var row: Dictionary = sim.project(119, demand.c, terms, market).x.household
+        assert(row.qty == maxi(0, 20 - n))
+    assert(D.suppression(15, 1, 10) == 0.5)

@@ -165,3 +165,72 @@ func advance(until: int) -> void:
                     b.end_owned = owned
                 if elapsed == D.POLICY.small_days:
                     b["small_owned"] = owned
+
+
+func protect(rows: Dictionary) -> void:
+    for pid in pools:
+        if rows.has(pid):
+            var r: Dictionary = rows[pid]
+            r.protected = maxf(r.protected, minf(r.free - r.handoff, pools[pid].held))
+
+
+# Only additional purchases use suppressed demand. Never recycle a held input.
+func project(day: int, demand: Dictionary, terms: Dictionary, physical: Dictionary) -> Dictionary:
+    var result := {}
+    var small := []
+    for pid in pools:
+        var p: Dictionary = pools[pid]
+        var term: Dictionary = terms[pid]
+        result[pid] = {}
+        for buyer in p.buyers:
+            var b: Dictionary = p.buyers[buyer]
+            var planned := 0.0
+            var reasons := {}
+            for item in demand[pid][buyer]:
+                if item.stage == 2:
+                    planned += item.qty
+                if item.qty > 0:
+                    reasons[item.reason] = true
+            var r := {"requested": 0.0, "deficit": 0.0, "lead_requested": 0.0, "lead_deficit": 0.0,
+                "first_short": null, "lead_empty": b.empty, "reasons": reasons.keys(), "end_owned": b.end_owned,
+                "assigned": b.assigned, "local": b.local, "free": b.free, "arrivals": b.arrivals,
+                "local_total": p.supply, "small_net": null, "small_lot": false, "processing": planned,
+                "eta": p.receipts.get(buyer, {})}
+            for entry in b.log:
+                if entry[0] > p.end:
+                    break
+                var qty: float = planned if entry[1] == 2 else entry[2]
+                var missing := maxf(0, qty - entry[3])
+                r.requested += qty
+                r.deficit += missing
+                if missing > D.EPSILON and r.first_short == null:
+                    r.first_short = day + entry[0]
+                if entry[0] <= p.lead:
+                    r.lead_requested += qty
+                    r.lead_deficit += missing
+            r["raw"] = maxf(0, r.deficit - b.end_owned)
+            if not F.Stock.quantity(r.raw) or r.raw > F.MAX_QUANTITY:
+                return {}
+            r["trigger"] = r.lead_deficit > D.EPSILON or (b.empty and r.raw > D.EPSILON)
+            var active: bool = r.trigger or term.open.has(buyer)
+            r["qty"] = floori(r.raw) if active else 0
+            var owned: float = physical.get(pid, {}).get("assigned", {}).get(buyer, 0)
+            b["extend"] = active and not term.fresh and r.raw > D.EPSILON and r.raw < 1.0 \
+                and owned + r.eta.get("valid", 0) < 1 and p.end <= D.POLICY.small_days
+            if b.extend:
+                small.append([p.end, b, r])
+            result[pid][buyer] = r
+    if not small.is_empty():
+        advance(D.POLICY.small_days)
+    for request in small:
+        var b: Dictionary = request[1]
+        var r: Dictionary = request[2]
+        var deficit: float = r.deficit
+        for entry in b.log:
+            if entry[0] > request[0] and entry[0] <= D.POLICY.small_days:
+                deficit += maxf(0, (r.processing if entry[1] == 2 else entry[2]) - entry[3])
+        r.small_net = maxf(0, deficit - b.small_owned)
+        if r.small_net >= 1.0 - D.EPSILON:
+            r.qty = 1
+            r.small_lot = true
+    return result
