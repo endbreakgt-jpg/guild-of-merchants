@@ -63,3 +63,11 @@ sha256sum "$OUT/"*.jsonl
 - simulation.traceは開始・終了（両端含む予測日差）、段階、商品または生産ID、用途、値。0〜4は定格請求・用途確定・入荷・初期free・生産からの配分。5/6は基礎/加工の設備と投入可能率。modelの定格×投入可能率で使用原料を算出。実在庫と別に検算する。
 - audit.jsonのold/newは各系列、controlは当日の新系列既存OPENから旧式を一度評価。capは個数×積載容量、distinct_pid_daysは地域内同品を日別に一度だけ数える。overlapは同一最寄売り手に集まる注文が売り上限を超える都市商品日。outside_onlyは都市所在州外にしか売りがない件数。lost_actualは需要のある都市商品で現物候補が消えた延べ数。口座は単独試算、重複分を資金確保しない。
 - chain.csvのactualは期間内実績、nextは各日終から翌日への予測（最終日は翌実績なし）。同日付比較はauditのmatched/real/absolute_errorにDay121〜239だけを集計する。input_order_togetherは完成品買いと同都市の対応原料買いの併存。全表で同一在庫や注文の連日掲載を含む。
+
+## 旧schemaの短期照合
+
+同じクラスキャッシュ・データを用意した基準9ea897aと候補に
+[互換probe](gom_c02c_mr3a_local_supply_compat.gd)を同じパスへ置き、
+各ツリーのルートで上の関数を使い `game compat "${P}_compat"` を実行する。
+ログのcompat行を比較する。今回の基準は候補の隔離コピーに9ea897aの変更前3スクリプトを戻し、
+新規local_supply.gdを除いたもの。Day119/120/121のチェックポイント全体と次乱数を比較した。
