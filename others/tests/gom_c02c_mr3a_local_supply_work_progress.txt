@@ -16,3 +16,4 @@ U4 A01 108b332 Godot4.3 Linux seed40401、MR0/1/2/3全7 casesと新隔離cases O
 A02 local_supply_test OK。設備周期、補助有無、片原料不足・翌日連鎖、ETA、共有投入、物理需要と発注点の差を検証。
 A03 同fixtureで初期free保護、カテゴリ優先と同順位、90日小口・handoff確認。
 A04 同fixture＋MR2/3 casesで係数、ID更新、価格式、口座OK。全日確認はB02。
+A05 108b332c0cc31fc93b588471b52b0e59abc993e1。別process Day123保存798570B e6bf55a97c3eeb1d7feaf1b7f842bb3ae3bff345c2b54cfe7dd2e5841b18f452、124〜127 digest/次RNG197902706一致。8日full/off同一 c33e72e81536def0e84766551f3d8d3df3412fd5900490e0ed1501f1319b4e30。full 18.82秒328912KiB 9480277B SHA256 527d4554e802c101f1cc0bedf4bda6fc9645c50c19053f161b3d6f407c9986a9、off 13.30秒253080KiB 302045B 4f6139c87e5a46cc0e42f9fe46b3bba9ba6146e2fc9c46c4401755e2b3423d82。次B00。
