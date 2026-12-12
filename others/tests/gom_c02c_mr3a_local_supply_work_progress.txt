@@ -13,3 +13,4 @@ U1 Godot4.3 local_supply_test.gd OK。日付順5段階、共用原料・初日�
 U2 Godot4.3 局所OK。現物10/30で保護10/20、外部希望10/0、係数.5。MR1 fork一回、最終候補再診断、次U3。
 U3 schema6と外販API、故障注入・stale・破損・JSON復元局所OK（Godot4.3）。日付を整数正規化、候補変更のLは文字列保存。予測明細は連続同値圧縮、次U4で全日検算。
 U4 A01 108b332 Godot4.3 Linux seed40401、MR0/1/2/3全7 casesと新隔離cases OK、旧価格/初期状態、設定拒否・旧経路ガード。
+A02 local_supply_test OK。設備周期、補助有無、片原料不足・翌日連鎖、ETA、共有投入、物理需要と発注点の差を検証。
