@@ -1,0 +1,167 @@
+extends RefCounted
+## One forward physical ledger per city. No order, price or World mutations.
+const F = preload("res://scripts/purpose_order_forecast.gd")
+const D = preload("res://scripts/purpose_order_demand.gd")
+const MODE := "local_supply_v1"
+const POLICY := "local_supply_v1/nominal-hold/max-tomorrow-opening/1"
+
+var pools := {}
+var stages := [[], [], [], [], []]
+var base := {}
+var recipes := {}
+var cycles := []
+var elapsed := 0
+var horizon := 0
+var trace := []
+var detail := false
+
+
+func configure(city: String, model: Dictionary, maintenance: Dictionary, demand: Dictionary,
+        physical: Dictionary, ranking: Dictionary, deliveries: Dictionary, day: int,
+        terms: Dictionary, observe: bool) -> bool:
+    detail = observe
+    for pid in demand:
+        var term: Dictionary = terms[pid]
+        var end: int = term.lead + term.window
+        horizon = maxi(horizon, end)
+        if term.lead < 1 or term.window < 1 or horizon > F.MAX_FORECAST or day > D.MAX_DAY - maxi(horizon, 90):
+            return false
+        var row: Dictionary = physical.get(pid, {})
+        var calendar := F._calendar(demand[pid], true)
+        var pool := {"pid": pid, "free": maxf(0, row.get("free", 0) - row.get("handoff", 0)),
+            "own": row.get("assigned", {}).duplicate(), "eta": {}, "local": 0.0, "calendar": calendar,
+            "receipts": F._receipts(deliveries.get(pid, []), day, end, demand[pid]),
+            "rank": ranking[pid], "end": end, "lead": term.lead, "held": 0.0,
+            "phases": [], "buyers": {}, "supply": 0.0}
+        pools[pid] = pool
+        for buyer in demand[pid]:
+            pool.buyers[buyer] = {"empty": false, "end_owned": 0.0, "log": [], "free": 0.0,
+                "assigned": 0.0, "arrivals": 0.0, "local": 0.0}
+        for stage in range(5):
+            if not calendar.regular[stage].is_empty() or (stage in [0, 3] and not calendar.dated.is_empty()):
+                stages[stage].append(pool)
+    for id in model.maintenance:
+        var rule: Dictionary = model.maintenance[id]
+        if rule.city_id == city:
+            var state: Dictionary = maintenance[id]
+            cycles.append({"rule": rule, "due": state.next_due_day - day,
+                "prior": state.cycle_fulfilled if state.cycle_started else rule.quantity})
+    for id in model.base:
+        if model.base[id].city_id == city:
+            base[id] = model.base[id]
+    for id in model.recipes:
+        var r: Dictionary = model.recipes[id]
+        if r.city_id == city and r.nominal > 0:
+            recipes[id] = r
+    return true
+
+
+func _allocate(p: Dictionary, stage: int, taken: Dictionary) -> void:
+    var phase: Dictionary = p.phases[stage]
+    if phase.is_empty():
+        return
+    var limits := {}
+    if p.buyers.size() > 1:
+        limits = F._stock_for_phase(p.phases, stage, p.own, p.eta, p.rank, p.free + p.local)
+    for buyer in phase:
+        var q: float = phase[buyer]
+        var own := minf(q, p.own.get(buyer, 0))
+        var eta := minf(q - own, p.eta.get(buyer, 0))
+        var allowed: float = p.free + p.local if p.buyers.size() == 1 else limits.get(buyer, 0)
+        var shared := minf(maxf(0, q - own - eta), allowed)
+        var opening := minf(shared, p.free)
+        var made := minf(p.local, maxf(0, shared - opening))
+        p.own[buyer] = p.own.get(buyer, 0.0) - own
+        p.eta[buyer] = p.eta.get(buyer, 0.0) - eta
+        p.free -= opening
+        p.local -= made
+        var allocated := own + eta + opening + made
+        var b: Dictionary = p.buyers[buyer]
+        if elapsed <= p.end:
+            p.held += opening
+            b.free += opening
+            b.local += made
+            b.assigned += own
+            b.arrivals += eta
+        if elapsed <= p.end or b.get("extend", true):
+            b.log.append([elapsed, stage, q, allocated])
+        if stage <= 2:
+            taken.get_or_add(buyer, {})[p.pid] = allocated
+        if detail:
+            trace.append([elapsed, stage, p.pid, buyer, q, own, eta, opening, made])
+
+
+func _equipment(taken: Dictionary) -> Dictionary:
+    var equipment := {}
+    for cycle in cycles:
+        var r: Dictionary = cycle.rule
+        if elapsed == cycle.due:
+            cycle.prior = 0.0
+            cycle.due += r.period
+        cycle.prior += taken.get("industry:" + r.placement, {}).get(r.product_id, 0.0)
+        var minimum: float = ProductionSystem.POLICY.minimum_equipment
+        var coef: float = minimum + (1 - minimum) * minf(1, cycle.prior / r.quantity)
+        equipment[r.placement] = minf(equipment.get(r.placement, 1), coef)
+    return equipment
+
+
+func _output(pid: String, qty: float) -> void:
+    if pools.has(pid):
+        var p: Dictionary = pools[pid]
+        p.local += qty
+        if elapsed <= p.end:
+            p.supply += qty
+
+
+func _produce(stage: int, equipment: Dictionary, taken: Dictionary) -> void:
+    var rules := base if stage == 1 else recipes
+    for id in rules:
+        var r: Dictionary = rules[id]
+        var place: String = id if stage == 1 else r.placement
+        var buyer := "industry:" + place
+        var cap: float = equipment.get(place, 1.0)
+        var rate := cap
+        var inputs: Dictionary = r.supplements if stage == 1 else r.inputs
+        for pid in inputs:
+            # Stage claim sums all recipes sharing this placement/input.
+            var total: float = pools[pid].phases[stage][buyer]
+            rate = minf(rate, taken[buyer][pid] / total)
+        if stage == 1:
+            var actual: float = cap * r.self_supply + (1 - r.self_supply) * rate
+            for pid in r.outputs:
+                _output(pid, r.outputs[pid] * actual)
+        else:
+            _output(r.product_id, r.nominal * rate)
+        if detail:
+            trace.append([elapsed, stage + 4, id, cap, rate])
+
+
+func advance(until: int) -> void:
+    while elapsed < until:
+        elapsed += 1
+        for p in pools.values():
+            p.phases = F._phases(p.calendar, elapsed)
+            for buyer in p.receipts:
+                p.eta[buyer] = p.eta.get(buyer, 0.0) + p.receipts[buyer].scheduled.get(elapsed, 0)
+        var equipment := {}
+        for stage in range(5):
+            var taken := {}
+            for p in stages[stage]:
+                _allocate(p, stage, taken)
+            if stage == 0:
+                equipment = _equipment(taken)
+            elif stage <= 2:
+                _produce(stage, equipment, taken)
+        for p in pools.values():
+            if elapsed != p.lead and elapsed != p.end and elapsed != D.POLICY.small_days:
+                continue
+            for buyer in p.buyers:
+                var b: Dictionary = p.buyers[buyer]
+                var owned: float = p.own.get(buyer, 0) + p.eta.get(buyer, 0)
+                if elapsed == p.lead:
+                    b.empty = p.free + p.local + owned <= D.EPSILON
+                owned += p.receipts.get(buyer, {}).get("scheduled", {}).get(elapsed + 1, 0)
+                if elapsed == p.end:
+                    b.end_owned = owned
+                if elapsed == D.POLICY.small_days:
+                    b["small_owned"] = owned
