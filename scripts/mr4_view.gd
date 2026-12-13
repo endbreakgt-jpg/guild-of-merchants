@@ -31,6 +31,10 @@ var _refreshing := false
 var _busy := false
 var _body := VBoxContainer.new()
 var _guide := preload("res://scripts/mr4_guide.gd").new()
+var _history := RichTextLabel.new()
+var _totals := Label.new()
+var _result := Label.new()
+var _seen := 0
 var _accent := Color("87dfd3")
 
 
@@ -100,6 +104,11 @@ func _ready() -> void:
     right.custom_minimum_size.x = 760
     _build_market(left)
     _build_map(right)
+    _build_ledger()
+    _seen = session.revision
+    if _seen > 0:
+        _guide.step = 6
+        _guide.display()
     _city = world.player.city
     world.world_updated.connect(_published)
     world.player_arrived.connect(func(city):
@@ -242,7 +251,8 @@ func _target(step: int) -> void:
 
 
 func _published() -> void:
-    if not session.log_rows.is_empty():
+    if session.revision > _seen:
+        _seen = session.revision
         _guide.observe(session.log_rows.back(), world.player)
     # The session remains busy throughout world_updated. Quote after it unlocks.
     if not _busy:
@@ -288,14 +298,15 @@ func _refresh() -> void:
         if _cities.get_item_metadata(i) == _city:
             _cities.select(i)
     _cargo.clear()
+    var unsold := 0.0
     for p in world.player.cargo:
         var count: int = world.player.cargo[p]
-        var cost := 0.0
-        for lot in session.lots[p]:
-            cost += lot.quantity * lot.cost
+        var cost: float = get_parent().ledger.cost(session.lots[p])
+        unsold += cost
         var index := _cargo.add_item("%s ×%d　容量%d　FIFO原価 %.3fG" % [
             world.get_product_name(p), count, count * world.products[p].size, cost])
         _cargo.set_item_metadata(index, p)
+    _show_ledger(unsold)
     _market.clear()
     var root := _market.create_item()
     var record: Dictionary = session.intel.market(world, _city)
@@ -459,3 +470,40 @@ func _execute(action: String, q: Dictionary) -> void:
             _notice.text = "Day %d　日次更新完了" % world.day if not report.is_empty() else "日次処理停止"
     _busy = false
     _refresh()
+
+
+func _build_ledger() -> void:
+    _body.add_child(HSeparator.new())
+    var row := _row(_body)
+    var log_box := VBoxContainer.new()
+    row.add_child(log_box)
+    log_box.size_flags_horizontal = SIZE_EXPAND_FILL
+    var title := Label.new()
+    title.text = "行動ログ　／　直近200件"
+    title.modulate = _accent
+    log_box.add_child(title)
+    log_box.add_child(_history)
+    _history.size_flags_vertical = SIZE_EXPAND_FILL
+    _history.selection_enabled = true
+    _history.scroll_following = true
+    _history.add_theme_font_size_override("normal_font_size", 22)
+    var summary := VBoxContainer.new()
+    row.add_child(summary)
+    summary.custom_minimum_size.x = 790
+    summary.add_child(_result)
+    _result.add_theme_font_size_override("font_size", 28)
+    summary.add_child(_totals)
+    _totals.add_theme_font_size_override("font_size", 22)
+
+
+func _show_ledger(unsold: float) -> void:
+    var ledger = get_parent().ledger
+    var history := "\n".join(ledger.lines)
+    if history != _history.text:
+        _history.text = history
+        _history.scroll_to_line(maxi(0, ledger.lines.size() - 1))
+    _result.modulate = _accent if ledger.profit() >= 0 else Color("ffad98")
+    _result.text = "実現損益　%+.3f G　　 現金増減　%+.3f G" % [
+        ledger.profit(), world.player.cash - 500.0]
+    _totals.text = "累計仕入 %.3f G　 未売原価 %.3f G\n卸総額 %.3f　税 %.3f　手取 %.3f G\n売却済原価 %.3f G　 移動実費 %.3f G" % [
+        ledger.purchases, unsold, ledger.gross, ledger.tax, ledger.gross - ledger.tax, ledger.sold_cost, ledger.travel]

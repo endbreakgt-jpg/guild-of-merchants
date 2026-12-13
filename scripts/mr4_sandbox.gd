@@ -1,6 +1,7 @@
 extends Node2D
 
 var world: World
+var ledger := preload("res://scripts/mr4_ledger.gd").new()
 var render := true
 var market
 var startup_error := ""
@@ -20,6 +21,7 @@ func _ready() -> void:
             world = candidate
             $Status.hide()
             if render:
+                world.world_updated.connect(_record)
                 var ui := preload("res://scripts/mr4_view.gd").new()
                 ui.world = world
                 ui.name = "SandboxView"
@@ -29,3 +31,8 @@ func _ready() -> void:
     $Status.text = "MR-4 起動停止 " + startup_error
     market = null
     candidate.queue_free()
+
+
+func _record() -> void:
+    if market.revision > ledger.revision:
+        ledger.record(market.revision, market.log_rows.back(), world)
