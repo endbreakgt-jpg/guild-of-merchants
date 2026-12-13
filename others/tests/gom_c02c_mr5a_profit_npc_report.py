@@ -60,12 +60,14 @@ def save(name, rows):
 
 
 comparison, traders, cities, products = [], [], [], []
+load_times = []
 for mode in 'ABCD':
     summary = json.loads((raw/'result'/(mode+'.json')).read_text())
     if mode == 'A':
         reference = summary
     assert all(summary[k] == reference[k] for k in ('engine','seed','settings','geo','days','rng'))
     counts = Counter()
+    buckets = defaultdict(list)
     durations = defaultdict(list)
     path = old/('mr4-'+mode+'.jsonl') if mode in 'AB' else raw/(mode+'.jsonl')
     with path.open() as f:
@@ -79,6 +81,8 @@ for mode in 'ABCD':
             counts.update(matches=len(matches),positive=len(positive),outside_positive=len(imports),
                           after_npc=len(closing),lost=len(positive-closing),added=len(closing-positive))
             morning_time = sum(a['usec'] for a in frame.get('decisions',[]))
+            trades = sum('key' in event for event in frame.get('npc',[]))
+            buckets[trades].append(frame['usec'])
             durations['daily'].append(frame['usec'])
             durations['npc_total'].append(morning_time)
             durations['outside_actions'].append(frame['usec']-morning_time)
@@ -87,6 +91,9 @@ for mode in 'ABCD':
                     durations['trade'].append(event['usec'])
             counts['daily_virtual'] += sum(frame['projection'].values())
             counts['daily_cities'] += len(frame['projection'])
+    for trades, values in sorted(buckets.items()):
+        load_times.append(dict(mode=mode,npc_trades=trades,days=len(values),
+                               median_ms=median(values)/1000,max_ms=max(values)/1000))
     for metric,values in durations.items():
         counts[metric+'_median_ms'] = median(values)/1000
         counts[metric+'_max_ms'] = max(values)/1000
@@ -110,3 +117,4 @@ save('comparison.csv',comparison)
 save('actor.csv',traders)
 save('city.csv',cities)
 save('product.csv',products)
+save('daily_cost.csv',load_times)

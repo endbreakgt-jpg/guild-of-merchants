@@ -1,5 +1,5 @@
 Guild of Merchants / MR-5a 作業進捗
-2026-12-13 / 設計承認済・実装中
+2026-12-13 / U0〜U5実装・検証完了、レビュー待ち
 基準main: 3e8e94f88154cb4ec690a0419c7449882ecd59ab
 branch: docs/phase4c02c-mr5a-profit-npc-20261213
 仕様: others/specs/gom_phase4c02c_mr5a_profit_npc_spec_2026-12-13.txt
@@ -42,3 +42,4 @@ C Day119→239、120日全行検算OK。設定schema2、seed40401、再現・時
 C f12b600799e8640f596ae83847ba946b053b3d7f exit0 459.365秒 340964KiB 42579114 B 3763d8b3087933cd58113d93628f7aad0a394a2b1ede350258ec3175323a0dfa rng 197902706 残差 8.731149137020111e-11 検算秒 1.096
 D Day119→239、120日全行検算OK。設定schema2、seed40401、再現・時点定義はreproduce/summary。
 D f12b600799e8640f596ae83847ba946b053b3d7f exit0 458.755秒 341324KiB 42576085 B 9dbb62f8fef0f31e8cb92dd7a25741aafd82de190b3f172b15c03851d968b017 rng 197902706 残差 7.275957614183426e-11 検算秒 1.094
+B04 A/B/C/D集計完了。A/B schema1再利用、C/D schema2新規、全条件Day119→239 seed40401。日次処理・結果解釈・未実施範囲はsummary、各表は同prefix 120/。T3/T4対象外。次はW01・レビュー、mainマージはユーザー。
