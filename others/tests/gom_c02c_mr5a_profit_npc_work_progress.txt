@@ -1,0 +1,45 @@
+Guild of Merchants / MR-5a 作業進捗
+2026-12-13 / U0〜U5実装・検証完了、レビュー待ち
+基準main: 3e8e94f88154cb4ec690a0419c7449882ecd59ab
+branch: docs/phase4c02c-mr5a-profit-npc-20261213
+仕様: others/specs/gom_phase4c02c_mr5a_profit_npc_spec_2026-12-13.txt
+検証: others/tests/gom_phase4c02c_mr5a_profit_npc_test_2026-12-13.txt
+前工程: PR72/73 mainマージ済、MR4/4a summary/reproduce参照。MR4のA/B原本は条件/影響範囲を照合して再利用。
+U0 A01 OK 6d17a9c＋本差分。Godot4.3 seed40401 Day119 XDG分離。off/未知/裸owner拒否/3名初期93500/保存不可。次RNG197902706。次U1。
+U1 A02〜04共通経路 OK（A02 fixture）同都市player/NPC02、故障5種、旧/他者見積・数量・再入拒否、残・FIFO・移動、通知分離。次RNG197902706。本差分で検証。次U2、追加競合はU5。
+U2 A05 OK dec4f5f＋本差分。遠隔在庫/提示/資金変更でpayload不変。Day120未着→127受信、訪問優先、14日失効、他者未観測。次RNG197902706。次U3。
+U3 A06 OK 本差分。個人情報だけで探索・待機・資金難・混載3・既存貨物を評価。純関数、同点都市ID・注文key昇順。次RNG197902706。次U4。
+U4 A07 OK 本差分。Day120〜123巡回・到着・playerログ分離、124途中故障→停止、再実行不可。次RNG197902706。次U5。
+U5 試遊モード・計測runner schema2準備。CLI -- --mr5a=profit_v1 または専用scene Inspector competition。次B00。
+B00 Day119→127 全行検算。off/fullはprofit_v1の計測量、設定はreproduce。旧MR4非介入はMR3a原本と全日digest一致、次197902706。
+off f12b600799e8640f596ae83847ba946b053b3d7f exit0 17.565秒 285704KiB 3018869 B 6776528c07ebaf93720a052a48842fa44e9f7abb3bad3f302c636c1c0e9665aa rng 197902706 残差 1.4551915228366852e-11 検算秒 0.11
+MR4既定 off exit/秒/RSSKiB 0 15.906 265028 off 1f06d7f422f8baaba4dbb3c584c20e9d51306b1bba81ec8fbfc6e5cbd1b2f809 862 1.569371375
+full f12b600799e8640f596ae83847ba946b053b3d7f exit0 22.609秒 347660KiB 3018870 B 2313a98fc02301f0b71ed92b6c333fa5a02ceb532463afc192aa65d8362cb19a rng 197902706 残差 1.4551915228366852e-11 検算秒 0.102
+MR4既定 full exit/秒/RSSKiB 0 19.727 327980 full 4c13790c1bf78edc83369e6883c3aec6514ba9171fd42434eb93d150d786af37 862 2.04022
+B00 全actor・全口座・情報を含む開幕＋8日digest列SHA256 527088de4bf012f2da68b9d9ff1bc39f7f5d45a9a156ab0a03b52e6f6075c398 両者一致。
+B01 D3a 72615cdc原本とMR3a比較/verify OK。MR4 A/B SHA256は既存work_progress B02/03一致、両独立checker全行再検OK。代表A再走で全120行、開幕・footer一致。次C/D。
+regression dec4f5f8f16d9efd055ff3f01d6b46639237085e exit0 272.03秒 308688KiB 35186644 B 208e23e0a73a7c403fa26050e79d6dff4972097c8410fc6bdd3f24735eb24cc9 rng 197902706 残差 1.4551915228366852e-11 検算秒 0.917
+T1 本体f12b600、追加fixture dd60e1a（A01〜06 Day119、A07〜124、A08/public〜127）各末尾randi 197902706。以降 exit 秒 RSS KiB / ログbytes / SHA256。設定・コマンドはreproduce。
+A01 OK 0 5.047 457400 / 88 / 73f2b237433c1bc0a29f08b265c9825b6470801fefd7f760f30c332ec523db63
+A02 OK 0 4.627 448168 / 88 / b27760ac3c0000fb9c193afcc37fbe2f1367d6f169d2a0ac66b3a25a2bcd273e
+A03 OK 0 5.911 447012 / 88 / 26873542c4934918fe3766d4fa53ff1474464d49849f613430f50c2de6cde76f
+A04 OK 0 4.825 448128 / 88 / b99f8c9a2c7a2647ebf86caccaba6d6992a54c93b03bc7df99c33e8b127a7b87
+A05 OK 0 3.476 448136 / 88 / 52de8a463f853145f1068ac53642bf28d3fc78d80c46d4897e900fe513efd907
+A06 OK 0 3.079 448280 / 88 / 6b32753ae8cbdead0bc6672cc62d8e9ed8e43f8bc3eff062f513d796d137350f
+A07 OK 0 10.135 447024 / 88 / af6c4de5cdc7aeb256f63136bb12e84926383ea3a31a28273fa8a582165bde7d
+A08 OK 0 19.428 447136 / 88 / 239022eb32084b183fba70b794d47c67be42128e9f2125605f377d2ab9f3312f
+public OK 0 18.214 448168 / 91 / cc03d8d0cf7a8d24c811be633a46ea1488a0591cf2bbbee008fbcff7bce2c197
+gom_c02c_d3a_start_cases.time 0 2.128 443816
+gom_c02c_d3a_ui_cases.time 0 5.025 443956
+gom_c02c_mr4_player_trade_cases.time 0 7.438 443408
+gom_c02c_mr4a_playtest_ui_guide.time 0 14.795 496040
+gom_c02c_mr4a_playtest_ui_layout.time 0 9.713 488428
+gom_c02c_mr4a_playtest_ui_ledger.time 0 6.695 446384
+cli.time 0 3.616 447064
+supply.time 0 34.593 443312
+旧回帰・CLI 上記すべてexit0、ログERRORなし。通常legacy exit0、Linuxで既知の地図大文字差・終了時残留あり。W01未実施。
+C Day119→239、120日全行検算OK。設定schema2、seed40401、再現・時点定義はreproduce/summary。
+C f12b600799e8640f596ae83847ba946b053b3d7f exit0 459.365秒 340964KiB 42579114 B 3763d8b3087933cd58113d93628f7aad0a394a2b1ede350258ec3175323a0dfa rng 197902706 残差 8.731149137020111e-11 検算秒 1.096
+D Day119→239、120日全行検算OK。設定schema2、seed40401、再現・時点定義はreproduce/summary。
+D f12b600799e8640f596ae83847ba946b053b3d7f exit0 458.755秒 341324KiB 42576085 B 9dbb62f8fef0f31e8cb92dd7a25741aafd82de190b3f172b15c03851d968b017 rng 197902706 残差 7.275957614183426e-11 検算秒 1.094
+B04 A/B/C/D集計完了。A/B schema1再利用、C/D schema2新規、全条件Day119→239 seed40401。日次処理・結果解釈・未実施範囲はsummary、各表は同prefix 120/。T3/T4対象外。次はW01・レビュー、mainマージはユーザー。

@@ -108,9 +108,12 @@ func _ready() -> void:
     _build_map(right)
     _build_ledger()
     _seen = session.revision
-    if _seen > 0:
+    if _seen > 0 or session.competing:
         _guide.step = 6
         _guide.display()
+    if session.competing:
+        _guide.toggle.hide()
+        _guide.message.text = "利益型NPC 3人と競争中　／　毎朝、商人の行動後の注文残を表示します。遠隔情報は観測日時点です。"
     _city = world.player.city
     world.world_updated.connect(_published)
     world.player_arrived.connect(func(city):
@@ -255,7 +258,8 @@ func _target(step: int) -> void:
 func _published() -> void:
     if session.revision > _seen:
         _seen = session.revision
-        _guide.observe(session.log_rows.back(), world.player)
+        if not session.competing:
+            _guide.observe(session.log_rows.back(), world.player)
     # The session remains busy throughout world_updated. Quote after it unlocks.
     if not _busy:
         _refresh.call_deferred()

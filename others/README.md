@@ -143,4 +143,5 @@
 
 - MR-4 通常売買・移動・早期試遊（マージ済み）：[仕様](specs/gom_phase4c02c_mr4_player_trade_spec_2026-12-13.txt) / [検証](tests/gom_phase4c02c_mr4_player_trade_test_2026-12-13.txt) / [進捗](tests/gom_c02c_mr4_player_trade_work_progress.txt) / [結果](tests/gom_c02c_mr4_player_trade_summary.txt) / [起動・再現](tests/gom_c02c_mr4_player_trade_reproduce.md)
 
-- MR-4a 試遊環境の改善・初回交易ガイド（実装・短期検証済み、レビュー待ち）：[仕様](specs/gom_phase4c02c_mr4a_playtest_ui_spec_2026-12-13.txt) / [検証](tests/gom_phase4c02c_mr4a_playtest_ui_test_2026-12-13.txt) / [進捗](tests/gom_c02c_mr4a_playtest_ui_work_progress.txt) / [結果](tests/gom_c02c_mr4a_playtest_ui_summary.txt) / [起動・再現](tests/gom_c02c_mr4a_playtest_ui_reproduce.md)
+- MR-4a 試遊環境の改善・初回交易ガイド（マージ済み）：[仕様](specs/gom_phase4c02c_mr4a_playtest_ui_spec_2026-12-13.txt) / [検証](tests/gom_phase4c02c_mr4a_playtest_ui_test_2026-12-13.txt) / [進捗](tests/gom_c02c_mr4a_playtest_ui_work_progress.txt) / [結果](tests/gom_c02c_mr4a_playtest_ui_summary.txt) / [起動・再現](tests/gom_c02c_mr4a_playtest_ui_reproduce.md)
+- MR-5a 利益型NPC・商人共通取引基盤（レビュー待ち） [仕様](specs/gom_phase4c02c_mr5a_profit_npc_spec_2026-12-13.txt) / [検証](tests/gom_phase4c02c_mr5a_profit_npc_test_2026-12-13.txt) / [進捗](tests/gom_c02c_mr5a_profit_npc_work_progress.txt) / [結果](tests/gom_c02c_mr5a_profit_npc_summary.txt) / [起動・再現](tests/gom_c02c_mr5a_profit_npc_reproduce.md) / [集計](tests/gom_c02c_mr5a_profit_npc_120)

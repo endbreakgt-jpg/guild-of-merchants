@@ -18,11 +18,39 @@ var opening_keys := {}
 var deferred := {}
 var closed := {}
 var plan_day := -1
+const HOMES := {"NPC02": "RE0002", "NPC04": "RE0010", "NPC06": "RE0017"}
+var competing := false
+const Policy = preload("res://scripts/mr5a_profit.gd")
+var decisions := []
+var morning_book := {}
+var morning_stock := {}
+var npc_intel := {}
+var npc_lots := {}
+var npc_events := []
+var active_id := ""
+var serial := 0
+
+
+func _actor(id: String) -> Dictionary:
+    if id == "YOU":
+        return w.player
+    if competing and id in HOMES:
+        for npc in w.traders:
+            if npc.id == id and w.cities.has(npc.city) and w.cities[npc.city].province == w.cities[HOMES[id]].province:
+                return npc
+    return {}
+
+
+func _authorized(id: String) -> bool:
+    return ready() and (id == "YOU" if active_id.is_empty() else id == active_id) and not _actor(id).is_empty()
+
 
 
 func start(world: World) -> bool:
     if w != null or world._mr4_owner == null or world.get_parent() != world._mr4_owner \
             or not world._mr4_scene(world._mr4_owner) or world._market_trial == null:
+        return false
+    if world._mr4_owner.market != self or not world._mr4_owner.competition in ["off", "profit_v1"]:
         return false
     w = world
     core = w._market_trial
@@ -33,6 +61,19 @@ func start(world: World) -> bool:
         w.key_items[row.key_id] = row
     if w.key_items.is_empty():
         return false
+    if not w.traders.is_empty():
+        return false
+    competing = w._mr4_owner.competition == "profit_v1"
+    if competing:
+        for id in HOMES:
+            npc_lots[id] = {}
+            w.traders.append({"id": id, "city": HOMES[id], "cash": 200.0, "cap": 30,
+                "cargo": {}, "key_items": {}, "enroute": false, "dest": "",
+                "arrival_day": 0, "last_arrival_day": 119})
+    for npc in w.traders:
+        var reader_npc := preload("res://scripts/mr4_intel.gd").new()
+        npc_intel[npc.id] = reader_npc
+        reader_npc.visit(reader_npc.context(w, npc))
     intel.visit(w)
     _freeze()
     var cfg: Dictionary = core._regional_settings
@@ -50,7 +91,14 @@ func valid_funds(f: Dictionary) -> bool:
             if not account.has(city) or not is_finite(account[city]) or account[city] < 0:
                 return false
             total += account[city]
-    return absf(total - 92900) < 0.000001
+    if w.traders.size() != (HOMES.size() if competing else 0):
+        return false
+    for i in w.traders.size():
+        var npc := w.traders[i]
+        if npc.id != HOMES.keys()[i] or not is_finite(npc.cash) or npc.cash < 0:
+            return false
+        total += npc.cash
+    return absf(total - (93500 if competing else 92900)) < 0.000001
 
 
 func ready() -> bool:
@@ -59,25 +107,36 @@ func ready() -> bool:
         and w._market_trial_modes_valid() and w.day == core._purpose_book.day and stopped.is_empty() and not busy
 
 
-func used() -> int:
+func used(id := "YOU") -> int:
+    var merchant := _actor(id)
+    if merchant.is_empty():
+        return -1
     var n := 0
-    for p in w.player.cargo:
-        n += w.products[p].size * w.player.cargo[p]
+    for p in merchant.cargo:
+        n += w.products[p].size * merchant.cargo[p]
     return n
 
 
-func stamp() -> Dictionary:
-    return {"session": get_instance_id(), "day": w.day, "turn": w.turn, "revision": revision,
-        "city": w.player.city, "cash": w.player.cash, "cap": w.player.cap, "used": used(),
-        "cargo": w.player.cargo.duplicate(), "enroute": w.player.enroute}
+func stamp(id := "YOU") -> Dictionary:
+    var merchant := _actor(id)
+    return {"actor": id, "serial": serial, "session": get_instance_id(), "day": w.day, "turn": w.turn, "revision": revision,
+        "city": merchant.city, "cash": merchant.cash, "cap": merchant.cap, "used": used(id),
+        "cargo": merchant.cargo.duplicate(), "enroute": merchant.enroute}
 
 
 func quote(key: String, qty: Variant) -> Dictionary:
-    if not ready() or w.player.enroute or not qty is int or qty <= 0 or qty > w.player.cap:
+    return _quote_for("YOU", key, qty)
+
+
+func _quote_for(id: String, key: String, qty: Variant) -> Dictionary:
+    if not _authorized(id):
+        return {}
+    var merchant := _actor(id)
+    if merchant.enroute or not qty is int or qty <= 0 or qty > merchant.cap:
         return {}
     var order: Dictionary = core._purpose_book.open.get(key, {})
     var offer: Dictionary = core._regional_offers.get(key, {})
-    if order.is_empty() or offer.is_empty() or order.city != w.player.city or order.updated != w.day \
+    if order.is_empty() or offer.is_empty() or order.city != merchant.city or order.updated != w.day \
             or offer.order_id != order.id or offer.day != w.day or offer.quantity != order.open_qty \
             or not order.side in ["sell", "buy"] or not w.products.has(order.pid) \
             or key != Book.key(order.city, order.purpose, order.pid, order.side):
@@ -90,22 +149,22 @@ func quote(key: String, qty: Variant) -> Dictionary:
     if price <= 0 or not is_finite(price) or size < 1:
         return {}
     var limit: int = order.open_qty
-    var payer := Finance.actor(w.player, true) if purchase else Demand.account(c, order.purpose)
-    var balance: float = w.player.cash
+    var payer := Finance.actor(merchant, id == "YOU") if purchase else Demand.account(c, order.purpose)
+    var balance: float = merchant.cash
     if purchase:
         var view := w.get_market_external_stock(c, p)
         if not view.registered or order.purpose != "free" or order.payer != Finance.private_account(c):
             return {}
-        limit = mini(limit, mini(view.purchase_limit, floori(float(w.player.cap - used()) / size)))
+        limit = mini(limit, mini(view.purchase_limit, floori(float(merchant.cap - used(id)) / size)))
     else:
         if order.payer != payer or not core._purpose.eligible(c, p, order.purpose):
             return {}
         balance = w.cities[c].funds if order.purpose == "public" else w.city_private[c]
-        limit = mini(limit, w.player.cargo.get(p, 0))
+        limit = mini(limit, merchant.cargo.get(p, 0))
     limit = mini(limit, floori(balance / price))
     var gross: float = qty * price
     var tax := 0.0 if purchase else gross * roads.sale_tax(c)
-    var result := stamp()
+    var result := stamp(id)
     result.merge({"key": key, "id": order.id, "side": order.side, "pid": p, "purpose": order.purpose,
         "payer": payer, "balance": balance, "quantity": qty, "limit": limit, "price": price, "size": size,
         "gross": gross, "tax": tax, "remaining": order.open_qty, "registered": w.stock[c].has(p)})
@@ -113,6 +172,8 @@ func quote(key: String, qty: Variant) -> Dictionary:
 
 
 func _goods(q: Dictionary) -> Dictionary:
+    var id: String = q.actor
+    var merchant := _actor(id)
     var c: String = q.city
     var p: String = q.pid
     var purchase: bool = q.side == "sell"
@@ -120,11 +181,11 @@ func _goods(q: Dictionary) -> Dictionary:
     var stock := w.stock.duplicate(true)
     var prices := w.price.duplicate(true)
     var purpose = core._purpose.fork()
-    var cargo: Dictionary = w.player.cargo.duplicate()
-    var origin := lots.duplicate(true)
+    var cargo: Dictionary = merchant.cargo.duplicate()
+    var origin: Dictionary = (lots if id == "YOU" else npc_lots[id]).duplicate(true)
     var consumed := []
     var legs := []
-    var actor := Finance.actor(w.player, true)
+    var actor := Finance.actor(merchant, id == "YOU")
     if not q.registered:
         if purchase:
             return {}
@@ -179,6 +240,11 @@ func _settle(writes: Array) -> void:
 
 
 func _publish(event: Dictionary) -> void:
+    serial += 1
+    if event.get("actor", "YOU") != "YOU":
+        npc_events.append(event.duplicate(true))
+        busy = false
+        return
     revision += 1
     log_rows.append(event.duplicate(true))
     if log_rows.size() > 200:
@@ -188,7 +254,11 @@ func _publish(event: Dictionary) -> void:
 
 
 func trade(q: Dictionary, fault := "") -> bool:
-    if not q.get("key") is String or q != quote(q.key, q.get("quantity")) or q.quantity > q.limit:
+    return _trade_for("YOU", q, fault)
+
+
+func _trade_for(id: String, q: Dictionary, fault := "") -> bool:
+    if not q.get("key") is String or q != _quote_for(id, q.key, q.get("quantity")) or q.quantity > q.limit:
         return false
     if not core._validate_market(w.stock, w.price, w._market_trial_funds()).ok:
         return false
@@ -203,8 +273,11 @@ func trade(q: Dictionary, fault := "") -> bool:
         core._registered_since.get_or_add(q.city, {})[q.pid] = w.day
     w.stock = next.stock
     w.price = next.price
-    w.player.cargo = next.cargo
-    lots = next.lots
+    _actor(id).cargo = next.cargo
+    if id == "YOU":
+        lots = next.lots
+    else:
+        npc_lots[id] = next.lots
     core._purpose = next.purpose
     core._purpose_book = next.book
     core._regional_offers = next.offers
@@ -212,7 +285,7 @@ func trade(q: Dictionary, fault := "") -> bool:
     deferred = next.deferred
     closed = next.closed
     _settle(next.writes)
-    intel.visit(w)
+    _visit(id)
     _publish(q.merged({"fifo": next.consumed, "changes": next.changes, "scans": next.scans, "days": next.days}))
     return true
 
@@ -337,10 +410,15 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
     return true
 
 
-func route(origin: String, dest: String, load_used: int) -> Dictionary:
-    if load_used < 0 or load_used > w.player.cap or not dest in w.adj.get(origin, []):
+func route(origin: String, dest: String, load_used: int, id := "YOU") -> Dictionary:
+    var merchant := _actor(id)
+    if merchant.is_empty() or not w.cities.has(dest) or not w.cities.has(origin):
         return {}
-    var factors := roads.tax_privileges(w.key_items, w.player.key_items)
+    if id != "YOU" and (w.cities[dest].province != w.cities[HOMES[id]].province or w.cities[origin].province != w.cities[dest].province):
+        return {}
+    if load_used < 0 or load_used > merchant.cap or not dest in w.adj.get(origin, []):
+        return {}
+    var factors := roads.tax_privileges(w.key_items, merchant.key_items)
     for road in w.routes:
         if (road.from == origin and road.to == dest) or (road.to == origin and road.from == dest):
             var fees := roads.edge_cost(road.route_id, origin, load_used, factors.get(dest, 1.0))
@@ -351,18 +429,32 @@ func route(origin: String, dest: String, load_used: int) -> Dictionary:
 
 
 func move_quote(dest: String) -> Dictionary:
-    if not ready() or w.player.enroute:
+    return _move_for("YOU", dest)
+
+
+func _move_for(id: String, dest: String) -> Dictionary:
+    if not _authorized(id):
         return {}
-    var fees := route(w.player.city, dest, used())
+    var merchant := _actor(id)
+    if merchant.enroute:
+        return {}
+    var fees := route(merchant.city, dest, used(id), id)
     if fees.is_empty():
         return {}
-    return fees.merged(stamp())
+    return fees.merged(stamp(id))
 
 
 func depart(q: Dictionary, fault := "") -> bool:
-    if not q.get("dest") is String or q != move_quote(q.dest) or q.total > w.player.cash:
+    return _depart_for("YOU", q, fault)
+
+
+func _depart_for(id: String, q: Dictionary, fault := "") -> bool:
+    if not q.get("dest") is String or q != _move_for(id, q.dest):
         return false
-    var actor := Finance.actor(w.player, true)
+    var merchant := _actor(id)
+    if q.total > merchant.cash:
+        return false
+    var actor := Finance.actor(merchant, id == "YOU")
     var legs := [Finance.leg(actor, Finance.private_account(q.dest), q.travel, "mr4_travel"),
         Finance.leg(actor, Finance.public_account(q.dest), q.tax + q.toll, "mr4_road")]
     var prepared := Finance._prepare_settlement(w, legs, {}, false, false, true)
@@ -370,35 +462,176 @@ func depart(q: Dictionary, fault := "") -> bool:
         return false
     busy = true
     _settle(prepared.writes)
-    intel.visit(w)
-    w.player.enroute = true
-    w.player.dest = q.dest
-    w.player.arrival_day = w.day + q.days
+    _visit(id)
+    merchant.enroute = true
+    merchant.dest = q.dest
+    merchant.arrival_day = w.day + q.days
     _publish(q)
     return true
 
 
 func advance(detail := false, fault := "", audit := false) -> Dictionary:
-    if not ready() or not valid_funds(w._market_trial_funds()):
+    if not active_id.is_empty() or not ready() or not valid_funds(w._market_trial_funds()):
         return {}
     busy = true
-    var next: Dictionary = core.prepare(w.day + 1, w.stock, w.price, w._market_trial_funds(), {}, detail, fault, null, audit)
-    if not next.ok or not fault.is_empty():
+    var core_fault := "" if competing and fault == "npc" else fault
+    var next: Dictionary = core.prepare(w.day + 1, w.stock, w.price, w._market_trial_funds(), {}, detail, core_fault, null, audit)
+    if not next.ok or not core_fault.is_empty():
         stopped = next.get("error", "commit failed")
         busy = false
         return {}
     w._adopt_market_day(next)
     _freeze()
-    var arrived: bool = w.player.enroute and w.day == w.player.arrival_day
-    if arrived:
-        w.player.city = w.player.dest
-        w.player.enroute = false
-        w.player.dest = ""
-        w.player.arrival_day = 0
-        w.player.last_arrival_day = w.day
-    intel.visit(w)
+    var arrived := _arrive(w.player)
     intel.completed_day(w)
+    if competing:
+        if audit:
+            # Same-day trades replace these objects, leaving a read-only opening.
+            morning_book = {"orders": core._purpose_book.open, "offers": core._regional_offers}
+            morning_stock = {"stock": w.stock, "rows": core._purpose.rows, "protection": core._external.protection}
+        if not _morning(fault):
+            return {}
+    intel.visit(w)
     if arrived:
         w.player_arrived.emit(w.player.city)
     _publish({"day": w.day, "arrived": arrived})
     return next.report
+
+
+func _visit(id: String) -> void:
+    if id == "YOU":
+        intel.visit(w)
+    else:
+        var reader = npc_intel[id]
+        reader.visit(reader.context(w, _actor(id)))
+
+
+func _payload(id: String) -> Dictionary:
+    var actor := _actor(id)
+    if actor.is_empty() or not npc_intel.has(id) or actor.enroute:
+        return {}
+    var reader = npc_intel[id]
+    var local: Dictionary = reader.known(w, actor, actor.city)
+    var neighbors := {}
+    var sizes := {}
+    for row in local.rows.values():
+        sizes[row.pid] = w.products[row.pid].size
+    for dest in w.adj[actor.city]:
+        var fees := route(actor.city, dest, 0, id)
+        if fees.is_empty():
+            continue
+        var known: Dictionary = reader.known(w, actor, dest)
+        known["tax"] = roads.sale_tax(dest)
+        known["days"] = fees.days
+        known["back"] = route(dest, actor.city, 0, id).total
+        known["fares"] = []
+        for load_used in range(actor.cap + 1):
+            known.fares.append(route(actor.city, dest, load_used, id).total)
+        neighbors[dest] = known
+    return {"day": w.day, "city": actor.city, "cash": actor.cash, "cap": actor.cap,
+        "cargo": actor.cargo.duplicate(), "used": used(id), "sizes": sizes,
+        "local": local.rows, "neighbors": neighbors}
+
+
+func _arrive(actor: Dictionary) -> bool:
+    if not actor.enroute or actor.arrival_day != w.day:
+        return false
+    actor.city = actor.dest
+    actor.enroute = false
+    actor.dest = ""
+    actor.arrival_day = 0
+    actor.last_arrival_day = w.day
+    return true
+
+
+func _execute_order(id: String, q: Dictionary) -> bool:
+    var start_time := Time.get_ticks_usec()
+    if not _trade_for(id, q):
+        return false
+    var event: Dictionary = npc_events.back()
+    event.usec = Time.get_ticks_usec() - start_time
+    var view := w.get_market_external_stock(q.city, q.pid)
+    event.after = [view.free, view.assigned.duplicate(), view.purchase_limit]
+    return true
+
+
+func _act(id: String, log_entry: Dictionary) -> bool:
+    var npc := _actor(id)
+    if npc.is_empty():
+        return false
+    if npc.enroute:
+        log_entry.reason = "transit"
+        return npc.arrival_day > w.day
+    _visit(id)
+    var report: Dictionary = npc_intel[id].known(w, npc, npc.city)
+    for i in 6:
+        if npc.cargo.is_empty():
+            break
+        var sold := false
+        for key in Policy.sales({"local": report.rows, "cargo": npc.cargo}):
+            var q := _quote_for(id, key, 1)
+            if q.is_empty():
+                return false
+            if q.limit == 0:
+                log_entry.rejected.append([key, "payer"])
+                continue
+            if q.limit < npc.cargo[q.pid]:
+                log_entry.reduced.append([key, npc.cargo[q.pid], q.limit])
+            if not _execute_order(id, _quote_for(id, key, q.limit)):
+                return false
+            sold = true
+            report = npc_intel[id].known(w, npc, npc.city)
+            break
+        if not sold:
+            log_entry.no_buyer = true
+            break
+    var data := _payload(id)
+    var plan := Policy.choose(data)
+    log_entry.reason = plan.reason
+    log_entry.plan = plan
+    for dest in data.neighbors:
+        var note: Dictionary = data.neighbors[dest]
+        log_entry.intel[dest] = [note.source, note.observed, note.received]
+    if not plan.has("dest"):
+        return true
+    for item in plan.cart:
+        var q := _quote_for(id, item.key, item.count)
+        if q.is_empty() or q.limit == 0:
+            log_entry.rejected.append([item.key, "unavailable"])
+            continue
+        if q.limit < item.count:
+            log_entry.reduced.append([item.key, item.count, q.limit])
+            q = _quote_for(id, item.key, q.limit)
+        if not _execute_order(id, q):
+            return false
+    var move := _move_for(id, plan.dest)
+    if move.is_empty():
+        return false
+    if move.total > npc.cash:
+        log_entry.reason = "departure_denied"
+        return true
+    return _depart_for(id, move)
+
+
+func _morning(fault: String) -> bool:
+    npc_events = []
+    decisions = []
+    for npc in w.traders:
+        _arrive(npc)
+        var reader = npc_intel[npc.id]
+        reader.completed_day(reader.context(w, npc))
+    for i in w.traders.size():
+        active_id = w.traders[(w.day - 120 + i) % w.traders.size()].id
+        var entry := {"actor": active_id, "intel": {}, "rejected": [], "reduced": [], "no_buyer": false}
+        var start_time := Time.get_ticks_usec()
+        busy = false
+        var ok := _act(active_id, entry)
+        busy = true
+        entry.usec = Time.get_ticks_usec() - start_time
+        decisions.append(entry)
+        active_id = ""
+        if not ok or fault == "npc" or not valid_funds(w._market_trial_funds()):
+            stopped = "NPC処理停止 Day %d %s" % [w.day, entry.actor]
+            busy = false
+            return false
+    return true

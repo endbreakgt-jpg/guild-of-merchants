@@ -1,5 +1,13 @@
 extends Node2D
 
+var _launch_mode := "off"
+@export_enum("off", "profit_v1") var competition: String:
+    get:
+        return _launch_mode
+    set(value):
+        if not is_inside_tree():
+            _launch_mode = value
+
 var world: World
 var ledger := preload("res://scripts/mr4_ledger.gd").new()
 var render := true
@@ -8,6 +16,13 @@ var startup_error := ""
 
 
 func _ready() -> void:
+    for option in OS.get_cmdline_user_args():
+        if option.begins_with("--mr5a="):
+            _launch_mode = option.trim_prefix("--mr5a=")
+    if not competition in ["off", "profit_v1"]:
+        startup_error = "unknown competition mode"
+        $Status.text = startup_error
+        return
     var candidate := World.new()
     candidate.name = "World"
     var selected := candidate.select_mr4_sandbox(self)

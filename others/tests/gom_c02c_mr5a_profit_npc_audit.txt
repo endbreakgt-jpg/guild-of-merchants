@@ -1,0 +1,6 @@
+MR5a 3e8e94f main / PR74 6d17a9c。変更はscripts/mr4_sandbox.gd、mr4_trade.gd、mr4_view.gd、mr4_intel.gdと専用NPC方針、others/tests/gom_c02c_mr5a_profit_npc_*。既存の経済係数・マスター・World・Financeは変更しない。
+A01 owner.ready前 competition off/profit_v1固定→World.select_mr4_sandbox（root直下・scene/script一致）→_ready_market_trial finite local_supply_v1→session.start/ready。旧_init_trader_fleet、_run_land_actors、_best_trade_profit_fromは旧物流/全市場探索用で呼ばない。通常save/checkpoint拒否維持。
+A02/03 used/stamp/quoteはactorとPurposeBook公開残、PurposeStock外販、gross口座を読む。trade→_goodsは複製にfree/assigned・登録・FIFO・Finance._prepare_settlement候補。_replanは日初_freeze固定、Local.projectは物量変更都市のみ。全検証後_settleでFinance._resolveのWorld.player/tradersと都市口座を更新。MarketTrial._fixed_fundsは旧4項目維持、valid_fundsでtradersを一度加算。
+A04 route/move_quote→RegionalRoutes.edge_costと実所持特権、departは資金と旅程のみ更新。
+A05/06 mr4_intelは個人別、行動入力は既知情報限定。A07 advanceでMarketTrial.prepare→adopt→到着→報告→NPC→player通知。A08 _publishはNPCとmr4_ledgerを分離、mr4_viewは現地再見積。B00〜04 監査は検証専用、復元なし。
+Linux Godot4.3 --headless --script others/tests/gom_c02c_mr5a_profit_npc_cases.gd -- A01（各ID、XDG分離）。比較runner・checkerはreproduce.md参照。
