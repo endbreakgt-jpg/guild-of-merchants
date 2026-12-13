@@ -19,3 +19,5 @@ MR4既定 full exit/秒/RSSKiB 0 19.727 327980 full 4c13790c1bf78edc83369e6883c3
 B00 全actor・全口座・情報を含む開幕＋8日digest列SHA256 527088de4bf012f2da68b9d9ff1bc39f7f5d45a9a156ab0a03b52e6f6075c398 両者一致。
 B01 D3a 72615cdc原本とMR3a比較/verify OK。MR4 A/B SHA256は既存work_progress B02/03一致、両独立checker全行再検OK。代表A再走で全120行、開幕・footer一致。次C/D。
 regression dec4f5f8f16d9efd055ff3f01d6b46639237085e exit0 272.03秒 308688KiB 35186644 B 208e23e0a73a7c403fa26050e79d6dff4972097c8410fc6bdd3f24735eb24cc9 rng 197902706 残差 1.4551915228366852e-11 検算秒 0.917
+T1 本体f12b600、追加fixture dd60e1a（A01〜06 Day119、A07〜124、A08/public〜127）各末尾randi 197902706。以降 exit 秒 RSS KiB / ログbytes / SHA256。設定・コマンドはreproduce。
+A01 OK 0 5.047 457400 / 88 / 73f2b237433c1bc0a29f08b265c9825b6470801fefd7f760f30c332ec523db63
