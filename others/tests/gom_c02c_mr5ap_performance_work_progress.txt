@@ -8,3 +8,4 @@ branch: docs/phase4c02c-mr5ap-performance-20261213
 P0 基準fc8da78 別worktree、既存runner継承、Godot4.3 77dcf97d8、seed40401 Day119、XDG分離。まず直列短期、UI同期時間は別計測。
 P0 driver f7b2c29＋同梱計測補助。各行は条件 実行tree対応SHA(後段はローカルID→PR SHA対照) 終了Day exit 秒 RSS KiB bytes SHA256 次RNG。全てDay119 seed40401。old/traced=基準＋driver、tracedは一時wrapper。
 old-D fc8da78d54 129 0 24.953 285404 31169 97d238e50d0f9e27953de91cf7f8a00147fe4438d2bc2dd5430a63208ccc0a14 197902706
+old-A fc8da78d54 129 0 22.099 279172 13117 6f5a7d0c49a8a9fdd67d9904b3d04501ae846aa8ddd96c61826e03e064e7c417 197902706
