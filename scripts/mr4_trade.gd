@@ -20,6 +20,7 @@ var closed := {}
 var plan_day := -1
 const HOMES := {"NPC02": "RE0002", "NPC04": "RE0010", "NPC06": "RE0017"}
 var competing := false
+var npc_intel := {}
 var npc_lots := {}
 var npc_events := []
 var active_id := ""
@@ -65,6 +66,10 @@ func start(world: World) -> bool:
             w.traders.append({"id": id, "city": HOMES[id], "cash": 200.0, "cap": 30,
                 "cargo": {}, "key_items": {}, "enroute": false, "dest": "",
                 "arrival_day": 0, "last_arrival_day": 119})
+    for npc in w.traders:
+        var reader_npc := preload("res://scripts/mr4_intel.gd").new()
+        npc_intel[npc.id] = reader_npc
+        reader_npc.visit(reader_npc.context(w, npc))
     intel.visit(w)
     _freeze()
     var cfg: Dictionary = core._regional_settings
@@ -276,8 +281,7 @@ func _trade_for(id: String, q: Dictionary, fault := "") -> bool:
     deferred = next.deferred
     closed = next.closed
     _settle(next.writes)
-    if id == "YOU":
-        intel.visit(w)
+    _visit(id)
     _publish(q.merged({"fifo": next.consumed, "changes": next.changes, "scans": next.scans, "days": next.days}))
     return true
 
@@ -454,8 +458,7 @@ func _depart_for(id: String, q: Dictionary, fault := "") -> bool:
         return false
     busy = true
     _settle(prepared.writes)
-    if id == "YOU":
-        intel.visit(w)
+    _visit(id)
     merchant.enroute = true
     merchant.dest = q.dest
     merchant.arrival_day = w.day + q.days
@@ -487,3 +490,38 @@ func advance(detail := false, fault := "", audit := false) -> Dictionary:
         w.player_arrived.emit(w.player.city)
     _publish({"day": w.day, "arrived": arrived})
     return next.report
+
+
+func _visit(id: String) -> void:
+    if id == "YOU":
+        intel.visit(w)
+    else:
+        var reader = npc_intel[id]
+        reader.visit(reader.context(w, _actor(id)))
+
+
+func _payload(id: String) -> Dictionary:
+    var actor := _actor(id)
+    if actor.is_empty() or not npc_intel.has(id) or actor.enroute:
+        return {}
+    var reader = npc_intel[id]
+    var local: Dictionary = reader.known(w, actor, actor.city)
+    var neighbors := {}
+    var sizes := {}
+    for row in local.rows.values():
+        sizes[row.pid] = w.products[row.pid].size
+    for dest in w.adj[actor.city]:
+        var fees := route(actor.city, dest, 0, id)
+        if fees.is_empty():
+            continue
+        var known: Dictionary = reader.known(w, actor, dest)
+        known["tax"] = roads.sale_tax(dest)
+        known["days"] = fees.days
+        known["back"] = route(dest, actor.city, 0, id).total
+        known["fares"] = []
+        for load_used in range(actor.cap + 1):
+            known.fares.append(route(actor.city, dest, load_used, id).total)
+        neighbors[dest] = known
+    return {"day": w.day, "city": actor.city, "cash": actor.cash, "cap": actor.cap,
+        "cargo": actor.cargo.duplicate(), "used": used(id), "sizes": sizes,
+        "local": local.rows, "neighbors": neighbors}

@@ -38,6 +38,8 @@ func run():
     assert(m.valid_funds(w._market_trial_funds()))
     if test == "A02":
         common()
+    if test == "A05":
+        information()
     print(test, " OK ", randi())
     scene.free()
     quit()
@@ -70,3 +72,36 @@ func common():
     assert(not m.trade(q) and notifications == 0)
     assert(m.trade(m.quote(key, 1)) and notifications == 1)
     assert(m.valid_funds(w._market_trial_funds()))
+
+
+func information():
+    var npc = w.traders[0]
+    var before = m._payload(npc.id)
+    var other = "RE0001"
+    assert(before.neighbors[other].source == "unknown" and before.neighbors[other].rows.is_empty())
+    var key = "RE0001/free/PR001/sell"
+    var offer = m.core._regional_offers[key]
+    offer.price += 50
+    w.stock[other].PR001.qty += 1
+    w.city_private[other] -= 10
+    assert(before == m._payload(npc.id))
+    offer.price -= 50
+    w.stock[other].PR001.qty -= 1
+    w.city_private[other] += 10
+    var reader = m.npc_intel[npc.id]
+    var ctx = reader.context(w, npc)
+    ctx.day = 120
+    reader.completed_day(ctx)
+    assert(reader.market(ctx, other).status == "first_report_pending")
+    ctx.day = 127
+    reader.completed_day(ctx)
+    assert(reader.market(ctx, other).age == 7 and reader.market(ctx, other).source == "weekly")
+    assert(m.npc_intel.NPC04.known(w, w.traders[1], other).source == "unknown")
+    var visiting = npc.duplicate(true)
+    visiting.city = other
+    ctx.player = visiting
+    reader.visit(ctx)
+    ctx.player = npc
+    assert(reader.market(ctx, other).source == "visit")
+    ctx.day = 141
+    assert(reader.market(ctx, other).status == "expired")

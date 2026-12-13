@@ -7,3 +7,4 @@ branch: docs/phase4c02c-mr5a-profit-npc-20261213
 前工程: PR72/73 mainマージ済、MR4/4a summary/reproduce参照。MR4のA/B原本は条件/影響範囲を照合して再利用。
 U0 A01 OK 6d17a9c＋本差分。Godot4.3 seed40401 Day119 XDG分離。off/未知/裸owner拒否/3名初期93500/保存不可。次RNG197902706。次U1。
 U1 A02〜04共通経路 OK（A02 fixture）同都市player/NPC02、故障5種、旧/他者見積・数量・再入拒否、残・FIFO・移動、通知分離。次RNG197902706。本差分で検証。次U2、追加競合はU5。
+U2 A05 OK dec4f5f＋本差分。遠隔在庫/提示/資金変更でpayload不変。Day120未着→127受信、訪問優先、14日失効、他者未観測。次RNG197902706。次U3。
