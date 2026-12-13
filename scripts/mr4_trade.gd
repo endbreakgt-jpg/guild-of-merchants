@@ -1,0 +1,404 @@
+extends RefCounted
+## Session for the dedicated MR4 owner. World remains the physical ledger.
+const Finance = preload("res://scripts/finance_system.gd")
+const Roads = preload("res://scripts/regional_price_routes.gd")
+const Demand = preload("res://scripts/purpose_order_demand.gd")
+const Book = preload("res://scripts/purpose_order_book.gd")
+var w: World
+var core
+var roads := Roads.new()
+var lots := {}
+var revision := 0
+var intel := preload("res://scripts/mr4_intel.gd").new()
+var busy := false
+var stopped := ""
+var log_rows := []
+var opening_sources := {}
+var opening_keys := {}
+var deferred := {}
+var closed := {}
+var plan_day := -1
+
+
+func start(world: World) -> bool:
+    if w != null or world._mr4_owner == null or world.get_parent() != world._mr4_owner \
+            or not world._mr4_scene(world._mr4_owner) or world._market_trial == null:
+        return false
+    w = world
+    core = w._market_trial
+    var reader := CsvLoader.new()
+    var definitions := reader.load_csv_dicts(w.data_dir + w.key_items_file)
+    reader.free()
+    for row in definitions:
+        w.key_items[row.key_id] = row
+    if w.key_items.is_empty():
+        return false
+    intel.visit(w)
+    _freeze()
+    var cfg: Dictionary = core._regional_settings
+    return roads.configure(cfg.cities, cfg.roads, cfg.costs) and valid_funds(w._market_trial_funds())
+
+
+func valid_funds(f: Dictionary) -> bool:
+    var total: float = f.player
+    if not f.treasury.is_empty() or not is_finite(total) or total < 0:
+        return false
+    for account in [f.public, f.private]:
+        if account.size() != w.cities.size():
+            return false
+        for city in w.cities:
+            if not account.has(city) or not is_finite(account[city]) or account[city] < 0:
+                return false
+            total += account[city]
+    return absf(total - 92900) < 0.000001
+
+
+func ready() -> bool:
+    return is_instance_valid(w) and w._mr4_owner != null and w.get_parent() == w._mr4_owner \
+        and w._mr4_owner.market == self and w._market_trial == core and w.turn == 0 \
+        and w._market_trial_modes_valid() and w.day == core._purpose_book.day and stopped.is_empty() and not busy
+
+
+func used() -> int:
+    var n := 0
+    for p in w.player.cargo:
+        n += w.products[p].size * w.player.cargo[p]
+    return n
+
+
+func stamp() -> Dictionary:
+    return {"session": get_instance_id(), "day": w.day, "turn": w.turn, "revision": revision,
+        "city": w.player.city, "cash": w.player.cash, "cap": w.player.cap, "used": used(),
+        "cargo": w.player.cargo.duplicate(), "enroute": w.player.enroute}
+
+
+func quote(key: String, qty: Variant) -> Dictionary:
+    if not ready() or w.player.enroute or not qty is int or qty <= 0 or qty > w.player.cap:
+        return {}
+    var order: Dictionary = core._purpose_book.open.get(key, {})
+    var offer: Dictionary = core._regional_offers.get(key, {})
+    if order.is_empty() or offer.is_empty() or order.city != w.player.city or order.updated != w.day \
+            or offer.order_id != order.id or offer.day != w.day or offer.quantity != order.open_qty \
+            or not order.side in ["sell", "buy"] or not w.products.has(order.pid) \
+            or key != Book.key(order.city, order.purpose, order.pid, order.side):
+        return {}
+    var c: String = order.city
+    var p: String = order.pid
+    var purchase: bool = order.side == "sell"
+    var size: int = w.products[p].size
+    var price: float = offer.price
+    if price <= 0 or not is_finite(price) or size < 1:
+        return {}
+    var limit: int = order.open_qty
+    var payer := Finance.actor(w.player, true) if purchase else Demand.account(c, order.purpose)
+    var balance: float = w.player.cash
+    if purchase:
+        var view := w.get_market_external_stock(c, p)
+        if not view.registered or order.purpose != "free" or order.payer != Finance.private_account(c):
+            return {}
+        limit = mini(limit, mini(view.purchase_limit, floori(float(w.player.cap - used()) / size)))
+    else:
+        if order.payer != payer or not core._purpose.eligible(c, p, order.purpose):
+            return {}
+        balance = w.cities[c].funds if order.purpose == "public" else w.city_private[c]
+        limit = mini(limit, w.player.cargo.get(p, 0))
+    limit = mini(limit, floori(balance / price))
+    var gross: float = qty * price
+    var tax := 0.0 if purchase else gross * roads.sale_tax(c)
+    var result := stamp()
+    result.merge({"key": key, "id": order.id, "side": order.side, "pid": p, "purpose": order.purpose,
+        "payer": payer, "balance": balance, "quantity": qty, "limit": limit, "price": price, "size": size,
+        "gross": gross, "tax": tax, "remaining": order.open_qty, "registered": w.stock[c].has(p)})
+    return result
+
+
+func _goods(q: Dictionary) -> Dictionary:
+    var c: String = q.city
+    var p: String = q.pid
+    var purchase: bool = q.side == "sell"
+    var delta: int = q.quantity if purchase else -q.quantity
+    var stock := w.stock.duplicate(true)
+    var prices := w.price.duplicate(true)
+    var purpose = core._purpose.fork()
+    var cargo: Dictionary = w.player.cargo.duplicate()
+    var origin := lots.duplicate(true)
+    var consumed := []
+    var legs := []
+    var actor := Finance.actor(w.player, true)
+    if not q.registered:
+        if purchase:
+            return {}
+        stock[c][p] = core._market_fields(c, p)
+        stock[c][p].qty = 0.0
+        prices[c][p] = core._regional_reference[c][p]
+        purpose.rows[c][p] = {"free": 0.0, "assigned": {}, "last_used": {}, "protected": 0.0, "handoff": 0.0}
+    var row: Dictionary = purpose.rows[c][p]
+    stock[c][p].qty -= delta
+    cargo[p] = cargo.get(p, 0) + delta
+    if purchase:
+        row.free -= delta
+        origin.get_or_add(p, []).append({"city": c, "quantity": delta, "cost": q.price, "day": w.day})
+        legs.append(Finance.leg(actor, Finance.private_account(c), q.gross, "mr4_purchase"))
+    else:
+        row.assigned[q.purpose] = row.assigned.get(q.purpose, 0.0) - delta
+        var left: int = q.quantity
+        while left > 0:
+            if origin.get(p, []).is_empty():
+                return {}
+            var lot: Dictionary = origin[p][0]
+            var n := mini(left, lot.quantity)
+            consumed.append(lot.merged({"quantity": n}, true))
+            lot.quantity -= n
+            left -= n
+            if lot.quantity == 0:
+                origin[p].pop_front()
+        if cargo[p] == 0:
+            cargo.erase(p)
+            origin.erase(p)
+        legs.append(Finance.leg(q.payer, actor, q.gross - q.tax, "mr4_wholesale"))
+        legs.append(Finance.leg(q.payer, Finance.public_account(c), q.tax, "mr4_tax"))
+    var settlement := Finance._prepare_settlement(w, legs, {}, false, false, true)
+    if not settlement.ok or not valid_funds(w._market_trial_funds()):
+        return {}
+    var quantities := {}
+    for city in stock:
+        quantities[city] = {}
+        for pid in stock[city]:
+            quantities[city][pid] = stock[city][pid].qty
+    if not purpose.valid(quantities) or prices != core._regional.market_references(stock):
+        return {}
+    return {"stock": stock, "price": prices, "purpose": purpose, "cargo": cargo, "lots": origin,
+        "writes": settlement.writes, "consumed": consumed}
+
+
+func _settle(writes: Array) -> void:
+    for entry in writes:
+        entry[0][entry[1]] = entry[2]
+    # Keep the fixed validator strict between authorized operations.
+    core._fixed_funds = w._market_trial_funds().duplicate(true)
+
+
+func _publish(event: Dictionary) -> void:
+    revision += 1
+    log_rows.append(event.duplicate(true))
+    if log_rows.size() > 200:
+        log_rows.pop_front()
+    w.world_updated.emit()
+    busy = false
+
+
+func trade(q: Dictionary, fault := "") -> bool:
+    if not q.get("key") is String or q != quote(q.key, q.get("quantity")) or q.quantity > q.limit:
+        return false
+    if not core._validate_market(w.stock, w.price, w._market_trial_funds()).ok:
+        return false
+    var next := _goods(q)
+    if next.is_empty() or fault in ["goods", "finance", "register"]:
+        return false
+    if not _replan(next, q) or not fault.is_empty():
+        return false
+    busy = true
+    if not q.registered:
+        core._markets[q.city][q.pid] = core._market_fields(q.city, q.pid)
+        core._registered_since.get_or_add(q.city, {})[q.pid] = w.day
+    w.stock = next.stock
+    w.price = next.price
+    w.player.cargo = next.cargo
+    lots = next.lots
+    core._purpose = next.purpose
+    core._purpose_book = next.book
+    core._regional_offers = next.offers
+    core._external = next.external
+    deferred = next.deferred
+    closed = next.closed
+    _settle(next.writes)
+    intel.visit(w)
+    _publish(q.merged({"fifo": next.consumed, "changes": next.changes, "scans": next.scans, "days": next.days}))
+    return true
+
+
+func _freeze() -> void:
+    var o = core._purpose_orders
+    opening_sources = o._roads.sources(core._purpose, o._nominal, w.products)
+    opening_keys = {}
+    for key in core._purpose_book.open:
+        opening_keys[key] = true
+    deferred = {}
+    closed = {}
+    plan_day = w.day
+
+
+func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
+    if plan_day != w.day:
+        return false
+    var o = core._purpose_orders
+    var day := w.day
+    var purpose = next.purpose
+    var later: Dictionary = core._purpose_later_claims(core._household, core._regional_reference)
+    if not later.ok:
+        return false
+    purpose.protect(core._production.purpose_claims(day + 1) + later.claims, core._production.purpose_base_floor(day + 1))
+    if not purpose.error.is_empty():
+        return false
+    var demand: Dictionary = o._demand.snapshot(day, core._production, core._household, core._services,
+        core._regional_reference, purpose, o._roads.horizon)
+    if not demand.ok:
+        return false
+    var terms := {}
+    var export_stock = purpose.fork()
+    var simulations := {}
+    var state: Dictionary = core._external.duplicate(true)
+    var maintenance: Dictionary = core._production.snapshot().maintenance
+    for c in demand.demand:
+        terms[c] = {}
+        for p in demand.demand[c]:
+            var fresh: bool = o._demand.fresh(p)
+            var src: Dictionary = o._roads.source_for(c, opening_sources.get(p, {}), w.products[p].size, fresh)
+            var active := {}
+            for b in demand.demand[c][p]:
+                if opening_keys.has(Book.key(c, b, p, "buy")):
+                    active[b] = true
+            terms[c][p] = {"lead": src.lead, "kind": src.kind, "city": src.city,
+                "window": o._demand.window(p), "fresh": fresh, "open": active}
+        if not all_cities and c != q.city:
+            for p in state.protection[c]:
+                export_stock.rows[c][p].protected = state.protection[c][p]
+            continue
+        var sim := preload("res://scripts/local_supply.gd").new()
+        if not sim.configure(c, core._production._model, maintenance, demand.demand[c], purpose.rows[c],
+                purpose.priority, {}, day, terms[c], false):
+            return false
+        sim.advance(sim.horizon)
+        sim.protect(export_stock.rows[c])
+        simulations[c] = sim
+        state.protection[c] = {}
+        for p in export_stock.rows[c]:
+            var amount: float = export_stock.rows[c][p].protected
+            if amount > purpose.rows[c][p].protected:
+                state.protection[c][p] = amount
+    var adjusted: Dictionary = o._demand.snapshot(day, core._production, core._household, core._services,
+        core._regional_reference, export_stock, o._roads.horizon)
+    if not adjusted.ok:
+        return false
+    var book: Dictionary = core._purpose_book.duplicate(true)
+    var offers: Dictionary = core._regional_offers.duplicate(true)
+    var wishes := {}
+    var days := 0
+    var waiting := deferred.duplicate(true)
+    for c in simulations:
+        var projected: Dictionary = simulations[c].project(day, adjusted.demand[c], terms[c], purpose.rows[c])
+        if projected.is_empty():
+            return false
+        days += simulations[c].elapsed
+        waiting[c] = {}
+        for p in projected:
+            for b in projected[p]:
+                var row: Dictionary = projected[p][b]
+                wishes[Book.key(c, b, p, "buy")] = [row.qty, row.raw]
+        for p in export_stock.rows[c]:
+            var v: Dictionary = export_stock.view(c, p)
+            wishes[Book.key(c, "free", p, "sell")] = [v.purchase_limit, v.sale_quantity]
+    var changes := {}
+    var history := closed.duplicate(true)
+    for key in wishes:
+        var n: int = wishes[key][0]
+        var order: Dictionary = book.open.get(key, {})
+        var left := 0
+        if not order.is_empty():
+            var filled: int = q.quantity if key == q.key else 0
+            left = mini(order.open_qty - filled, n)
+            if left < order.open_qty:
+                changes[key] = [order.open_qty, filled, n, left, wishes[key][1]]
+            order.delivered += filled
+            order.open_qty = left
+            offers[key].quantity = left
+            if left == 0:
+                history[key] = order
+                book.open.erase(key)
+                offers.erase(key)
+        if n > left:
+            waiting[key.get_slice("/", 0)][key] = n - left
+    if not changes.has(q.key):
+        return false
+    # Reachability follows the public remainder, including closed or capped sellers.
+    var final: Dictionary = o._roads.sources(export_stock, o._nominal, w.products)
+    for p in final:
+        for c in final[p]:
+            final[p][c].units = book.open.get(Book.key(c, "free", p, "sell"), {}).get("open_qty", 0)
+    for c in terms:
+        state.sources[c] = {}
+        for p in terms[c]:
+            var t: Dictionary = terms[c][p]
+            var end: Dictionary = o._roads.source_for(c, final.get(p, {}), w.products[p].size, t.fresh)
+            if end.kind != t.kind or end.city != t.city:
+                state.sources[c][p] = [t.kind, t.city, str(t.lead), end.kind, end.city, str(end.lead)]
+    next.merge({"book": book, "offers": offers, "changes": changes, "external": state,
+        "deferred": waiting, "closed": history, "scans": simulations.size(), "days": days})
+    return true
+
+
+func route(origin: String, dest: String, load_used: int) -> Dictionary:
+    if load_used < 0 or load_used > w.player.cap or not dest in w.adj.get(origin, []):
+        return {}
+    var factors := roads.tax_privileges(w.key_items, w.player.key_items)
+    for road in w.routes:
+        if (road.from == origin and road.to == dest) or (road.to == origin and road.from == dest):
+            var fees := roads.edge_cost(road.route_id, origin, load_used, factors.get(dest, 1.0))
+            if not fees.is_empty():
+                fees["edge"] = road.route_id
+                return fees
+    return {}
+
+
+func move_quote(dest: String) -> Dictionary:
+    if not ready() or w.player.enroute:
+        return {}
+    var fees := route(w.player.city, dest, used())
+    if fees.is_empty():
+        return {}
+    return fees.merged(stamp())
+
+
+func depart(q: Dictionary, fault := "") -> bool:
+    if not q.get("dest") is String or q != move_quote(q.dest) or q.total > w.player.cash:
+        return false
+    var actor := Finance.actor(w.player, true)
+    var legs := [Finance.leg(actor, Finance.private_account(q.dest), q.travel, "mr4_travel"),
+        Finance.leg(actor, Finance.public_account(q.dest), q.tax + q.toll, "mr4_road")]
+    var prepared := Finance._prepare_settlement(w, legs, {}, false, false, true)
+    if not prepared.ok or not fault.is_empty() or not valid_funds(w._market_trial_funds()):
+        return false
+    busy = true
+    _settle(prepared.writes)
+    intel.visit(w)
+    w.player.enroute = true
+    w.player.dest = q.dest
+    w.player.arrival_day = w.day + q.days
+    _publish(q)
+    return true
+
+
+func advance(detail := false, fault := "", audit := false) -> Dictionary:
+    if not ready() or not valid_funds(w._market_trial_funds()):
+        return {}
+    busy = true
+    var next: Dictionary = core.prepare(w.day + 1, w.stock, w.price, w._market_trial_funds(), {}, detail, fault, null, audit)
+    if not next.ok or not fault.is_empty():
+        stopped = next.get("error", "commit failed")
+        busy = false
+        return {}
+    w._adopt_market_day(next)
+    _freeze()
+    var arrived: bool = w.player.enroute and w.day == w.player.arrival_day
+    if arrived:
+        w.player.city = w.player.dest
+        w.player.enroute = false
+        w.player.dest = ""
+        w.player.arrival_day = 0
+        w.player.last_arrival_day = w.day
+    intel.visit(w)
+    intel.completed_day(w)
+    if arrived:
+        w.player_arrived.emit(w.player.city)
+    _publish({"day": w.day, "arrived": arrived})
+    return next.report

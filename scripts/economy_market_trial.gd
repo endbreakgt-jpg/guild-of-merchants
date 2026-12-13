@@ -40,6 +40,7 @@ var _household_dir: String
 var _metadata: Dictionary = {}
 var _services: Dictionary = {}
 var _nominal: Dictionary = {}
+var _registered_since := {}
 var _markets: Dictionary = {}
 var _fixed_price: Dictionary = {}
 var _price_system: MarketPrice
@@ -245,7 +246,7 @@ func get_catalog() -> Dictionary:
 
 
 func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionary, incoming: Dictionary,
-    detail: bool, fail_at: String, revised_roads: Variant = null) -> Dictionary:
+    detail: bool, fail_at: String, revised_roads: Variant = null, audit := false) -> Dictionary:
     if not (fail_at in ["", "production", "household", "service", "commit"]
             or ((_price_system != null or _regional != null) and fail_at == "price") or (_purpose != null and fail_at == "purpose")
             or (not _external.is_empty() and fail_at in ["forecast", "external"])
@@ -437,6 +438,9 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
             return failure("injected failure after purpose order validation")
         if orders.has("external"):
             candidate["external"] = orders.external
+            if audit:
+                report["flows"] = flows
+                report["projection_days"] = orders.projection_days
             if detail:
                 report["external"] = orders.external.duplicate(true)
         candidate["purpose_book"] = orders.book
@@ -689,7 +693,7 @@ func price_history(cid: String, pid: String) -> Dictionary:
             var segment: Dictionary = segments[index]
             var value: float = _regional_models[segment.structure].quote_basis(cid, pid).reference
             var last: int = _regional_history.day + 1 if index + 1 == segments.size() else int(segments[index + 1].day)
-            for date in range(int(segment.day), last):
+            for date in range(maxi(segment.day, _registered_since.get(cid, {}).get(pid, 0)), last):
                 history[str(date)] = value
         return history
     return {} if _price_system == null else _price_system.get_history(cid, pid)

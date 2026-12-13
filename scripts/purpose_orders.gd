@@ -154,6 +154,7 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
     var result := {"ok": true, "book": next.book}
     if local:
         result["external"] = local_plan.state
+        result["projection_days"] = local_plan.days
     if regional != null:
         var offers := Offers.build(next.book, regional, leads, windows)
         if offers.size() != next.book.open.size():
@@ -406,9 +407,11 @@ func _local_plan(day: int, previous: Dictionary, stock: Stock, production: Produ
     var projection := {}
     var state := {"day": day, "protection": {}, "sources": {}}
     var traces := {}
+    var days := {}
     for city in simulations:
         var sim: Local = simulations[city]
         projection[city] = sim.project(day, adjusted.demand[city], terms[city], stock.rows[city])
+        days[city] = sim.elapsed
         if projection[city].is_empty():
             return {}
         state.protection[city] = {}
@@ -425,4 +428,4 @@ func _local_plan(day: int, previous: Dictionary, stock: Stock, production: Produ
         if detail:
             traces[city] = {"normal": sim.horizon, "days": sim.elapsed, "trace": sim.trace}
     return {"stock": export_stock, "sources": final, "projection": projection, "state": state,
-        "trace": traces, "suppression": adjusted.suppression}
+        "trace": traces, "days": days, "suppression": adjusted.suppression}
