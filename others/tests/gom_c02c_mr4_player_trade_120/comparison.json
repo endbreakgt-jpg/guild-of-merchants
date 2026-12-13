@@ -1,0 +1,173 @@
+{
+  "isolated": {
+    "sha256": "17fe5a44d413db5b3b771995f792e1f99a9c4a5321ffb9dcedc9a5b0b5032fec",
+    "region": {
+      "sell_order_days": 5647,
+      "sell_quantity": 119473,
+      "buy_order_days": 17067,
+      "buy_quantity": 42108,
+      "sale_pid_days": 3843,
+      "no_other_local_seller": 9890,
+      "adjacent_pairs": 4787,
+      "positive_pairs": 1673
+    },
+    "chain": {
+      "RE0002/PR016": {
+        "production": 9.0,
+        "active": 5,
+        "sales": 11,
+        "wanted": 16
+      },
+      "RE0003/PR065": {
+        "production": 0.9,
+        "active": 6,
+        "sales": 0,
+        "wanted": 85
+      },
+      "RE0003/PR006": {
+        "production": 14.665000000000042,
+        "active": 120,
+        "sales": 0,
+        "wanted": 0
+      },
+      "RE0003/PR083": {
+        "production": 7.545844174076606,
+        "active": 6,
+        "sales": 0,
+        "wanted": 2677
+      },
+      "RE0003/PR017": {
+        "production": 7.92,
+        "active": 9,
+        "sales": 0,
+        "wanted": 1366
+      },
+      "RE0005/PR023": {
+        "production": 166.99090909090935,
+        "active": 120,
+        "sales": 6949,
+        "wanted": 0
+      },
+      "RE0007/PR027": {
+        "production": 8.0,
+        "active": 6,
+        "sales": 767,
+        "wanted": 0
+      }
+    }
+  },
+  "A": {
+    "sha256": "1813dc4fdb129031bee8a6faf2c79bf825bf3719a8015d5b9ad94bc2a86b0e4a",
+    "region": {
+      "sell_order_days": 5502,
+      "sell_quantity": 112065,
+      "buy_order_days": 16574,
+      "buy_quantity": 41637,
+      "sale_pid_days": 3789,
+      "no_other_local_seller": 10059,
+      "adjacent_pairs": 3719,
+      "positive_pairs": 755
+    },
+    "chain": {
+      "RE0002/PR016": {
+        "production": 21.499999999999996,
+        "active": 20,
+        "sales": 11,
+        "wanted": 16
+      },
+      "RE0003/PR065": {
+        "production": 6.823333333333325,
+        "active": 75,
+        "sales": 98,
+        "wanted": 0
+      },
+      "RE0003/PR006": {
+        "production": 14.665000000000042,
+        "active": 120,
+        "sales": 0,
+        "wanted": 0
+      },
+      "RE0003/PR083": {
+        "production": 7.545844174076606,
+        "active": 6,
+        "sales": 0,
+        "wanted": 2677
+      },
+      "RE0003/PR017": {
+        "production": 7.92,
+        "active": 9,
+        "sales": 0,
+        "wanted": 1366
+      },
+      "RE0005/PR023": {
+        "production": 166.99090909090935,
+        "active": 120,
+        "sales": 6949,
+        "wanted": 0
+      },
+      "RE0007/PR027": {
+        "production": 8.0,
+        "active": 6,
+        "sales": 583,
+        "wanted": 0
+      }
+    }
+  },
+  "B": {
+    "sha256": "1ab20194975abbd0dc2dfda6d8cbee6a68bcc65dde606ff41d859ac1ba480686",
+    "region": {
+      "sell_order_days": 5402,
+      "sell_quantity": 112534,
+      "buy_order_days": 16660,
+      "buy_quantity": 41749,
+      "sale_pid_days": 3705,
+      "no_other_local_seller": 10091,
+      "adjacent_pairs": 3769,
+      "positive_pairs": 791
+    },
+    "chain": {
+      "RE0002/PR016": {
+        "production": 21.499999999999996,
+        "active": 20,
+        "sales": 11,
+        "wanted": 16
+      },
+      "RE0003/PR065": {
+        "production": 4.503333333333329,
+        "active": 49,
+        "sales": 0,
+        "wanted": 6
+      },
+      "RE0003/PR006": {
+        "production": 14.665000000000042,
+        "active": 120,
+        "sales": 0,
+        "wanted": 0
+      },
+      "RE0003/PR083": {
+        "production": 7.545844174076606,
+        "active": 6,
+        "sales": 0,
+        "wanted": 2677
+      },
+      "RE0003/PR017": {
+        "production": 7.92,
+        "active": 9,
+        "sales": 0,
+        "wanted": 1366
+      },
+      "RE0005/PR023": {
+        "production": 166.99090909090935,
+        "active": 120,
+        "sales": 6949,
+        "wanted": 0
+      },
+      "RE0007/PR027": {
+        "production": 8.0,
+        "active": 6,
+        "sales": 555,
+        "wanted": 0
+      }
+    }
+  }
+}

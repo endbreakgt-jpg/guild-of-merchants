@@ -4,6 +4,7 @@ MR-4 通常売買・移動・早期試遊 / 2026-12-13
 仕様 others/specs/gom_phase4c02c_mr4_player_trade_spec_2026-12-13.txt
 検証 others/tests/gom_phase4c02c_mr4_player_trade_test_2026-12-13.txt
 設計承認済。起票時点は文書のみ。PR番号/headはPR参照。
+【起票時の予定。実績は下記U0以降を参照】
 U0 設計側の主要関数確認済、全入口監査未着手。U1原子的売買、U2同日再評価・性能、U3日次・移動、U4 UI・情報、U5試験・試遊: 未着手。
 T1 A01〜05、B00、T2 B01〜03: 未実施。T3/T4・NPC・契約・通常保存・品質・Windows実機対象外。
 次: U0→U1、Godot4.3局所fixture先行。各作業単位/条件の完了SHA、実測、原本hash、再現、残課題、次の再開点をコミット。既存原本を再利用。レビュー・ユーザーマージ後MR5。
@@ -23,3 +24,4 @@ B01 72615cdc D3a floor_v1 120 play core quiet、MR3a原本902feea7と初期・�
 A01追補 MR4 ownerのみ旧情報料・維持費・噂・護衛・重要品付与等を遮断。cases再検6.43秒443044KiB OK。旧モード分岐不変。次B02。
 B02 A d32bcbd7011fc07ab295a9bbf03ffbdebce7f02f Day119→239 seed40401 全行検算OK、次RNG197902706。252.06秒308732KiB、検算0.82秒。35180288B SHA256 1813dc4fdb129031bee8a6faf2c79bf825bf3719a8015d5b9ad94bc2a86b0e4a。現金742.885382G残貨0。次B03。
 B03 B d3173252bc23dacdcc1bae836507120604f75ea9 Day119→239 seed40401 全行検算OK、次RNG197902706。249.75秒308476KiB、検算0.77秒。35160702B SHA256 1ab20194975abbd0dc2dfda6d8cbee6a68bcc65dde606ff41d859ac1ba480686。現金720.803486G残貨0。次U5集計・引継。
+U5 MR3a B02再利用・A/B事後集計OK。起動・再現・結果・引継・索引更新。実行後は検算・文書類のみ。レビュー・ユーザーマージ待ち、次MR5。
