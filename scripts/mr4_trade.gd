@@ -654,7 +654,7 @@ func _morning(fault: String) -> bool:
         active_id = ""
         if not ok or fault == "npc" or not valid_funds(w._market_trial_funds()):
             _day_inputs = {}
-        stopped = "NPC処理停止 Day %d %s" % [w.day, entry.actor]
+            stopped = "NPC処理停止 Day %d %s" % [w.day, entry.actor]
             busy = false
             return false
     return true
