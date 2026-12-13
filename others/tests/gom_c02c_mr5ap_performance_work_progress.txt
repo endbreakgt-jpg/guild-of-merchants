@@ -47,3 +47,5 @@ P4 再現手順を格納。B01実施中。追加fixtureは別途実行。
 new120A 3a2bea60d2 239 0 155.565 333696 35186481 5f1427750987997f9bec9f898d504481e342279d22f5070057479ebc24422a30 197902706
 P4 A120 最大残差1.46e-11。原本SHA256をMR5a進捗と照合。MR4追加キャッシュ境界fixtureとDの候補・payload比較を検証用treeに限定。
 new120D 3a2bea60d2 239 0 213.276 366360 42575524 3da0cf3201a2d835981f1e21380fc49c0bec979a964df609bcb3339b37e2abbd 197902706
+P4 D120 全行一致、残差7.28e-11。以下は局所条件 実行版3a2bea60d2・exit 秒 RSS KiB log bytes SHA256 次乱数(出力時)。MR4 passive full/off MR3a一致。
+mr4-full 0 18.727 337960 862 5508bc32f18392aaf6f8ef3ad9f44cc88425e6eacd5f5b3520b0790800ed30ef 197902706
