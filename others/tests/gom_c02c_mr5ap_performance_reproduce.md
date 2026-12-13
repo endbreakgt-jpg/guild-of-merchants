@@ -89,3 +89,30 @@ compare "$F/old-history" "$F/new-history"
 ~~~
 
 比較はsource・時間のみ除外し、uiとchainの試験名を正規化。sessionのinstance IDは既存runnerと同様に生成時除外。原本行数、完了、終了日、次乱数も確認。検算時のPython最適化は禁止。Windowsは前工程W-01に従い両モードで売買・単日・移動中の1/3/5/7回の逐日操作、処理中表示・復帰・連打を確認する。自動早送り操作は未接続。
+
+## Dの取引候補と意思決定入力
+
+上のgameとdailyを使い、準備済みの別worktreeを3つ用意する。baselineはBASEに同じrun.gdを追加、referenceとmeasuredは変更版。通常の作業treeには注入しない。
+
+~~~bash
+for side in baseline reference measured; do
+    (
+        cd "$F/$side"
+        if [ "$side" = measured ]; then
+            python3 "${Q}_instrument.py"
+        else
+            python3 "$S/${Q}_shadow.py" "$side"
+        fi
+        daily "$side-D" D 10
+    )
+    compare "$F/old-D" "$F/$side-D"
+    if [ "$side" != measured ]; then
+        grep -E '^(payload|candidate) ' "$F/$side-D.log" >"$F/$side.sha"
+        test "$(grep -c '^candidate ' "$F/$side.sha")" = 23
+        test "$(grep -c '^payload ' "$F/$side.sha")" = 25
+    fi
+done
+cmp "$F/baseline.sha" "$F/reference.sha"
+~~~
+
+referenceは取引ごとに未採択の同一正本から別候補を作り、全都市との一致をassertする。全都市側は未操作都市も繰越計算するため、繰越の参照比較は該当都市のみ。基準と変更の候補hashは全都市の繰越を含む。measuredは関数計測のみ。追加観測の壁時計時間は性能目標の判定に使用しない。
