@@ -20,6 +20,10 @@ var closed := {}
 var plan_day := -1
 const HOMES := {"NPC02": "RE0002", "NPC04": "RE0010", "NPC06": "RE0017"}
 var competing := false
+const Policy = preload("res://scripts/mr5a_profit.gd")
+var decisions := []
+var morning_book := {}
+var morning_stock := {}
 var npc_intel := {}
 var npc_lots := {}
 var npc_events := []
@@ -467,25 +471,27 @@ func _depart_for(id: String, q: Dictionary, fault := "") -> bool:
 
 
 func advance(detail := false, fault := "", audit := false) -> Dictionary:
-    if not ready() or not valid_funds(w._market_trial_funds()):
+    if not active_id.is_empty() or not ready() or not valid_funds(w._market_trial_funds()):
         return {}
     busy = true
-    var next: Dictionary = core.prepare(w.day + 1, w.stock, w.price, w._market_trial_funds(), {}, detail, fault, null, audit)
-    if not next.ok or not fault.is_empty():
+    var core_fault := "" if competing and fault == "npc" else fault
+    var next: Dictionary = core.prepare(w.day + 1, w.stock, w.price, w._market_trial_funds(), {}, detail, core_fault, null, audit)
+    if not next.ok or not core_fault.is_empty():
         stopped = next.get("error", "commit failed")
         busy = false
         return {}
     w._adopt_market_day(next)
     _freeze()
-    var arrived: bool = w.player.enroute and w.day == w.player.arrival_day
-    if arrived:
-        w.player.city = w.player.dest
-        w.player.enroute = false
-        w.player.dest = ""
-        w.player.arrival_day = 0
-        w.player.last_arrival_day = w.day
-    intel.visit(w)
+    var arrived := _arrive(w.player)
     intel.completed_day(w)
+    if competing:
+        if audit:
+            # Same-day trades replace these objects, leaving a read-only opening.
+            morning_book = {"orders": core._purpose_book.open, "offers": core._regional_offers}
+            morning_stock = {"stock": w.stock, "rows": core._purpose.rows, "protection": core._external.protection}
+        if not _morning(fault):
+            return {}
+    intel.visit(w)
     if arrived:
         w.player_arrived.emit(w.player.city)
     _publish({"day": w.day, "arrived": arrived})
@@ -525,3 +531,107 @@ func _payload(id: String) -> Dictionary:
     return {"day": w.day, "city": actor.city, "cash": actor.cash, "cap": actor.cap,
         "cargo": actor.cargo.duplicate(), "used": used(id), "sizes": sizes,
         "local": local.rows, "neighbors": neighbors}
+
+
+func _arrive(actor: Dictionary) -> bool:
+    if not actor.enroute or actor.arrival_day != w.day:
+        return false
+    actor.city = actor.dest
+    actor.enroute = false
+    actor.dest = ""
+    actor.arrival_day = 0
+    actor.last_arrival_day = w.day
+    return true
+
+
+func _execute_order(id: String, q: Dictionary) -> bool:
+    var start_time := Time.get_ticks_usec()
+    if not _trade_for(id, q):
+        return false
+    var event: Dictionary = npc_events.back()
+    event.usec = Time.get_ticks_usec() - start_time
+    var view := w.get_market_external_stock(q.city, q.pid)
+    event.after = [view.free, view.assigned.duplicate(), view.purchase_limit]
+    return true
+
+
+func _act(id: String, log_entry: Dictionary) -> bool:
+    var npc := _actor(id)
+    if npc.is_empty():
+        return false
+    if npc.enroute:
+        log_entry.reason = "transit"
+        return npc.arrival_day > w.day
+    _visit(id)
+    var report: Dictionary = npc_intel[id].known(w, npc, npc.city)
+    for i in 6:
+        if npc.cargo.is_empty():
+            break
+        var sold := false
+        for key in Policy.sales({"local": report.rows, "cargo": npc.cargo}):
+            var q := _quote_for(id, key, 1)
+            if q.is_empty():
+                return false
+            if q.limit == 0:
+                log_entry.rejected.append([key, "payer"])
+                continue
+            if q.limit < npc.cargo[q.pid]:
+                log_entry.reduced.append([key, npc.cargo[q.pid], q.limit])
+            if not _execute_order(id, _quote_for(id, key, q.limit)):
+                return false
+            sold = true
+            report = npc_intel[id].known(w, npc, npc.city)
+            break
+        if not sold:
+            log_entry.no_buyer = true
+            break
+    var data := _payload(id)
+    var plan := Policy.choose(data)
+    log_entry.reason = plan.reason
+    log_entry.plan = plan
+    for dest in data.neighbors:
+        var note: Dictionary = data.neighbors[dest]
+        log_entry.intel[dest] = [note.source, note.observed, note.received]
+    if not plan.has("dest"):
+        return true
+    for item in plan.cart:
+        var q := _quote_for(id, item.key, item.count)
+        if q.is_empty() or q.limit == 0:
+            log_entry.rejected.append([item.key, "unavailable"])
+            continue
+        if q.limit < item.count:
+            log_entry.reduced.append([item.key, item.count, q.limit])
+            q = _quote_for(id, item.key, q.limit)
+        if not _execute_order(id, q):
+            return false
+    var move := _move_for(id, plan.dest)
+    if move.is_empty():
+        return false
+    if move.total > npc.cash:
+        log_entry.reason = "departure_denied"
+        return true
+    return _depart_for(id, move)
+
+
+func _morning(fault: String) -> bool:
+    npc_events = []
+    decisions = []
+    for npc in w.traders:
+        _arrive(npc)
+        var reader = npc_intel[npc.id]
+        reader.completed_day(reader.context(w, npc))
+    for i in w.traders.size():
+        active_id = w.traders[(w.day - 120 + i) % w.traders.size()].id
+        var entry := {"actor": active_id, "intel": {}, "rejected": [], "reduced": [], "no_buyer": false}
+        var start_time := Time.get_ticks_usec()
+        busy = false
+        var ok := _act(active_id, entry)
+        busy = true
+        entry.usec = Time.get_ticks_usec() - start_time
+        decisions.append(entry)
+        active_id = ""
+        if not ok or fault == "npc" or not valid_funds(w._market_trial_funds()):
+            stopped = "NPC処理停止 Day %d %s" % [w.day, entry.actor]
+            busy = false
+            return false
+    return true

@@ -43,6 +43,8 @@ func run():
         information()
     if test == "A06":
         policy()
+    if test == "A07":
+        daily()
     print(test, " OK ", randi())
     scene.free()
     quit()
@@ -135,3 +137,15 @@ func policy():
     data.cargo = {"a": 3}
     data.used = 3
     assert(Policy.choose(data).cart[0].key == "b")
+
+
+func daily():
+    assert(m.depart(m.move_quote("RE0002")))
+    for i in 4:
+        assert(m.advance().ok)
+        assert(m.decisions.size() == 3 and m.decisions[0].actor == m.HOMES.keys()[i % 3])
+        assert(scene.ledger.lines.size() == i + 2 and scene.ledger.purchases == 0)
+    assert(w.player.city == "RE0002" and not w.player.enroute)
+    assert(m.advance(false, "npc").is_empty() and not m.ready())
+    var serial = m.serial
+    assert(m.advance().is_empty() and m.serial == serial and w.day == 124)
