@@ -30,6 +30,7 @@ var _city := ""
 var _refreshing := false
 var _busy := false
 var _body := VBoxContainer.new()
+var _guide := preload("res://scripts/mr4_guide.gd").new()
 var _accent := Color("87dfd3")
 
 
@@ -82,6 +83,8 @@ func _ready() -> void:
     _load_bar.custom_minimum_size = Vector2(140, 18)
     _load_bar.show_percentage = false
     _button(top, _day, "1日待機", _advance)
+    _body.add_child(_guide)
+    _guide.target_requested.connect(_target)
     _notice.modulate = _accent
     _body.add_child(_notice)
     var center := _row(_body)
@@ -220,7 +223,27 @@ func _unhandled_key_input(event: InputEvent) -> void:
         get_viewport().set_input_as_handled()
 
 
+func _target(step: int) -> void:
+    if _busy or world.player.enroute:
+        return
+    if step == 2:
+        _select_city("RE0002")
+        return
+    _toggle_map()
+    _direction.current_tab = 0 if step == 1 else 1
+    var key := _guide.BUY if step == 1 else _guide.SALE
+    for item in _market.get_root().get_children():
+        if item.get_metadata(0) == key:
+            item.select(0)
+            _market.scroll_to_item(item)
+            _quantity.value = 2 if step == 1 else _guide.bought - _guide.sold
+            return
+    _quote_details.text = "対象の注文がありません。自由交易を続けられます。"
+
+
 func _published() -> void:
+    if not session.log_rows.is_empty():
+        _guide.observe(session.log_rows.back(), world.player)
     # The session remains busy throughout world_updated. Quote after it unlocks.
     if not _busy:
         _refresh.call_deferred()
