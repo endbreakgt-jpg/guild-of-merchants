@@ -37,6 +37,16 @@ func run():
     for npc in w.traders:
         assert(npc.cash == 200 and npc.cap == 30 and npc.city == m.HOMES[npc.id])
     assert(m.valid_funds(w._market_trial_funds()))
+    assert(not w.load_from_slot(1) and not w.restore_market_trial_checkpoint({}).ok)
+    assert(not m._quote_for("NPC01", "RE0001/free/PR001/sell", 1).size())
+    if test == "A03":
+        shortage()
+    if test == "A04":
+        roads()
+    if test == "A08":
+        await interface_test()
+    if test == "public":
+        public_purchase()
     if test == "A02":
         common()
     if test == "A05":
@@ -150,3 +160,116 @@ func daily():
     assert(m.advance(false, "npc").is_empty() and not m.ready())
     var serial = m.serial
     assert(m.advance().is_empty() and m.serial == serial and w.day == 124)
+
+
+# Isolated opening fixtures. No changes to the trial or playtest initial state.
+func cargo_fixture(npc: Dictionary, pid: String, n: int):
+    npc.cargo[pid] = n
+    var lots = m.lots if npc == w.player else m.npc_lots[npc.id]
+    lots[pid] = [{"city": npc.city, "cost": 1.0, "quantity": n, "day": 119}]
+
+
+func shortage():
+    var npc = w.traders[0]
+    w.player.city = "RE0003"
+    npc.city = w.player.city
+    var key := "RE0003/household/PR061/buy"
+    var rival := "RE0003/industry:RE0003:FRAGRANCE/PR061/buy"
+    cargo_fixture(w.player, "PR061", 1)
+    cargo_fixture(npc, "PR061", 2)
+    m.npc_lots[npc.id].PR061[0].quantity = 1
+    m.npc_lots[npc.id].PR061.append({"city": npc.city, "cost": 2.0, "quantity": 1, "day": 119})
+    var price = m.quote(key, 1).price
+    var balance = maxf(price, m.quote(rival, 1).price)
+    w.city_private.RE0001 += w.city_private.RE0003 - balance
+    w.city_private.RE0003 = balance
+    m.core._fixed_funds = w._market_trial_funds().duplicate(true)
+    var old = m.quote(key, 1)
+    var other = m.quote(rival, 1)
+    assert(old.limit == 1 and other.limit == 1)
+    m.active_id = npc.id
+    var q = m._quote_for(npc.id, key, 1)
+    var a = m._goods(q)
+    var b = m._goods(q)
+    assert(m._replan(a, q) and m._replan(b, q, true))
+    assert(a.scans == 1 and b.scans == 24 and a.book == b.book and a.offers == b.offers)
+    assert(m._trade_for(npc.id, q))
+    assert(m.npc_events.back().fifo[0].cost == 1 and m.npc_lots[npc.id].PR061[0].cost == 2)
+    assert(npc.cargo.PR061 == 1 and w.player.cargo.PR061 == 1)
+    m.active_id = ""
+    assert(not m.trade(old) and not m.trade(other))
+    assert(m.quote(key, 1).is_empty() and m.quote(rival, 1).limit == 0)
+    assert(m.valid_funds(w._market_trial_funds()) and m.serial == 1 and m.revision == 0)
+
+
+func roads():
+    var npc = w.traders[0]
+    m.active_id = npc.id
+    var boundaries := 0
+    for road in w.routes:
+        for c in [road.from, road.to]:
+            var dest = road.from if road.to == c else road.to
+            if w.cities[c].province != "Pilton":
+                continue
+            npc.city = c
+            if w.cities[dest].province != "Pilton":
+                assert(m._move_for(npc.id, dest).is_empty() and not m.route(c, dest, 0).is_empty())
+                boundaries += 1
+            else:
+                for n in [0, 16, 30]:
+                    assert(m.route(c, dest, n, npc.id) == m.route(c, dest, n))
+    assert(boundaries > 0)
+    npc.city = "RE0001"
+    npc.key_items = {"toll_pass_pilton": 2, "guild_permit_father": 1}
+    assert(m.route(npc.city, "RE0002", 16, npc.id).tax_mult == 0.9)
+    assert(m.route(npc.city, "RE0002", 16).tax_mult == 1.0)
+    w.player.cash += npc.cash
+    npc.cash = 0.0
+    var trip = m._move_for(npc.id, "RE0002")
+    assert(not m._depart_for(npc.id, trip) and not npc.enroute and m.serial == 0)
+    m.active_id = ""
+    w.player.cash -= 200
+    npc.cash = 200.0
+    assert(m.advance(false, "orders").is_empty() and m.decisions.is_empty() and w.day == 119)
+
+
+func interface_test():
+    var ui = scene.get_node("SandboxView")
+    assert(ui._guide.step == 6 and not ui._guide.target.visible)
+    root.size = Vector2i(1280, 720)
+    for i in 8:
+        ui._day.pressed.emit()
+        ui._day.pressed.emit()
+        while ui._busy:
+            await process_frame
+        assert(w.day == 120+i and scene.ledger.lines.size() == i+1)
+        assert(scene.ledger.profit() == 0 and w.player.cash == 500 and ui.size == Vector2(1920,1080))
+        var current = m.intel.market(w, ui._city)
+        for item in ui._market.get_root().get_children():
+            assert(item.get_text(2) == str(current.rows[item.get_metadata(0)].qty))
+    assert(m.serial > m.revision and not ui._day.disabled)
+
+
+func public_purchase():
+    for i in 8:
+        assert(m.advance().ok)
+    var npc = w.traders[0]
+    npc.city = "RE0003"
+    npc.enroute = false
+    npc.dest = ""
+    npc.arrival_day = 0
+    m.active_id = npc.id
+    cargo_fixture(npc, "PR016", 1)
+    var key := "RE0003/public/PR016/buy"
+    var q = m._quote_for(npc.id, key, 1)
+    var funds = w.cities.RE0003.funds
+    w.cities.RE0003.funds = q.gross - q.tax * 0.5
+    assert(m._quote_for(npc.id, key, 1).limit == 0)
+    w.cities.RE0003.funds = funds
+    assert(m._trade_for(npc.id, q))
+    assert(is_equal_approx(w.cities.RE0003.funds, funds-q.gross+q.tax))
+    npc.city = "RE0001"
+    cargo_fixture(npc, "PR015", 1)
+    q = m._quote_for(npc.id, "RE0001/household/PR015/buy", 1)
+    assert(not q.registered and not m._trade_for(npc.id, q, "register"))
+    assert(m._trade_for(npc.id, q) and w.get_market_trial_price_history(npc.city, "PR015").size() == 1)
