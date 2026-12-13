@@ -6,6 +6,8 @@ from pathlib import Path
 
 
 def clean(row):
+    if row.get("kind") == "ui":
+        row["kind"] = "chain"  # same competition trip through the UI
     for k in ('source', 'setup_us', 'audit_us', 'us', 'prefix_us', 'usec'):
         row.pop(k, None)
     for k in ('events','npc','decisions'):
