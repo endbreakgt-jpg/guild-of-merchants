@@ -783,6 +783,8 @@ func select_mr4_sandbox(scene: Node) -> Dictionary:
         "market_reconstruction_mode": MarketTrial.Local.MODE})
     if result.ok:
         _mr4_owner = scene
+        enable_stalls = false
+        enable_fairs = false
     return result
 
 
@@ -1536,12 +1538,12 @@ func _actor_boundary_payment(actor: Dictionary, city: String, reason: String, co
 
 # UI owns presentation and day advancement. Keep the charge inside World.
 func pay_maintenance(cost: float) -> bool:
-    if is_d3a_sandbox():
+    if _mr4_owner != null or is_d3a_sandbox():
         return false
     return cost >= 0.0 and float(player.get("cash", 0.0)) >= cost and _actor_boundary_payment(player, player.city, "maintenance", cost)
 
 func pay_rumor(cost: float) -> bool:
-    if is_d3a_sandbox():
+    if _mr4_owner != null or is_d3a_sandbox():
         return false
     return cost >= 0.0 and float(player.get("cash", 0.0)) >= cost and _actor_boundary_payment(player, player.city, "information", cost)
 
@@ -2691,7 +2693,7 @@ func _price_mult_for(c: String, pid: String) -> float:
 # { "id":"rumor_xxx", "kind":"price_mult", "target_city":"RE0001", "target_pid":"PR03", "value":1.15, "duration":7, "flavor_ja":"Durtonで魚が値上がりしている。（一定期間買値上昇）" }
 # { "id":"rumor_y",   "kind":"stock_burst", "target_city":"RE0003", "target_pid":"PR01", "qty":8, "flavor_ja":"Piltonで小麦が多く入荷している。（在庫上昇）" }
 func generate_rumors(current_city: String, count: int = 3) -> Array[Dictionary]:
-    if is_d3a_sandbox():
+    if _mr4_owner != null or is_d3a_sandbox():
         return []
     var res: Array[Dictionary] = []
     if products.is_empty() or cities.is_empty():
@@ -2761,7 +2763,7 @@ func generate_rumors(current_city: String, count: int = 3) -> Array[Dictionary]:
 func apply_rumor(r: Dictionary, truth_prob: float = 1.0, _false_mode: String = "none") -> void:
     if _is_purpose_stock_trial():
         return
-    if is_d3a_sandbox():
+    if _mr4_owner != null or is_d3a_sandbox():
         return
     if randf() > clamp(truth_prob, 0.0, 1.0):
         var msgf := String(r.get("flavor_ja", "噂")) + "…は誤報だった。"
@@ -6680,6 +6682,8 @@ func clear_escort_offer_cache(city_id: String = "") -> void:
 
 
 func generate_escort_offers_for_city(city_id: String) -> Array[Dictionary]:
+    if _mr4_owner != null:
+        return []
     if city_id == "":
         return []
 
@@ -6749,7 +6753,7 @@ func get_escort_total_base_fee_from_offers(selected_offers: Array) -> float:
 
 
 func apply_escort_offer_selection(selected_offers: Array) -> bool:
-    if is_d3a_sandbox():
+    if _mr4_owner != null or is_d3a_sandbox():
         return false
     _ensure_player_integrity()
 
@@ -7633,7 +7637,7 @@ func consign(city: String, pid: String, qty: int, price_mult := 1.0, days := 10,
     return true
 
 func join_fair(city: String) -> bool:
-    if is_d3a_sandbox():
+    if _mr4_owner != null or is_d3a_sandbox():
         return false
     if not enable_fairs: return false
     var entries := fair_schedule.get(city, []) as Array
@@ -9980,7 +9984,7 @@ func _try_release_batches(cid: String, pid: String) -> void:
 # === Key Items（大切なもの）API =====================================
 
 func give_key_item(id: String, count: int = 1, show_message: bool = true) -> bool:
-    if is_d3a_sandbox():
+    if _mr4_owner != null or is_d3a_sandbox():
         return false
     if id == "":
         return false
@@ -10402,6 +10406,8 @@ func has_key_item(id: String) -> bool:
     return int(inv.get(id, 0)) > 0
 
 func remove_key_item(id: String, count: int = 1) -> void:
+    if _mr4_owner != null:
+        return
     # クエスト消費型のキーアイテム用（使わないものは呼ばなくてよい）
     if count <= 0:
         return

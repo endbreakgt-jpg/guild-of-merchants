@@ -11,6 +11,8 @@ func test():
     var m = scene.market
     var w: World = scene.world
     assert(m.ready() and w.day == 119 and w.products.size() == 82)
+    assert(not w.pay_maintenance(1) and not w.pay_rumor(1) and not w.give_key_item("toll_pass_pilton"))
+    assert(not w.apply_escort_offer_selection([]) and w.generate_rumors("RE0001").is_empty())
     assert(w.make_market_trial_checkpoint().is_empty() and not w.save_to_slot(1))
     assert(not w.prepare_market_trial_day(120).ok and not w.player_buy("PR001", 1))
     # Exercise D3a view controls using the real MR4 owner.
