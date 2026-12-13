@@ -9,6 +9,7 @@ var core
 var roads := Roads.new()
 var lots := {}
 var revision := 0
+var intel := preload("res://scripts/mr4_intel.gd").new()
 var busy := false
 var stopped := ""
 var log_rows := []
@@ -32,6 +33,7 @@ func start(world: World) -> bool:
         w.key_items[row.key_id] = row
     if w.key_items.is_empty():
         return false
+    intel.visit(w)
     _freeze()
     var cfg: Dictionary = core._regional_settings
     return roads.configure(cfg.cities, cfg.roads, cfg.costs) and valid_funds(w._market_trial_funds())
@@ -210,6 +212,7 @@ func trade(q: Dictionary, fault := "") -> bool:
     deferred = next.deferred
     closed = next.closed
     _settle(next.writes)
+    intel.visit(w)
     _publish(q.merged({"fifo": next.consumed, "changes": next.changes, "scans": next.scans, "days": next.days}))
     return true
 
@@ -367,6 +370,7 @@ func depart(q: Dictionary, fault := "") -> bool:
         return false
     busy = true
     _settle(prepared.writes)
+    intel.visit(w)
     w.player.enroute = true
     w.player.dest = q.dest
     w.player.arrival_day = w.day + q.days
@@ -392,6 +396,8 @@ func advance(detail := false, fault := "", audit := false) -> Dictionary:
         w.player.dest = ""
         w.player.arrival_day = 0
         w.player.last_arrival_day = w.day
+    intel.visit(w)
+    intel.completed_day(w)
     if arrived:
         w.player_arrived.emit(w.player.city)
     _publish({"day": w.day, "arrived": arrived})

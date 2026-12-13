@@ -1,6 +1,7 @@
 extends Node2D
 
 var world: World
+var render := true
 var market
 var startup_error := ""
 
@@ -18,6 +19,11 @@ func _ready() -> void:
         if market.start(candidate):
             world = candidate
             $Status.hide()
+            if render:
+                var ui := preload("res://scripts/mr4_view.gd").new()
+                ui.world = world
+                ui.name = "SandboxView"
+                add_child(ui)
             return
     startup_error = selected.get("error", "invalid MR4 configuration")
     $Status.text = "MR-4 起動停止 " + startup_error
