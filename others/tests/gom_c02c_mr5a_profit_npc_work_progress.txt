@@ -38,3 +38,5 @@ gom_c02c_mr4a_playtest_ui_ledger.time 0 6.695 446384
 cli.time 0 3.616 447064
 supply.time 0 34.593 443312
 旧回帰・CLI 上記すべてexit0、ログERRORなし。通常legacy exit0、Linuxで既知の地図大文字差・終了時残留あり。W01未実施。
+C Day119→239、120日全行検算OK。設定schema2、seed40401、再現・時点定義はreproduce/summary。
+C f12b600799e8640f596ae83847ba946b053b3d7f exit0 459.365秒 340964KiB 42579114 B 3763d8b3087933cd58113d93628f7aad0a394a2b1ede350258ec3175323a0dfa rng 197902706 残差 8.731149137020111e-11 検算秒 1.096
