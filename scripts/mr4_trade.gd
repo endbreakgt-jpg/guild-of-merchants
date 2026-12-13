@@ -314,6 +314,13 @@ func _inputs(purpose, day: int) -> Dictionary:
         core._regional_reference, purpose, o._roads.horizon)
     if not demand.ok:
         return {}
+    return {"demand": demand, "claims": core._production.purpose_claims(day + 1) + later.claims,
+        "floor": core._production.purpose_base_floor(day + 1)}
+
+
+func _terms(inputs: Dictionary) -> void:
+    var o = core._purpose_orders
+    var demand: Dictionary = inputs.demand
     var terms := {}
     for c in demand.demand:
         terms[c] = {}
@@ -326,9 +333,8 @@ func _inputs(purpose, day: int) -> Dictionary:
                     active[b] = true
             terms[c][p] = {"lead": src.lead, "kind": src.kind, "city": src.city,
                 "window": o._demand.window(p), "fresh": fresh, "open": active}
-    return {"terms": terms, "demand": demand, "maintenance": core._production.snapshot().maintenance,
-        "claims": core._production.purpose_claims(day + 1) + later.claims,
-        "floor": core._production.purpose_base_floor(day + 1)}
+    inputs["terms"] = terms
+    inputs["maintenance"] = core._production.snapshot().maintenance
 
 
 func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
@@ -344,6 +350,8 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
             return false
         if not all_cities:
             _day_inputs = inputs
+    if not inputs.has("terms"):
+        _terms(inputs)
     purpose.protect(inputs.claims, inputs.floor, false, "" if all_cities else q.city)
     if not purpose.error.is_empty():
         return false
@@ -500,7 +508,8 @@ func advance(detail := false, fault := "", audit := false) -> Dictionary:
         return {}
     busy = true
     var core_fault := "" if competing and fault == "npc" else fault
-    var next: Dictionary = core.prepare(w.day + 1, w.stock, w.price, w._market_trial_funds(), {}, detail, core_fault, null, audit)
+    var prepared_inputs := {}
+    var next: Dictionary = core.prepare(w.day + 1, w.stock, w.price, w._market_trial_funds(), {}, detail, core_fault, null, audit, prepared_inputs)
     if not next.ok or not core_fault.is_empty():
         _day_inputs = {}
         stopped = next.get("error", "commit failed")
@@ -508,6 +517,7 @@ func advance(detail := false, fault := "", audit := false) -> Dictionary:
         return {}
     w._adopt_market_day(next)
     _freeze()
+    _day_inputs = prepared_inputs
     var arrived := _arrive(w.player)
     intel.completed_day(w)
     if competing:

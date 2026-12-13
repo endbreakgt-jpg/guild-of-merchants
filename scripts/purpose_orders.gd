@@ -35,7 +35,7 @@ func fingerprint(purpose_fingerprint: String) -> String:
 
 
 func prepare(day: int, previous: Dictionary, stock: Stock, production: ProductionSystem,
-    household, services: Dictionary, prices: Dictionary, funds: Dictionary, detail: bool, regional: Regional = null, local := false, fail_at := "") -> Dictionary:
+    household, services: Dictionary, prices: Dictionary, funds: Dictionary, detail: bool, regional: Regional = null, local := false, fail_at := "", merchant_inputs = null) -> Dictionary:
     var planned := _demand.snapshot(day, production, household, services, prices, stock, _roads.horizon)
     if not planned.ok:
         return planned
@@ -153,6 +153,8 @@ func prepare(day: int, previous: Dictionary, stock: Stock, production: Productio
         return {"ok": false, "error": "invalid order book day or exhausted ID counter"}
     var result := {"ok": true, "book": next.book}
     if local:
+        if merchant_inputs != null:
+            merchant_inputs["demand"] = planned
         result["external"] = local_plan.state
         result["projection_days"] = local_plan.days
     if regional != null:
