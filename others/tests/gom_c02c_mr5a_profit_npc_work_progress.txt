@@ -40,3 +40,5 @@ supply.time 0 34.593 443312
 旧回帰・CLI 上記すべてexit0、ログERRORなし。通常legacy exit0、Linuxで既知の地図大文字差・終了時残留あり。W01未実施。
 C Day119→239、120日全行検算OK。設定schema2、seed40401、再現・時点定義はreproduce/summary。
 C f12b600799e8640f596ae83847ba946b053b3d7f exit0 459.365秒 340964KiB 42579114 B 3763d8b3087933cd58113d93628f7aad0a394a2b1ede350258ec3175323a0dfa rng 197902706 残差 8.731149137020111e-11 検算秒 1.096
+D Day119→239、120日全行検算OK。設定schema2、seed40401、再現・時点定義はreproduce/summary。
+D f12b600799e8640f596ae83847ba946b053b3d7f exit0 458.755秒 341324KiB 42576085 B 9dbb62f8fef0f31e8cb92dd7a25741aafd82de190b3f172b15c03851d968b017 rng 197902706 残差 7.275957614183426e-11 検算秒 1.094
