@@ -64,12 +64,18 @@ func test():
     assert(m.quote(key, 1).limit == 0 and not m.trade(q))
     w.cities.RE0003.funds = funds
     ui._select_city("RE0003")
-    ui._direction.select(1)
+    ui._direction.current_tab = 1
     ui._refresh()
     ui._select_product(key)
     assert(not ui._confirm.disabled and ui._quote_details.text.contains("手取"))
+    var previous_tax = scene.ledger.tax
+    var previous_gross = scene.ledger.gross
     ui._trade()
+    while ui._busy:
+        await process_frame
     assert(is_equal_approx(w.cities.RE0003.funds, funds - q.gross + q.tax))
+    assert(is_equal_approx(scene.ledger.tax - previous_tax, q.tax))
+    assert(is_equal_approx(scene.ledger.gross - previous_gross, q.gross))
     print("A02 public/registration OK")
     if OS.get_cmdline_user_args().has("A02"):
         scene.free()
