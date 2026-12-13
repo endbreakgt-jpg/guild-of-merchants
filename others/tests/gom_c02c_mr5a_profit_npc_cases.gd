@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Policy = preload("res://scripts/mr5a_profit.gd")
 const Scene = preload("res://scenes/mr4_sandbox.tscn")
 var scene
 var m
@@ -40,6 +41,8 @@ func run():
         common()
     if test == "A05":
         information()
+    if test == "A06":
+        policy()
     print(test, " OK ", randi())
     scene.free()
     quit()
@@ -85,6 +88,7 @@ func information():
     w.stock[other].PR001.qty += 1
     w.city_private[other] -= 10
     assert(before == m._payload(npc.id))
+    assert(Policy.choose(before) == Policy.choose(m._payload(npc.id)))
     offer.price -= 50
     w.stock[other].PR001.qty -= 1
     w.city_private[other] += 10
@@ -105,3 +109,29 @@ func information():
     assert(reader.market(ctx, other).source == "visit")
     ctx.day = 141
     assert(reader.market(ctx, other).status == "expired")
+
+
+func policy():
+    var data = m._payload("NPC02")
+    var first = Policy.choose(data)
+    assert(first.reason == "explore" and first == Policy.choose(data))
+    for dest in data.neighbors:
+        data.neighbors[dest].visited = data.day
+    assert(Policy.choose(data).reason == "wait")
+    data.cash = 0
+    assert(Policy.choose(data).reason == "immobile")
+    data.cash = 200
+    var info = data.neighbors[first.dest]
+    info.source = "visit"
+    info.observed = 118
+    info.received = 118
+    data.local.clear()
+    for pid in ["a", "b", "c", "d"]:
+        data.sizes[pid] = 1
+        data.local[pid] = {"side": "sell", "price": 1, "qty": 3, "pid": pid}
+        info.rows[pid] = {"side": "buy", "price": 20, "qty": 2, "pid": pid}
+    var plan = Policy.choose(data)
+    assert(plan.cart.size() == 3 and plan.cart[0].key == "a" and plan.cart[0].count == 2)
+    data.cargo = {"a": 3}
+    data.used = 3
+    assert(Policy.choose(data).cart[0].key == "b")
