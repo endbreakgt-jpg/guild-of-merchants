@@ -29,3 +29,12 @@ A06 OK 0 3.079 448280 / 88 / 6b32753ae8cbdead0bc6672cc62d8e9ed8e43f8bc3eff062f51
 A07 OK 0 10.135 447024 / 88 / af6c4de5cdc7aeb256f63136bb12e84926383ea3a31a28273fa8a582165bde7d
 A08 OK 0 19.428 447136 / 88 / 239022eb32084b183fba70b794d47c67be42128e9f2125605f377d2ab9f3312f
 public OK 0 18.214 448168 / 91 / cc03d8d0cf7a8d24c811be633a46ea1488a0591cf2bbbee008fbcff7bce2c197
+gom_c02c_d3a_start_cases.time 0 2.128 443816
+gom_c02c_d3a_ui_cases.time 0 5.025 443956
+gom_c02c_mr4_player_trade_cases.time 0 7.438 443408
+gom_c02c_mr4a_playtest_ui_guide.time 0 14.795 496040
+gom_c02c_mr4a_playtest_ui_layout.time 0 9.713 488428
+gom_c02c_mr4a_playtest_ui_ledger.time 0 6.695 446384
+cli.time 0 3.616 447064
+supply.time 0 34.593 443312
+旧回帰・CLI 上記すべてexit0、ログERRORなし。通常legacy exit0、Linuxで既知の地図大文字差・終了時残留あり。W01未実施。
