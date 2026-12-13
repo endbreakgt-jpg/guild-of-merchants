@@ -4,3 +4,4 @@ MR-4a 試遊環境の改善・初回交易ガイド / 2026-12-13
 仕様 others/specs/gom_phase4c02c_mr4a_playtest_ui_spec_2026-12-13.txt
 検証 others/tests/gom_phase4c02c_mr4a_playtest_ui_test_2026-12-13.txt
 U0 完了 A01 Godot 4.3 headless 正常終了。Day119 丸太2個で片道+0.013333G。次U1。
+U1 完了 A02 headless 4寸法・市場選択/最大/上限0・MAP信号/準備/Esc・既存MR4 cases OK。次U2。
