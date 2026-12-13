@@ -344,7 +344,7 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
             return false
         if not all_cities:
             _day_inputs = inputs
-    purpose.protect(inputs.claims, inputs.floor)
+    purpose.protect(inputs.claims, inputs.floor, false, "" if all_cities else q.city)
     if not purpose.error.is_empty():
         return false
     var terms: Dictionary = inputs.terms
@@ -370,8 +370,12 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
             var amount: float = export_stock.rows[c][p].protected
             if amount > purpose.rows[c][p].protected:
                 state.protection[c][p] = amount
-    var adjusted: Dictionary = o._demand.snapshot(day, core._production, core._household, core._services,
-        core._regional_reference, export_stock, o._roads.horizon)
+    var adjusted: Dictionary
+    if all_cities:
+        adjusted = o._demand.snapshot(day, core._production, core._household, core._services,
+            core._regional_reference, export_stock, o._roads.horizon)
+    else:
+        adjusted = o._demand.adjusted(demand.demand, core._production._model, export_stock, q.city)
     if not adjusted.ok:
         return false
     var book: Dictionary = core._purpose_book.duplicate(true)

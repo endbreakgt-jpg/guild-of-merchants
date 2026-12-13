@@ -400,7 +400,7 @@ func _local_plan(day: int, previous: Dictionary, stock: Stock, production: Produ
         sim.protect(export_stock.rows[city])
     if fail_at == "external":
         return {}
-    var adjusted := _demand.snapshot(day, production, household, services, prices, export_stock, _roads.horizon)
+    var adjusted := _demand.adjusted(planned.demand, production._model, export_stock)
     if not adjusted.ok:
         return {}
     var final := _roads.sources(export_stock, _nominal, _products)

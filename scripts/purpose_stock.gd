@@ -323,10 +323,12 @@ func _activity(city: String, pid: String, purpose: String) -> Dictionary:
 
 # Stock available at the start must cover the peak of the cumulative shortfall.
 # At stage 2, conservative base output can serve that or later phases only.
-func protect(claims: Array, supply: Dictionary, detail: bool = false) -> Dictionary:
+func protect(claims: Array, supply: Dictionary, detail: bool = false, only := "") -> Dictionary:
     var grouped := _group(claims, 0)
     var report := {}
     for city in rows:
+        if only != "" and city != only:
+            continue
         for pid in rows[city]:
             var row: Dictionary = rows[city][pid]
             var phases := _net(grouped.get(city, {}).get(pid, {}), row.assigned)
