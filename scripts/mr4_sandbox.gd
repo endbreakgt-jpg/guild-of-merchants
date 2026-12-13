@@ -1,0 +1,25 @@
+extends Node2D
+
+var world: World
+var market
+var startup_error := ""
+
+
+func _ready() -> void:
+    var candidate := World.new()
+    candidate.name = "World"
+    var selected := candidate.select_mr4_sandbox(self)
+    if selected.ok:
+        seed(40401)
+        add_child(candidate)
+        selected = candidate.economy_profile_status()
+    if selected.ok:
+        market = preload("res://scripts/mr4_trade.gd").new()
+        if market.start(candidate):
+            world = candidate
+            $Status.hide()
+            return
+    startup_error = selected.get("error", "invalid MR4 configuration")
+    $Status.text = "MR-4 起動停止 " + startup_error
+    market = null
+    candidate.queue_free()

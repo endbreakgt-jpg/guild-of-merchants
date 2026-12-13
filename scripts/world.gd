@@ -753,7 +753,7 @@ func _ready() -> void:
 # D-1 has an explicit entry point for a bare headless World. The normal scene
 # continues to start on the legacy path, including child Story/UI initialization.
 func select_economy_profile(profile: String, options: Dictionary = {}) -> Dictionary:
-    if _economy_profile_locked or is_inside_tree() or _d3a_owner != null:
+    if _economy_profile_locked or is_inside_tree() or _d3a_owner != null or _mr4_owner != null:
         return MarketTrial.failure("the economy profile is locked after entering the tree")
     if profile == "legacy" and options.is_empty():
         _market_trial_options = {}
@@ -763,6 +763,27 @@ func select_economy_profile(profile: String, options: Dictionary = {}) -> Dictio
     if DisplayServer.get_name() != "headless" or get_child_count() != 0:
         return MarketTrial.failure("D-1 requires a bare headless World")
     return _configure_market_trial(options)
+
+
+var _mr4_owner: Node
+
+
+func _mr4_scene(scene: Node) -> bool:
+    return is_instance_valid(scene) and scene.is_inside_tree() and scene.get_parent() == scene.get_tree().root \
+        and scene.scene_file_path == "res://scenes/mr4_sandbox.tscn" and scene.get_script() != null \
+        and scene.get_script().resource_path == "res://scripts/mr4_sandbox.gd"
+
+
+func select_mr4_sandbox(scene: Node) -> Dictionary:
+    if _economy_profile_locked or is_inside_tree() or _is_market_trial() or get_child_count() or not _mr4_scene(scene):
+        return MarketTrial.failure("MR4 requires a dedicated owner")
+    finance_mode = "finite"
+    external_trade_mode = "off"
+    var result := _configure_market_trial({"start_day": 119, "price_policy": "local_v1",
+        "market_reconstruction_mode": MarketTrial.Local.MODE})
+    if result.ok:
+        _mr4_owner = scene
+    return result
 
 
 func select_d3a_sandbox(scene: Node, policy: String, contract_mode: String = "off") -> Dictionary:
@@ -888,7 +909,8 @@ func economy_profile_status() -> Dictionary:
 func _ready_market_trial() -> void:
     _paused = true
     var sandbox_context := is_d3a_sandbox() and get_parent() == _d3a_owner and _d3a_scene_valid(_d3a_owner)
-    var trial_context := not is_d3a_sandbox() and DisplayServer.get_name() == "headless"
+    var mr4 := _mr4_owner != null and get_parent() == _mr4_owner and _mr4_scene(_mr4_owner)
+    var trial_context := mr4 or _mr4_owner == null and not is_d3a_sandbox() and DisplayServer.get_name() == "headless"
     if _is_purpose_stock_trial() and (not trial_context or finance_mode != "finite"):
         _market_trial_error = "purpose_stock_v1 requires a bare headless World with finite finance"
         return
@@ -1206,7 +1228,7 @@ func _market_trial_funds() -> Dictionary:
 func prepare_market_trial_day(candidate_day: Variant, incoming: Dictionary = {}, detail: bool = true,
     fail_at: String = "", regional_closed_roads: Variant = null) -> Dictionary:
     _market_trial_pending = {}
-    if _land != null or _market_trial == null or not _market_trial_modes_valid():
+    if _mr4_owner != null or _land != null or _market_trial == null or not _market_trial_modes_valid():
         return MarketTrial.failure("standalone market preparation is unavailable")
     if not MarketTrial.integer_valid(candidate_day, day + 1, day + 1) or turn != 0:
         return MarketTrial.failure("expected the next D-1 day at turn zero")
@@ -1268,7 +1290,7 @@ func step_market_trial_day(candidate_day: Variant, incoming: Dictionary = {}, de
 
 
 func make_market_trial_checkpoint() -> Dictionary:
-    if _market_trial == null:
+    if _mr4_owner != null or _market_trial == null:
         return {}
     if _land != null:
         return _land.checkpoint(self) if _land.phase == "complete" else {}
@@ -1288,7 +1310,7 @@ func restore_market_trial_checkpoint_json(source: String) -> Dictionary:
 
 
 func restore_market_trial_checkpoint(state: Dictionary) -> Dictionary:
-    if is_d3a_sandbox():
+    if _mr4_owner != null or is_d3a_sandbox():
         return MarketTrial.failure("sandbox cannot restore a trial checkpoint")
     if _market_trial == null or not _market_trial_modes_valid():
         return MarketTrial.failure("D-1 market trial is unavailable")
