@@ -140,6 +140,7 @@ func policy():
 
 
 func daily():
+    assert(scene.get_node("SandboxView")._guide.step == 6)
     assert(m.depart(m.move_quote("RE0002")))
     for i in 4:
         assert(m.advance().ok)
