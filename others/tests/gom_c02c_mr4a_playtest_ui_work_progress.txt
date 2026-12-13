@@ -3,8 +3,4 @@ MR-4a 試遊環境の改善・初回交易ガイド / 2026-12-13
 ブランチ docs/phase4c02c-mr4a-playtest-ui-20261213
 仕様 others/specs/gom_phase4c02c_mr4a_playtest_ui_spec_2026-12-13.txt
 検証 others/tests/gom_phase4c02c_mr4a_playtest_ui_test_2026-12-13.txt
-設計承認済み。PR起票は文書のみ。
-U0 現状監査・初回ルート実測: 未着手（設計側はUI・設定・既存試遊結果を確認、丸太2個の初回黒字は未検証）。
-U1 レイアウト/操作、U2 初回ガイド、U3 ログ・会計、U4 検証: 未着手。
-A01〜05 未実施。長期試験・本格装飾・通常保存・NPC/契約対象外。
-各単位で実装・局所検証・コミット、結果と残課題/次の作業を記録。次U0。レビュー・ユーザーマージ後MR5。
+U0 完了 A01 Godot 4.3 headless 正常終了。Day119 丸太2個で片道+0.013333G。次U1。
