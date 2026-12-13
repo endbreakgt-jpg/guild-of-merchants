@@ -1,5 +1,5 @@
 Guild of Merchants / MR-5a-P 作業進捗
-2026-12-13 / 設計承認済・計測開始
+2026-12-13 / 設計承認済・計測開始（2026-12-14 Linux検証完了）
 基準main: fc8da78d54e488d6d35e12dc31f19b4f9d059131（PR74 merge）
 branch: docs/phase4c02c-mr5ap-performance-20261213
 仕様: others/specs/gom_phase4c02c_mr5ap_performance_spec_2026-12-13.txt
@@ -80,3 +80,4 @@ caps 0 31.616 444712 98 6c0983f336f136149beefef47b22b0c0d13cd81090383277faa3d6a5
 局所完了。補足A履歴照合中。実行版ローカル→GitHub（同一tree）be3e9d4→07e9a8b、3000aba→dfa1dd9、891c086→a8388cd、409c1f5→2a0232c、3a2bea6→49d6426、3b53428→4c07ae1、c5d9076→1456c7c、8fa3983→ebba496。基準はfc8da78。
 old-history fc8da78d54 239 0 566.029 317816 171381 94005c1c169f2c33a330f3787844c31634293980165bb9c4c6bbe227a2d1ec36 197902706
 new-history 65cdc959f0 239 0 373.132 345844 171355 2abea9be18aad4cfa93aef4ac9ec7822006a6af4a97999aa1931164d6fd2e284 197902706
+P4 補足A120 65cdc95→759ddd5。全日・完了・次乱数一致。P0〜P4完了。Windows W-01未実施、mainマージはユーザー。
