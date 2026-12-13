@@ -89,6 +89,8 @@ func _ready() -> void:
     _button(top, _day, "1日待機", _advance)
     _body.add_child(_guide)
     _guide.target_requested.connect(_target)
+    _guide.toggle.pressed.connect(_highlight)
+    _notice.text = "新規注文・増量は翌日更新　／　遠隔の相場は観測日の情報です"
     _notice.modulate = _accent
     _body.add_child(_notice)
     var center := _row(_body)
@@ -273,6 +275,7 @@ func _refresh() -> void:
     _neighbors.clear()
     _neighbors.add_item("隣接する移動先")
     _neighbors.set_item_disabled(0, true)
+    _neighbors.selected = 0
     for dest in world.adj.get(world.player.city, []):
         var cost: Dictionary = session.move_quote(dest)
         if not cost.is_empty():
@@ -320,11 +323,11 @@ func _refresh() -> void:
         var r: Dictionary = record.rows[key]
         if (r.side == "sell") != (_direction.current_tab == 0):
             continue
-        var name: String = labels.get(r.purpose, "産業 " + str(labels.get(r.purpose.get_slice(":", 2), r.purpose)))
+        var purpose: String = labels.get(r.purpose, "産業 " + str(labels.get(r.purpose.get_slice(":", 2), r.purpose)))
         var item := _market.create_item(root)
         item.set_metadata(0, key)
         item.set_text(0, world.get_product_name(r.pid))
-        item.set_text(1, name)
+        item.set_text(1, purpose)
         item.set_text(2, str(r.qty))
         item.set_text(3, "%.3f" % r.price)
         for i in 4:
@@ -341,6 +344,19 @@ func _refresh() -> void:
         _market.scroll_to_item(_market.get_selected())
     _refreshing = false
     _render_quote()
+    _highlight()
+
+
+func _highlight() -> void:
+    var gold := Color("ffda91")
+    var step: int = _guide.step
+    _day.modulate = gold if step == 3 else Color.WHITE
+    _prepare.modulate = gold if step == 2 and _city == "RE0002" and _move.disabled else Color.WHITE
+    _move.modulate = gold if step == 2 and _city == "RE0002" and not _move.disabled else Color.WHITE
+    for item in _market.get_root().get_children():
+        var key: String = item.get_metadata(0)
+        var recommended := (step == 1 and key == _guide.BUY) or (step == 4 and key == _guide.SALE)
+        item.set_custom_color(0, gold if recommended else Color.WHITE)
 
 
 func _select_product(key: String) -> void:
@@ -361,7 +377,9 @@ func _select_product(key: String) -> void:
     if _city != world.player.city:
         return
     _pid = key
-    _quantity.set_value_no_signal(1)
+    _refreshing = true
+    _quantity.value = 1
+    _refreshing = false
     _render_quote()
 
 
@@ -424,6 +442,7 @@ func _prepare_move() -> void:
     _route.text = "%sまで%d日\n旅費 %.3fG ＋ 通行税 %.3fG ＋ 道路料 %.3fG ＝ %.3fG" % [
         world.get_city_name(_city), f.days, f.travel, f.tax, f.toll, f.total]
     _move.disabled = f.total > world.player.cash
+    _highlight()
     if _move.disabled:
         _route.text += "　資金不足"
 
@@ -468,6 +487,8 @@ func _execute(action: String, q: Dictionary) -> void:
         "day":
             var report: Dictionary = session.advance()
             _notice.text = "Day %d　日次更新完了" % world.day if not report.is_empty() else "日次処理停止"
+    # Drain input queued during synchronous settlement before enabling controls.
+    await get_tree().process_frame
     _busy = false
     _refresh()
 

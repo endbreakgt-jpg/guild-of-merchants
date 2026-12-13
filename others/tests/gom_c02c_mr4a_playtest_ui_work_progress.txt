@@ -7,3 +7,4 @@ U0 完了 A01 Godot 4.3 headless 正常終了。Day119 丸太2個で片道+0.013
 U1 完了 A02 headless 4寸法・市場選択/最大/上限0・MAP信号/準備/Esc・既存MR4 cases OK。次U2。
 U2 完了 A03 独立起動ON/OFFで開始・5操作後のcheckpoint、プレイヤー、FIFO、revision一致。次RNG 197902706。次U3。
 U3 完了 A04 初回、部分売却・再出発・失敗/再描画・200件超累計、既存公共購入fixture OK。次U4。
+U4 完了 A01〜05 Godot 4.3 headless正常終了。別商品・別都市・先行待機、公共購入集計、MAP入力、4寸法確認。通常起動の既存エラー・GUI未確認はsummary参照。長期なし。次はWindows試遊、レビュー・ユーザーマージ後MR5。

@@ -24,15 +24,43 @@ func run():
     assert(ui._confirm.disabled and ui._quote.is_empty())
     ui._market.get_root().get_first_child().select(0)
     assert(ui._confirm.disabled and ui._quote_details.text.contains("不足"))
-    ui._map.city_picked.emit("RE0002")
+    assert(ui._map.base_map != null)
+    var mouse := InputEventMouseButton.new()
+    mouse.pressed = true
+    mouse.button_index = MOUSE_BUTTON_LEFT
+    mouse.position = ui._map._tex_to_screen(ui._map.city_positions.RE0002)
+    assert(ui._map.get_viewport_rect().has_point(mouse.position))
+    ui._map.get_viewport().push_input(mouse, true)
     assert(ui._confirm.disabled and ui._market_status.text == "未観測")
     ui._prepare_move()
     assert(not ui._move.disabled and ui._map._selected_route.size() == 2)
-    var esc := InputEventAction.new()
-    esc.action = "ui_cancel"
+    var esc := InputEventKey.new()
+    esc.keycode = KEY_ESCAPE
     esc.pressed = true
-    ui._unhandled_key_input(esc)
+    root.push_input(esc, true)
     assert(ui._city == "RE0001" and ui._move.disabled and scene.market.revision == 0)
+    ui._direction.current_tab = 0
+    ui._guide.target.pressed.emit()
+    ui._maximum.pressed.emit()
+    ui._market.get_root().get_child(1).select(0)
+    assert(ui._quantity.value == 1 and ui._quantity.get_line_edit().text == "1")
+    ui._day.pressed.emit()
+    while ui._busy:
+        await process_frame
+    assert(ui._guide.step == 6 and scene.world.day == 120)
+    assert(scene.market.advance(false, "orders").is_empty())
+    ui._refresh()
+    assert(ui._day.disabled and ui._confirm.disabled and ui._notice.text.contains("停止"))
+    scene.free()
+    scene = load("res://scenes/mr4_sandbox.tscn").instantiate()
+    root.add_child(scene)
+    ui = scene.get_node("SandboxView")
+    ui._market.get_root().get_child(1).select(0)
+    assert(ui._quote.pid != "PR001" and not ui._confirm.disabled)
+    ui._confirm.pressed.emit()
+    while ui._busy:
+        await process_frame
+    assert(ui._guide.step == 6 and scene.market.revision == 1)
     print("layout OK")
     scene.free()
     quit()

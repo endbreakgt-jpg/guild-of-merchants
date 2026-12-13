@@ -65,6 +65,7 @@ func test():
     assert(not m.depart(move, "commit") and m.depart(move) and not m.depart(move))
     assert(is_equal_approx(w.player.cash, balance - move.total) and m.quote(key, 1).is_empty())
     assert(m.advance(false, "", true).ok and w.day == 120 and w.player.city == "RE0003")
+    assert(ui._guide.step == 6 and scene.ledger.revision == m.revision)
     assert(m.valid_funds(w._market_trial_funds()) and not m.move_quote("RE0001").is_empty())
     assert(m.intel.market(w, "RE0004").status == "first_report_pending")
     assert(m.intel.market(w, "RE0001").source == "visit")

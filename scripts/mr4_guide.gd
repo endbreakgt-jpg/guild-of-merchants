@@ -19,6 +19,7 @@ func _ready() -> void:
     message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     message.modulate = Color("ffda91")
     add_child(message)
+    target.modulate = message.modulate
     target.text = "対象を選択"
     target.pressed.connect(func(): target_requested.emit(step))
     add_child(target)
