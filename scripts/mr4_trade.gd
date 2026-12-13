@@ -12,6 +12,11 @@ var revision := 0
 var busy := false
 var stopped := ""
 var log_rows := []
+var opening_sources := {}
+var opening_keys := {}
+var deferred := {}
+var closed := {}
+var plan_day := -1
 
 
 func start(world: World) -> bool:
@@ -20,6 +25,7 @@ func start(world: World) -> bool:
         return false
     w = world
     core = w._market_trial
+    _freeze()
     var cfg: Dictionary = core._regional_settings
     return roads.configure(cfg.cities, cfg.roads, cfg.costs) and valid_funds(w._market_trial_funds())
 
@@ -194,11 +200,128 @@ func trade(q: Dictionary, fault := "") -> bool:
     core._purpose_book = next.book
     core._regional_offers = next.offers
     core._external = next.external
+    deferred = next.deferred
+    closed = next.closed
     _settle(next.writes)
     _publish(q.merged({"fifo": next.consumed, "changes": next.changes, "scans": next.scans, "days": next.days}))
     return true
 
 
-func _replan(_next: Dictionary, _q: Dictionary) -> bool:
-    # Fail closed until the same-day projection is installed.
-    return false
+func _freeze() -> void:
+    var o = core._purpose_orders
+    opening_sources = o._roads.sources(core._purpose, o._nominal, w.products)
+    opening_keys = {}
+    for key in core._purpose_book.open:
+        opening_keys[key] = true
+    deferred = {}
+    closed = {}
+    plan_day = w.day
+
+
+func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
+    if plan_day != w.day:
+        return false
+    var o = core._purpose_orders
+    var day := w.day
+    var purpose = next.purpose
+    var later: Dictionary = core._purpose_later_claims(core._household, core._regional_reference)
+    if not later.ok:
+        return false
+    purpose.protect(core._production.purpose_claims(day + 1) + later.claims, core._production.purpose_base_floor(day + 1))
+    if not purpose.error.is_empty():
+        return false
+    var demand: Dictionary = o._demand.snapshot(day, core._production, core._household, core._services,
+        core._regional_reference, purpose, o._roads.horizon)
+    if not demand.ok:
+        return false
+    var terms := {}
+    var export_stock = purpose.fork()
+    var simulations := {}
+    var state: Dictionary = core._external.duplicate(true)
+    var maintenance: Dictionary = core._production.snapshot().maintenance
+    for c in demand.demand:
+        terms[c] = {}
+        for p in demand.demand[c]:
+            var fresh: bool = o._demand.fresh(p)
+            var src: Dictionary = o._roads.source_for(c, opening_sources.get(p, {}), w.products[p].size, fresh)
+            var active := {}
+            for b in demand.demand[c][p]:
+                if opening_keys.has(Book.key(c, b, p, "buy")):
+                    active[b] = true
+            terms[c][p] = {"lead": src.lead, "kind": src.kind, "city": src.city,
+                "window": o._demand.window(p), "fresh": fresh, "open": active}
+        if not all_cities and c != q.city:
+            for p in state.protection[c]:
+                export_stock.rows[c][p].protected = state.protection[c][p]
+            continue
+        var sim := preload("res://scripts/local_supply.gd").new()
+        if not sim.configure(c, core._production._model, maintenance, demand.demand[c], purpose.rows[c],
+                purpose.priority, {}, day, terms[c], false):
+            return false
+        sim.advance(sim.horizon)
+        sim.protect(export_stock.rows[c])
+        simulations[c] = sim
+        state.protection[c] = {}
+        for p in export_stock.rows[c]:
+            var amount: float = export_stock.rows[c][p].protected
+            if amount > purpose.rows[c][p].protected:
+                state.protection[c][p] = amount
+    var adjusted: Dictionary = o._demand.snapshot(day, core._production, core._household, core._services,
+        core._regional_reference, export_stock, o._roads.horizon)
+    if not adjusted.ok:
+        return false
+    var book: Dictionary = core._purpose_book.duplicate(true)
+    var offers: Dictionary = core._regional_offers.duplicate(true)
+    var wishes := {}
+    var days := 0
+    var waiting := deferred.duplicate(true)
+    for c in simulations:
+        var projected: Dictionary = simulations[c].project(day, adjusted.demand[c], terms[c], purpose.rows[c])
+        if projected.is_empty():
+            return false
+        days += simulations[c].elapsed
+        waiting[c] = {}
+        for p in projected:
+            for b in projected[p]:
+                var row: Dictionary = projected[p][b]
+                wishes[Book.key(c, b, p, "buy")] = [row.qty, row.raw]
+        for p in export_stock.rows[c]:
+            var v: Dictionary = export_stock.view(c, p)
+            wishes[Book.key(c, "free", p, "sell")] = [v.purchase_limit, v.sale_quantity]
+    var changes := {}
+    var history := closed.duplicate(true)
+    for key in wishes:
+        var n: int = wishes[key][0]
+        var order: Dictionary = book.open.get(key, {})
+        var left := 0
+        if not order.is_empty():
+            var filled: int = q.quantity if key == q.key else 0
+            left = mini(order.open_qty - filled, n)
+            if left < order.open_qty:
+                changes[key] = [order.open_qty, filled, n, left, wishes[key][1]]
+            order.delivered += filled
+            order.open_qty = left
+            offers[key].quantity = left
+            if left == 0:
+                history[key] = order
+                book.open.erase(key)
+                offers.erase(key)
+        if n > left:
+            waiting[key.get_slice("/", 0)][key] = n - left
+    if not changes.has(q.key):
+        return false
+    # Reachability follows the public remainder, including closed or capped sellers.
+    var final: Dictionary = o._roads.sources(export_stock, o._nominal, w.products)
+    for p in final:
+        for c in final[p]:
+            final[p][c].units = book.open.get(Book.key(c, "free", p, "sell"), {}).get("open_qty", 0)
+    for c in terms:
+        state.sources[c] = {}
+        for p in terms[c]:
+            var t: Dictionary = terms[c][p]
+            var end: Dictionary = o._roads.source_for(c, final.get(p, {}), w.products[p].size, t.fresh)
+            if end.kind != t.kind or end.city != t.city:
+                state.sources[c][p] = [t.kind, t.city, str(t.lead), end.kind, end.city, str(end.lead)]
+    next.merge({"book": book, "offers": offers, "changes": changes, "external": state,
+        "deferred": waiting, "closed": history, "scans": simulations.size(), "days": days})
+    return true
