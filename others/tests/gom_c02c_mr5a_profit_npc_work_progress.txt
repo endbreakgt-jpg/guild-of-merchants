@@ -1,0 +1,16 @@
+Guild of Merchants / MR-5a 作業進捗
+2026-12-13 / 設計承認済・実装未着手
+基準main: 3e8e94f88154cb4ec690a0419c7449882ecd59ab
+branch: docs/phase4c02c-mr5a-profit-npc-20261213
+仕様: others/specs/gom_phase4c02c_mr5a_profit_npc_spec_2026-12-13.txt
+検証: others/tests/gom_phase4c02c_mr5a_profit_npc_test_2026-12-13.txt
+前工程: PR72/73 mainマージ済、MR4/4a summary/reproduce参照。MR4のA/B原本は条件/影響範囲を照合して再利用。
+U0 接続監査: 未着手
+U1 共通取引/移動: 未着手
+U2 NPC情報: 未着手
+U3 利益型NPC判断: 未着手
+U4 日次/競合/観測: 未着手
+U5 試遊/検証: 未着手
+A-01〜08、B-00〜04: 未実施。W-01: 未実施。T3/T4: 今回対象外。
+次: U0。単位・試験条件ごとに完了/未完、実行SHA/設定/期間/検算/次RNG/原本hash/時間/RSS/再現手順/残課題を追記または更新しcommit。原本をGitHubへ登録しない。途中再開時に済んだ条件を無条件で再実行しない。
+通常save不可、旧既定維持、MR5b以降は別承認。mainマージはユーザー。
