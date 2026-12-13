@@ -75,15 +75,20 @@ func test():
         scene.free()
         quit()
         return
+    fixture("RE0003", "PR017", 3)
+    var bread := "RE0003/household/PR017/buy"
+    var bq = m.quote(bread, 3)
+    assert(bq.remaining == 10 and m.trade(bq) and m.core._purpose_book.open[bread].open_qty == 7)
     fixture("RE0003", "PR003", 3)
     key = "RE0003/industry:RE0003:MILL/PR003/buy"
-    var flour := "RE0003/household/PR083/buy"
+    var flour := "RE0003/industry:RE0003:BAKE/PR083/buy"
     var initial = m.core._purpose_book.open[flour].open_qty
     q = m.quote(key, 3)
     var before = m.core.prepare(w.day + 1, w.stock, w.price, w._market_trial_funds(), {}, false, "", null, true)
     assert(before.ok and m.trade(q))
     var residual = m.core._purpose_book.open.get(flour, {}).get("open_qty", 0)
     print("wheat ", q.remaining, " -> ", m.core._purpose_book.open[key].open_qty, " flour ", initial, " -> ", residual)
+    print(m.log_rows.back().changes)
     assert(residual < initial and m.core._purpose_book.open[key].open_qty == q.remaining - 3)
     var after = m.advance(false, "", true)
     assert(after.ok)
