@@ -19,3 +19,4 @@ A04 e8e4d0d/4b0a698 cases確認。両方向180通り・出発1回課金・移動
 A05 4b0a698 cases＋supplyでMAP/数量/用途卸/訪問とDay127週報7日差OK。Windows未実施。
 B00 digest比較用probeと検算コード。MR4保存は引き続き禁止。
 B00 fa575d42 Day119〜127 digest/RNG197902706両原本一致 各日24都市2160仮想日。full19.89秒328240KiB/日平均2.019秒、off14.27秒264868KiB/1.398秒。各862B SHA256 35ba8548ef405e63fb5944bbbf5e03855696053878caa53f732e9fc992a52649 / c59614d275f0bfd1c186697fc2084d492e9a35be932c4046c023785060973c93。A/B runner構文OK。次B01。
+B01 72615cdc D3a floor_v1 120 play core quiet、MR3a原本902feea7と初期・日次core/land・期末・次乱数197902706一致。verify OK。110.72秒444428KiB $(wc -c </workspace/scratch/742918900924/mr3-work/mr4-b01.jsonl)B bdc3d42361a5c597c0c57bf33ec5a8286b3ed2efcb917f53186313bd94c62885。
