@@ -18,11 +18,15 @@ var opening_keys := {}
 var deferred := {}
 var closed := {}
 var plan_day := -1
+const HOMES := {"NPC02": "RE0002", "NPC04": "RE0010", "NPC06": "RE0017"}
+var competing := false
 
 
 func start(world: World) -> bool:
     if w != null or world._mr4_owner == null or world.get_parent() != world._mr4_owner \
             or not world._mr4_scene(world._mr4_owner) or world._market_trial == null:
+        return false
+    if world._mr4_owner.market != self or not world._mr4_owner.competition in ["off", "profit_v1"]:
         return false
     w = world
     core = w._market_trial
@@ -33,6 +37,14 @@ func start(world: World) -> bool:
         w.key_items[row.key_id] = row
     if w.key_items.is_empty():
         return false
+    if not w.traders.is_empty():
+        return false
+    competing = w._mr4_owner.competition == "profit_v1"
+    if competing:
+        for id in HOMES:
+            w.traders.append({"id": id, "city": HOMES[id], "cash": 200.0, "cap": 30,
+                "cargo": {}, "key_items": {}, "enroute": false, "dest": "",
+                "arrival_day": 0, "last_arrival_day": 119})
     intel.visit(w)
     _freeze()
     var cfg: Dictionary = core._regional_settings
@@ -50,7 +62,14 @@ func valid_funds(f: Dictionary) -> bool:
             if not account.has(city) or not is_finite(account[city]) or account[city] < 0:
                 return false
             total += account[city]
-    return absf(total - 92900) < 0.000001
+    if w.traders.size() != (HOMES.size() if competing else 0):
+        return false
+    for i in w.traders.size():
+        var npc := w.traders[i]
+        if npc.id != HOMES.keys()[i] or not is_finite(npc.cash) or npc.cash < 0:
+            return false
+        total += npc.cash
+    return absf(total - (93500 if competing else 92900)) < 0.000001
 
 
 func ready() -> bool:

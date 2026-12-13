@@ -1,5 +1,10 @@
 extends Node2D
 
+@export_enum("off", "profit_v1") var competition := "off":
+    set(value):
+        if not is_inside_tree():
+            competition = value
+
 var world: World
 var ledger := preload("res://scripts/mr4_ledger.gd").new()
 var render := true
@@ -8,6 +13,10 @@ var startup_error := ""
 
 
 func _ready() -> void:
+    if not competition in ["off", "profit_v1"]:
+        startup_error = "unknown competition mode"
+        $Status.text = startup_error
+        return
     var candidate := World.new()
     candidate.name = "World"
     var selected := candidate.select_mr4_sandbox(self)
