@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://lynjkktw8w7"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/city_accounts.account.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.city.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.opening.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.ending.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.lowest.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.minimum.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.zero.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.zero.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.zero.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.zero.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.zero.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.income.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.expense.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.expense.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.expense.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.external.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/city_accounts.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/city_accounts.account.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.city.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.opening.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.ending.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.lowest.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.minimum.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.zero.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.zero.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.zero.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.zero.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.zero.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.income.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.expense.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.expense.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.expense.translation", "res://others/tests/gom_c02a_economy_diagnosis/city_accounts.external.translation"]
+
+[params]
+
+compress=true
+delimiter=0

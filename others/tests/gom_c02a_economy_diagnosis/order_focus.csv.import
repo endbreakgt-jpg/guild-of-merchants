@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cihs6tkejden2"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/order_focus.city.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.pid.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.side.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.desired.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.allocated.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.unassigned.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.adjacent.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.remote.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.observations.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.funds.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.route.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.unregistered.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/order_focus.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/order_focus.city.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.pid.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.side.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.desired.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.allocated.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.unassigned.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.adjacent.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.remote.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.observations.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.funds.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.route.translation", "res://others/tests/gom_c02a_economy_diagnosis/order_focus.unregistered.translation"]
+
+[params]
+
+compress=true
+delimiter=0

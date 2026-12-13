@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cpc3k8nhxoorq"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2a_carrier_diagnosis/reasons.start.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/reasons.end.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/reasons.basis.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/reasons.reason.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/reasons.count.translation"]
+
+source_file="res://others/tests/gom_c02b2a_carrier_diagnosis/reasons.csv"
+dest_files=["res://others/tests/gom_c02b2a_carrier_diagnosis/reasons.start.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/reasons.end.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/reasons.basis.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/reasons.reason.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/reasons.count.translation"]
+
+[params]
+
+compress=true
+delimiter=0

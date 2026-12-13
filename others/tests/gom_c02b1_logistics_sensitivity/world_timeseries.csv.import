@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cbpffqvv620e0"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.bucket.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.first.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.last.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.boundary.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.boundary.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.external.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.external.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.opening.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.ending.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.lowest.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.private.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.escrow.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.storage.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.private.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.change.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.bucket.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.first.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.last.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.boundary.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.boundary.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.external.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.external.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.opening.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.ending.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.lowest.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.private.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.escrow.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.storage.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.private.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/world_timeseries.change.translation"]
+
+[params]
+
+compress=true
+delimiter=0

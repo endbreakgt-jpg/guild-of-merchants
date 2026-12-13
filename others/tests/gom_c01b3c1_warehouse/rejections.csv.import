@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://c44aoh81faq2c"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3c1_warehouse/rejections.count.translation"]
+
+source_file="res://others/tests/gom_c01b3c1_warehouse/rejections.csv"
+dest_files=["res://others/tests/gom_c01b3c1_warehouse/rejections.count.translation"]
+
+[params]
+
+compress=true
+delimiter=0

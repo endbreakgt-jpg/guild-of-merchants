@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://sovrhjex2p68"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2b_carrier_search/checkpoints.days.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.day.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.delivered.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.last90.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.loaded.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.empty.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.low.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.loaded.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.actual.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.logistics.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.zero.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.travel.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.travel.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.stay.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.ordinary.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.remote.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.overlapping.translation"]
+
+source_file="res://others/tests/gom_c02b2b_carrier_search/checkpoints.csv"
+dest_files=["res://others/tests/gom_c02b2b_carrier_search/checkpoints.days.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.day.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.delivered.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.last90.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.loaded.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.empty.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.low.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.loaded.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.actual.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.logistics.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.zero.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.travel.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.travel.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.stay.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.ordinary.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.remote.translation", "res://others/tests/gom_c02b2b_carrier_search/checkpoints.overlapping.translation"]
+
+[params]
+
+compress=true
+delimiter=0

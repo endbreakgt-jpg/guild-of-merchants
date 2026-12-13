@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://c8mntiuv2vxux"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr1_purpose_stock_120/city.province.translation", "res://others/tests/gom_c02c_mr1_purpose_stock_120/city.min.translation", "res://others/tests/gom_c02c_mr1_purpose_stock_120/city.max.translation", "res://others/tests/gom_c02c_mr1_purpose_stock_120/city.mean.translation", "res://others/tests/gom_c02c_mr1_purpose_stock_120/city.nb.translation"]
+
+source_file="res://others/tests/gom_c02c_mr1_purpose_stock_120/city.csv"
+dest_files=["res://others/tests/gom_c02c_mr1_purpose_stock_120/city.province.translation", "res://others/tests/gom_c02c_mr1_purpose_stock_120/city.min.translation", "res://others/tests/gom_c02c_mr1_purpose_stock_120/city.max.translation", "res://others/tests/gom_c02c_mr1_purpose_stock_120/city.mean.translation", "res://others/tests/gom_c02c_mr1_purpose_stock_120/city.nb.translation"]
+
+[params]
+
+compress=true
+delimiter=0

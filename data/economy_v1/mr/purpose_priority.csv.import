@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://byj0h5ylpsukx"
+
+[deps]
+
+files=["res://data/economy_v1/mr/purpose_priority.priority.translation"]
+
+source_file="res://data/economy_v1/mr/purpose_priority.csv"
+dest_files=["res://data/economy_v1/mr/purpose_priority.priority.translation"]
+
+[params]
+
+compress=true
+delimiter=0

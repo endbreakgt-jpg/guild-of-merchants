@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b3hocwswvpxf5"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/water.route.translation", "res://others/tests/gom_c02a_economy_diagnosis/water.source.translation", "res://others/tests/gom_c02a_economy_diagnosis/water.destination.translation", "res://others/tests/gom_c02a_economy_diagnosis/water.pid.translation", "res://others/tests/gom_c02a_economy_diagnosis/water.shipped.translation", "res://others/tests/gom_c02a_economy_diagnosis/water.received.translation", "res://others/tests/gom_c02a_economy_diagnosis/water.lost.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/water.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/water.route.translation", "res://others/tests/gom_c02a_economy_diagnosis/water.source.translation", "res://others/tests/gom_c02a_economy_diagnosis/water.destination.translation", "res://others/tests/gom_c02a_economy_diagnosis/water.pid.translation", "res://others/tests/gom_c02a_economy_diagnosis/water.shipped.translation", "res://others/tests/gom_c02a_economy_diagnosis/water.received.translation", "res://others/tests/gom_c02a_economy_diagnosis/water.lost.translation"]
+
+[params]
+
+compress=true
+delimiter=0

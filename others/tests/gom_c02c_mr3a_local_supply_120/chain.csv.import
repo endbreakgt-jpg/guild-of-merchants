@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dkcso8vhvunof"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr3a_local_supply_120/chain.pid.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.actual.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.actual.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.control.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.input.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.new.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.new.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.new.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.new.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.next.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.next.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.old.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.old.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.old.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.old.translation"]
+
+source_file="res://others/tests/gom_c02c_mr3a_local_supply_120/chain.csv"
+dest_files=["res://others/tests/gom_c02c_mr3a_local_supply_120/chain.pid.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.actual.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.actual.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.control.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.input.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.new.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.new.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.new.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.new.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.next.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.next.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.old.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.old.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.old.translation", "res://others/tests/gom_c02c_mr3a_local_supply_120/chain.old.translation"]
+
+[params]
+
+compress=true
+delimiter=0

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dwx64cpcnu3rg"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2c_carrier_efficiency/live_priority_120.city.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/live_priority_120.guard.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/live_priority_120.accepted.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/live_priority_120.accepted.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/live_priority_120.delivered.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/live_priority_120.delivered.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/live_priority_120.delivery.translation"]
+
+source_file="res://others/tests/gom_c02b2c_carrier_efficiency/live_priority_120.csv"
+dest_files=["res://others/tests/gom_c02b2c_carrier_efficiency/live_priority_120.city.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/live_priority_120.guard.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/live_priority_120.accepted.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/live_priority_120.accepted.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/live_priority_120.delivered.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/live_priority_120.delivered.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/live_priority_120.delivery.translation"]
+
+[params]
+
+compress=true
+delimiter=0

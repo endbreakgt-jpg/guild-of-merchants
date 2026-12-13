@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cosif65aa3rk7"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.observed.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.rank.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.day.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.source.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.destination.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.product.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.scope.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.days.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.qty.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.arriving.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.source.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.ask.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.bid.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.tax.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.travel.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.profit.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.profit.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.observed.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.rank.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.day.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.source.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.destination.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.product.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.scope.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.days.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.qty.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.arriving.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.source.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.ask.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.bid.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.tax.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.travel.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.profit.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_top.profit.translation"]
+
+[params]
+
+compress=true
+delimiter=0

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://c7cfjpe48ao03"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/load.wall.translation", "res://others/tests/gom_c02a_economy_diagnosis/load.cpu.translation", "res://others/tests/gom_c02a_economy_diagnosis/load.cpu.translation", "res://others/tests/gom_c02a_economy_diagnosis/load.rss.translation", "res://others/tests/gom_c02a_economy_diagnosis/load.step.translation", "res://others/tests/gom_c02a_economy_diagnosis/load.trace.translation", "res://others/tests/gom_c02a_economy_diagnosis/load.audit.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/load.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/load.wall.translation", "res://others/tests/gom_c02a_economy_diagnosis/load.cpu.translation", "res://others/tests/gom_c02a_economy_diagnosis/load.cpu.translation", "res://others/tests/gom_c02a_economy_diagnosis/load.rss.translation", "res://others/tests/gom_c02a_economy_diagnosis/load.step.translation", "res://others/tests/gom_c02a_economy_diagnosis/load.trace.translation", "res://others/tests/gom_c02a_economy_diagnosis/load.audit.translation"]
+
+[params]
+
+compress=true
+delimiter=0

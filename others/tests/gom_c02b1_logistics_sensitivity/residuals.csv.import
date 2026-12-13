@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dpvmphfjbvhl"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/residuals.source.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/residuals.account.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/residuals.world.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/residuals.product.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/residuals.market.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/residuals.buffer.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/residuals.backlog.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/residuals.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/residuals.source.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/residuals.account.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/residuals.world.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/residuals.product.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/residuals.market.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/residuals.buffer.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/residuals.backlog.translation"]
+
+[params]
+
+compress=true
+delimiter=0

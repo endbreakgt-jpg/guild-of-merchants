@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cqq5cpqnyo5wt"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/opportunity_recurrence.source.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_recurrence.destination.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_recurrence.product.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_recurrence.samples.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_recurrence.samples.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_recurrence.max.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/opportunity_recurrence.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/opportunity_recurrence.source.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_recurrence.destination.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_recurrence.product.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_recurrence.samples.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_recurrence.samples.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_recurrence.max.translation"]
+
+[params]
+
+compress=true
+delimiter=0

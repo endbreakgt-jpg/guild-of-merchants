@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cfw1uiss0wuiq"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/conditions.source.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.days.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.start.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.end.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.trace.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.rank.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.base.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.cap.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.stay.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.travel.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.travel.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.sha.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.seed.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.hashes.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.state.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.orders.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.next.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/conditions.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/conditions.source.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.days.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.start.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.end.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.trace.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.rank.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.base.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.cap.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.stay.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.travel.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.travel.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.sha.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.seed.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.hashes.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.state.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.orders.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/conditions.next.translation"]
+
+[params]
+
+compress=true
+delimiter=0

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dvwo7su7un1eq"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2b_carrier_search/journey_outcomes.npc.translation", "res://others/tests/gom_c02b2b_carrier_search/journey_outcomes.remote.translation", "res://others/tests/gom_c02b2b_carrier_search/journey_outcomes.outcome.translation", "res://others/tests/gom_c02b2b_carrier_search/journey_outcomes.episodes.translation"]
+
+source_file="res://others/tests/gom_c02b2b_carrier_search/journey_outcomes.csv"
+dest_files=["res://others/tests/gom_c02b2b_carrier_search/journey_outcomes.npc.translation", "res://others/tests/gom_c02b2b_carrier_search/journey_outcomes.remote.translation", "res://others/tests/gom_c02b2b_carrier_search/journey_outcomes.outcome.translation", "res://others/tests/gom_c02b2b_carrier_search/journey_outcomes.episodes.translation"]
+
+[params]
+
+compress=true
+delimiter=0

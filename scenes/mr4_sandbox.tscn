@@ -1,4 +1,4 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=2 format=3 uid="uid://pp30u8s2xik6"]
 
 [ext_resource type="Script" path="res://scripts/mr4_sandbox.gd" id="1"]
 

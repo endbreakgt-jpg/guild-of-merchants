@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bo6lqrgpx10tc"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/conditions.seed.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.initial.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.world.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.player.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.npc.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.trace.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.days.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.start.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.hash.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.final.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.final.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.next.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.sha.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.schema.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/conditions.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/conditions.seed.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.initial.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.world.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.player.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.npc.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.trace.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.days.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.start.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.hash.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.final.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.final.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.next.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.sha.translation", "res://others/tests/gom_c02a_economy_diagnosis/conditions.schema.translation"]
+
+[params]
+
+compress=true
+delimiter=0

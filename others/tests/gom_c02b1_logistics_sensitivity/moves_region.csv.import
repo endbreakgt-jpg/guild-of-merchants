@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://brkfq0qn6g52c"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.province.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.kind.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.moves.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.days.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.used.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.slots.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.capacity.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.capacity.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.reward.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.quote.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.paid.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.waived.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.waived.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.loss.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.margin.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.province.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.kind.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.moves.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.days.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.used.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.slots.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.capacity.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.capacity.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.reward.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.quote.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.paid.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.waived.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.waived.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.loss.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/moves_region.margin.translation"]
+
+[params]
+
+compress=true
+delimiter=0

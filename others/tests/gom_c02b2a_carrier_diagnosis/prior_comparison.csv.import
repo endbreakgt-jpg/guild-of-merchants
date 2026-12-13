@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b5cvhdns3prol"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.source.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.days.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.delivered.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.last90.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.loaded.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.empty.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.recovery.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.load.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.reward.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.travel.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.zero.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.last.translation"]
+
+source_file="res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.csv"
+dest_files=["res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.source.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.days.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.delivered.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.last90.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.loaded.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.empty.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.recovery.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.load.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.reward.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.travel.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.zero.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/prior_comparison.last.translation"]
+
+[params]
+
+compress=true
+delimiter=0

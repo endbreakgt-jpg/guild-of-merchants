@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://juf0420wmpco"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.city.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.origin.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.commission.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.commission.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.commission.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.commission.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.warehouse.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.warehouse.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.warehouse.translation"]
+
+source_file="res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.csv"
+dest_files=["res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.city.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.origin.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.commission.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.commission.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.commission.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.commission.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.warehouse.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.warehouse.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/city_burden.warehouse.translation"]
+
+[params]
+
+compress=true
+delimiter=0

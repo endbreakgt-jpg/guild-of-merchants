@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://br816o732ygo8"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3c2r_recovery/reasons.seed.translation", "res://others/tests/gom_c01b3c2r_recovery/reasons.days.translation", "res://others/tests/gom_c01b3c2r_recovery/reasons.tracking.translation", "res://others/tests/gom_c01b3c2r_recovery/reasons.finance.translation", "res://others/tests/gom_c01b3c2r_recovery/reasons.reason.translation", "res://others/tests/gom_c01b3c2r_recovery/reasons.job.translation"]
+
+source_file="res://others/tests/gom_c01b3c2r_recovery/reasons.csv"
+dest_files=["res://others/tests/gom_c01b3c2r_recovery/reasons.seed.translation", "res://others/tests/gom_c01b3c2r_recovery/reasons.days.translation", "res://others/tests/gom_c01b3c2r_recovery/reasons.tracking.translation", "res://others/tests/gom_c01b3c2r_recovery/reasons.finance.translation", "res://others/tests/gom_c01b3c2r_recovery/reasons.reason.translation", "res://others/tests/gom_c01b3c2r_recovery/reasons.job.translation"]
+
+[params]
+
+compress=true
+delimiter=0

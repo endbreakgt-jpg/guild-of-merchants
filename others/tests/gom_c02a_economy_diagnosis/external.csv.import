@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bro3lox5600qu"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/external.market.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.city.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.pid.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.direction.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.requested.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.executed.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.value.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.capacity.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.short.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.actual.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/external.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/external.market.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.city.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.pid.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.direction.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.requested.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.executed.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.value.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.capacity.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.short.translation", "res://others/tests/gom_c02a_economy_diagnosis/external.actual.translation"]
+
+[params]
+
+compress=true
+delimiter=0

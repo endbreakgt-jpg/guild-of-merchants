@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://6n3r8f1j2rj"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2b_carrier_search/conditions.base.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.start.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.end.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.trace.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.hashes.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.rng.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.last.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.last.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.wall.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.cpu.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.cpu.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.step.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.trace.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.checker.translation"]
+
+source_file="res://others/tests/gom_c02b2b_carrier_search/conditions.csv"
+dest_files=["res://others/tests/gom_c02b2b_carrier_search/conditions.base.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.start.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.end.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.trace.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.hashes.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.rng.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.last.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.last.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.wall.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.cpu.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.cpu.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.step.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.trace.translation", "res://others/tests/gom_c02b2b_carrier_search/conditions.checker.translation"]
+
+[params]
+
+compress=true
+delimiter=0

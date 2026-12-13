@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://qj7jlnfnmo50"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/orders.side.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/orders.desired.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/orders.allocated.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/orders.unassigned.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/orders.adjacent.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/orders.remote.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/orders.funds.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/orders.route.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/orders.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/orders.side.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/orders.desired.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/orders.allocated.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/orders.unassigned.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/orders.adjacent.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/orders.remote.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/orders.funds.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/orders.route.translation"]
+
+[params]
+
+compress=true
+delimiter=0

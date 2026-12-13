@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://m4ne3pxc5nkk"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.industry.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.pid.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.required.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.consumed.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.shortage.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.short.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.binding.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.current.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.longest.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.last.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.industry.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.pid.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.required.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.consumed.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.shortage.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.short.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.binding.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.current.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.longest.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/local_industry.last.translation"]
+
+[params]
+
+compress=true
+delimiter=0

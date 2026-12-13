@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dy23btnis78pq"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/opportunity_days.day.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/opportunity_days.scope.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/opportunity_days.feasible.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/opportunity_days.positive.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/opportunity_days.positive.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/opportunity_days.median.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/opportunity_days.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/opportunity_days.day.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/opportunity_days.scope.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/opportunity_days.feasible.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/opportunity_days.positive.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/opportunity_days.positive.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/opportunity_days.median.translation"]
+
+[params]
+
+compress=true
+delimiter=0

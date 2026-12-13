@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cx88byfjdy5ew"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/public_spending.city.translation", "res://others/tests/gom_c02a_economy_diagnosis/public_spending.category.translation", "res://others/tests/gom_c02a_economy_diagnosis/public_spending.quoted.translation", "res://others/tests/gom_c02a_economy_diagnosis/public_spending.paid.translation", "res://others/tests/gom_c02a_economy_diagnosis/public_spending.unpaid.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/public_spending.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/public_spending.city.translation", "res://others/tests/gom_c02a_economy_diagnosis/public_spending.category.translation", "res://others/tests/gom_c02a_economy_diagnosis/public_spending.quoted.translation", "res://others/tests/gom_c02a_economy_diagnosis/public_spending.paid.translation", "res://others/tests/gom_c02a_economy_diagnosis/public_spending.unpaid.translation"]
+
+[params]
+
+compress=true
+delimiter=0

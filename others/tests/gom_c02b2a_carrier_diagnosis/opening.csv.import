@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bstcnrc7eo2hy"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2a_carrier_diagnosis/opening.npc.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/opening.role.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/opening.city.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/opening.home.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/opening.cash.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/opening.capacity.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/opening.province.translation"]
+
+source_file="res://others/tests/gom_c02b2a_carrier_diagnosis/opening.csv"
+dest_files=["res://others/tests/gom_c02b2a_carrier_diagnosis/opening.npc.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/opening.role.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/opening.city.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/opening.home.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/opening.cash.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/opening.capacity.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/opening.province.translation"]
+
+[params]
+
+compress=true
+delimiter=0

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cplqwfyllihat"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.first.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.last.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.travel.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.travel.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.travel.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.jobs.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.quantity.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.end.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.first.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.last.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.travel.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.travel.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.travel.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.jobs.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.quantity.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics_periods.end.translation"]
+
+[params]
+
+compress=true
+delimiter=0

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cgycw8fg2igu5"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3c2_relay/routes_360.hub.translation", "res://others/tests/gom_c01b3c2_relay/routes_360.destination.translation", "res://others/tests/gom_c01b3c2_relay/routes_360.origin.translation", "res://others/tests/gom_c01b3c2_relay/routes_360.accepted.translation", "res://others/tests/gom_c01b3c2_relay/routes_360.delivered.translation", "res://others/tests/gom_c01b3c2_relay/routes_360.quantity.translation", "res://others/tests/gom_c01b3c2_relay/routes_360.delivered.translation", "res://others/tests/gom_c01b3c2_relay/routes_360.days.translation", "res://others/tests/gom_c01b3c2_relay/routes_360.reward.translation"]
+
+source_file="res://others/tests/gom_c01b3c2_relay/routes_360.csv"
+dest_files=["res://others/tests/gom_c01b3c2_relay/routes_360.hub.translation", "res://others/tests/gom_c01b3c2_relay/routes_360.destination.translation", "res://others/tests/gom_c01b3c2_relay/routes_360.origin.translation", "res://others/tests/gom_c01b3c2_relay/routes_360.accepted.translation", "res://others/tests/gom_c01b3c2_relay/routes_360.delivered.translation", "res://others/tests/gom_c01b3c2_relay/routes_360.quantity.translation", "res://others/tests/gom_c01b3c2_relay/routes_360.delivered.translation", "res://others/tests/gom_c01b3c2_relay/routes_360.days.translation", "res://others/tests/gom_c01b3c2_relay/routes_360.reward.translation"]
+
+[params]
+
+compress=true
+delimiter=0

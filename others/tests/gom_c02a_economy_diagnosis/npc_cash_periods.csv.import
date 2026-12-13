@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://ddnm6t3ccwvea"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.kind.translation", "res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.id.translation", "res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.bucket.translation", "res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.first.translation", "res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.last.translation", "res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.opening.translation", "res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.ending.translation", "res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.min.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.kind.translation", "res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.id.translation", "res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.bucket.translation", "res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.first.translation", "res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.last.translation", "res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.opening.translation", "res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.ending.translation", "res://others/tests/gom_c02a_economy_diagnosis/npc_cash_periods.min.translation"]
+
+[params]
+
+compress=true
+delimiter=0

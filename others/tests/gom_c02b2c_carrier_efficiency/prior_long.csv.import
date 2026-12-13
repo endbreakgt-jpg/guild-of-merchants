@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://vwv2josbalvw"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.base.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.start.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.end.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.trace.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.hashes.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.rng.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.last.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.last.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.wall.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.cpu.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.cpu.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.step.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.trace.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.checker.translation"]
+
+source_file="res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.csv"
+dest_files=["res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.base.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.start.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.end.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.trace.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.hashes.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.rng.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.last.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.last.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.wall.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.cpu.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.cpu.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.step.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.trace.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_long.checker.translation"]
+
+[params]
+
+compress=true
+delimiter=0

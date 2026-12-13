@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://80aeks5u2cjq"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/opportunity_days.day.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_days.scope.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_days.feasible.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_days.positive.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_days.positive.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_days.median.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/opportunity_days.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/opportunity_days.day.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_days.scope.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_days.feasible.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_days.positive.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_days.positive.translation", "res://others/tests/gom_c02a_economy_diagnosis/opportunity_days.median.translation"]
+
+[params]
+
+compress=true
+delimiter=0

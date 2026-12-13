@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b5jmm06k53y3k"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2a_carrier_diagnosis/masters.sha256.translation"]
+
+source_file="res://others/tests/gom_c02b2a_carrier_diagnosis/masters.csv"
+dest_files=["res://others/tests/gom_c02b2a_carrier_diagnosis/masters.sha256.translation"]
+
+[params]
+
+compress=true
+delimiter=0

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b8grl7opyu1sx"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2a_carrier_diagnosis/geography.start.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/geography.end.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/geography.origin.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/geography.origin.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/geography.feasible.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/geography.funds.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/geography.local.translation"]
+
+source_file="res://others/tests/gom_c02b2a_carrier_diagnosis/geography.csv"
+dest_files=["res://others/tests/gom_c02b2a_carrier_diagnosis/geography.start.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/geography.end.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/geography.origin.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/geography.origin.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/geography.feasible.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/geography.funds.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/geography.local.translation"]
+
+[params]
+
+compress=true
+delimiter=0

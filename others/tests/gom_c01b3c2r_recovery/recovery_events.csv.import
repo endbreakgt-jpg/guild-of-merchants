@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dkb7q5f1rkfej"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3c2r_recovery/recovery_events.seed.translation", "res://others/tests/gom_c01b3c2r_recovery/recovery_events.days.translation", "res://others/tests/gom_c01b3c2r_recovery/recovery_events.tracking.translation", "res://others/tests/gom_c01b3c2r_recovery/recovery_events.finance.translation", "res://others/tests/gom_c01b3c2r_recovery/recovery_events.event.translation", "res://others/tests/gom_c01b3c2r_recovery/recovery_events.count.translation"]
+
+source_file="res://others/tests/gom_c01b3c2r_recovery/recovery_events.csv"
+dest_files=["res://others/tests/gom_c01b3c2r_recovery/recovery_events.seed.translation", "res://others/tests/gom_c01b3c2r_recovery/recovery_events.days.translation", "res://others/tests/gom_c01b3c2r_recovery/recovery_events.tracking.translation", "res://others/tests/gom_c01b3c2r_recovery/recovery_events.finance.translation", "res://others/tests/gom_c01b3c2r_recovery/recovery_events.event.translation", "res://others/tests/gom_c01b3c2r_recovery/recovery_events.count.translation"]
+
+[params]
+
+compress=true
+delimiter=0

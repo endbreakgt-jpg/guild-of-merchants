@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://c2bqkhwxlhdy8"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/relay_wait_reasons.reason.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/relay_wait_reasons.job.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/relay_wait_reasons.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/relay_wait_reasons.reason.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/relay_wait_reasons.job.translation"]
+
+[params]
+
+compress=true
+delimiter=0

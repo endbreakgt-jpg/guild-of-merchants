@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bewuh44s03pwp"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr3_regional_price_120/product_trips.pairs.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/product_trips.positive.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/product_trips.positive.translation"]
+
+source_file="res://others/tests/gom_c02c_mr3_regional_price_120/product_trips.csv"
+dest_files=["res://others/tests/gom_c02c_mr3_regional_price_120/product_trips.pairs.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/product_trips.positive.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/product_trips.positive.translation"]
+
+[params]
+
+compress=true
+delimiter=0

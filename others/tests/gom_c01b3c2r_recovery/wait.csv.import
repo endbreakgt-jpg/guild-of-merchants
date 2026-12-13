@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://qsigpnmt7jr8"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3c2r_recovery/wait.seed.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.days.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.tracking.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.finance.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.status.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.count.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.mean.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.median.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.p90.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.max.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.at.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.at.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.at.translation"]
+
+source_file="res://others/tests/gom_c01b3c2r_recovery/wait.csv"
+dest_files=["res://others/tests/gom_c01b3c2r_recovery/wait.seed.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.days.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.tracking.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.finance.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.status.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.count.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.mean.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.median.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.p90.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.max.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.at.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.at.translation", "res://others/tests/gom_c01b3c2r_recovery/wait.at.translation"]
+
+[params]
+
+compress=true
+delimiter=0

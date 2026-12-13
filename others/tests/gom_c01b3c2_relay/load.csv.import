@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bn11sxplbmpdb"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3c2_relay/load.days.translation", "res://others/tests/gom_c01b3c2_relay/load.finance.translation", "res://others/tests/gom_c01b3c2_relay/load.tracking.translation", "res://others/tests/gom_c01b3c2_relay/load.wall.translation", "res://others/tests/gom_c01b3c2_relay/load.cpu.translation", "res://others/tests/gom_c01b3c2_relay/load.step.translation", "res://others/tests/gom_c01b3c2_relay/load.trace.translation", "res://others/tests/gom_c01b3c2_relay/load.analysis.translation"]
+
+source_file="res://others/tests/gom_c01b3c2_relay/load.csv"
+dest_files=["res://others/tests/gom_c01b3c2_relay/load.days.translation", "res://others/tests/gom_c01b3c2_relay/load.finance.translation", "res://others/tests/gom_c01b3c2_relay/load.tracking.translation", "res://others/tests/gom_c01b3c2_relay/load.wall.translation", "res://others/tests/gom_c01b3c2_relay/load.cpu.translation", "res://others/tests/gom_c01b3c2_relay/load.step.translation", "res://others/tests/gom_c01b3c2_relay/load.trace.translation", "res://others/tests/gom_c01b3c2_relay/load.analysis.translation"]
+
+[params]
+
+compress=true
+delimiter=0

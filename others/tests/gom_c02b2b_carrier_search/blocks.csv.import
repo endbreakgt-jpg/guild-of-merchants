@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://d2dpvtupyy6ws"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2b_carrier_search/blocks.npc.translation", "res://others/tests/gom_c02b2b_carrier_search/blocks.stage.translation", "res://others/tests/gom_c02b2b_carrier_search/blocks.city.translation", "res://others/tests/gom_c02b2b_carrier_search/blocks.occupancy.translation", "res://others/tests/gom_c02b2b_carrier_search/blocks.count.translation"]
+
+source_file="res://others/tests/gom_c02b2b_carrier_search/blocks.csv"
+dest_files=["res://others/tests/gom_c02b2b_carrier_search/blocks.npc.translation", "res://others/tests/gom_c02b2b_carrier_search/blocks.stage.translation", "res://others/tests/gom_c02b2b_carrier_search/blocks.city.translation", "res://others/tests/gom_c02b2b_carrier_search/blocks.occupancy.translation", "res://others/tests/gom_c02b2b_carrier_search/blocks.count.translation"]
+
+[params]
+
+compress=true
+delimiter=0

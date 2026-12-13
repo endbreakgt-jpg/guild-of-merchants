@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dq4cbhd2d12al"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2a_carrier_diagnosis/locations.start.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/locations.end.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/locations.city.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/locations.npc.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/locations.stationary.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/locations.eligible.translation"]
+
+source_file="res://others/tests/gom_c02b2a_carrier_diagnosis/locations.csv"
+dest_files=["res://others/tests/gom_c02b2a_carrier_diagnosis/locations.start.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/locations.end.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/locations.city.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/locations.npc.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/locations.stationary.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/locations.eligible.translation"]
+
+[params]
+
+compress=true
+delimiter=0

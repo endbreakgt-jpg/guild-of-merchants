@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b3pi72o7wb3q8"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3c2_relay/economy.days.translation", "res://others/tests/gom_c01b3c2_relay/economy.relay.translation", "res://others/tests/gom_c01b3c2_relay/economy.relay.translation", "res://others/tests/gom_c01b3c2_relay/economy.relay.translation", "res://others/tests/gom_c01b3c2_relay/economy.relay.translation", "res://others/tests/gom_c01b3c2_relay/economy.backlog.translation", "res://others/tests/gom_c01b3c2_relay/economy.relay.translation", "res://others/tests/gom_c01b3c2_relay/economy.relay.translation", "res://others/tests/gom_c01b3c2_relay/economy.storage.translation", "res://others/tests/gom_c01b3c2_relay/economy.storage.translation", "res://others/tests/gom_c01b3c2_relay/economy.direct.translation", "res://others/tests/gom_c01b3c2_relay/economy.direct.translation", "res://others/tests/gom_c01b3c2_relay/economy.loaded.translation", "res://others/tests/gom_c01b3c2_relay/economy.empty.translation", "res://others/tests/gom_c01b3c2_relay/economy.loaded.translation", "res://others/tests/gom_c01b3c2_relay/economy.empty.translation", "res://others/tests/gom_c01b3c2_relay/economy.load.translation", "res://others/tests/gom_c01b3c2_relay/economy.mixed.translation", "res://others/tests/gom_c01b3c2_relay/economy.carrier.translation", "res://others/tests/gom_c01b3c2_relay/economy.household.translation", "res://others/tests/gom_c01b3c2_relay/economy.workshop.translation"]
+
+source_file="res://others/tests/gom_c01b3c2_relay/economy.csv"
+dest_files=["res://others/tests/gom_c01b3c2_relay/economy.days.translation", "res://others/tests/gom_c01b3c2_relay/economy.relay.translation", "res://others/tests/gom_c01b3c2_relay/economy.relay.translation", "res://others/tests/gom_c01b3c2_relay/economy.relay.translation", "res://others/tests/gom_c01b3c2_relay/economy.relay.translation", "res://others/tests/gom_c01b3c2_relay/economy.backlog.translation", "res://others/tests/gom_c01b3c2_relay/economy.relay.translation", "res://others/tests/gom_c01b3c2_relay/economy.relay.translation", "res://others/tests/gom_c01b3c2_relay/economy.storage.translation", "res://others/tests/gom_c01b3c2_relay/economy.storage.translation", "res://others/tests/gom_c01b3c2_relay/economy.direct.translation", "res://others/tests/gom_c01b3c2_relay/economy.direct.translation", "res://others/tests/gom_c01b3c2_relay/economy.loaded.translation", "res://others/tests/gom_c01b3c2_relay/economy.empty.translation", "res://others/tests/gom_c01b3c2_relay/economy.loaded.translation", "res://others/tests/gom_c01b3c2_relay/economy.empty.translation", "res://others/tests/gom_c01b3c2_relay/economy.load.translation", "res://others/tests/gom_c01b3c2_relay/economy.mixed.translation", "res://others/tests/gom_c01b3c2_relay/economy.carrier.translation", "res://others/tests/gom_c01b3c2_relay/economy.household.translation", "res://others/tests/gom_c01b3c2_relay/economy.workshop.translation"]
+
+[params]
+
+compress=true
+delimiter=0

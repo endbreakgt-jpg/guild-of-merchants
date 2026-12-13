@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dugdv2p7y8l1x"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2a_carrier_diagnosis/episodes.npc.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/episodes.kind.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/episodes.city.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/episodes.start.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/episodes.end.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/episodes.days.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/episodes.right.translation"]
+
+source_file="res://others/tests/gom_c02b2a_carrier_diagnosis/episodes.csv"
+dest_files=["res://others/tests/gom_c02b2a_carrier_diagnosis/episodes.npc.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/episodes.kind.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/episodes.city.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/episodes.start.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/episodes.end.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/episodes.days.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/episodes.right.translation"]
+
+[params]
+
+compress=true
+delimiter=0

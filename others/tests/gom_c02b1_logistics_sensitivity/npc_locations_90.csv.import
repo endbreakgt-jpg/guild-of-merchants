@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cakaa1p04hcj0"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/npc_locations_90.npc.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_locations_90.first.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_locations_90.last.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_locations_90.most.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_locations_90.observations.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_locations_90.departures.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/npc_locations_90.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/npc_locations_90.npc.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_locations_90.first.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_locations_90.last.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_locations_90.most.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_locations_90.observations.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_locations_90.departures.translation"]
+
+[params]
+
+compress=true
+delimiter=0

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cdl51whm80b4p"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2b_carrier_search/regression.hashes.translation", "res://others/tests/gom_c02b2b_carrier_search/regression.rng.translation", "res://others/tests/gom_c02b2b_carrier_search/regression.equal.translation"]
+
+source_file="res://others/tests/gom_c02b2b_carrier_search/regression.csv"
+dest_files=["res://others/tests/gom_c02b2b_carrier_search/regression.hashes.translation", "res://others/tests/gom_c02b2b_carrier_search/regression.rng.translation", "res://others/tests/gom_c02b2b_carrier_search/regression.equal.translation"]
+
+[params]
+
+compress=true
+delimiter=0

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dixnt4lgkgpdp"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2a_carrier_diagnosis/periods.start.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/periods.end.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/periods.delivered.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/periods.departures.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/periods.travel.translation"]
+
+source_file="res://others/tests/gom_c02b2a_carrier_diagnosis/periods.csv"
+dest_files=["res://others/tests/gom_c02b2a_carrier_diagnosis/periods.start.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/periods.end.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/periods.delivered.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/periods.departures.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/periods.travel.translation"]
+
+[params]
+
+compress=true
+delimiter=0
