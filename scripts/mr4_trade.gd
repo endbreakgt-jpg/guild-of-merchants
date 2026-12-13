@@ -25,6 +25,13 @@ func start(world: World) -> bool:
         return false
     w = world
     core = w._market_trial
+    var reader := CsvLoader.new()
+    var definitions := reader.load_csv_dicts(w.data_dir + w.key_items_file)
+    reader.free()
+    for row in definitions:
+        w.key_items[row.key_id] = row
+    if w.key_items.is_empty():
+        return false
     _freeze()
     var cfg: Dictionary = core._regional_settings
     return roads.configure(cfg.cities, cfg.roads, cfg.costs) and valid_funds(w._market_trial_funds())
@@ -325,3 +332,67 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
     next.merge({"book": book, "offers": offers, "changes": changes, "external": state,
         "deferred": waiting, "closed": history, "scans": simulations.size(), "days": days})
     return true
+
+
+func route(origin: String, dest: String, load_used: int) -> Dictionary:
+    if load_used < 0 or load_used > w.player.cap or not dest in w.adj.get(origin, []):
+        return {}
+    var factors := roads.tax_privileges(w.key_items, w.player.key_items)
+    for road in w.routes:
+        if (road.from == origin and road.to == dest) or (road.to == origin and road.from == dest):
+            var fees := roads.edge_cost(road.route_id, origin, load_used, factors.get(dest, 1.0))
+            if not fees.is_empty():
+                fees["edge"] = road.route_id
+                return fees
+    return {}
+
+
+func move_quote(dest: String) -> Dictionary:
+    if not ready() or w.player.enroute:
+        return {}
+    var fees := route(w.player.city, dest, used())
+    if fees.is_empty():
+        return {}
+    return fees.merged(stamp())
+
+
+func depart(q: Dictionary, fault := "") -> bool:
+    if not q.get("dest") is String or q != move_quote(q.dest) or q.total > w.player.cash:
+        return false
+    var actor := Finance.actor(w.player, true)
+    var legs := [Finance.leg(actor, Finance.private_account(q.dest), q.travel, "mr4_travel"),
+        Finance.leg(actor, Finance.public_account(q.dest), q.tax + q.toll, "mr4_road")]
+    var prepared := Finance._prepare_settlement(w, legs, {}, false, false, true)
+    if not prepared.ok or not fault.is_empty() or not valid_funds(w._market_trial_funds()):
+        return false
+    busy = true
+    _settle(prepared.writes)
+    w.player.enroute = true
+    w.player.dest = q.dest
+    w.player.arrival_day = w.day + q.days
+    _publish(q)
+    return true
+
+
+func advance(detail := false, fault := "", audit := false) -> Dictionary:
+    if not ready() or not valid_funds(w._market_trial_funds()):
+        return {}
+    busy = true
+    var next: Dictionary = core.prepare(w.day + 1, w.stock, w.price, w._market_trial_funds(), {}, detail, fault, null, audit)
+    if not next.ok or not fault.is_empty():
+        stopped = next.get("error", "commit failed")
+        busy = false
+        return {}
+    w._adopt_market_day(next)
+    _freeze()
+    var arrived: bool = w.player.enroute and w.day == w.player.arrival_day
+    if arrived:
+        w.player.city = w.player.dest
+        w.player.enroute = false
+        w.player.dest = ""
+        w.player.arrival_day = 0
+        w.player.last_arrival_day = w.day
+    if arrived:
+        w.player_arrived.emit(w.player.city)
+    _publish({"day": w.day, "arrived": arrived})
+    return next.report

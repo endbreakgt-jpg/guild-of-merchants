@@ -34,6 +34,25 @@ func test():
     assert(w.player.cargo.PR001 == 1 and w.player.cash == 500 - q.price)
     assert(m.quote(key, 1).remaining == q.remaining - 1)
     assert(m.valid_funds(w._market_trial_funds()))
+    assert(w.routes.size() == 30 and w.player.key_items.is_empty())
+    for r in w.routes:
+        for c in [r.from, r.to]:
+            var dest = r.from if c == r.to else r.to
+            for n in [0, 20, 40]:
+                var fees = m.route(c, dest, n)
+                var mult = w.rank_travel_multipliers[w.cities[dest].legacy_rank]
+                assert(fees.travel == r.days * w.travel_cost_per_day * mult)
+                assert(fees.tax == n * w.travel_tax_per_cap * mult)
+                assert(fees.toll == r.toll and fees.days == r.days)
+    var move = m.move_quote("RE0003")
+    w.player.key_items = {"toll_pass_pilton": 2, "guild_permit_father": 1}
+    assert(m.move_quote("RE0003").tax_mult == 0.9 and not m.depart(move))
+    w.player.key_items.clear()
+    var balance = w.player.cash
+    assert(not m.depart(move, "commit") and m.depart(move) and not m.depart(move))
+    assert(is_equal_approx(w.player.cash, balance - move.total) and m.quote(key, 1).is_empty())
+    assert(m.advance(false, "", true).ok and w.day == 120 and w.player.city == "RE0003")
+    assert(m.valid_funds(w._market_trial_funds()) and not m.move_quote("RE0001").is_empty())
     print("MR4 OK")
     scene.free()
     quit()

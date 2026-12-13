@@ -246,7 +246,7 @@ func get_catalog() -> Dictionary:
 
 
 func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionary, incoming: Dictionary,
-    detail: bool, fail_at: String, revised_roads: Variant = null) -> Dictionary:
+    detail: bool, fail_at: String, revised_roads: Variant = null, audit := false) -> Dictionary:
     if not (fail_at in ["", "production", "household", "service", "commit"]
             or ((_price_system != null or _regional != null) and fail_at == "price") or (_purpose != null and fail_at == "purpose")
             or (not _external.is_empty() and fail_at in ["forecast", "external"])
@@ -438,6 +438,9 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
             return failure("injected failure after purpose order validation")
         if orders.has("external"):
             candidate["external"] = orders.external
+            if audit:
+                report["flows"] = flows
+                report["projection_days"] = orders.projection_days
             if detail:
                 report["external"] = orders.external.duplicate(true)
         candidate["purpose_book"] = orders.book
