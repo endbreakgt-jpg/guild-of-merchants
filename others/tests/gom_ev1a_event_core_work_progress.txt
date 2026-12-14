@@ -2,7 +2,7 @@ Guild of Merchants / EV-1a 作業進捗
 作成: 2026-12-14
 基準main: 06e49bba841f1e65e9205d78faf18deb6912c1c6
 ブランチ: docs/ev1a-event-core-20261214
-PR: 作成後記入
+PR: #81 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/81（既存PRで継続）
 設計: others/specs/gom_event_development_design_2026-12-14.txt
 仕様: others/specs/gom_ev1a_event_core_spec_2026-12-14.txt
 検証票: others/tests/gom_ev1a_event_core_test_2026-12-14.txt
