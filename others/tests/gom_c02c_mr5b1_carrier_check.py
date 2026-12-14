@@ -14,6 +14,8 @@ start = perf_counter()
 path, out = map(Path, sys.argv[1:3])
 out.mkdir(exist_ok=True)
 ranks, provinces, roads = market_geography()
+with Path("data/economy_v1/cities.csv").open(encoding="utf-8-sig") as source:
+    effective = {r["city_id"]:int(r["rank_candidate"]) for r in csv.DictReader(source)}
 sizes = {k: int(v['carry_size']) for k, v in Definition().products.items()}
 homes = dict(YOU='RE0001', NPC02='RE0002', NPC04='RE0010', NPC06='RE0017')
 carriers = dict(NPC01='RE0001',NPC03='RE0009',NPC05='RE0016',NPC07='RE0020',NPC08='RE0023',NPC09='RE0012')
@@ -452,11 +454,11 @@ def freight(a,events,entry):
             b = money[pocket][d]
             source = money['private'][c]
             if cost+fee<=min(b,q*j['bid'])+1e-9:
-                alternatives.append((q,(b-cost-fee)/ranks[d],True))
+                alternatives.append((q,(b-cost-fee)/effective[d],True))
             if cost<=min(b,q*j['bid'])+1e-9 and cost>fee and fee<=source+1e-9:
-                alternatives.append((q,(source-fee)/ranks[c],False))
+                alternatives.append((q,(source-fee)/effective[c],False))
         best=max(alternatives)
-        assert best[0]==n and best[2]==(j['origin']=='buy')
+        assert best[0]==n and best[2]==(j['origin']=='buy'), (day,j,best,b,source,line,book[j['buy']],book[j['sell']])
         money[pocket][d] -= g
         if j['origin']=='buy':
             assert j['reward_payer']==buyer
