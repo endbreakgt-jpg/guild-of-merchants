@@ -296,6 +296,11 @@ static func _resolve(w, ref: Array, staged: Dictionary) -> Array:
                 if ref == actor(npc):
                     return [npc, "cash"]
         "escrow":
+            if ref[1].begins_with("mr5bb:") and ref[2] == "goods":
+                var key: String = ref[1].trim_prefix("mr5bb:")
+                if staged.get("background", {}).has(key):
+                    return [staged.background[key], "reserved_goods"]
+                return []
             if ref[1].begins_with("player_contract:"):
                 return w._player_contracts.escrow_binding(ref, staged) if w.get("_player_contracts") != null else []
             if w.get("_warehouse") != null:

@@ -385,9 +385,10 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
         if r.state == "reserved":
             receipts.get_or_add(r.city, {}).get_or_add(r.pid, []).append(r)
     # A booking only changes physical stock at the source, delivery only at its destination.
-    purpose.protect(inputs.claims, inputs.floor, false, "" if all_cities else q.city)
-    if not purpose.error.is_empty():
-        return false
+    for physical_city in ([""] if all_cities else q.get("physical", [q.city])):
+        purpose.protect(inputs.claims, inputs.floor, false, physical_city)
+        if not purpose.error.is_empty():
+            return false
     var terms: Dictionary = inputs.terms
     var demand: Dictionary = inputs.demand
     var maintenance: Dictionary = inputs.maintenance

@@ -124,3 +124,125 @@ static func allocate(choices: Array, slots: Dictionary, left: Dictionary, budget
         left[best.buy] -= 1
         budget[best.payer] -= best.ask
     return jobs
+
+
+var shipment := {}
+var arrival := {}
+
+
+func escrow(m, receipts: Dictionary, seen: Dictionary) -> float:
+    var total := 0.0
+    for key in cargo:
+        var j: Dictionary = cargo[key]
+        var road: Dictionary = roads.get(j.route, {})
+        if seen.has(key) or key != str(j.job_id) or receipts.get(key, {}) != Dispatch.receipt(j) \
+                or road.is_empty() or j.src == j.dest or not j.src in [road.a, road.b] \
+                or not j.dest in [road.a, road.b] or j.eta != j.departure_day + road.days \
+                or j.eta < m.w.day or j.departure_day > last_day or j.state != "transit" \
+                or j.quantity <= 0 or not j.quantity is int or not is_finite(j.ask) or j.ask <= 0 \
+                or j.goods != j.ask * j.quantity or j.goods != j.reserved_goods \
+                or j.payer != Demand.account(j.dest, j.purpose) \
+                or j.buy != Book.key(j.dest, j.purpose, j.pid, "buy") \
+                or j.sell != Book.key(j.src, "free", j.pid, "sell") \
+                or j.job_id >= m.core._purpose_book.next_reservation:
+            return NAN
+        seen[key] = true
+        total += j.goods
+    return total
+
+
+func process(m, delivery: bool, fault := "", reference := false) -> bool:
+    var w: World = m.w
+    var day := w.day
+    if not m.stopped.is_empty() or not m.valid_funds(w._market_trial_funds()) \
+            or not m.core._validate_market(w.stock, w.price, w._market_trial_funds()).ok:
+        return false
+    var start := Time.get_ticks_usec()
+    var event := {"day":day, "jobs":[], "scans":0, "days":0, "changes":{}}
+    if delivery:
+        if last_day != day - 1 or arrival.get("day") == day:
+            return false
+        for j in cargo.values():
+            if j.eta == day:
+                event.jobs.append(j)
+    else:
+        var quota := quotas(day)
+        if quota.is_empty():
+            return false
+        var selected := select_jobs(m, quota.slots)
+        if selected.is_empty():
+            return false
+        event.merge(quota)
+        event.merge(selected, true)
+    event["match_usec"] = Time.get_ticks_usec() - start
+    var pending := cargo.duplicate(true)
+    var legs := []
+    var seq: int = m.core._purpose_book.next_reservation
+    for j in event.jobs:
+        if not delivery:
+            j["job_id"] = seq
+            seq += 1
+            j["goods"] = j.quantity * j.ask
+            j["reserved_goods"] = 0.0
+            j["state"] = "transit"
+            pending[str(j.job_id)] = j
+        var account := ["escrow", "mr5bb:" + str(j.job_id), "goods"]
+        if delivery:
+            legs.append(Finance.leg(account, Finance.private_account(j.src), j.goods, "mr5bb_goods"))
+        else:
+            legs.append(Finance.leg(j.payer, account, j.goods, "mr5bb_goods"))
+    var settlement := Finance._prepare_settlement(w, legs, {"background":pending}, false, false, true)
+    if not settlement.ok or fault == "finance":
+        return false
+    var core = m.core
+    if not event.jobs.is_empty():
+        var first: Dictionary = event.jobs.front()
+        var batch := {"src":first.src, "dest":first.dest, "jobs":event.jobs, "background":true}
+        var next: Dictionary = m.dispatch._market(m, batch, delivery, fault, reference)
+        if next.is_empty() or not fault.is_empty():
+            return false
+        if not delivery:
+            for j in event.jobs:
+                var row: Dictionary = next.purpose.rows[j.src][j.pid]
+                var held: float = next.external.protection[j.src].get(j.pid, row.protected)
+                if row.free - row.handoff < held - 1e-8:
+                    # Discard the whole conflicting proposal, only expire today's slots.
+                    event.rejected.protection += event.jobs.size()
+                    event.jobs = []
+                    event.unused = event.slots.duplicate()
+                    _close(event, start)
+                    return true
+        for field in ["changes", "scans", "days"]:
+            event[field] = next[field]
+        for pair in next.register:
+            core._markets[pair[0]][pair[1]] = core._market_fields(pair[0], pair[1])
+            core._registered_since.get_or_add(pair[0], {})[pair[1]] = day
+        w.stock = next.stock
+        w.price = next.price
+        core._purpose = next.purpose
+        core._purpose_book = next.book
+        core._regional_offers = next.offers
+        core._external = next.external
+        m.deferred = next.deferred
+        m.closed = next.closed
+        m._settle(settlement.writes)
+        for j in event.jobs:
+            if delivery:
+                pending.erase(str(j.job_id))
+        cargo = pending
+        m.serial += 1
+    elif not fault.is_empty():
+        return false
+    if delivery:
+        event["usec"] = Time.get_ticks_usec() - start
+        arrival = event
+    else:
+        _close(event, start)
+    return true
+
+
+func _close(event: Dictionary, start: int) -> void:
+    ticks = event.ticks
+    last_day = event.day
+    event["usec"] = Time.get_ticks_usec() - start
+    shipment = event
