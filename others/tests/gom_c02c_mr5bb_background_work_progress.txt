@@ -28,3 +28,4 @@ U5 DLB全日独立再計算（注文優先・現物・入荷・全口座）OK。
 U5 boundary CLI 150ff43 Day122 exit0 10.462秒 285380KiB RNG197902706 261B 3294d86d0738546690eb6120f24f414211a820d0b52b49d719abcbdd9f90e17d。core故障後の出荷保持・二重処理拒否、共通剰余で3係数の候補4/5/15件。新旧35日とも各120日と一致。
 A05 通常World d1652c5 0 2.905 191944 1109B e95b7fe1325a04121dcb967f09edcd85d7ac92ab6483de98cdc7b2f9f72faf52 ready 24/36/30、既知Linux地図/終了時エラーあり。
 A05 旧UI layout 98829da 0 13.09 495560 434B 8ab1bb7aa873b6225493bd1a37d3fe5f4e24d05074bcbe1611430c0b9079d6c2 4解像度OK。
+A03/04 実走は民間のみ。公共・複数個・新ID・価格変化の人工街道fixture追加。
