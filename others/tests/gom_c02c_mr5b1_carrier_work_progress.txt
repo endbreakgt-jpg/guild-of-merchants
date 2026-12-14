@@ -60,3 +60,4 @@ pure 3fc7e133ea 126 0 21.262 294424 322 0ea95eb92302adae83cc56c4f65d352d1c60bcf3
 ui 3fc7e133ea 126 0 31.953 481780 322 4306c65c70e70b4ecd1e3dcd1b230475be7d2ad6bd5ada9cfd4a9595764e02dc 197902706
 B03 同一環境直列 ref-long / post-long / load35 の日次p95は3135.5 / 3045.7 / 3571.6ms。load35全日がDLと一致。純連続と画面連打のDay126・次乱数一致。各便の局所再評価数を検査。計時分布はperformance.csv、日別説明変数はdaily.csv。
 layout 0 17.204 496896 434 8ab1bb7aa873b6225493bd1a37d3fe5f4e24d05074bcbe1611430c0b9079d6c2
+ledger 0 10.188 448200 99 c9efccdecbb3e29bf838beb0730bd8961bd61542a2122f2c152f22106e8827e9
