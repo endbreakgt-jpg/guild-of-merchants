@@ -530,6 +530,41 @@ ticks = Counter()
 bg_counts = Counter()
 
 
+def expected_shipments(lanes, available):
+    """Enumerate using only live order remainders, opening cash and road slots."""
+    limits = {k:v[1] for k,v in book.items()}
+    cash = deepcopy(money)
+    remaining = available.copy()
+    eligible = []
+    for buy,(ident,count,bid,issued) in book.items():
+        d,purpose,p,side = buy.split('/')
+        if side != 'buy':
+            continue
+        for k in remaining:
+            r = lanes[k]
+            if d not in (r['from'],r['to']):
+                continue
+            c = r['to'] if d == r['from'] else r['from']
+            sell = c+'/free/'+p+'/sell'
+            if sell not in book or book[sell][2] > bid:
+                continue
+            pocket = 'public' if purpose=='public' else 'private'
+            eligible.append((issued,ident,c,k,sell,buy,pocket,d))
+    result = Counter()
+    while True:
+        options = [(-limits[b],date,i,c,k,s,b,account,d)
+                   for date,i,c,k,s,b,account,d in eligible
+                   if remaining[k] and limits[s] and limits[b] and cash[account][d] >= book[s][2]]
+        if not options:
+            return list(result.items())
+        _,_,_,_,k,s,b,account,d = min(options)
+        remaining[k] -= 1
+        limits[s] -= 1
+        limits[b] -= 1
+        cash[account][d] -= book[s][2]
+        result[k,s,b] += 1
+
+
 def background_step(record):
     global serial, next_job
     shipment, arrival, live = record['background']
@@ -543,6 +578,8 @@ def background_step(record):
         if quota:
             slots[k] = quota
     assert shipment['ticks'] == ticks and slots == shipment['slots']
+    assert expected_shipments(lanes, slots) == [
+        ((j['route'], j['sell'], j['buy']), j['quantity']) for j in shipment['jobs']], day
     bg_counts['slots'] += sum(slots.values())
     fills = Counter()
     for j in shipment['jobs']:
