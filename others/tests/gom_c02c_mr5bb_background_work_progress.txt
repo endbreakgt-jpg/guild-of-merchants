@@ -1,5 +1,5 @@
 Guild of Merchants / MR-5b-B 作業進捗
-2026-12-14 / 設計承認済・実装中
+2026-12-14 / Linux検証・集計終了、レビュー待ち
 基準main 278e8cf4b186e5e25032ab06513734c014a94a98（PR76マージ済）
 branch docs/phase4c02c-mr5bb-background-20261214
 仕様 others/specs/gom_phase4c02c_mr5bb_background_spec_2026-12-14.txt
@@ -30,3 +30,10 @@ A05 通常World d1652c5 0 2.905 191944 1109B e95b7fe1325a04121dcb967f09edcd85d7a
 A05 旧UI layout 98829da 0 13.09 495560 434B 8ab1bb7aa873b6225493bd1a37d3fe5f4e24d05074bcbe1611430c0b9079d6c2 4解像度OK。
 A03/04 実走は民間のみ。公共・複数個・新ID・価格変化の人工街道fixture追加。
 A03/04 public 282b900 Day123 exit0 10.656秒 269416KiB RNG197902706 95B f1c6035047890e0f7981e0edb678a9b93483b783ee5f72d6f99b1c60f7a30266 公共・価格拒否・集約・古い見積拒否・新ID納品OK。
+Godot 4.3.stable.official.77dcf97d8 Linux headless、分離XDG、Day119 seed40401、設定/再現は同prefix reproduce.md。MR5b-1 schema3・master schema6。
+geo a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55
+master 54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2
+実行Git→GitHub同tree（全件照合済）
+7287fc9→d023a78、9f1e40d→9d0c843、0b93a04→c2316ea、33eac4a→7780b6c、f35d094→38a8b0f、895282e→99d0ec6、2772871→a89f677、76dd5ac→1772731、4994c34→f01f7fe、42437c1→9fe6d4e、a4e1293→128d803、152b174→ca0c833、53a31df→1ca6c95、d020c06→020ff20、6e72616→22008fa、e5cf28c→1d2bc72、39b9dbd→7130d6b、57783ec→7859c3b、ffbc038→150ff43、d1652c5→ee36819、98829da→201f317、24f2e89→2589da3、282b900→daf7c60、010e8b4→c443fc3
+DLB検算2.446秒。全日照合・局所範囲はsummary参照。
+U5 完了。Windows W01未実施。次はレビュー・係数判断。長期感度未実施。mainマージはユーザー。

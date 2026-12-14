@@ -24,6 +24,8 @@ run_condition() {
 }
 bg=--mr5bb=background_v1
 run_condition cases ${B}_cases.gd
+run_condition boundary ${B}_boundary.gd -- --mr5a=carrier_v1 "$bg"
+run_condition public ${B}_public.gd
 run_condition smoke ${R}_run.gd -- fastD 8 "$F/smoke.jsonl" "$source_sha" "$bg"
 run_condition audit ${R}_run.gd -- D 8 "$F/audit.jsonl" "$source_sha" "$bg"
 python3 ${R}_check.py "$F/audit.jsonl" "$F/verified" 8
