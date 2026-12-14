@@ -1,23 +1,23 @@
 Guild of Merchants / EV-0 技術監査 作業進捗
-作成: 2026-12-14 / 更新: 2026-12-14 (U2完了時点)
+作成: 2026-12-14 / 更新: 2026-12-14 (U3完了時点)
 基準main SHA: d9c0424c6daa3e00dd532f13886eb46565f46e9d
 監査対象コードSHA（開始時PR head）: 4f35b2cfe63becbab346d7ccfe3bc38db72f31b2
-直近コミットSHA（U1完了）: 01344661f6757ce75b2d64591d7bb5cf31fa2775
+直近コミットSHA（U2完了）: 98adf24c9437dcaae7adb2e7ad7fe38cb6581583
 最新origin/main SHA（確認時）: 9fc031bba5987ee0ba9412657dd312eafce08446（PR #79マージのみ、競合なし・未取込）
 ブランチ: docs/ev0-event-design-20261214
 PR: #80 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/80（既存PR継続）
 仕様: others/specs/gom_ev0_event_audit_spec_2026-12-14.txt
 設計: others/specs/gom_event_development_design_2026-12-14.txt
 検証票: others/tests/gom_ev0_event_audit_test_2026-12-14.txt
-成果物: others/tests/gom_ev0_event_audit_summary.txt（U0〜U2記載済）
+成果物: others/tests/gom_ev0_event_audit_summary.txt（U0〜U3記載済）
 許可範囲: summary.txt新規・本進捗更新のみ。コード変更なし。
 
 【単位別進捗】
 - U0（環境・参照・基準）: 完了
 - U1（既存イベント・世界状態）: 完了
 - U2（移動・UI・日付・乱数・保存）: 完了
-- U3（経済/情報/契約依存と隔離）: 未着手（次作業）
-- U4（提出・完了）: 未着手
+- U3（経済/情報/契約依存と隔離）: 完了
+- U4（提出・完了）: 未着手（次作業）
 
 【検証ID別ステータス】
 - A-01: OK（基準SHA d9c0424、PR #80 head 4f35b2c、origin/main 9fc031b、並行PR #77/#51/#79、実ディレクトリ構成を確認）
@@ -27,12 +27,12 @@ PR: #80 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/80（既存PR�
 - C-01: OK（出発確定・2段階護衛決済・_auto_travel_timer・step_one_day/finalize_dayの非同期分岐と二重day_advanced・到着/月次契約自動納品・ストーリー移動の完全分離・D-3a/MR-4差・都市滞在/移動中/到着日の識別点と指定日待機の上書き問題を確認）
 - C-02: OK（world.tscn/CityModeUI/MapModeUI/Dialog/DialogPlayer/DiceOverlay/ModalSubwindowsの実構成と入力排他、複数選択肢イベントUI・高速複数ダイス蓄積UIが未存在であることを確認）
 - C-03: OK（グローバルRNG共有消費と新経済系の完全決定論性、単調カウンタ/複合文字列ID、SaveManager v3の移動中/進行中セーブ禁止境界とホワイトリスト検証を確認）
-- D-01: 未実施
-- D-02: 未実施
+- D-01: OK（所持金/Finance・MR資金保存則、積荷/来歴台帳/PurposeStock、車列、日数/区間、護衛、危険度/revised_roads、信用/解禁/KeyItem、3世代の契約/注文、情報観測境界、Production/Householdのcatalog_fingerprint固定性と接続要求の意味を確認）
+- D-02: OK（project.godot Autoload 0件・InputMap、既存class_name全17件、DirAccess非スキャン、候補パスscripts/events・data/events・scenes/event_lab未衝突、Godot CSV import副次生成とimporter="keep"/JSON対策、fixture完結範囲とEV-1a/1b技術前提を確認）
 - E-01: OK（Linux headless短時間起動 `--headless --path . --quit-after 30` EXIT_CODE=0、副次差分なし。Windows未実施）
 - E-02: 未実施
 - E-03: 途中
 - E-04: 途中
 
 既知の環境制約: ENV-0 PR #79参照。同一セッション継続のため新セッション再構築実測は未実施、Linux OpenGL GUI制約、import副次差分注意、Windows未実施。
-次回再開点: U3（所持金・積荷・車列・日数・危険度・信用・契約・情報の正本/読取/変異経路と経済モード差、新規隔離候補パス・class_name・Autoload・InputMap・Godot import副次生成・独立fixture検証範囲の監査）から継続。mainマージ不可。
+次回再開点: U4（設計正本の3系統・共通基盤・世界/経済境界との照合一覧表、阻害/要確認/参考の指摘分類と責任者判断事項、全検証ID最終判定、PR全差分と増分差分の照合、最新origin/main・open PR再確認、最終commit/push・リモートSHA照合）を実施。mainマージ不可。

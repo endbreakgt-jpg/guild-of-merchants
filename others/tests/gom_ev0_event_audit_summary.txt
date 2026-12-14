@@ -304,7 +304,111 @@ U2: 移動・UI・日次処理・乱数・保存境界の監査（C-01, C-02, C-
   - 新設計で ①再ロード厳選防止（乱数 `state` 保存）、②複数区間移動中の区間境界セーブやイベント選択待ち（`pending_event`）セーブを将来認めるかどうかは、EV-7（または本体接続工程）での `SaveManager` バージョン更新・境界設計事項となる。EV-1a〜EV-4 の隔離期間中は、イベント基盤単独の `serialize_state() / deserialize_state()` 辞書APIとして分離実装し、`SaveManager` には触れない構成が必須である。
 
 ========================================================================
-U3 ～ U4: 調査進行中（後続単位で順次追記）
+U3: 経済・情報・契約への依存関係と隔離実装境界の監査（D-01, D-02）
 ========================================================================
-- U3（経済/情報/契約依存と隔離）: 未着手
+
+1. 状態項目別の正本・読取/実変異経路・経済モード差と不変条件（D-01）
+
+(1) プレイヤー・都市・世界状態の正本とアクセス分類
+1. **所持金・公金・民間資金 (`cash` / `FinanceSystem`)**:
+   - 正本: `World.player["cash"]` (`float`)、都市公金 `World.cities[cid]["funds"]` / `"treasury"`、都市民間資金 `World.city_private[cid]`、各種エスクロー（`scripts/finance_system.gd:50-77` `Finance.snapshot`）。
+   - 読取: `float(world.player.get("cash", 0.0))`, `Finance.available(world, ref)` (`scripts/finance_system.gd:159`)。
+   - 実変異とモード差:
+     - Legacy (`finance_mode == "legacy"`): `_actor_boundary_payment` (`world.gd:1532`) が `"unmodeled"` 境界口座相手に減算。旧月次契約 (`world.gd:9786`) は `player["cash"] += reward_cash` を直接加算。
+     - Accounting / Finite (`finance_mode in ["accounting", "finite"]`, D-2 / D-3a / D-3b-1): `Finance.settle(world, legs, ...)` (`scripts/finance_system.gd:214`) による相手勘定付き複式決済。`finite` では支払側残高不足を原子的に拒否 (`strict = true`, L266-271)。
+     - **MR-4 / MR-5 (`scripts/mr4_trade.gd:103-124, 257-262`)**: `MR4Trade.valid_funds()` が毎操作前後に**閉鎖経済の資金総和保存則 `absf(total - (92900 + 200 * traders.size())) < 1e-6` を厳格検証**する。無から現金を増減させると即座に台帳異常で停止するため、イベントでの金銭支払・報酬・罰金・支援金は必ず実在相手勘定（`city_private[cid]`, `city_public[cid]` 等）との `Finance.leg` 移転として経済側APIで処理する必要がある。
+2. **積荷・積載容量・ロット来歴 (`cargo`, `cap`, `cargo_lots`, provenance)**:
+   - 正本: `World.player["cargo"]` (`{pid: int}`), `player["cap"]` (`int`, 初期30), 生鮮ロット `World.cargo_lots` (`{pid: [{qty, age}]}` `world.gd:598`)。
+   - 読取: `player["cargo"]`, `_cargo_used(player)` (`world.gd:6081`), `MR4Trade.used("YOU")` (`scripts/mr4_trade.gd:132`)。
+   - 実変異とモード差（直接書き換え厳禁の根拠）:
+     - Legacy: `player["cargo"]` 直接更新 + 生鮮のみ `_lots_add` / `_lots_take` (`world.gd:3212`)。
+     - **D-3b-1 (`scripts/player_contract_system.gd:13, 205-256`)**: `_origins[pid][source_city]` が**全品目で `sum(_origins[pid]) == player.cargo[pid]` の恒等式 (`_origins_match`) を強制**しており、`player.cargo` だけを直接増減すると以降の売買・契約検収が全面拒否される。
+     - **MR-4 / MR-5 (`scripts/mr4_trade.gd:10, 207, 221-252`)**: `MR4Trade.lots[pid]` が購入元・単価・日付の FIFO ロット配列を保持し、売却時に `lots` 消費が一致しないと失敗する。さらに都市側在庫は `PurposeStock` (`scripts/purpose_stock.gd`) の用途別内訳合計と物理在庫 `world.stock[cid][pid].qty` の完全一致 (`purpose.valid`) を要求する。
+     - 帰結: イベントによる積荷損失・譲渡・調達・報酬品付与は `player.cargo` や `world.stock` を直接触らず、来歴台帳・容量上限・用途別在庫と整合する本体正規API経由でのみ確定させなければならない。
+3. **車列整備・強化 (`convoy_condition`, `convoy_upgrade`)**:
+   - 正本: `World.player["convoy_condition"]` (`0..100`), `player["convoy_upgrade"]` (`0..2`)。
+   - 読取: `get_convoy_condition()` (`world.gd:2092`), `get_convoy_upgrade_level()` (`world.gd:2096`)。
+   - 実変異: `repair_convoy(amount)` (`world.gd:2105`), `set_convoy_upgrade_level(level)` (`world.gd:2100`), `pay_maintenance(cost)` (`world.gd:1540`), 移動日消耗 `_tick_player_convoy_condition_on_travel_day()` (`world.gd:2187`)。D-3a / MR-4 sandbox では未接続（`pay_maintenance` は `false` を返す）。
+4. **日数・移動スケジュール (`day`, `turn`, `enroute`, `dest`, `arrival_day`, `last_arrival_day`)**:
+   - 正本: `World.day` (`int`, 開始120), `World.turn`, `World.player` 各キー。
+   - 注意点: 現行 `player` は複数区間移動時の「通過経路配列」「現在走行中の区間 `route_id`」を保持しておらず、`days_delta` も `arrival_day_base` 基準の上書きで複数遅延が競合する (`world.gd:3200-3204`)。区間単位の移動イベント進行および遅延・足止め加算には、現在区間と残日数の正規管理APIが必要になる。
+5. **護衛 (`escort_level`, `escort_offers`)**:
+   - 正本: マスター `data/escort_templates.csv` (`world.gd:3396`)、都市日次候補 `World.escort_offers_by_city`、雇用中 `player["escort_level"]` (`0..3`), `player["escort_offers"]` (`Array[Dictionary]`)。
+   - 読取: `get_current_city_escort_offers()`, `get_player_escort_offers()` (`world.gd:6732, 6788`)。
+   - 実変異: `apply_escort_offer_selection()` (`world.gd:6755`), `_player_arrive()` リセット (`world.gd:6797`)。`trait_type` / `trait_value` / 個別 `bandit_reduce` は既存マスターに定義済みだが実処理未接続のため、EV-2 の護衛分岐入力コンテキストとして活用候補になる（D-3a / MR-4 sandbox では未接続）。
+6. **街道危険度・道路閉鎖 (`route_hazard_layers`, `route_hazard_deltas`, `revised_roads`)**:
+   - 正本: 静的 `World.route_hazard_layers` (`data/route_hazards.csv`)、期限付き変動 `World.route_hazard_deltas` (`world.gd:7897-7974`, 通常セーブ対応済み・現在呼出0件)。
+   - MR経済側の既存フック: `EconomyMarketTrial.prepare(..., revised_roads)` (`scripts/economy_market_trial.gd:249, 395`) → `RegionalPriceRoutes.configure(..., closed_ids)` (`scripts/regional_price_routes.gd:23, 64-75`) に、`route_id` 単位の道路閉鎖リストを受け取り地域基準価格と到達性を再構築する機構が既に実装されている（現状 `MR4Trade.advance` L560 は `null` 渡し、かつ `_is_market_trial()` では `route_hazards.csv` 未ロード）。
+7. **信用・都市解禁・貴重品 (`rep_*`, `unlocked_city_ids`, `key_items`)**:
+   - 正本: `World.rep_global`, `World.rep_by_province` (`0.0..100.0`), `World.rep_by_city`（未使用）, `World.unlocked_city_ids`, `World.player["key_items"]` (`data/key_items.csv`)。
+   - 読取/実変異: `get_province_reputation` / `change_province_reputation` (`world.gd:4124-4146`), `is_city_unlocked` / `unlock_city` (`world.gd:2825-2854`), `has_key_item` / `give_key_item` / `remove_key_item` (`world.gd:9986-10420`)。MR-4 では通行税軽減 `key_items` のみ参照され `rep_by_province` は未接続。
+8. **契約・注文 (`_contracts_*` / `PlayerContractSystem` / `PurposeOrders`)**:
+   - 現行コードには ①Legacy月次配送契約 (`world.gd:9395-9830`, `MenuPanel` 接続)、②D-3b-1 調達契約 (`scripts/player_contract_system.gd`, エスクロー・購入注文予約付き、`d3a_sandbox` 接続)、③MR-3〜5 用途別公開注文帳 (`scripts/purpose_orders.gd`, `mr4_sandbox` 接続) の3系統が並存している。イベント発の特別依頼・調達募集は特定実装へ直結せず「契約/依頼生成要求」として抽象化しておく必要がある。
+9. **情報・知識境界 (`weekly_reports` / `D3aMarketIntel` / `MR4Intel`)**:
+   - Legacy の `apply_rumor` (`world.gd:2763`) は情報取得時に世界価格倍率 `_effects_active` や在庫を直接書き換える旧仕様であり、設計正本 §1（「価格・在庫・資金を直接書き換えて商機を保証しない」「世界の真値とプレイヤーの知識を分離する」）と相反するため流用不可。
+   - 新経済の `D3aMarketIntel` (`scripts/d3a_market_intel.gd`) / `MR4Intel` (`scripts/mr4_intel.gd`) は `local`（滞在都市当日）/ `visit`（過去訪問）/ `weekly`（7日周期遅延スナップショット、MRは14日で期限切れ）の厳格な観測境界を持つ。ただし現状は市場注文/価格のみ対象のため、街道危険度・天候・世界イベントの観測情報スロットは後続の接続設計対象となる。
+10. **生産・家計需要・設備・行政需要（世界イベント・公共事業・工房変動の接続先）**:
+    - 新経済正本である `EconomyMaster` (`scripts/economy_master.gd`), `ProductionSystem` (`scripts/production_system.gd:41-67, 93-113`), `HouseholdDemandSystem` (`scripts/household_demand_system.gd:22-31, 82-126`), `EconomyMarketTrial` (`scripts/economy_market_trial.gd:52-238`) は、初期化時に `data/economy_v1/*.csv` から設備配置・基礎産出・家計需要ベースライン・名目フロー `_nominal` をコンパイルし、状態復元時に **`catalog_fingerprint` (SHA-256) の完全一致を要求**する。
+    - 現時点では道路閉鎖 `revised_roads` を除き、「作柄/漁獲の産出倍率」「流行による一時家計需要変動」「工房の一時休業/能力変更/増減」「公共事業による臨時 `public` 需要・予算執行」を日次で外部注入するランタイムAPIは新経済側に未実装である。したがって EV-4 では実経済を触らず世界イベントの状態遷移と「経済変動要求（外乱リクエスト）」の出力までを隔離実装し、EV-6 で経済班の受入APIと接続する工程分割が技術的に必須である。
+
+(2) 本体接続要求（Effect / Query Interface）の意味整理（※正式API名はEV-1a以降で責任者確定）
+- **読取入力（Event Context Snapshot）**:
+  - 日付/季節（`day`, 年内日 `day % 360`）、プレイヤー状態（滞在/移動中/到着日、都市/区間 `route_id`、所持金、空き容量、品目別積荷数、車列整備度/強化段階、雇用護衛一覧と特性、地方/都市信用、所持KeyItem、イベント履歴/フラグ）、区間/都市環境（基礎+実効危険度4レイヤー、当日天候、開催中または既知の世界イベントタグ）。
+- **個人/移動イベントの効果要求（Effect Requests）**:
+  - 金銭移転要求（金額、支払/受取の別、相手勘定種別、不足時の拒否可否）、積荷増減要求（品目またはカテゴリ条件、数量/比率、来歴・容量検査込み）、日程変更要求（遅延/短縮日数、対象区間）、車列整備度増減要求、護衛状態変更要求、信用変更要求（対象地方/都市、増減値）、情報付与要求（対象都市/街道/世界イベント、観測日・精度）、特別依頼提示要求、イベントフラグ更新要求。
+- **世界イベントの効果要求（World Modifier Requests）**:
+  - 原因イベント安定ID、対象単位（都市ID / 街道 `route_id` / 地域 `province` / 商品 `pid` / 工房種別）、効果種別（カレンダー開催、需要変動、基礎産出変動、工房稼働制限、街道危険度レイヤー加減算、道路閉鎖、税/通行料制度変更）、開始日・終了予定日（または進行段階）、強度パラメータ、一時/恒久区分、公開情報発生有無。
+- **応答とタイミング**:
+  - 要求に対して本体側は「事前実行可否判定（選択肢の活性/非活性用）」と「原子的適用結果（成功/拒否理由、実際に増減した確定値）」を返し、イベント側は確定値を受け取って結果文を表示する。
+
+2. 隔離実装境界・候補配置・競合調査・独立試験範囲（D-02）
+
+(1) 共有設定・名前空間・スキャン・import 副次生成の監査
+- **`project.godot` (`project.godot:1-36`)**:
+  - `[autoload]` は未定義（Autoload 0件）。
+  - `[input]` は `talk`（左クリック / Enter）のみ。
+  - `run/main_scene` は `"res://scenes/world.tscn"`。独立試験シーン（例 `res://scenes/event_lab/event_lab.tscn`）や headless テストスクリプトは CLI 引数で直接指定して実行できるため、**EV-1a〜EV-5 の期間中 `project.godot` の編集は一切不要**である。
+- **既存グローバル `class_name` 全17件（衝突禁止リスト）**:
+  - `scripts/`: `World`, `MapLayer`, `Story`, `CsvLoader`, `EconomyMaster`, `ProductionSystem`, `HouseholdDemandSystem`
+  - `ui/`: `InvWindow`, `DialogPlayer`, `DebugInventoryWindow`, `MenuPanel`, `RankTable`, `MoveWindow`, `Dialog`, `DiceOverlay`, `DebugPanel`, `SaveLoadWindow`
+  - ※ 新経済スクリプト群（`SaveManager`, `FinanceSystem`, `EconomyMarketTrial`, `MR4Trade` 等）と同様に `preload("res://scripts/events/...")` 方式を基本とするか、`Event*` 接頭辞に限定すれば既存クラスとの衝突はない。
+- **既存データID接頭辞（衝突回避の参考）**:
+  - 都市 `RE0001`〜`RE0024`、路線 `RT01`〜`RT32`、商品 `PR001`〜`PR038`、護衛 `ESC001`〜、貴重品 `KEY_` 等、会話 `PROLOGUE_` / `tuto_`、旧カレンダー `EV001`〜`EV003`、新調達契約 `PC0001`〜、NPC `NPC01`〜。新イベント安定IDは旧 `EV001` との混同を避ける命名規則（例: カテゴリ付き安定ID）を EV-1a 仕様で定めると安全である。
+- **動的ディレクトリスキャン (`DirAccess`)**:
+  - `scripts/`・`ui/` 内の `DirAccess` 利用はすべて `user://`（セーブ・EXP出力・レポート出力）に対するものであり、`res://` 配下を自動スキャンしてロードする処理は存在しない。新規ディレクトリ追加による既存本編への副作用はない。
+- **候補ディレクトリの現存確認**:
+  - `scripts/events/`、`data/events/`、`scenes/event_lab/`（および必要に応じた `ui/events/`）はいずれも現在**未存在**であり、既存パスとの衝突はない。既存 `data/events_travel.csv`, `data/events_daily.csv`, `data/calendar_events.csv`, `data/route_hazards.csv` を無変更のまま温存して並行開発できる。
+- **Godot 4.3 の CSV import 副次生成リスクと対策（重要）**:
+  - 監査の結果、旧 `data/events_travel.csv.import` 等は `importer="csv_translation"` になっており、Godot エディタや `--import` が走ると列ヘッダーごとに `*.translation` を生成・更新して追跡済みファイルを汚す原因になっている。一方、新経済 `data/economy_v1/*.csv.import` は **`[remap]\nimporter="keep"`** をコミットすることで `.translation` 副次生成を抑止している。
+  - また既存 `CsvLoader` (`scripts/csv_loader.gd`) は単純 `split(",")` のみで、複数選択肢・条件式・複数効果要求を持つ階層データや半角カンマ入り文字列を扱えない。
+  - そのため EV-1a で新イベントデータ形式を決める際は、① **JSON（`.json`）を採用する**（階層表現が自然かつ Godot が `.import` / `.translation` を一切生成しない）、または ② **CSV を採用する場合は専用パーサを用意し `data/economy_v1/` と同じく `importer="keep"` の `.csv.import` を対で管理する**（`others/tests/` 配下に裸の `.csv` を置かない）のいずれかに統一するのが望ましい。
+
+(2) 独立 fixture / Event Lab で検証可能な範囲と本体接続が必要な範囲
+- **独立 fixture / Event Lab のみで完結検証できる要素（EV-1a〜EV-5）**:
+  - イベント定義データのロード・スキーマ検証・不正データ/欠損/重複IDの検出と安全拒否
+  - 分離された専用 `RandomNumberGenerator`（世界seed / 個人seed）による再現性、同一seedでの完全一致、状態シリアライズ/復元後の乱数継続性と二重適用防止
+  - 成立条件評価（都市/区間/季節/信用/護衛/車列/所持金/積荷/世界イベントタグ/クールダウン履歴等のモック状態に対するフィルタリング）
+  - 移動イベントの区間日数に応じた複数 d100 ロール生成、可変BAD幅・危険度レイヤー・護衛抑止の集積計算、1区間最大1件の内部抽選、高速ダイス蓄積UI演出
+  - 状況説明→選択肢（条件による活性/非活性・不足理由表示）→結果分岐→効果要求ペイロード出力までの 1〜2 ウィンドウUIフローと入力排他
+  - 効果適用アダプタのモック（成功および残高不足・容量超過等の拒否応答を受けた際のUI表示と状態確定）
+  - 世界イベント（カレンダー型・発生/進行/収束ライフサイクル・同時進行上限・重複制御・日次進行と効果要求リスト生成）の長期 headless シミュレーション
+- **共有ファイル編集・本体接続なしでは確認不能な要素（EV-6〜EV-7 まで保留）**:
+  - `World` (`scripts/world.gd`) / `MR4Trade` (`scripts/mr4_trade.gd`) の実日送り・出発・到着・契約自動納品・ストーリー割込みとの実結合順序
+  - `FinanceSystem` / `MR4Trade.valid_funds()` / `PurposeStock` / `PlayerContractSystem._origins` と連動した実資金・実在庫・実積荷の原子的決済と長期経済安定性（外乱後の価格形成・余剰在庫吸収・NPC商隊の反応）
+  - `GameHUD` (`ui/game_hud.gd`) の `CityModeUI` / `MapModeUI` / `_auto_travel_timer` / `_auto_wait_timer` 上での実画面遷移とポーズ排他
+  - `SaveManager` (`scripts/save_manager.gd`) スロットセーブ/ロードへの組込みと既存セーブ互換性
+  - `D3aMarketIntel` / `MR4Intel` / 週報 / MAP危険度表示における「世界の真値とプレイヤー観測知識」の実UI統合
+
+(3) EV-1a / EV-1b 最小実装に向けた技術前提の整理
+- **EV-1a（共通イベント実行基盤・headless検証可能）の技術前提**:
+  1. 本体クラス（`World`, `GameHUD`, `SaveManager`, 経済クラス群）を `preload` / 参照せず、純粋な辞書/データ構造のスナップショット入力 (`EventContext`) と効果要求出力 (`EffectRequest` / `EffectResult`)、およびモック適用器 (`MockEffectAdapter`) で動作する疎結合構成とすること。
+  2. グローバル `randf()` / `randi()` を一切呼ばず、インスタンス所有の `RandomNumberGenerator`（`seed` と `state` を辞書保存・復元可能）のみを使うこと。ID採番には乱数を使わず安定ID＋単調カウンタを使うこと。
+  3. データ形式（JSON または `importer="keep"` 付き CSV）と最小スキーマ（イベントID、系統カテゴリ、成立条件、選択肢定義、結果分岐、効果要求型、再発制御キー）を責任者仕様で確定すること。
+- **EV-1b（独立試験シーン Event Lab）の技術前提**:
+  1. `scenes/event_lab/` 配下の独立 `.tscn` として構築し、`project.godot` の `main_scene` や Autoload を変更せずに `godot --path . res://scenes/event_lab/...` で単体起動できること（Linux Xvfb 環境では `--rendering-driver opengl3` で描画・スクリーンショット確認可能、実表示最終確認は Windows）。
+  2. 任意の `EventContext` fixture 編集、seed固定/変更、特定イベントIDの強制発火、連続試行ログ、出力された効果要求と状態遷移（抽選前→選択待ち→効果確定→完了）の可視化を備えること。
+
+========================================================================
+U4: 設計照合・指摘分類・検証結果・提出確認（後続で追記）
+========================================================================
 - U4（設計照合・提出・最終確認）: 未着手
