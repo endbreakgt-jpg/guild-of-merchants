@@ -16,6 +16,8 @@ out.mkdir(exist_ok=True)
 ranks, provinces, roads = market_geography()
 with Path("data/economy_v1/cities.csv").open(encoding="utf-8-sig") as source:
     effective = {r["city_id"]:int(r["rank_candidate"]) for r in csv.DictReader(source)}
+with Path("data/economy_v1/products.csv").open(encoding="utf-8-sig") as source:
+    fresh = {r["product_id"] for r in csv.DictReader(source) if r["decay_review"]=="H"}
 sizes = {k: int(v['carry_size']) for k, v in Definition().products.items()}
 homes = dict(YOU='RE0001', NPC02='RE0002', NPC04='RE0010', NPC06='RE0017')
 carriers = dict(NPC01='RE0001',NPC03='RE0009',NPC05='RE0016',NPC07='RE0020',NPC08='RE0023',NPC09='RE0012')
@@ -398,6 +400,7 @@ def freight(a,events,entry):
     if cart:
         s['queries'] += 1
     assert len({j['pid'] for j in cart})==len(cart)
+    estimate = reward_total = load = 0
     for line in cart:
         b = valid[plan['dest']][line['buy']]
         sell = book[line['sell']]
@@ -405,6 +408,24 @@ def freight(a,events,entry):
         assert 0 < line['quantity'] <= min(sell[1],b[1])
         eq(line['ask'],sell[2])
         eq(line['bid'],b[2])
+        p = line['pid']
+        n = line['quantity']
+        load += n*sizes[p]
+        destination = plan['dest']
+        duration = next(r['days'] for r in roads if {c,destination}=={r['from'],r['to']})
+        age = entry['intel'][destination][1]-b[3]
+        urgent = p in fresh or line['purpose']=='household' or line['purpose'].startswith('industry:')
+        estimate += n*(1+.25*min(age,14)/14+.25*urgent)/duration
+        reward_total += 3+.25*n*sizes[p]*duration
+    if cart:
+        assert load<=30
+        d=plan['dest']
+        route=next(r for r in roads if {c,d}=={r['from'],r['to']})
+        cost=(2*duration+.05*load)*COSTS['rank_multipliers'][ranks[d]]+route['toll']
+        estimate *= 1+.5*(reward_total-cost)/max(1,cost,reward_total)
+        estimate *= 1.2 if areas[name][d]<3 else 1
+        gap=day-a.visits.get(d,(day-14,))[0]
+        eq(plan['score'],estimate*(1+.2*min(gap,14)/14))
     if not events:
         assert entry['reason'] in ('declined','wait')
         s[entry['reason']] += 1
