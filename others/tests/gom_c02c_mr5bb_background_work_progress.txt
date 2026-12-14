@@ -14,3 +14,4 @@ U4 局所fixture追加。U3=7780b6c fastD 8日 --mr5bb=background_v1 Day127完�
 U4 38a8b0f cases.gd A01〜04主要局所OK（実地理/3係数枠/共有枠・口座/出荷到着各5故障・孤立予約・重複・全都市比較）。Day123 exit0 21.078秒 287944KiB RNG197902706 107B c0c1cd372f21f2a82fd8e112e45348a6db65052a5e2bb039030c539820b84c6f。次は8日監査比較。
 U4 audit 895282e exit/s/KiB 0 45.315 310668 3359210B 7887092d76b3dda693a3fb74175b256bec5c588b647ec3ba4180fa36afaf5815 D 8日 99d0ec6224a8(実行SHAは記録先親を参照) Day127 RNG197902706 fastDと全日一致、独立検算待ち。
 U4 pure 2772871 exit/s/KiB 0 22.213 293936 322B 4baae138736c3172b6216eb61c020fe68ed7eb4363415fd394fe61d22bbe772e Day126 RNG197902706 7日直接移動・待機完了。UI比較待ち。
+U4 ui 76dd5ac exit/s/KiB 0 32.905 481764 322B 082c3b7a7f80bdbcfeac6ede0d149c1436bbdb918db2956f20d9d3edce814f91 Day126 RNG197902706 3回起動・7日連打、直接実行と初期/末一致。次は独立検算。
