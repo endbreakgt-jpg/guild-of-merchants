@@ -1,0 +1,16 @@
+Guild of Merchants / MR-5b-1 作業進捗
+2026-12-14 / 設計承認済・実装未着手
+基準main 0d33fb1bf7ee4861d5e7e65ed553fa4ffbbcb722（PR75マージ済）
+branch docs/phase4c02c-mr5b1-carrier-20261214
+仕様 others/specs/gom_phase4c02c_mr5b1_carrier_spec_2026-12-14.txt
+検証 others/tests/gom_phase4c02c_mr5b1_carrier_test_2026-12-14.txt
+前工程 tests/gom_c02c_mr5ap_performance_summary.txt / tests/gom_c02c_mr5a_profit_npc_summary.txt
+設計側静的確認: data/routes.csvの無向最短区間で既存6人のcoreは24/24都市、単独担当8都市。Godot実行地理はU0で照合。
+U0 境界/初期配置/商圏: 未着手
+U1 候補/予算/Policy: 未着手
+U2 原子的集荷/予約/混載: 未着手
+U3 到着/日次/UI: 未着手
+U4 T1/T2: 未着手
+U5 経済比較/性能: 未着手
+A-01〜06、B-00〜03、W-01: 未実施。T3/T4対象外。
+次: U0、現行code/旧仕様の監査、実行地理と商圏照合、carrier_v1起動/旧mode不変。各単位で実行SHA/検証/残課題/次作業を更新しcommit、条件別原本hash/期間/RNG/再現/計時/RSS/独立検算記録。物流不足を商機として観測、バランス調整や中継・倉庫/正式保存/非同期化は後続。mainマージはユーザー。
