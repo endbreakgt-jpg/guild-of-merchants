@@ -561,6 +561,10 @@ func advance(detail := false, fault := "", audit := false) -> Dictionary:
             _day_inputs = {}
         return {}
     busy = true
+    if background != null and not background.process(self, false):
+        stopped = "基礎物流出荷停止"
+        busy = false
+        return {}
     var core_fault := "" if competing and fault == "npc" else fault
     var prepared_inputs := {}
     var next: Dictionary = core.prepare(w.day + 1, w.stock, w.price, w._market_trial_funds(), {}, detail, core_fault, null, audit, prepared_inputs)
@@ -574,6 +578,10 @@ func advance(detail := false, fault := "", audit := false) -> Dictionary:
     _day_inputs = prepared_inputs
     var arrived := _arrive(w.player)
     if not areas.is_empty():
+        if background != null and not background.process(self, true):
+            stopped = "基礎物流到着停止"
+            busy = false
+            return {}
         dispatch.arrivals = []
         if audit:
             next.report["before_delivery"] = {}
