@@ -1,0 +1,16 @@
+Guild of Merchants / EV-0 技術監査 作業進捗
+作成: 2026-12-14
+基準main SHA: d9c0424c6daa3e00dd532f13886eb46565f46e9d
+ブランチ: docs/ev0-event-design-20261214
+PR: 作成後PRを参照（担当者は既存PRで継続）
+仕様: others/specs/gom_ev0_event_audit_spec_2026-12-14.txt
+設計: others/specs/gom_event_development_design_2026-12-14.txt
+検証票: others/tests/gom_ev0_event_audit_test_2026-12-14.txt
+成果物: others/tests/gom_ev0_event_audit_summary.txt（未作成）
+許可範囲: summary.txt新規・本進捗更新のみ。コード変更なし。
+状態: 責任者側の設計・依頼文書作成。監査は未着手。
+U0～U4: 未着手
+A-01～02 / B-01～02 / C-01～03 / D-01～02 / E-01～04: 未実施
+基準時並行PR: #77、#51、#79（開始時に再確認）
+既知の環境制約: ENV-0 PR #79参照。新セッション再構築、OpenGL GUI、import副次差分、Windows未実施。
+次回再開点: 指定ブランチを取得、運用/設計/仕様/検証票参照、U0から開始。各単位終了時に進捗・根拠を記録、コミット/push。mainマージ不可。
