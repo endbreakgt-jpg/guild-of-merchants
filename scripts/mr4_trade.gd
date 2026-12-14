@@ -20,6 +20,10 @@ var closed := {}
 var plan_day := -1
 var _day_inputs := {}
 const HOMES := {"NPC02": "RE0002", "NPC04": "RE0010", "NPC06": "RE0017"}
+const Carrier = preload("res://scripts/mr5b_policy.gd")
+var dispatch := preload("res://scripts/mr5b_dispatch.gd").new()
+var areas := {}
+var homes := HOMES.duplicate()
 var competing := false
 const Policy = preload("res://scripts/mr5a_profit.gd")
 var decisions := []
@@ -35,6 +39,10 @@ var serial := 0
 func _actor(id: String) -> Dictionary:
     if id == "YOU":
         return w.player
+    if areas.has(id):
+        for npc in w.traders:
+            if npc.id == id:
+                return npc
     if competing and id in HOMES:
         for npc in w.traders:
             if npc.id == id and w.cities.has(npc.city) and w.cities[npc.city].province == w.cities[HOMES[id]].province:
@@ -43,7 +51,7 @@ func _actor(id: String) -> Dictionary:
 
 
 func _authorized(id: String) -> bool:
-    return ready() and (id == "YOU" if active_id.is_empty() else id == active_id) and not _actor(id).is_empty()
+    return not areas.has(id) and ready() and (id == "YOU" if active_id.is_empty() else id == active_id) and not _actor(id).is_empty()
 
 
 
@@ -51,7 +59,7 @@ func start(world: World) -> bool:
     if w != null or world._mr4_owner == null or world.get_parent() != world._mr4_owner \
             or not world._mr4_scene(world._mr4_owner) or world._market_trial == null:
         return false
-    if world._mr4_owner.market != self or not world._mr4_owner.competition in ["off", "profit_v1"]:
+    if world._mr4_owner.market != self or not world._mr4_owner.competition in ["off", "profit_v1", "carrier_v1"]:
         return false
     w = world
     core = w._market_trial
@@ -64,15 +72,26 @@ func start(world: World) -> bool:
         return false
     if not w.traders.is_empty():
         return false
-    competing = w._mr4_owner.competition == "profit_v1"
+    competing = w._mr4_owner.competition != "off"
+    if w._mr4_owner.competition == "carrier_v1":
+        areas = Carrier.areas(w.adj)
+        homes.merge(Carrier.HOMES)
+        var ids := homes.keys()
+        ids.sort()
+        homes = {}
+        for id in ids:
+            homes[id] = HOMES.get(id, Carrier.HOMES.get(id))
+        intel.show_issued = true
     if competing:
-        for id in HOMES:
-            npc_lots[id] = {}
-            w.traders.append({"id": id, "city": HOMES[id], "cash": 200.0, "cap": 30,
+        for id in homes:
+            if not areas.has(id):
+                npc_lots[id] = {}
+            w.traders.append({"id": id, "city": homes[id], "cash": 200.0, "cap": 30,
                 "cargo": {}, "key_items": {}, "enroute": false, "dest": "",
                 "arrival_day": 0, "last_arrival_day": 119})
     for npc in w.traders:
         var reader_npc := preload("res://scripts/mr4_intel.gd").new()
+        reader_npc.show_issued = not areas.is_empty()
         npc_intel[npc.id] = reader_npc
         reader_npc.visit(reader_npc.context(w, npc))
     intel.visit(w)
@@ -83,6 +102,8 @@ func start(world: World) -> bool:
 
 func valid_funds(f: Dictionary) -> bool:
     var total: float = f.player
+    if not areas.is_empty():
+        total += dispatch.escrow(self)
     if not f.treasury.is_empty() or not is_finite(total) or total < 0:
         return false
     for account in [f.public, f.private]:
@@ -92,14 +113,14 @@ func valid_funds(f: Dictionary) -> bool:
             if not account.has(city) or not is_finite(account[city]) or account[city] < 0:
                 return false
             total += account[city]
-    if w.traders.size() != (HOMES.size() if competing else 0):
+    if w.traders.size() != (homes.size() if competing else 0):
         return false
     for i in w.traders.size():
         var npc := w.traders[i]
-        if npc.id != HOMES.keys()[i] or not is_finite(npc.cash) or npc.cash < 0:
+        if npc.id != homes.keys()[i] or not is_finite(npc.cash) or npc.cash < 0:
             return false
         total += npc.cash
-    return absf(total - (93500 if competing else 92900)) < 0.000001
+    return absf(total - (92900 + 200 * w.traders.size())) < 0.000001
 
 
 func ready() -> bool:
@@ -352,6 +373,13 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
             _day_inputs = inputs
     if not inputs.has("terms"):
         _terms(inputs)
+    var affected: Array = q.get("affected", [q.city])
+    var book: Dictionary = next.get("candidate_book", core._purpose_book).duplicate(true)
+    var receipts := {}
+    for r in book.reservations.values():
+        if r.state == "reserved":
+            receipts.get_or_add(r.city, {}).get_or_add(r.pid, []).append(r)
+    # A booking only changes physical stock at the source, delivery only at its destination.
     purpose.protect(inputs.claims, inputs.floor, false, "" if all_cities else q.city)
     if not purpose.error.is_empty():
         return false
@@ -362,13 +390,13 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
     var simulations := {}
     var state: Dictionary = core._external.duplicate(true)
     for c in demand.demand:
-        if not all_cities and c != q.city:
+        if not all_cities and not c in affected:
             for p in state.protection[c]:
                 export_stock.rows[c][p].protected = state.protection[c][p]
             continue
         var sim := preload("res://scripts/local_supply.gd").new()
         if not sim.configure(c, core._production._model, maintenance, demand.demand[c], purpose.rows[c],
-                purpose.priority, {}, day, terms[c], false):
+                purpose.priority, receipts.get(c, {}), day, terms[c], false):
             return false
         sim.advance(sim.horizon)
         sim.protect(export_stock.rows[c])
@@ -386,7 +414,10 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
         adjusted = o._demand.adjusted(demand.demand, core._production._model, export_stock, q.city)
     if not adjusted.ok:
         return false
-    var book: Dictionary = core._purpose_book.duplicate(true)
+    if not all_cities and affected.size() > 1:
+        for c in affected:
+            if c != q.city:
+                adjusted.demand[c] = o._demand.adjusted(demand.demand, core._production._model, export_stock, c).demand[c]
     var offers: Dictionary = core._regional_offers.duplicate(true)
     var wishes := {}
     var days := 0
@@ -411,11 +442,18 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
         var order: Dictionary = book.open.get(key, {})
         var left := 0
         if not order.is_empty():
-            var filled: int = q.quantity if key == q.key else 0
+            var filled: int = q.get("fills", {}).get(key, 0)
+            if key == q.get("key", ""):
+                filled = q.quantity
+            if filled > order.open_qty:
+                return false
             left = mini(order.open_qty - filled, n)
             if left < order.open_qty:
                 changes[key] = [order.open_qty, filled, n, left, wishes[key][1]]
-            order.delivered += filled
+            if q.has("fills") and order.side == "buy":
+                order.reserved += filled
+            else:
+                order.delivered += filled
             order.open_qty = left
             offers[key].quantity = left
             if left == 0:
@@ -424,7 +462,10 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
                 offers.erase(key)
         if n > left:
             waiting[key.get_slice("/", 0)][key] = n - left
-    if not changes.has(q.key):
+    for key in q.get("fills", {}):
+        if not changes.has(key):
+            return false
+    if q.has("key") and not changes.has(q.key):
         return false
     # Reachability follows the public remainder, including closed or capped sellers.
     var final: Dictionary = o._roads.sources(export_stock, o._nominal, w.products)
@@ -447,7 +488,9 @@ func route(origin: String, dest: String, load_used: int, id := "YOU") -> Diction
     var merchant := _actor(id)
     if merchant.is_empty() or not w.cities.has(dest) or not w.cities.has(origin):
         return {}
-    if id != "YOU" and (w.cities[dest].province != w.cities[HOMES[id]].province or w.cities[origin].province != w.cities[dest].province):
+    if areas.has(id) and not Carrier.allowed(areas[id], origin, dest):
+        return {}
+    if id in HOMES and (w.cities[dest].province != w.cities[HOMES[id]].province or w.cities[origin].province != w.cities[dest].province):
         return {}
     if load_used < 0 or load_used > merchant.cap or not dest in w.adj.get(origin, []):
         return {}
@@ -504,7 +547,12 @@ func _depart_for(id: String, q: Dictionary, fault := "") -> bool:
 
 
 func advance(detail := false, fault := "", audit := false) -> Dictionary:
-    if not active_id.is_empty() or not ready() or not valid_funds(w._market_trial_funds()):
+    if not active_id.is_empty() or not ready():
+        return {}
+    if not valid_funds(w._market_trial_funds()):
+        if not areas.is_empty():
+            stopped = "入荷台帳・残高異常"
+            _day_inputs = {}
         return {}
     busy = true
     var core_fault := "" if competing and fault == "npc" else fault
@@ -519,6 +567,19 @@ func advance(detail := false, fault := "", audit := false) -> Dictionary:
     _freeze()
     _day_inputs = prepared_inputs
     var arrived := _arrive(w.player)
+    if not areas.is_empty():
+        dispatch.arrivals = []
+        if audit:
+            next.report["before_delivery"] = {}
+            for key in core._purpose_book.open:
+                var order: Dictionary = core._purpose_book.open[key]
+                next.report.before_delivery[key] = [order.id, order.open_qty, core._regional_offers[key].price, order.issued]
+        for npc in w.traders:
+            if areas.has(npc.id) and npc.enroute and npc.arrival_day == w.day:
+                if not dispatch.deliver(self, npc):
+                    stopped = "納品停止 Day %d %s" % [w.day, npc.id]
+                    busy = false
+                    return {}
     intel.completed_day(w)
     if competing:
         if audit:
@@ -653,7 +714,8 @@ func _morning(fault: String) -> bool:
     npc_events = []
     decisions = []
     for npc in w.traders:
-        _arrive(npc)
+        if not areas.has(npc.id):
+            _arrive(npc)
         var reader = npc_intel[npc.id]
         reader.completed_day(reader.context(w, npc))
     for i in w.traders.size():
@@ -661,7 +723,7 @@ func _morning(fault: String) -> bool:
         var entry := {"actor": active_id, "intel": {}, "rejected": [], "reduced": [], "no_buyer": false}
         var start_time := Time.get_ticks_usec()
         busy = false
-        var ok := _act(active_id, entry)
+        var ok := dispatch.act(self, active_id, entry) if areas.has(active_id) else _act(active_id, entry)
         busy = true
         entry.usec = Time.get_ticks_usec() - start_time
         decisions.append(entry)

@@ -1,0 +1,50 @@
+extends "res://others/tests/gom_c02c_mr5a_profit_npc_run.gd"
+## Replay the MR4 player unchanged. Capture both sides of the daily NPC phase.
+
+func digest() -> String:
+    var d = m.dispatch
+    return JSON.stringify([super.digest(), m.areas, d.sequence, d.visits, d.inquiries, d.fulfilled, d.last_move],
+        "", true, true).sha256_text()
+
+
+func play():
+    var args := OS.get_cmdline_user_args()
+    var kind := args[0]
+    var count := int(args[1])
+    var audit := not kind.begins_with("fast")
+    mode = "A" if kind in ["C","fastC"] else "B"
+    var scene = load("res://scenes/mr4_sandbox.tscn").instantiate()
+    scene.competition = "carrier_v1"
+    scene.render = false
+    root.add_child(scene)
+    w = scene.world
+    m = scene.market
+    assert(m.ready() and m.competing and OS.has_environment("XDG_DATA_HOME"))
+    out = FileAccess.open(args[2], FileAccess.WRITE)
+    write({"schema": 3, "mode": kind, "source": args[3], "seed": 40401, "engine": Engine.get_version_info().string,
+        "settings": w._market_trial_options, "meta": m.core._metadata, "initial": packed().merged(actors()),
+        "digest": digest(), "geo": JSON.stringify([w.cities, w.routes, w.city_ports, w._warehouse.definitions], "", true, true).sha256_text()})
+    for i in count:
+        events = []
+        plan = {}
+        evidence = {}
+        if kind in ["C","D","fastD","fastC"]:
+            act()
+        var start := Time.get_ticks_usec()
+        var report: Dictionary = m.advance(kind == "full", "", audit)
+        var elapsed := Time.get_ticks_usec() - start
+        if not report.get("ok", false):
+            push_error("MR5a stopped " + m.stopped)
+            quit(1)
+            return
+        var frame := packed().merged(actors())
+        for event in m.npc_events:
+            event.erase("session")
+        frame.merge({"before_delivery": report.get("before_delivery", {}), "morning": opening() if audit else {}, "arrivals": m.dispatch.arrivals, "receipts":m.core._purpose_book.reservations, "events": events, "npc": m.npc_events, "decisions": m.decisions,
+            "plan": plan, "intel": evidence, "flows": report.get("flows",{}), "projection": report.get("projection_days",{}),
+            "usec": elapsed, "digest": digest()})
+        write(frame)
+    write({"complete": true, "day": w.day, "rng": randi()})
+    out.close()
+    scene.free()
+    quit()

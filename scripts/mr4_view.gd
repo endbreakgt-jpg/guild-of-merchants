@@ -270,6 +270,19 @@ func _refresh() -> void:
     _move_quote = {}
     var travelling: bool = world.player.enroute
     var local: bool = not travelling and _city == world.player.city
+    if not session.areas.is_empty():
+        var names := PackedStringArray()
+        var incoming := PackedStringArray()
+        for id in session.areas:
+            var distance: int = session.areas[id].get(_city, 4)
+            if distance <= 3:
+                names.append(id + ("外" if distance == 3 else "内"))
+        for r in session.core._purpose_book.reservations.values():
+            if r.city == _city:
+                incoming.append("%s×%d Day%d" % [world.get_product_name(r.pid), r.remaining, r.eta])
+        _guide.message.text = "利益3人・物流6人と競争中　商圏 %s　確定入荷 %d件（詳細はカーソル）" % [" ".join(names), incoming.size()]
+        _guide.message.mouse_filter = Control.MOUSE_FILTER_STOP
+        _guide.message.tooltip_text = "内＝中心、外＝外縁　初回ガイドは競争offのみ。\n" + "\n".join(incoming)
     _day.disabled = not session.stopped.is_empty()
     _day.text = "移動を1日進める" if travelling else "1日待機"
     _map.set_map_input_enabled(not travelling and not _busy)
@@ -336,6 +349,8 @@ func _refresh() -> void:
         item.set_text(3, "%.3f" % r.price)
         for i in 4:
             item.set_tooltip_text(i, "#%d　参考 %.3fG%s" % [r.id, r.reference, "" if r.registered else " 未登録"])
+            if r.has("issued"):
+                item.set_tooltip_text(i, item.get_tooltip_text(i) + "　発行 Day%d" % r.issued)
             if i >= 2:
                 item.set_text_alignment(i, HORIZONTAL_ALIGNMENT_RIGHT)
         if key == _pid and local:

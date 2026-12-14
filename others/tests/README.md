@@ -90,3 +90,5 @@
 - [MR-3a 検証票](gom_phase4c02c_mr3a_local_supply_test_2026-12-12.txt)／[進捗](gom_c02c_mr3a_local_supply_work_progress.txt)／[結果](gom_c02c_mr3a_local_supply_summary.txt)／[再現](gom_c02c_mr3a_local_supply_reproduce.md)／[120日監査](gom_c02c_mr3a_local_supply_120/audit.json)／[都市商品別](gom_c02c_mr3a_local_supply_120/chain.csv)。
 
 - MR-4 [手順書](gom_phase4c02c_mr4_player_trade_test_2026-12-13.txt) / [監査](gom_c02c_mr4_player_trade_audit.txt) / [起動・再現](gom_c02c_mr4_player_trade_reproduce.md) / [結果](gom_c02c_mr4_player_trade_summary.txt) / [比較](gom_c02c_mr4_player_trade_120/comparison.json) / [進捗](gom_c02c_mr4_player_trade_work_progress.txt)
+
+- MR-5b-1 [検証票](gom_phase4c02c_mr5b1_carrier_test_2026-12-14.txt) / [進捗](gom_c02c_mr5b1_carrier_work_progress.txt) / [再現](gom_c02c_mr5b1_carrier_reproduce.md) / [結果](gom_c02c_mr5b1_carrier_summary.txt) / [比較表](gom_c02c_mr5b1_carrier_120/)

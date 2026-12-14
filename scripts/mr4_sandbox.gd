@@ -1,7 +1,7 @@
 extends Node2D
 
 var _launch_mode := "off"
-@export_enum("off", "profit_v1") var competition: String:
+@export_enum("off", "profit_v1", "carrier_v1") var competition: String:
     get:
         return _launch_mode
     set(value):
@@ -19,7 +19,7 @@ func _ready() -> void:
     for option in OS.get_cmdline_user_args():
         if option.begins_with("--mr5a="):
             _launch_mode = option.trim_prefix("--mr5a=")
-    if not competition in ["off", "profit_v1"]:
+    if not competition in ["off", "profit_v1", "carrier_v1"]:
         startup_error = "unknown competition mode"
         $Status.text = startup_error
         return

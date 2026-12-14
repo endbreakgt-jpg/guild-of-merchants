@@ -137,3 +137,5 @@
 - [MR-3a 地元供給・外部調達整合](gom_phase4c02c_mr3a_local_supply_spec_2026-12-12.txt)／[検証票](../tests/gom_phase4c02c_mr3a_local_supply_test_2026-12-12.txt)／[結果](../tests/gom_c02c_mr3a_local_supply_summary.txt)。PR #71。
 
 - MR-4 [仕様](gom_phase4c02c_mr4_player_trade_spec_2026-12-13.txt) / [実装・検証結果](../tests/gom_c02c_mr4_player_trade_summary.txt)
+
+- [MR-5b-1 委託直送・混載・物流NPC商圏](gom_phase4c02c_mr5b1_carrier_spec_2026-12-14.txt)
