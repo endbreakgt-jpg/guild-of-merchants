@@ -8,6 +8,14 @@ var _launch_mode := "off"
         if not is_inside_tree():
             _launch_mode = value
 
+var _background := "off"
+@export_enum("off", "background_v1") var background: String:
+    get:
+        return _background
+    set(value):
+        if not is_inside_tree():
+            _background = value
+
 var world: World
 var ledger := preload("res://scripts/mr4_ledger.gd").new()
 var render := true
@@ -19,8 +27,14 @@ func _ready() -> void:
     for option in OS.get_cmdline_user_args():
         if option.begins_with("--mr5a="):
             _launch_mode = option.trim_prefix("--mr5a=")
+        if option.begins_with("--mr5bb="):
+            _background = option.trim_prefix("--mr5bb=")
     if not competition in ["off", "profit_v1", "carrier_v1"]:
         startup_error = "unknown competition mode"
+        $Status.text = startup_error
+        return
+    if background != "off" and (background != "background_v1" or competition != "carrier_v1"):
+        startup_error = "invalid background mode"
         $Status.text = startup_error
         return
     var candidate := World.new()

@@ -21,6 +21,7 @@ var plan_day := -1
 var _day_inputs := {}
 const HOMES := {"NPC02": "RE0002", "NPC04": "RE0010", "NPC06": "RE0017"}
 const Carrier = preload("res://scripts/mr5b_policy.gd")
+var background
 var dispatch := preload("res://scripts/mr5b_dispatch.gd").new()
 var areas := {}
 var homes := HOMES.duplicate()
@@ -74,6 +75,10 @@ func start(world: World) -> bool:
         return false
     competing = w._mr4_owner.competition != "off"
     if w._mr4_owner.competition == "carrier_v1":
+        if w._mr4_owner.background == "background_v1":
+            background = preload("res://scripts/mr5bb_background.gd").new()
+            if not background.configure(w):
+                return false
         areas = Carrier.areas(w.adj)
         homes.merge(Carrier.HOMES)
         var ids := homes.keys()

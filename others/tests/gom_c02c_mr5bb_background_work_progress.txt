@@ -1,10 +1,9 @@
 Guild of Merchants / MR-5b-B 作業進捗
-2026-12-14 / 設計承認済・文書のみ・実装未着手
+2026-12-14 / 設計承認済・実装中
 基準main 278e8cf4b186e5e25032ab06513734c014a94a98（PR76マージ済）
 branch docs/phase4c02c-mr5bb-background-20261214
 仕様 others/specs/gom_phase4c02c_mr5bb_background_spec_2026-12-14.txt
 検証 others/tests/gom_phase4c02c_mr5bb_background_test_2026-12-14.txt
 前工程 tests/gom_c02c_mr5b1_carrier_summary.txt / reproduce.md / work_progress.txt
 設計静的集計: 新rank_candidate/30街道のrank合計123、rank×days合計213.5。120日枠364/738/1476（0.025/0.05/0.1、初期0、小数のみ繰越）。実行地理未検証。中心0.05暫定、感度長期は後続判断。
-U0〜U5 未着手。A01〜05/B00〜02/W01 未実施。T3/T4対象外。
-次回はU0から、局所単位で進捗を更新し中断可能にする。今週はユーザーの利用リソースに応じて進行、実装開始は別依頼。長期感度/中継/倉庫/回送/価格調整は混ぜない。mainマージはユーザー。
+U0 起動モードと街道別整数枠。次はU1。A/B/W未実施。
