@@ -647,8 +647,8 @@ summary.update(cities=cities,jobs=next_job-1,delivered=len(completed),pending=re
                times_us={k:[len(v),median(v),max(v)] for k,v in times.items()}, bytes=path.stat().st_size,
                sha256=hashlib.sha256(path.read_bytes()).hexdigest(), check_seconds=round(perf_counter()-start,3),
                state_hash=hashlib.sha256(json.dumps(digests).encode()).hexdigest())
-(out/(kind+'.json')).write_text(json.dumps(summary,indent=2)+'\n')
-with (out/(kind+'.csv')).open('w') as file:
+(out/(path.stem+'.json')).write_text(json.dumps(summary,indent=2)+'\n')
+with (out/(path.stem+'.csv')).open('w') as file:
     writer = csv.writer(file,lineterminator='\n')
     writer.writerow(['mode','city','product','measure','amount'])
     for (city,p),counts in sorted(city_totals.items()):
