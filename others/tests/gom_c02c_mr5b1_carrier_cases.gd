@@ -40,6 +40,12 @@ func run():
         assert(m._quote_for(id,"RE0001/free/PR001/sell",1).is_empty())
     m.active_id = ""
     assert(coverage.size() == 24 and coverage.values().count(1) == 8)
+    assert(Policy.terms(1, 1, 1, 2, 3).is_empty())
+    assert(Policy.terms(5, 1, 1, 2, 3).origin == "buy")
+    assert(Policy.terms(2, 1, 1, 5, 5).origin == "sell")
+    assert(Policy.terms(2, 1, 1, 5, 10, 20, 10).origin == "buy")
+    assert(Policy.terms(2, 1, 1, 5, 10, 10, 10).origin == "sell")
+    assert(Policy.terms(2, 1, 1, 5, 5, 10, 0).is_empty())
     print("coverage ", coverage)
     scene.free()
     print("OK ", randi())
