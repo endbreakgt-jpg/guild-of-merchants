@@ -7,3 +7,4 @@ branch docs/phase4c02c-mr5bb-background-20261214
 前工程 tests/gom_c02c_mr5b1_carrier_summary.txt / reproduce.md / work_progress.txt
 設計静的集計: 新rank_candidate/30街道のrank合計123、rank×days合計213.5。120日枠364/738/1476（0.025/0.05/0.1、初期0、小数のみ繰越）。実行地理未検証。中心0.05暫定、感度長期は後続判断。
 U0 起動モードと街道別整数枠。次はU1。A/B/W未実施。
+U1 全街道の候補照合・共有残の逐次配分。次はU2、局所検証待ち。
