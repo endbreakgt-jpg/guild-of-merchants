@@ -1,0 +1,73 @@
+【文書情報】
+文書名: Guild of Merchants / EV-0 イベント現行処理の技術監査・境界確認 報告書
+作成・更新日: 2026-12-14
+工程ID: EV-0（文書・技術監査のみ、実装なし）
+作業ブランチ: docs/ev0-event-design-20261214
+対象PR: #80 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/80
+基準 main SHA: d9c0424c6daa3e00dd532f13886eb46565f46e9d
+監査対象コード SHA（監査開始時 PR #80 HEAD）: 4f35b2cfe63becbab346d7ccfe3bc38db72f31b2
+参照仕様:
+- others/specs/gom_event_development_design_2026-12-14.txt（設計正本）
+- others/specs/gom_ev0_event_audit_spec_2026-12-14.txt（EV-0仕様書）
+- others/tests/gom_ev0_event_audit_test_2026-12-14.txt（EV-0検証手順書）
+
+========================================================================
+U0: 環境・参照・基準・並行作業範囲
+========================================================================
+
+1. Git・ブランチ・PR・main差分の確認（A-01）
+- リモートURL: https://github.com/endbreakgt-jpg/guild-of-merchants.git (fetch / push)
+- 作業ブランチ: docs/ev0-event-design-20261214（origin/docs/ev0-event-design-20261214 を追跡）
+- 基準 main SHA: d9c0424c6daa3e00dd532f13886eb46565f46e9d
+- 監査開始時 PR #80 HEAD SHA: 4f35b2cfe63becbab346d7ccfe3bc38db72f31b2
+  - 既存コミット（責任者側作成）:
+    - 94a9126 docs: consolidate event design and specify EV-0 technical audit
+    - 4f35b2c docs: record EV-0 pull request number
+  - 基準 main からの既存PR差分（7件）:
+    - M others/README.md
+    - M others/specs/README.md
+    - A others/specs/gom_ev0_event_audit_spec_2026-12-14.txt
+    - A others/specs/gom_event_development_design_2026-12-14.txt
+    - M others/tests/README.md
+    - A others/tests/gom_ev0_event_audit_test_2026-12-14.txt
+    - A others/tests/gom_ev0_event_audit_work_progress.txt
+  - 担当者側の変更許可範囲（2件のみ）:
+    - A others/tests/gom_ev0_event_audit_summary.txt（本書）
+    - M others/tests/gom_ev0_event_audit_work_progress.txt
+- 最新 origin/main との差分確認:
+  - 監査開始時点の origin/main は 9fc031bba5987ee0ba9412657dd312eafce08446。
+  - d9c0424..9fc031b の更新は PR #79（ENV-0 環境確認: others/tests/gom_env0_environment_check_2026-12-14.txt 追加）のマージのみであり、PR #80 の変更ファイルとの競合はない。責任者指示なしでの origin/main 取り込み（merge）は行わない。
+- 並行PR状況（開始時点確認）:
+  - PR #80 (OPEN): docs/ev0-event-design-20261214（本作業対象）
+  - PR #77 (OPEN): docs/phase4c02c-mr5bb-background-20261214「MR-5b-B 街道単位の基礎物流」（開始時点では others/specs/ および others/tests/ の3文書追加。後続実装で経済・物流スクリプト変更が見込まれるため本体経済・共有ファイルは一切触らない）
+  - PR #51 (OPEN / DRAFT): docs/phase4c02c-d2g-forward-design-20261208（先行設計台帳）
+  - PR #79 (MERGED): test/env0-environment-check-20261214（2026-12-14T06:47:30Z に main へマージ済み）
+
+2. 実行環境・ツール・再開性（A-02 / E-01）
+- OS / シェル: Ubuntu 24.04.5 LTS (Linux 6.18.65 x86_64) / /bin/bash
+- Git: git version 2.56.1
+- Godot: 4.3.stable.official.77dcf97d8（リポジトリ外 /home/antigravity/.local/bin/godot に導入済み）
+- セッション再開性の確認区分（A-02 = 未実施）:
+  - 本監査は ENV-0 と同一の会話セッション（同一リモートVM）を継続して実施している。
+  - そのため、責任者側で作成された新規リモートブランチ `origin/docs/ev0-event-design-20261214` の `git fetch origin` → `git switch --track` 取得および PR #80 HEAD SHA (`4f35b2cfe63becbab346d7ccfe3bc38db72f31b2`) との一致は確認できた一方、「別セッション（新規VM）での Godot 4.3 再構築および作業再開」の実測は未実施である（検証票ルールに従い OK とせず「未実施」と記録）。
+- 短時間起動確認（E-01）:
+  - コマンド: `timeout 15s /home/antigravity/.local/bin/godot --headless --path . --quit-after 30`
+  - 結果: `EXIT_CODE=0`（`World ready. Cities=24, Products=36, Routes=30`）、作業ツリーへの副次差分発生なし（`git status --short` 空）。
+  - 既存ベースラインエラー（参考記録・修正対象外）:
+    - `ERROR: Resource file not found: res://ui/back/Worldmap.png`（実ファイルは `ui/back/WorldMap.png` で大文字 `M` のため、大文字小文字を区別する Linux 上でのみパス不一致が発生）
+    - 終了時 `WARNING: ObjectDB instances leaked at exit` / `ERROR: 1 resources still in use at exit`
+
+3. 実ディレクトリ構成と旧文書パスの差異（U0 tree確認）
+- `はじめに.txt` 第82行等では役割説明上 `game_hud.gd` / `menu_panel.gd` と記載されているが、実リポジトリ上の配置は `scripts/` ではなく `ui/` 配下である:
+  - `scripts/`: `world.gd`, `map_layer.gd`, `story.gd`, `save_manager.gd`, `csv_loader.gd`, `master_data.gd`, および経済/MR/契約関連スクリプト群（計53件 + `feature.patch`）
+  - `ui/`: `game_hud.gd`, `menu_panel.gd`, `dialog_player.gd`, `Dialog.gd`, `dice_overlay.gd`, `move_window.gd`, `modal_subwindows.gd`, `trade_window.gd`, `inventory_window.gd`, `save_load_window.gd`, `debug_panel.gd`, `debug_inventory_window.gd`, `rank_table.gd`, `旧debug_panel.gd`
+  - `scenes/`: `world.tscn`, `d3a_sandbox.tscn`, `mr4_sandbox.tscn`, `ui/city_mode_ui.tscn`, `ui/map_mode_ui.tscn`, `dev/map_layout_preview.tscn.tscn`
+  - `data/`: 現行CSV群、`economy_v1/`、`external_trade/`
+
+========================================================================
+U1 ～ U4: 調査進行中（後続単位で順次追記）
+========================================================================
+- U1（既存イベント・世界状態）: 未着手
+- U2（移動・UI・日付・乱数・保存）: 未着手
+- U3（経済/情報/契約依存と隔離）: 未着手
+- U4（設計照合・提出・最終確認）: 未着手
