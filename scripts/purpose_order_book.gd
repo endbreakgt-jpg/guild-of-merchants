@@ -26,6 +26,8 @@ static func evaluate(previous: Dictionary, day: int, intents: Dictionary) -> Dic
         var receipt: Dictionary = previous.reservations[id]
         if receipt.state == "reserved":
             result.reservations[id] = receipt.duplicate(true)
+            if receipt.has("buy_id") and previous.open.get(receipt.key, {}).get("id") != receipt.buy_id:
+                continue
             reserved[receipt.key] = reserved.get(receipt.key, 0) + receipt.remaining
     var events := []
     var keys := intents.keys()

@@ -21,6 +21,7 @@ var plan_day := -1
 var _day_inputs := {}
 const HOMES := {"NPC02": "RE0002", "NPC04": "RE0010", "NPC06": "RE0017"}
 const Carrier = preload("res://scripts/mr5b_policy.gd")
+var dispatch := preload("res://scripts/mr5b_dispatch.gd").new()
 var areas := {}
 var homes := HOMES.duplicate()
 var competing := false
@@ -101,6 +102,8 @@ func start(world: World) -> bool:
 
 func valid_funds(f: Dictionary) -> bool:
     var total: float = f.player
+    if not areas.is_empty():
+        total += dispatch.escrow(self)
     if not f.treasury.is_empty() or not is_finite(total) or total < 0:
         return false
     for account in [f.public, f.private]:
@@ -370,6 +373,13 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
             _day_inputs = inputs
     if not inputs.has("terms"):
         _terms(inputs)
+    var affected: Array = q.get("affected", [q.city])
+    var book: Dictionary = next.get("candidate_book", core._purpose_book).duplicate(true)
+    var receipts := {}
+    for r in book.reservations.values():
+        if r.state == "reserved":
+            receipts.get_or_add(r.city, {}).get_or_add(r.pid, []).append(r)
+    # A booking only changes physical stock at the source, delivery only at its destination.
     purpose.protect(inputs.claims, inputs.floor, false, "" if all_cities else q.city)
     if not purpose.error.is_empty():
         return false
@@ -380,13 +390,13 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
     var simulations := {}
     var state: Dictionary = core._external.duplicate(true)
     for c in demand.demand:
-        if not all_cities and c != q.city:
+        if not all_cities and not c in affected:
             for p in state.protection[c]:
                 export_stock.rows[c][p].protected = state.protection[c][p]
             continue
         var sim := preload("res://scripts/local_supply.gd").new()
         if not sim.configure(c, core._production._model, maintenance, demand.demand[c], purpose.rows[c],
-                purpose.priority, {}, day, terms[c], false):
+                purpose.priority, receipts.get(c, {}), day, terms[c], false):
             return false
         sim.advance(sim.horizon)
         sim.protect(export_stock.rows[c])
@@ -404,7 +414,10 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
         adjusted = o._demand.adjusted(demand.demand, core._production._model, export_stock, q.city)
     if not adjusted.ok:
         return false
-    var book: Dictionary = core._purpose_book.duplicate(true)
+    if not all_cities and affected.size() > 1:
+        for c in affected:
+            if c != q.city:
+                adjusted.demand[c] = o._demand.adjusted(demand.demand, core._production._model, export_stock, c).demand[c]
     var offers: Dictionary = core._regional_offers.duplicate(true)
     var wishes := {}
     var days := 0
@@ -429,11 +442,18 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
         var order: Dictionary = book.open.get(key, {})
         var left := 0
         if not order.is_empty():
-            var filled: int = q.quantity if key == q.key else 0
+            var filled: int = q.get("fills", {}).get(key, 0)
+            if key == q.get("key", ""):
+                filled = q.quantity
+            if filled > order.open_qty:
+                return false
             left = mini(order.open_qty - filled, n)
             if left < order.open_qty:
                 changes[key] = [order.open_qty, filled, n, left, wishes[key][1]]
-            order.delivered += filled
+            if q.has("fills") and order.side == "buy":
+                order.reserved += filled
+            else:
+                order.delivered += filled
             order.open_qty = left
             offers[key].quantity = left
             if left == 0:
@@ -442,7 +462,10 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
                 offers.erase(key)
         if n > left:
             waiting[key.get_slice("/", 0)][key] = n - left
-    if not changes.has(q.key):
+    for key in q.get("fills", {}):
+        if not changes.has(key):
+            return false
+    if q.has("key") and not changes.has(q.key):
         return false
     # Reachability follows the public remainder, including closed or capped sellers.
     var final: Dictionary = o._roads.sources(export_stock, o._nominal, w.products)
