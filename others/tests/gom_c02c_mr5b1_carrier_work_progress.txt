@@ -25,3 +25,4 @@ ref-long 0d33fb1bf7 154 0 110.512 330872 140209 a360d366ddb75848b6926d4a255cff86
 U0/U1 3272fc9 A01 地理全6一致、24都市被覆・単独8。94700G、境界、起点・同点・小口・残高試験OK。
 u0 0 4.82 230236 408 056c49c871b6ade542486c65a8174eb7fc88f8420fa178c42b80e575f6cd010a 197902706
 U2 finance staged mixed escrow・集荷済入荷を別管理。予約は買ID一致時のみreserved、出荷元は集荷時delivered、納品時に買IDへ反映。現物/予約変更都市各1投影。
+U3 採択→物流到着ID順→週報→9人共通ローテ→通知。公開入荷tooltip。手動試遊 --mr5a=carrier_v1。

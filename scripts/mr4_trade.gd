@@ -562,6 +562,14 @@ func advance(detail := false, fault := "", audit := false) -> Dictionary:
     _freeze()
     _day_inputs = prepared_inputs
     var arrived := _arrive(w.player)
+    if not areas.is_empty():
+        dispatch.arrivals = []
+        for npc in w.traders:
+            if areas.has(npc.id) and npc.enroute and npc.arrival_day == w.day:
+                if not dispatch.deliver(self, npc):
+                    stopped = "納品停止 Day %d %s" % [w.day, npc.id]
+                    busy = false
+                    return {}
     intel.completed_day(w)
     if competing:
         if audit:
@@ -696,7 +704,8 @@ func _morning(fault: String) -> bool:
     npc_events = []
     decisions = []
     for npc in w.traders:
-        _arrive(npc)
+        if not areas.has(npc.id):
+            _arrive(npc)
         var reader = npc_intel[npc.id]
         reader.completed_day(reader.context(w, npc))
     for i in w.traders.size():
@@ -704,7 +713,7 @@ func _morning(fault: String) -> bool:
         var entry := {"actor": active_id, "intel": {}, "rejected": [], "reduced": [], "no_buyer": false}
         var start_time := Time.get_ticks_usec()
         busy = false
-        var ok := _act(active_id, entry)
+        var ok := dispatch.act(self, active_id, entry) if areas.has(active_id) else _act(active_id, entry)
         busy = true
         entry.usec = Time.get_ticks_usec() - start_time
         decisions.append(entry)
