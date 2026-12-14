@@ -65,6 +65,7 @@ with Path('data/economy_v1/household/demand_products.csv').open() as fh:
         groups[record['product_id']] = (record['group_id'],float(record['fulfillment_per_unit']))
 
 summary, people, regional, purposes, trips, household = [],[],[],[],[],[]
+lifetimes = []
 for mode in ['C','D','CL','DL']:
     path = (old if len(mode)==1 else raw)/(mode+'.jsonl')
     check = json.loads((raw/'verified'/(mode+'.json')).read_text())
@@ -79,12 +80,37 @@ for mode in ['C','D','CL','DL']:
     with path.open() as f:
         rows=map(json.loads,f)
         header=next(rows)
+        opened = {}
+        closed = set()
+        durations = Counter()
+
+        def observe_orders(snapshot, date, final=False):
+            current = {v[0]:(k.split('/')[1].split(':')[0],v[3]) for k,v in snapshot.items()}
+            assert len(current)==len(snapshot) and closed.isdisjoint(current)
+            for oid, info in opened.items():
+                if oid in current:
+                    assert info == current[oid]
+                else:
+                    purpose, issued = info
+                    durations[purpose,'closed',date-issued] += 1
+                    closed.add(oid)
+            opened.clear()
+            opened.update(current)
+            if final:
+                for purpose, issued in current.values():
+                    durations[purpose,'open',date-issued] += 1
+
+        observe_orders(header['initial']['book'],119)
         for row in rows:
             if row.get('complete'):
                 break
             day=row['day']
             before=row['morning']['book']
             book=row['book']
+            if 'before_delivery' in row:
+                observe_orders(row['before_delivery'],day)
+            observe_orders(before,day)
+            observe_orders(book,day,day==239)
             matches,positive,imports=opportunities(before)
             post=opportunities(book)[1]
             stats.update(matches=len(matches),positive=len(positive),after_npc=len(post),
@@ -147,6 +173,8 @@ for mode in ['C','D','CL','DL']:
                     reward=reward,goods=sum(j['goods'] for j in jobs),buy=sum(j['origin']=='buy' for j in jobs),
                     sell=sum(j['origin']=='sell' for j in jobs),fulfilled=int(t['eta']<=239)))
     assert row['complete'] and row['day']==239
+    for (purpose,status,age),count in sorted(durations.items()):
+        lifetimes.append(dict(mode=mode,purpose=purpose,status=status,age=age,orders=count))
     for k,v in orders.items():
         purposes.append(dict(mode=mode,purpose=k,mean_age=v['age_sum']/v['rows'],mean_price=v['price_sum']/v['rows'],**v))
     for group,v in consumption.items():
@@ -163,3 +191,4 @@ save('cities.csv',regional)
 save('orders.csv',purposes)
 save('trips.csv',trips)
 save('household.csv',household)
+save('lifetimes.csv',lifetimes)

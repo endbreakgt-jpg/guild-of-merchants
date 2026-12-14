@@ -52,6 +52,7 @@ for name in ['ref-A','post-A','post-B','post-C','post-D','ref-long','post-long',
         queries=sum(bool(e.get('plan',{}).get('cart')) for e in d['decisions'] if e.get('plan',{}).get('reason')=='loaded')
         cases.append([name,d['day'],us,trades,len(starts),tasks,len(ends),queries,scans,virtual])
         if len(days)==35:
+            groups["virtual_days_"+str(virtual)].append(us)
             for label,v in [('npc_trade',trades),('jobs',tasks),('movement',len(starts)),('query',queries),('projection',scans)]:
                 groups[label+('_0' if v==0 else '_1-3' if v<=3 else '_4+')].append(us)
     for k,v in sorted(groups.items()):
