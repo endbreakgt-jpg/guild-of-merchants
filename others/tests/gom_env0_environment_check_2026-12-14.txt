@@ -67,24 +67,31 @@ ENV-01 ～ ENV-07 検証結果
   - ユーザーの Windows 実機画面での操作確認・目視確認の代替は不可。
 
 [ENV-05] 書込・push
-- 判定: 実施中（本ファイル作成後に差分確認・commit・push を実行、最終結果は報告にて確定）
+- 判定: 一部NG（ローカル commit は OK、リモート push は HTTP 403 により NG）
 - 根拠:
   - 許可ファイル others/tests/gom_env0_environment_check_2026-12-14.txt のみを新規作成（UTF-8, BOMなし）。
   - 本体コード、稼働データ (data/)、既存設定 (project.godot 等)、既存文書は未変更。
-  - 認証情報・秘密値は本ファイルおよびコミットに含めない。
-- 制約: なし
+  - git add / git commit は正常完了。
+  - git push -u origin HEAD:refs/heads/test/env0-environment-check-20261214 は以下のエラーで失敗:
+    remote: Permission to endbreakgt-jpg/guild-of-merchants.git denied to endbreakgt-jpg.
+    fatal: unable to access 'https://github.com/endbreakgt-jpg/guild-of-merchants.git/': The requested URL returned error: 403
+  - 原因・制約:
+    - gh repo list には endbreakgt-jpg/guild-of-merchants が含まれており、Antigravity for GitHub アプリのインストール対象には入っている。
+    - 一方、本会話のプロジェクトリソース (<project_resources>) に当該リポジトリがアタッチされていないため、リモート環境のスコープ付きトークンに書き込み権限が付与されず 403 となった。
+    - 認証情報・秘密値は本ファイルおよびコミットに含めていない。
 
 [ENV-06] PR・再開
-- 判定: 実施予定（push 後に base=main 向け PR 作成を試行、別セッション再開確認は未実施）
+- 判定: 未実施（push 不可のため PR 作成不可）
 - 根拠:
-  - gh CLI による認証 (endbreakgt-jpg) が有効であり、PR 作成コマンドを実行可能な状態。
-  - 別作業セッションでの fetch → switch による再開実測は、単一セッション確認のため未実施（リモートブランチへ push されるため手順上は可能）。
+  - ENV-05 の push が HTTP 403 で失敗したため、main 向け PR の作成は未実施。
+  - 別作業セッションでの fetch → switch による再開確認も、リモートブランチ未存在および単一セッション確認のため未実施。
 - 制約:
+  - リモート push および PR 作成を行うには、本リポジトリを Antigravity のプロジェクトリソースへ追加（プロジェクト未作成なら新規作成して追加）したうえで再実行する必要がある。
   - main へのマージは責任者判断であり本作業では行わない。
 
 [ENV-07] 最終確認
-- 判定: 実施予定（commit・push・PR作成後に最終確認）
-- 確認予定項目:
-  - 本体コード・稼働データ・共有設定・main ブランチが未変更であること
-  - origin/main...HEAD の差分が others/tests/gom_env0_environment_check_2026-12-14.txt のみであること
-  - ローカル HEAD とリモートブランチ SHA が一致すること
+- 判定: OK（変更範囲・非破壊制約を遵守）
+- 根拠:
+  - 本体コード・稼働データ・共有設定・main ブランチは一切未変更。
+  - git diff --name-status origin/main...HEAD の差分は others/tests/gom_env0_environment_check_2026-12-14.txt の追加 (A) のみ。
+  - ただしリモートへの push は権限制約により未完了であり、成果物はローカル作業ブランチ test/env0-environment-check-20261214 上に保持されている。
