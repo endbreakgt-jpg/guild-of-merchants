@@ -1,0 +1,90 @@
+【文書情報】
+工程ID: ENV-0
+目的: Guild of Merchants 開発作業環境の初回能力確認（実装作業なし）
+実施日: 2026-12-14 (UTC 2026-12-14 / ローカル記録基準)
+作業環境: リモート Linux VM (Antigravity 実行環境)
+リポジトリ: https://github.com/endbreakgt-jpg/guild-of-merchants
+作業ブランチ: test/env0-environment-check-20261214
+基準 main SHA: d9c0424c6daa3e00dd532f13886eb46565f46e9d
+
+【参照した運用文書】
+- others/はじめに.txt
+- others/引継.txt
+- others/並行作業ルール.txt（第8項 ENV-01～ENV-07）
+
+========================================================================
+ENV-01 ～ ENV-07 検証結果
+========================================================================
+
+[ENV-01] Git利用
+- 判定: OK
+- 根拠:
+  - git --version: git version 2.56.1
+  - origin URL: https://github.com/endbreakgt-jpg/guild-of-merchants.git (fetch / push)
+  - fetch / pull: origin/main を最新 (d9c0424c6daa3e00dd532f13886eb46565f46e9d) に更新済み
+  - ブランチ作成・切替: main から test/env0-environment-check-20261214 を作成・切替済み
+  - UTF-8 日本語文書閲覧: others/はじめに.txt, others/引継.txt, others/並行作業ルール.txt を文字化けなく閲覧可能
+  - GitHub 読取権限: gh pr list --state open --limit 5 でオープンPR (#77, #51) の参照を確認
+- 制約: なし
+
+[ENV-02] 作業環境
+- 判定: OK（一部制約あり）
+- 根拠:
+  - OS: Ubuntu 24.04.5 LTS (Noble Numbat) / Linux 6.18.65 x86_64
+  - シェル: /bin/bash
+  - CPU: 2 コア (nproc = 2)
+  - メモリ: 合計 7.8GiB（利用可能 7.3GiB）/ Swap 8.0GiB
+  - ディスク空き容量: 85GiB（overlay 98GiB中 9%使用）
+  - ファイル編集・コマンド実行: 正常に実行可能
+- 制約:
+  - リモート専用VMであり、ユーザーのローカルPC (Windows) 上のパスには直接アクセスできない。
+  - 会話単位のリソース上限により実行が中断される可能性があるため、こまめなコミット・push が必要。
+  - 会話環境は一時停止中は保持されるが永続ストレージではないため、成果物は必ず GitHub ブランチへ保存する必要がある。
+
+[ENV-03] Godot
+- 判定: NG（Godot 4.3 未導入のため起動・構文解析は未実施）
+- 根拠:
+  - which godot / godot4 / godot-4.3: いずれも見つからず（未導入）。
+  - project.godot 確認: config/features=PackedStringArray("4.3", "Forward Plus") を維持（未変更）。
+  - 導入可否確認:
+    - Ubuntu 24.04 標準 apt リポジトリには godot3 系のみ存在し、4.3系はなし。
+    - GitHub Releases (https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip) への HEAD リクエストは HTTP/2 302（release-assets.githubusercontent.com へリダイレクト）を返し到達可能であることを確認。
+  - エディタ有無 / headless / プロジェクト認識 / インポート・構文解析 / 短時間起動: Godot 4.3 未導入のため未実施。
+- 制約:
+  - 現状のままでは Godot 4.3 による headless 検証・GDScript 構文解析・インポート確認は実行不可。
+  - 実施する場合は、別途承認のうえで公式 Linux バイナリ (4.3-stable) の導入が必要。
+
+[ENV-04] 検証能力
+- 判定: 一部OK（スクリプト基盤のみ利用可、Godot/実画面は未実施）
+- 根拠:
+  - Python: Python 3.12.16 利用可能
+  - Node.js: v22.23.5 利用可能
+  - ディスプレイ/GUI関連: DISPLAY=:99 および /usr/bin/xvfb-run が存在
+  - ログ保存: 標準出力およびファイルへの記録が可能
+  - 既存長期経済試験・実画面確認: 本件は非実装の環境確認であり未実施
+- 制約:
+  - Godot 4.3 未導入のため Godot ベースの自動試験・headless 起動は実行不可。
+  - ユーザーの Windows 実機画面での操作確認・目視確認の代替は不可。
+
+[ENV-05] 書込・push
+- 判定: 実施中（本ファイル作成後に差分確認・commit・push を実行、最終結果は報告にて確定）
+- 根拠:
+  - 許可ファイル others/tests/gom_env0_environment_check_2026-12-14.txt のみを新規作成（UTF-8, BOMなし）。
+  - 本体コード、稼働データ (data/)、既存設定 (project.godot 等)、既存文書は未変更。
+  - 認証情報・秘密値は本ファイルおよびコミットに含めない。
+- 制約: なし
+
+[ENV-06] PR・再開
+- 判定: 実施予定（push 後に base=main 向け PR 作成を試行、別セッション再開確認は未実施）
+- 根拠:
+  - gh CLI による認証 (endbreakgt-jpg) が有効であり、PR 作成コマンドを実行可能な状態。
+  - 別作業セッションでの fetch → switch による再開実測は、単一セッション確認のため未実施（リモートブランチへ push されるため手順上は可能）。
+- 制約:
+  - main へのマージは責任者判断であり本作業では行わない。
+
+[ENV-07] 最終確認
+- 判定: 実施予定（commit・push・PR作成後に最終確認）
+- 確認予定項目:
+  - 本体コード・稼働データ・共有設定・main ブランチが未変更であること
+  - origin/main...HEAD の差分が others/tests/gom_env0_environment_check_2026-12-14.txt のみであること
+  - ローカル HEAD とリモートブランチ SHA が一致すること
