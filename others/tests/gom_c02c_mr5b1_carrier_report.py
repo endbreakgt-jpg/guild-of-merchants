@@ -66,7 +66,10 @@ with Path('data/economy_v1/household/demand_products.csv').open() as fh:
 
 summary, people, regional, purposes, trips, household = [],[],[],[],[],[]
 lifetimes = []
-for mode in ['C','D','CL','DL']:
+background_run = sys.argv[4:] == ['--background']
+lanes = defaultdict(Counter)
+products = defaultdict(Counter)
+for mode in (['DL','DLB'] if background_run else ['C','D','CL','DL']):
     path = (old if len(mode)==1 else raw)/(mode+'.jsonl')
     check = json.loads((raw/'verified'/(mode+'.json')).read_text())
     import hashlib
@@ -105,6 +108,25 @@ for mode in ['C','D','CL','DL']:
             if row.get('complete'):
                 break
             day=row['day']
+            last_fleet = row['fleet']
+            if 'background' in row:
+                shipped, arrived, cargo = row['background']
+                for lane,n in shipped['slots'].items():
+                    expired = shipped['unused'][lane]
+                    lanes[lane].update(slots=n,used=n-expired,expired=expired)
+                    stats.update(slots=n,used=n-expired,expired=expired)
+                stats.update({'reject_'+k:v for k,v in shipped['rejected'].items()})
+                for j in shipped['jobs']:
+                    n = j['quantity']
+                    key = tuple(j[k] for k in ('route','src','dest','pid','purpose'))
+                    products[key].update(units=n,goods=j['goods'],capacity_days=n*sizes[j['pid']]*(j['eta']-j['departure_day']))
+                    cities[j['src']]['bg_out'] += n
+                for j in arrived['jobs']:
+                    cities[j['dest']]['bg_in'] += j['quantity']
+                    stats['bg_in'] += j['quantity']
+                    products[tuple(j[k] for k in ('route','src','dest','pid','purpose'))]['received'] += j['quantity']
+                stats['bg_locked'] = sum(j['goods'] for j in cargo.values())
+                stats['bg_pending'] = len(cargo)
             before=row['morning']['book']
             book=row['book']
             if 'before_delivery' in row:
@@ -173,6 +195,8 @@ for mode in ['C','D','CL','DL']:
                     reward=reward,goods=sum(j['goods'] for j in jobs),buy=sum(j['origin']=='buy' for j in jobs),
                     sell=sum(j['origin']=='sell' for j in jobs),fulfilled=int(t['eta']<=239)))
     assert row['complete'] and row['day']==239
+    if background_run:
+        stats['carrier_delivered'] = stats['jobs'] - sum(len(a.get('carrier_job',{}).get('jobs',[])) for a in last_fleet)
     for (purpose,status,age),count in sorted(durations.items()):
         lifetimes.append(dict(mode=mode,purpose=purpose,status=status,age=age,orders=count))
     for k,v in orders.items():
@@ -189,6 +213,10 @@ save('comparison.csv',summary)
 save('actors.csv',people)
 save('cities.csv',regional)
 save('orders.csv',purposes)
-save('trips.csv',trips)
+if background_run:
+    save('roads.csv',[dict(route=r['route_id'],**lanes[r['route_id']]) for r in roads])
+    save('products.csv',[dict(route=r,src=c,dst=d,pid=p,purpose=b,**v) for (r,c,d,p,b),v in sorted(products.items())])
+else:
+    save('trips.csv',trips)
 save('household.csv',household)
 save('lifetimes.csv',lifetimes)
