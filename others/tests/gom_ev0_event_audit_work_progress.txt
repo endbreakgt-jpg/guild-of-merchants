@@ -1,26 +1,26 @@
 Guild of Merchants / EV-0 技術監査 作業進捗
-作成: 2026-12-14 / 更新: 2026-12-14 (U3完了時点)
+作成: 2026-12-14 / 更新: 2026-12-14 (U4完了・EV-0提出時点)
 基準main SHA: d9c0424c6daa3e00dd532f13886eb46565f46e9d
 監査対象コードSHA（開始時PR head）: 4f35b2cfe63becbab346d7ccfe3bc38db72f31b2
-直近コミットSHA（U2完了）: 98adf24c9437dcaae7adb2e7ad7fe38cb6581583
-最新origin/main SHA（確認時）: 9fc031bba5987ee0ba9412657dd312eafce08446（PR #79マージのみ、競合なし・未取込）
+直近コミットSHA（U3完了）: d3e93899b3d3fba8c912be5db8558a6a48b14834
+最新origin/main SHA（提出前fetch確認時）: 9fc031bba5987ee0ba9412657dd312eafce08446（PR #79マージのみ、競合なし・未取込）
 ブランチ: docs/ev0-event-design-20261214
-PR: #80 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/80（既存PR継続）
+PR: #80 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/80（既存PR更新・提出完了、main未マージ）
 仕様: others/specs/gom_ev0_event_audit_spec_2026-12-14.txt
 設計: others/specs/gom_event_development_design_2026-12-14.txt
 検証票: others/tests/gom_ev0_event_audit_test_2026-12-14.txt
-成果物: others/tests/gom_ev0_event_audit_summary.txt（U0〜U3記載済）
-許可範囲: summary.txt新規・本進捗更新のみ。コード変更なし。
+成果物: others/tests/gom_ev0_event_audit_summary.txt（U0〜U4全項目記載済）
+許可範囲: summary.txt新規・本進捗更新のみ（4f35b2c..HEAD の担当者増分差分は当該2件のみ、コード・データ変更なし）。
 
 【単位別進捗】
 - U0（環境・参照・基準）: 完了
 - U1（既存イベント・世界状態）: 完了
 - U2（移動・UI・日付・乱数・保存）: 完了
 - U3（経済/情報/契約依存と隔離）: 完了
-- U4（提出・完了）: 未着手（次作業）
+- U4（提出・完了）: 完了
 
 【検証ID別ステータス】
-- A-01: OK（基準SHA d9c0424、PR #80 head 4f35b2c、origin/main 9fc031b、並行PR #77/#51/#79、実ディレクトリ構成を確認）
+- A-01: OK（基準SHA d9c0424、開始時PR #80 head 4f35b2c、最新origin/main 9fc031b、並行open PR #77/#51、実ディレクトリ構成・許可2文書境界を確認）
 - A-02: 未実施（ENV-0と同一会話セッション継続のためリモートブランチ取得・HEAD照合は確認済だが、別セッション新規VMでのGodot再構築・再開実測は未実施）
 - B-01: OK（events_travel/events_daily/calendar_events/route_hazards の実ヘッダー・ロード経路・CsvLoader制約・欠落列/未使用列・効果適用を確認）
 - B-02: OK（world.tscnでの既定OFF状態、TravelDiceV2/DailyDiceと旧抽選の並存、レイヤー補正と護衛trait未接続、multi-hop時の_route_key欠落、一時補正_effects_active/route_hazard_deltas/天候予報、モード別無効化条件を確認）
@@ -29,10 +29,10 @@ PR: #80 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/80（既存PR�
 - C-03: OK（グローバルRNG共有消費と新経済系の完全決定論性、単調カウンタ/複合文字列ID、SaveManager v3の移動中/進行中セーブ禁止境界とホワイトリスト検証を確認）
 - D-01: OK（所持金/Finance・MR資金保存則、積荷/来歴台帳/PurposeStock、車列、日数/区間、護衛、危険度/revised_roads、信用/解禁/KeyItem、3世代の契約/注文、情報観測境界、Production/Householdのcatalog_fingerprint固定性と接続要求の意味を確認）
 - D-02: OK（project.godot Autoload 0件・InputMap、既存class_name全17件、DirAccess非スキャン、候補パスscripts/events・data/events・scenes/event_lab未衝突、Godot CSV import副次生成とimporter="keep"/JSON対策、fixture完結範囲とEV-1a/1b技術前提を確認）
-- E-01: OK（Linux headless短時間起動 `--headless --path . --quit-after 30` EXIT_CODE=0、副次差分なし。Windows未実施）
-- E-02: 未実施
-- E-03: 途中
-- E-04: 途中
+- E-01: OK（Linux headless短時間起動 `--headless --path . --quit-after 30` EXIT_CODE=0、副次差分なし。Windows実画面は未実施）
+- E-02: OK（設計正本の全3系統・共通基盤・世界/経済/保存/情報境界に対する既存流用/新規隔離/本体接続待ち/不明・未確定の照合と、阻害/要確認/参考の指摘分類 `[I-01]`〜`[I-12]` を作成。未確定仕様の独断決定なし）
+- E-03: OK（summary.txt新規・本進捗更新の許可2件のみ。基準d9c0424からのPR全差分8件と開始時4f35b2cからの増分2件を区別記録）
+- E-04: OK（docs/ev0-event-design-20261214 へ commit/push・リモートSHA照合・既存PR #80 更新。main未変更・未マージ。T2〜T4経済試験・新イベント動作試験は対象外）
 
-既知の環境制約: ENV-0 PR #79参照。同一セッション継続のため新セッション再構築実測は未実施、Linux OpenGL GUI制約、import副次差分注意、Windows未実施。
-次回再開点: U4（設計正本の3系統・共通基盤・世界/経済境界との照合一覧表、阻害/要確認/参考の指摘分類と責任者判断事項、全検証ID最終判定、PR全差分と増分差分の照合、最新origin/main・open PR再確認、最終commit/push・リモートSHA照合）を実施。mainマージ不可。
+既知の環境制約: ENV-0 PR #79参照。同一セッション継続のため別セッション再構築実測は未実施（A-02）、Linux OpenGL GUI制約、CSV import副次差分注意、Windows実機未実施。
+次回再開点: EV-0完了のため実装に進まず待機。責任者レビューおよび EV-1a（独立した共通イベント実行基盤の最小実装）の正式仕様・検証票・新規作業ブランチ承認後に開始。mainマージは責任者判断。
