@@ -40,7 +40,7 @@ func play():
         var frame := packed().merged(actors())
         for event in m.npc_events:
             event.erase("session")
-        frame.merge({"morning": opening() if audit else {}, "arrivals": m.dispatch.arrivals, "receipts":m.core._purpose_book.reservations, "events": events, "npc": m.npc_events, "decisions": m.decisions,
+        frame.merge({"before_delivery": report.get("before_delivery", {}), "morning": opening() if audit else {}, "arrivals": m.dispatch.arrivals, "receipts":m.core._purpose_book.reservations, "events": events, "npc": m.npc_events, "decisions": m.decisions,
             "plan": plan, "intel": evidence, "flows": report.get("flows",{}), "projection": report.get("projection_days",{}),
             "usec": elapsed, "digest": digest()})
         write(frame)

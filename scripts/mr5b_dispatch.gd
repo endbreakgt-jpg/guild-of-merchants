@@ -91,12 +91,13 @@ func escrow(m) -> float:
         if not a.enroute:
             continue
         var trip: Dictionary = a.carrier_job
-        if a.dest != trip.dest or a.arrival_day != trip.eta or a.city != trip.src or trip.eta < m.w.day:
+        if trip.actor != a.id or a.dest != trip.dest or a.arrival_day != trip.eta or a.city != trip.src or trip.eta < m.w.day:
             return NAN
         var units := 0
         for j in trip.jobs:
             var key := str(j.job_id)
             if seen.has(key) or receipts.get(key, {}) != receipt(j) or j.actor != a.id or j.dest != a.dest \
+                    or j.goods != j.ask * j.quantity or j.reward != 3.0 + 0.25 * j.quantity * j.size * (trip.eta - trip.departure_day) \
                     or j.eta != trip.eta or j.src != a.city or j.quantity <= 0 or j.size != m.w.products[j.pid].size \
                     or j.reserved_goods != j.goods or j.reserved_reward != j.reward or j.goods <= 0 or j.reward <= 0:
                 return NAN
@@ -173,6 +174,15 @@ func _market(m, trip: Dictionary, delivery: bool, fault: String, reference := fa
 func _commit(m, a: Dictionary, trip: Dictionary, delivery: bool, fault: String) -> bool:
     var w: World = m.w
     var core = m.core
+    if not m.areas.has(a.id) or not is_same(a, m._actor(a.id)) or trip.get("actor") != a.id:
+        return false
+    if delivery:
+        if not a.enroute or not is_same(a.get("carrier_job"), trip) or a.arrival_day != w.day:
+            return false
+    elif a.enroute or m.active_id != a.id or trip.get("serial") != m.serial or trip.departure_day != w.day \
+            or trip.src != a.city or trip.movement_id != sequence + 1 or last_move.get(a.id) == w.day \
+            or m.route(a.city, trip.dest, trip.load_used, a.id) != trip.fare:
+        return false
     if not m.valid_funds(w._market_trial_funds()) or not core._validate_market(w.stock, w.price, w._market_trial_funds()).ok:
         return false
     var actor := Finance.actor(a)
@@ -260,7 +270,7 @@ func _offer(m, a: Dictionary, plan: Dictionary, rejected: Array) -> Dictionary:
     var fare: Dictionary = m.route(src, dst, units, a.id)
     if fare.is_empty() or fare.total > a.cash:
         return {}
-    return {"actor":a.id, "src":src, "dest":dst, "departure_day":m.w.day, "eta":m.w.day + days,
+    return {"serial":m.serial, "actor":a.id, "src":src, "dest":dst, "departure_day":m.w.day, "eta":m.w.day + days,
         "movement_id":sequence + 1, "movement_kind":"mixed", "jobs":jobs, "fare":fare, "load_used":units}
 
 

@@ -27,3 +27,4 @@ u0 0 4.82 230236 408 056c49c871b6ade542486c65a8174eb7fc88f8420fa178c42b80e575f6c
 U2 finance staged mixed escrow・集荷済入荷を別管理。予約は買ID一致時のみreserved、出荷元は集荷時delivered、納品時に買IDへ反映。現物/予約変更都市各1投影。
 U3 採択→物流到着ID順→週報→9人共通ローテ→通知。公開入荷tooltip。手動試遊 --mr5a=carrier_v1。
 pilot d7a3224c76 129 0 35.893 322324 3816803 4655c1f1c9fae4cb1b87eb7add16979c10c7bcbcd1534580908c8c12b81efa38 197902706
+U4 追加防御 serial・実費・便ID・台帳整合、到着直前book観測。故障fixture実行へ。

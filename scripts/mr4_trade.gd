@@ -547,7 +547,12 @@ func _depart_for(id: String, q: Dictionary, fault := "") -> bool:
 
 
 func advance(detail := false, fault := "", audit := false) -> Dictionary:
-    if not active_id.is_empty() or not ready() or not valid_funds(w._market_trial_funds()):
+    if not active_id.is_empty() or not ready():
+        return {}
+    if not valid_funds(w._market_trial_funds()):
+        if not areas.is_empty():
+            stopped = "入荷台帳・残高異常"
+            _day_inputs = {}
         return {}
     busy = true
     var core_fault := "" if competing and fault == "npc" else fault
@@ -564,6 +569,11 @@ func advance(detail := false, fault := "", audit := false) -> Dictionary:
     var arrived := _arrive(w.player)
     if not areas.is_empty():
         dispatch.arrivals = []
+        if audit:
+            next.report["before_delivery"] = {}
+            for key in core._purpose_book.open:
+                var order: Dictionary = core._purpose_book.open[key]
+                next.report.before_delivery[key] = [order.id, order.open_qty, core._regional_offers[key].price, order.issued]
         for npc in w.traders:
             if areas.has(npc.id) and npc.enroute and npc.arrival_day == w.day:
                 if not dispatch.deliver(self, npc):
