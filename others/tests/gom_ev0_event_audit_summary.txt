@@ -65,9 +65,114 @@ U0: 環境・参照・基準・並行作業範囲
   - `data/`: 現行CSV群、`economy_v1/`、`external_trade/`
 
 ========================================================================
-U1 ～ U4: 調査進行中（後続単位で順次追記）
+U1: 既存イベント・危険度・カレンダー・一時補正の監査（B-01, B-02）
 ========================================================================
-- U1（既存イベント・世界状態）: 未着手
+
+1. 既存4種CSVの実データ構造・ロード経路・検証・未使用/異常値（B-01）
+
+(1) data/events_travel.csv（60データ行: L2-L61）
+- 実ヘッダー: `id,weight,kind,value,tier,layer,flavor_ja`
+- ロード経路: `scripts/world.gd:3586`（`load_data()` 内 `_events_travel = _loader.load_csv_dicts(data_dir + events_travel_file)`）。
+  ※ `_is_market_trial()` が true の場合（D-1〜D-3a / MR-0〜MR-5 sandbox）は `load_data()` 冒頭 (`world.gd:3430`) で return するため読み込まれない。
+- データ検証・ローダー制約:
+  - `scripts/csv_loader.gd:4-58` (`CsvLoader.load_csv_dicts`) は各行を単純な `split(",")` で分割し `_auto_type()` で int/float/bool/String に変換するのみで、必須列検査・ID重複検査・値域検査・異常値拒否は存在しない。
+  - ダブルクォートによるカンマエスケープ非対応のため、`flavor_ja` 内に半角 `,` が含まれると列切り捨てが発生する（現行データは全角読点 `、` のみ使用）。
+- 現行値・効果適用・注意点:
+  - `tier` 内訳: `great`(5行), `good`(15行), `misc`(10行), `bad`(20行), `worst`(10行)。
+  - `layer` 内訳: `terrain`, `water`, `weather`, `bandit`, `misc`。
+  - `kind` と単位・実効果 (`_apply_travel_outcome` `world.gd:3196-3222` / `_roll_travel_event_for_player` `world.gd:3319-3345`):
+    - `days_delta`: 値は `-2`, `-1`, `1`, `2`（単位: 日数、`int(round(val))`）。`base_arrive = int(player.get("arrival_day_base", ...))` に対し `max(day + 1, base_arrive + delta)` で `player["arrival_day"]` を上書きする。**注意**: 現在値ではなく出発時基準 `arrival_day_base` への単発加算で上書きするため、同一移動中に複数回発生した場合や後述の車列整備遅延 (`world.gd:2222` は現在 `arrival_day` に加算) と競合した場合に前の遅延・短縮が上書き消滅する構造になっている。
+    - `cargo_loss_pct`: 値は `0.02`〜`0.20`（単位: 各品目所持数に対する比率 `0.0..1.0`）。全所持品目 `player["cargo"]` を走査し、`int(floor(float(have) * ratio))` 個を失う（端数切り捨てのため、`ratio=0.05` では19個以下の品目は損失0になる）。生鮮品 (`_is_perishable(pid)`) は `_lots_take(pid, loss)` により `cargo_lots` から差し引く。
+    - **疑似無効果行 `kind == "kind"`（計16行、`value=0`）**: `good_well_rest` 等のフレーバーのみ行は `kind` 列に `"none"` ではなく文字列 `"kind"` が入っている。可視ダイス経路 `_apply_travel_outcome` (`world.gd:3196-3222`) では分岐に該当せず末尾で `flavor_ja` を `_world_message()` 出力するが、非ダイス旧経路 `_roll_travel_event_for_player` (`world.gd:3319-3345`) では `days_delta`/`cargo_loss_pct` 分岐内でのみメッセージを出すため、`flavor_ja` すら出力されず無言終了する非対称がある。
+
+(2) data/events_daily.csv（18データ行: L2-L19）
+- 実ヘッダー: `id,weight,kind,value,tier,flavor_ja`
+- ロード経路: `scripts/world.gd:3585`（`load_data()` 内 `_events_daily = _loader.load_csv_dicts(data_dir + events_daily_file)`。`_is_market_trial()` 時は未ロード）。
+- 現行値・効果適用・欠落列:
+  - `tier` 内訳: `marvelous`(2), `great`(3), `good`(4), `bad`(4), `worst`(3), `critical`(2)。`layer` 列は存在しない。
+  - `kind`:
+    - `price_mult`（11行、値 `0.70`〜`1.30`）: `_effects_active` に直接価格倍率を追加。
+    - `tax_offset`（7行、値 `-0.05`〜`0.10`）: `_effects_active` に売上税率加減算を追加。
+  - **CSV未定義列の暗黙既定値**: `_apply_daily_event` (`world.gd:3156-3173`) および `_roll_daily_event` (`world.gd:3251-3268`) は `chosen.get("target_city", "*")`, `chosen.get("target_pid", "*")`, `chosen.get("duration", 1)` を読むが、**実CSVには `target_city` / `target_pid` / `duration` の3列とも存在しない**。結果として全18行が常に「全世界全都市 `*` × 全商品 `*`、残り `1` 日」で発火する（都市滞在中の個人イベントではなく、実質的に旧仕様の全世界一律価格/税率補正テーブル）。
+
+(3) data/calendar_events.csv（3データ行: L2-L4）
+- 実ヘッダー: `event_id,city_id,type,start_day,duration,fee,crowd_factor`
+- 実データ: `EV001` (`RE0003`, `fair`, `30`, `3`, `5.0`, `2.0`), `EV002` (`RE0001`, `fair`, `120`, `2`, `3.0`, `1.5`), `EV003` (`RE0002`, `fair`, `210`, `1`, `2.0`, `1.2`)。
+- ロード経路: `scripts/world.gd:4295-4316` `_load_trader_fair_calendar()`（`init_traders()` `world.gd:4228` から呼出。`_is_market_trial()` 時は未呼出）。
+- 使用箇所・未使用列・設計上の差異:
+  - `type == "fair"`（または空）のみ `fair_schedule[city_id]` に格納され、**`event_id` 列は破棄・未使用**。
+  - **`@export var enable_fairs := false` (`world.gd:7581`) が既定OFF**（`scenes/world.tscn` でもOFFのまま）のため、現行ゲームでは無効。
+  - 開催判定 (`join_fair` `world.gd:7645`, `ui/trade_window.gd:751, 781`) は `int(e["start"]) == day` の**通算日完全一致のみ**（年次周期 `% 360` なし、開催2日目以降の途中参加も不可）。さらに通常ゲーム開始日は `start_month=5, start_dom=1` → `day=120` (`world.gd:745, 7520-7527`) のため、`EV001 (start_day=30)` は初期状態で既に過去日となり到達不能。
+  - 効果範囲はプレイヤーが当日 `join_fair(city)` で参加料を払った場合に `fair_active[city]` を立て、委託屋台 (`_process_auto_sales` `world.gd:7682`、`enable_stalls` も既定 `false`) の販売速度 `boost` を乗算するだけであり、都市市場の需要・価格・NPC行動・世界状態には未接続。
+
+(4) data/route_hazards.csv（30データ行: L2-L31）
+- 実ヘッダー: `route_id,bandit,terrain,weather,water`
+- 実データ: `data/routes.csv` の全30路線（`RT01`〜`RT27`, `RT30`〜`RT32`）に対応し、各値は `0.0`〜`1.0`。
+- ロード経路: `scripts/world.gd:3505-3532`（`load_data()` 内）。`route_id_to_key` を介して双方向ソート済みキー `"RE0001-RE0002"` 形式で `route_hazard_layers[key]` と統合値 `route_hazard_map[key]` を構築。
+  - **モード差（要注意）**: `_is_market_trial()` 時は `_read_market_trial_geography()` (`world.gd:1020-1058`) が `routes.csv` のみを読んで `route_hazards.csv` を読まないため、**D-1〜D-3a / MR-4〜5 sandbox では `route_hazard_layers` / `route_hazard_map` が空 `{}` になる**。
+  - **未使用の重みキー `"politics"`**: `hazard_layer_weights` (`world.gd:532`) は `{"bandit":1.0,"terrain":0.8,"weather":0.8,"water":0.9,"politics":0.7}` を持つが、CSVに `politics` 列がないため常に `0.0` で読み込まれ、`_combine_hazard_layers()` (`world.gd:7885-7895`) の分母 `den=4.2` にのみ `0.7` が加算されている。
+
+2. 抽選ロジック・レイヤー計算・一時補正・天候・ゲームモード差（B-02）
+
+(1) メインシーンでの既定無効化と並存する3系統の関数群
+- コード上の変数宣言 (`world.gd:118-120`) は `use_event_dice = true`, `enable_travel_events = true`, `daily_event_prob = 0.40` だが、**メインシーン `scenes/world.tscn:15-16` で `use_event_dice = false`, `enable_travel_events = false` に上書きされている**ため、現行本編をそのまま起動しても日次・移動ランダムイベントは一切発生しない。
+- また `daily_event_prob` (`world.gd:120`) および `_pick_travel_event_outcome()` (`world.gd:3177`) はコードベース内で一度も参照されない**未使用（デッドコード）**である。
+- `world.gd` 内には以下の2系統が並存している:
+  - **可視ダイス系（TravelDiceV2 / DailyDice: `use_event_dice == true` 時）**:
+    - `step_one_day()` (`world.gd:1630-1633`) が `finalize_day()` を呼ばずに `day_advanced.emit(day)` で一旦抜け、`ui/game_hud.gd:553-563` `_on_day()` が `_trigger_event_rolls()` を `await` した後に `world.finalize_day()` を呼ぶ構造。
+    - 移動中 (`player.enroute == true`): 日次イベントは振らず、`enable_travel_events` が true のとき**移動1日ごとに毎朝1回** `begin_roll("travel")` (`1..100`) → `DiceOverlay` → `resolve_travel_with_roll(roll)` (`world.gd:2618-2664`) を実行。
+    - 滞在中 (`player.enroute == false`): **毎朝1回** `begin_roll("daily")` (`1..100`) → `DiceOverlay` → `resolve_daily_with_roll(roll)` (`world.gd:2602-2617`) を実行。
+  - **非可視旧抽選系（`use_event_dice == false` 時）**:
+    - `step_one_day()` (`world.gd:1635-1637`) が `_roll_daily_event()` → `_roll_travel_event_for_player()` → `finalize_day()` を同期実行。ただし `_roll_daily_event()` は冒頭 `if not use_event_dice: return` (`world.gd:3225`) で常に不発となり、`_roll_travel_event_for_player()` (`world.gd:3273-3346`) は `enable_travel_events == true` のときのみ tier/layer を使わない旧線形重み抽選（毎回全行から1件抽選）を行う。
+
+(2) TravelDiceV2 の出目区分・可変BAD・護衛/天候/車列補正と複数区間バグ
+- 実効レイヤー算出 (`resolve_travel_with_roll` `world.gd:2624-2637`):
+  1. `_get_current_route_layers(key)` (`world.gd:7924-7931`): 静的 `route_hazard_layers[key]` + 動的 `_collect_dyn_layers(key)` を `0.0..1.0` に clamp。
+  2. 天候補正 `_effective_weather_layer` (`world.gd:2545-2552`): `layers["weather"] = exposure * clamp(today_severity / 10.0, 0.0, 1.0)`（晴れ `sev 0..2`、曇り `3..5`、雨 `6..9`、嵐 `10`）。
+  3. 護衛補正 `_apply_escort_to_layers` (`world.gd:7933-7939`): `layers["bandit"] = max(0.0, bandit - escort_level * 0.15)`。
+     ※ **重要（未接続データ）**: `data/escort_templates.csv` から読まれる個別護衛オファー (`player["escort_offers"]`) の `bandit_reduce` 値や `trait_type`（`delay_risk_cut`, `convoy_wear_cut`, `bandit_loss_cut`, `toll_cut`, `extra_bandit_reduce`）は `ui/game_hud.gd:2207` の表示文言に使われるのみで、**実際の危険度計算・損耗・費用軽減には一切反映されていない**（人数等から決まる `escort_level` 0..3 × 固定 `0.15` のみ有効）。
+  4. 車列整備度補正 `_apply_convoy_condition_to_layers` (`world.gd:2225-2247`): `convoy_condition` が `70..100` で `+0.0`、`40..69` で `+0.10`、`20..39` で `+0.20`、`0..19` で `+0.30` を `terrain`, `water`, `weather` の3レイヤーに加算。
+  5. `misc` レイヤー導出: `clamp(0.15 + (1.0 - max_layer) * 0.25, 0.15, 0.40)`。
+- d100 出目→tier 変換 (`_travel_tier_from_roll_and_layers` `world.gd:2565-2590`、既定値基準):
+  - `01..02`: `great` (`travel_great_max_roll = 2`)
+  - `03..07`: `good` (`good_max = 2 + 5 = 7`)
+  - `08..(97 - b)`: `normal`（平穏、イベントなし）
+  - `(98 - b)..97`: 可変 `bad`（`b = round(water*10) + round(bandit*10) + round(terrain*10) + round(weather*10)`、`0..90` に clamp）
+  - `98`: 固定 `misc` / `99`: 固定 `bad` / `100`: 固定 `worst`
+- tier 内抽選 (`_pick_travel_event_for_tier_layers` `world.gd:8430-8487`): 当該 `tier` に候補を持つ `layer` を実効レイヤー値重みで1つ選び、そのレイヤー内の行を `weight` 重みで抽選。
+- **複数区間移動（multi-hop）での経路キー欠落問題**:
+  - `player_move_via(dest, path, escort_level)` (`world.gd:7203-7285`) は複数区間 `path`（例 `A→B→C`）の全区間日数・旅費を出発時に一括決済し、`player["city"] = A`, `player["dest"] = C`, `player["arrival_day"] = day + days_total` として中間都市に停止せず移動する。
+  - このとき `resolve_travel_with_roll` (`world.gd:2626`) および `_tick_player_convoy_condition_on_travel_day` (`world.gd:2146`) は非隣接ペア `_route_key(A, C)` を参照するため、`route_hazard_layers` に該当キーが存在せず**全危険度レイヤーが `0.0`（可変BAD幅 `b=0`、地形消耗 `0`）になる**。新設計の「都市間ルート1区間ごとの出発時ダイス集積」を実現するには、区間単位の進行管理または現在区間キーの保持が不可欠となる。
+- **車列整備による別系統の遅延抽選（重複リスク）**:
+  - `finalize_day()` 内の `_tick_player_convoy_condition_on_travel_day()` (`world.gd:1862, 2187-2224`) は `enable_travel_events` が OFF でも常時有効であり、移動日ごとに整備度を減算し、整備度70未満では確率 `1.5% / 4.0% / 8.0%` で `arrival_day` を `+1〜+2` 日遅延させ `_world_message` を出す。新移動イベントの1ルート最大1件制・遅延効果との役割分担確認が必要。
+
+(3) 日次抽選・直接価格/税率補正・危険度一時変動・天候予報の状態
+- DailyDice の出目→tier (`_dice_tier_from_roll` `world.gd:2249-2265`): `01=marvelous`, `02..05=great`, `06..15=good`, `16..85=normal`(70%), `86..95=bad`, `96..99=worst`, `100=critical`。
+- `_effects_active` の使われ方（新設計への無断移植禁止対象）:
+  - 生成元は ①日次イベント (`_apply_daily_event`) と ②情報メニューの噂実行 (`apply_rumor` `world.gd:2763-2807` — 噂を購入/実行した瞬間に世界自体の価格倍率や在庫 `stock_burst` を書き換える旧仕様！)。
+  - `price_mult` は `_price_mult_for(c, pid)` (`world.gd:2676`) を経由して Legacy 価格計算 `_update_price_for` (`world.gd:5910`) の目標中値に直接乗算される。`economy_v1` / D-2 / MR 系では `_update_price_for` が呼ばれず無効。
+  - `tax_offset` は `get_trade_tax_rate(city_id)` (`world.gd:3104-3115`) で基礎税率に直接加算される。
+  - 減衰は `step_one_day()` 冒頭の `_effects_tick_down()` (`world.gd:1626, 2666-2675`)。
+- 街道危険度の一時変動 (`route_hazard_deltas`):
+  - `add_route_layer_delta_by_id(route_id, kind, delta, duration_days)` (`world.gd:7965-7974`) で `{"val": delta, "until": day + max(1, duration_days)}` を追加でき、通常セーブ (`world.gd:8218, 8317`, `save_manager.gd:22, 706-717`) にも保存・検証が実装済みだが、**現状ゲーム内からの呼び出し箇所は0件（未使用API）**。
+  - 期限切れ要素の掃除が日次更新ではなく参照関数 `_collect_dyn_layers(key)` (`world.gd:7897-7914`) 内の副作用で行われている。
+  - また `ui/game_hud.gd:1854, 1931`（MAP移動準備）や `ui/move_window.gd:374` は `world._route_hazard(u, v)` を直接参照するため、**世界の真の危険度（一時変動込み）が未観測でも即時UIに表示される**。
+- 天候と7日予報 (`_weather_forecast` `world.gd:2403-2541`):
+  - 全世界単一系列（地域差なし）のマルコフ遷移で7日分 (`day`〜`day+6`) の `state` (晴/曇/雨/嵐) と `severity` (0..10) を先読み生成しセーブする。
+  - 各要素に `known: bool` があり `reveal_weather_forecast(days_ahead)` (`world.gd:2490`) も用意されているが、① `ui/` からの天候・予報表示呼び出しが0件（UI未接続）、② `_weather_shift_one_day()` (`world.gd:2449-2455`) で翌日へシフトした際に新しい先頭要素（当日）の `known` を `true` に更新していない（`get_weather_forecast(..., true)` を使うと2日目以降の当日が除外される）という2点の注意点がある。
+- その他の旧ランダム供給:
+  - `enable_auto_supply` (`_apply_supply_events` `world.gd:5598`、既定 `false`): `supply_rules` (`world.gd:437-450`) の商品IDが旧2桁形式 (`"PR03"` 等) のままで現行 `products.csv` (`"PR003"` 等の3桁形式) と不一致のため再利用不可。
+  - `enable_emergency_supply` (`_tick_emergency_supply` `world.gd:5728`、既定 `false`): Legacy 専用の欠品救済在庫生成。
+
+(4) ゲームモード別のイベント関連経路差・無効化条件一覧
+- **通常本編 (`scenes/world.tscn`)**: Legacy 経済 (`step_one_turn` → `step_one_day` → `finalize_day`)。`world.tscn` 設定により `use_event_dice=false`, `enable_travel_events=false`（手動ON時のみ稼働）。車列整備消耗/遅延・天候内部更新・噂UI・週報・旧月次契約は稼働。`enable_fairs=false`, `enable_stalls=false`。
+- **D-1〜D-2 / MR-0〜MR-3a headless 試験 (`select_economy_profile("economy_v1", ...)`)**: `load_data()` 非実行（4種イベント/危険度CSV未ロード）。日送りは `step_market_trial_day` / `step_land_trial_day` 専用で `step_one_day` / `finalize_day` を通らない。MR系 (`_is_purpose_stock_trial()`) では `use_event_dice` / `enable_travel_events` / `enable_player_decay` が `true` だと起動・日送り自体を拒否 (`world.gd:894-896, 981-985`)。
+- **D-3a / D-3b-1 sandbox (`scenes/d3a_sandbox.tscn`)**: `select_d3a_sandbox` (`world.gd:791-810`) が `enable_travel_events=false`, `use_event_dice=false` を強制。日送りは `d3a_step_day()` (`world.gd:6819-6854`) でイベント・天候・車列消耗・生鮮劣化を通らない。護衛・噂・定期市・KeyItemは明示拒否。
+- **MR-4 / MR-4a / MR-5a / MR-5b-1 sandbox (`scenes/mr4_sandbox.tscn`)**: `select_mr4_sandbox` (`world.gd:777-788`) + `scripts/mr4_trade.gd` が専用日送り・1区間移動・用途別取引を制御し、既存ランダムイベント・天候・車列消耗・護衛・噂・定期市はすべて無効または未接続。
+
+========================================================================
+U2 ～ U4: 調査進行中（後続単位で順次追記）
+========================================================================
 - U2（移動・UI・日付・乱数・保存）: 未着手
 - U3（経済/情報/契約依存と隔離）: 未着手
 - U4（設計照合・提出・最終確認）: 未着手

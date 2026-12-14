@@ -1,37 +1,38 @@
 Guild of Merchants / EV-0 技術監査 作業進捗
-作成: 2026-12-14 / 更新: 2026-12-14 (U0完了時点)
+作成: 2026-12-14 / 更新: 2026-12-14 (U1完了時点)
 基準main SHA: d9c0424c6daa3e00dd532f13886eb46565f46e9d
 監査対象コードSHA（開始時PR head）: 4f35b2cfe63becbab346d7ccfe3bc38db72f31b2
+直近コミットSHA（U0完了）: fb70dd2de572583efdd913ee78fab397454b0d33
 最新origin/main SHA（確認時）: 9fc031bba5987ee0ba9412657dd312eafce08446（PR #79マージのみ、競合なし・未取込）
 ブランチ: docs/ev0-event-design-20261214
 PR: #80 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/80（既存PR継続）
 仕様: others/specs/gom_ev0_event_audit_spec_2026-12-14.txt
 設計: others/specs/gom_event_development_design_2026-12-14.txt
 検証票: others/tests/gom_ev0_event_audit_test_2026-12-14.txt
-成果物: others/tests/gom_ev0_event_audit_summary.txt（作成済・U0記載）
+成果物: others/tests/gom_ev0_event_audit_summary.txt（U0・U1記載済）
 許可範囲: summary.txt新規・本進捗更新のみ。コード変更なし。
 
 【単位別進捗】
 - U0（環境・参照・基準）: 完了
-- U1（既存イベント・世界状態）: 未着手（次作業）
-- U2（移動・UI・日付・乱数・保存）: 未着手
+- U1（既存イベント・世界状態）: 完了
+- U2（移動・UI・日付・乱数・保存）: 未着手（次作業）
 - U3（経済/情報/契約依存と隔離）: 未着手
 - U4（提出・完了）: 未着手
 
 【検証ID別ステータス】
 - A-01: OK（基準SHA d9c0424、PR #80 head 4f35b2c、origin/main 9fc031b、並行PR #77/#51/#79、実ディレクトリ構成を確認）
 - A-02: 未実施（ENV-0と同一会話セッション継続のためリモートブランチ取得・HEAD照合は確認済だが、別セッション新規VMでのGodot再構築・再開実測は未実施）
-- B-01: 未実施
-- B-02: 未実施
+- B-01: OK（events_travel/events_daily/calendar_events/route_hazards の実ヘッダー・ロード経路・CsvLoader制約・欠落列/未使用列・効果適用を確認）
+- B-02: OK（world.tscnでの既定OFF状態、TravelDiceV2/DailyDiceと旧抽選の並存、レイヤー補正と護衛trait未接続、multi-hop時の_route_key欠落、一時補正_effects_active/route_hazard_deltas/天候予報、モード別無効化条件を確認）
 - C-01: 未実施
 - C-02: 未実施
 - C-03: 未実施
 - D-01: 未実施
 - D-02: 未実施
-- E-01: OK（Linux headless短時間起動 `--headless --path . --quit-after 30` EXIT_CODE=0、副次差分なし。既存Worldmap.png大文字小文字差異・終了時leak警告を記録。Windows未実施）
+- E-01: OK（Linux headless短時間起動 `--headless --path . --quit-after 30` EXIT_CODE=0、副次差分なし。Windows未実施）
 - E-02: 未実施
 - E-03: 途中
 - E-04: 途中
 
 既知の環境制約: ENV-0 PR #79参照。同一セッション継続のため新セッション再構築実測は未実施、Linux OpenGL GUI制約、import副次差分注意、Windows未実施。
-次回再開点: U1（events_travel.csv / events_daily.csv / calendar_events.csv / route_hazards.csv の実データ・ロード・抽選・危険度・一時補正のコード監査）から継続。mainマージ不可。
+次回再開点: U2（出発確定→ダイス演出→日送り→移動中停止/復帰→到着→契約/物語割込み、ui/game_hud.gd・menu_panel.gd・dialog_player.gd・dice_overlay.gd等のUI排他制御、乱数seed/消費順/ID、SaveManager保存境界の監査）から継続。mainマージ不可。
