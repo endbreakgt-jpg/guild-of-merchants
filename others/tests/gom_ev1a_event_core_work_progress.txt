@@ -1,0 +1,17 @@
+Guild of Merchants / EV-1a 作業進捗
+作成: 2026-12-14
+基準main: 06e49bba841f1e65e9205d78faf18deb6912c1c6
+ブランチ: docs/ev1a-event-core-20261214
+PR: 作成後記入
+設計: others/specs/gom_event_development_design_2026-12-14.txt
+仕様: others/specs/gom_ev1a_event_core_spec_2026-12-14.txt
+検証票: others/tests/gom_ev1a_event_core_test_2026-12-14.txt
+前工程: PR #80（マージ済）、others/tests/gom_ev0_event_audit_summary.txt
+成果物: others/tests/gom_ev1a_event_core_summary.txt、others/tests/gom_ev1a_event_core_reproduce.md（未作成）
+許可範囲: scripts/events/、data/events/ の新規独立実装・試験fixture・README・専用CSV import設定、上記成果物、本進捗のみ。既存共有ファイル禁止。
+状態: 設計・依頼文書作成済み、実装未着手。
+U0〜U5: 未着手
+A-01〜02 / B-01〜03 / C-01〜04 / D-01〜03 / E-01〜03 / F-01〜03: 未実施
+並行PR: #77/#51（開始時再確認）
+既知制約: ENV-0/EV-0参照。Godot新規VM再構築・完全import未確認、Linux GUI OpenGL、既存import副次差分注意。
+次回: 指定ブランチ取得、U0から開始。単位ごとに試験・進捗・commit/push、head照合。EV-1b着手およびmainマージ禁止。

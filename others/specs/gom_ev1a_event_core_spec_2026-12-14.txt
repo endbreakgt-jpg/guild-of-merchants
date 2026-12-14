@@ -1,0 +1,88 @@
+Guild of Merchants / EV-1a 共通イベント実行基盤（最小隔離実装）仕様
+2026-12-14 / 設計承認済み / Godot 4.3
+基準main: 06e49bba841f1e65e9205d78faf18deb6912c1c6（EV-0 PR #80、ENV-0 PR #79 マージ済）
+ブランチ: docs/ev1a-event-core-20261214
+参照: ../はじめに.txt、../引継.txt、../並行作業ルール.txt、../00_Guild_of_Merchants_憲法_v1.0_2026-03-16.txt、
+ gom_event_development_design_2026-12-14.txt（末尾EV-1a決定事項含む）、../tests/gom_ev0_event_audit_summary.txt、
+ ../tests/gom_env0_environment_check_2026-12-14.txt、../reference/gom_travel_event_design_notes_2026-12-11.txt。
+検証票: ../tests/gom_ev1a_event_core_test_2026-12-14.txt
+進捗: ../tests/gom_ev1a_event_core_work_progress.txt
+本仕様の数値・文章・fixtureは隔離試験用。移動抽選式、世界イベント頻度、実経済損害額を確定しない。
+
+1. 目的・作業境界
+EV-0のI-01/I-05/I-09の先行基盤に必要な部分を解決する。JSONの制御定義とCSVの台本を分離し、条件、抽選、選択、結果、効果要求、状態保存を共通化する。EV-1bから同じ基盤をUIで呼べること。
+許可する新規配置: scripts/events/（実装、試験スクリプト、README）、data/events/（隔離fixture JSON/CSVと当該CSVのimport設定、README）。既存パスとの衝突を開始時に再確認。成果物は ../tests/gom_ev1a_event_core_summary.txt、gom_ev1a_event_core_reproduce.md の新規作成、work_progress更新。仕様・検証票は参照専用。追加範囲は責任者承認。
+- Godot 4.3 / GDScript / スペースインデント。イベントコードはRefCounted等の独立クラスと明示的preload/入力辞書で構成。グローバルclass_name/Autoload/InputMap/既存クラスへの依存を追加しない。ID生成で乱数消費しない。
+- 本体 scripts/world.gd、ui/、scenes/、既存data/、project.godot、経済、ストーリー、SaveManager、共有文書/索引を一切変更しない。通常ゲームから新基盤の呼出・読込を追加しない。現行機能の修正/移行は禁止。
+- EV-1a対象は移動/個人の共通イベント実行（カテゴリtravel/personal）。worldのライフサイクル、ダイス列集積/正式ルーレット、移動日送り・都市滞在抽選時点、危険度係数、GUI/Event Lab、シナリオDEV実行、実経済、既存セーブ統合は対象外。worldカテゴリは後続で追加、現版では未対応として拒否する。
+- 同一PRでU0〜U5を小単位commit/push。mainは責任者がマージ。並行PR #77/#51を開始時に再確認。未マージPRを取り込まない。
+
+2. データ形式（schema_version=1、UTF-8）
+2.1 JSON制御定義
+ファイルは data/events/fixtures/ev1a_events.json を最低1件用意。JSONは { "schema_version":1, "dialog_files":[...], "events":[...] }。dialog_filesは data/events/ 配下の明示的なres://パスの配列（重複/外部パス/親ディレクトリ遡及不可）。ディレクトリ自動走査なし。
+event必須: id, category, layer, tier, weight, conditions, cooldown_days, intro_dialog_id, choices, auto_outcomes。
+- id: EVT_TRAVEL_<英大文字数字アンダースコア> 又は EVT_PERSONAL_...（既存EV001と非衝突、全カタログで一意、採用後は改名/再利用しない）。カテゴリ・レイヤー・tierは属性で判定し、ID文字列から処理分岐しない。IDの系統接頭辞は新規作成時の規約、ランタイムでカテゴリとの文字列一致を要求しない。layer/tierは空でない文字列、正式分類は後続。
+- weight: 0〜1000000の整数。0は通常抽選対象外。cooldown_days: 0〜3650の整数（試験用上限）。conditionsは2.3参照。
+- intro_dialog_id: CSVの会話ID又はnull（結果のみの自動報告）。choices: 配列、auto_outcomes: 配列。choicesが非空ならintro必須、auto_outcomes空。choices空ならauto_outcomes非空。どちらも空は禁止。最大のウィンドウ構成は状況説明＋選択肢→結果。CSVの行数制限や演出はEV-1b。
+- choice必須: id（イベント内一意）、label_dialog_id（1行のCSV参照）、conditions、outcomes（非空）。表示順はchoicesの記述順。結果側はoutcome必須: id（当該分岐内一意）、weight（1〜1000000整数）、conditions、result_dialog_id（非空）、effects（配列、空可）。選択肢なしではauto_outcomesに同じoutcome型を使用。
+- 未知キー/欠落/型不正/未知バージョン/重複ID/不正参照はエラー。部分的に読み込んで運用しない。JSON数値をGodotで読んだ際のfloat表現は有限かつ整数値なら整数フィールドとして正規化、bool/文字列の暗黙変換不可。NaN/Inf/範囲外は拒否。JSONの重複オブジェクトキーの検出は標準parserの制約を明示し、配列内のID重複等は必須検出。JSONを実行コードや式として評価しない。
+- 初期カタログは少数の試験イベントで十分（護衛有無の分岐、重み付き結果、選択肢なし、結果のみ、個人の祭りタグ条件）。本番データとは分離。試験値・文章の制作を優先しすぎない。
+
+2.2 CSVシナリオ（既存台本の制作形式を維持）
+- CSVヘッダー: id,seq,speaker,text,portrait（data/dialogs.csvと同じ列順）。data/events/fixtures/dialogs/ 以下の1つ以上の専用CSVに分割。ファイル名/行の並びに依存せず、id単位にseqの整数昇順で取得する。idは evt_ で始まる安定文字列、同じidは一つのCSV内に限る。id+seq重複、同一idの複数ファイル定義、空text、負/非整数seq、列数不正を拒否。speaker/portraitは空可。portraitは空又はres://で始まるパス（実在/描画の検証はEV-1b、EV-1aでロードしない）。
+- intro/result/labelはすべてCSV参照。選択肢の短いラベルもCSVの専用idで1行、speaker/portrait空とする。JSON側に台詞/ラベル/結果文の二重管理をしない。機械的な効果数値と説明は別（EV-1bで実結果を表示）。
+- 独立ローダーを作る。既存CsvLoader/ DialogPlayerを改変・再利用しない（単純split・DEV処理との混線回避）。標準的CSVの引用符付き半角カンマ、二重引用符のエスケープ、UTF-8日本語、LF/CRLF、先頭BOMを扱い、余分な列/不正引用を検出する。1レコード1物理行（セル内改行は本版非対応、別seqで表現）。空行は無視、コメント行は定義しない。text内容をstripしない。既存CSVの読み方は変更しない。
+- speaker=DEV（大文字小文字を区別せず、前後空白を除いた値）は拒否。台詞内の文字列は命令として評価しない。Story/既存Dialogのsignalを発火しない。演出用命令やプレースホルダ置換は別仕様。
+- JSONが指す全会話ID（候補除外・未選択枝も含む）の存在をロード時に確認。labelの1行条件も確認。孤立した未参照CSV行は警告として報告可能、ロード失敗とはしない。
+- Godot csv_translationによる副次生成防止: 新CSVの .csv.import を importer="keep" に設定（既存data/economy_v1/base_outputs.csv.importを参照）。実際のimport後に .translation を新規生成しないことを検証。変更は新規専用CSVとその設定だけ。既存のdata/dialogs.csv/.importは不変。エディタimport副次差分は事前statusと比較し個別除去。引用符仕様/keepに技術的問題があれば報告し、共有設定変更で回避しない。
+
+2.3 条件・入力
+EventContextは呼出側が渡す読み取り専用スナップショット。深いコピーで保持し、入出力で内部参照を露出しない。
+既定のフィールド型: day(非負整数), scope_id(非空文字列、区間/都市等の識別子), city_id/route_id(文字列), escort_count(非負整数), money(非負有限数), reputation(有限数), convoy_condition(有限数), world_tags/escort_traits/flags(文字列配列)。day/scope_id必須、他は任意。後続の経済単位/範囲は確定しない。未定義フィールド/型不正はcontext検証エラー。
+条件: 空ANDはtrue、空ORはfalse。条件ノードは {"all":[...]} / {"any":[...]} / {"field":"escort_count","operator":"gt","value":0} のいずれか。条件なしは {"all":[]}。比較 eq/ne は型が同じスカラー（数値同士は可）、gt/ge/lt/le は数値、contains/not_contains は文字列配列に対する文字列。欠落フィールドの葉はne/not_containsを含めfalse。未知演算子/型の合わない比較/不明なfieldはロードエラー。ネスト上限16。AND/ORだけで十分、任意式/関数/正規表現は不要。
+イベント条件・選択条件・結果条件は同一contextで評価。結果候補が0の選択肢は提示しない。choicesありで有効選択肢0、又はauto_outcomesの有効結果0のeventは抽選対象外（理由を診断できること）。実行中にcontextを勝手に再取得/変更しない。後続本体の正規効果適用時は別途再検証が必要。
+
+2.4 最小の効果要求（実経済未接続）
+各effectはtypeと次の引数のみ。未対応/追加キー/欠落/型不正はロード拒否。
+ money_delta: value（有限数、符号付き、単位Gの試験値）
+ cargo_delta: product_id（非空文字列）, quantity（符号付き整数）
+ travel_days_delta: value（符号付き整数）
+ convoy_condition_delta: value（有限数）
+ reputation_delta: value（有限数）
+ information_gain: information_id（非空文字列）
+ flag_set: flag_id（非空文字列）, value（bool）
+数量等は絶対値1000000以下の試験用範囲。実商品ID・信用対象・資金相手勘定・日数上限等は後続接続で定義。試験では架空ID使用可。本版で世界外乱、護衛変化、契約発行、価格・在庫直接操作は追加しない。効果配列順を保持、空効果は報告のみ扱い。
+
+3. 抽選・再発制御・乱数
+- 実行器に明示seedの独立RandomNumberGeneratorをカテゴリ別（travel/personal）に保持、グローバルrand/randi/randomizeや既存経済乱数を使わない。seedは呼出側から指定する。読み込み・状態照会・条件評価・UI向け取得・ID生成・保存・復元は乱数を消費しない。
+- begin(trigger_id, category, context, none_weight, force_id=null) 相当の境界を公開。trigger_idは呼出側の安定ID（例: test_trip_01 / test_personal_day_10）、全実行器内で一意。空/重複、カテゴリ不正、context不正、weight範囲外、進行中は拒否し状態/RNG不変。none_weightは0〜1000000の整数、正式確率ではない。
+- 候補はcategory、conditions、cooldown、有効分岐、通常weight>0で絞る。候補ID昇順で抽選テーブルを作る（NONEを先頭、none_weight>0時のみ）。総weightが安全な整数範囲内（2^31-1以下）を確認。正の重みが0件ならNONE、1件なら確定（RNG消費なし）、2件以上なら一様整数[1,total]を1回抽選し累積weightで選ぶ。結果枝もid昇順の同じ規則、noneなし。データの並び替えで抽選結果を変えない（選択肢表示順は例外）。
+- force_idは試験専用。category/条件/cooldown/有効分岐を満たす特定eventを抽選なしで選ぶ（weight=0可）。存在しない/不適格は拒否、別eventへのfallback禁止。結果の重み抽選は通常通り。通常ゲーム向けAPIには接続しない。
+- NONEもtriggerを消費する（同じtriggerの再抽選禁止）。採番は単調整数counter（実行instance_idを evrun_... とする等、具体的文字列表現は実装文書に記す）。拒否時にcounterを進めない。イベント受理時に history[event_id,scope_id]=day を記録。cooldown_days>0なら前回日+cooldown_daysまで（day < 前回日+cooldown_days）除外。同じscopeのみ、0は再発制限なし。日付逆行は前回実行日より前なら拒否。別scopeは別判定。世界の上限/個人の正式再発間隔は後続。
+- 履歴とtrigger集合の肥大化/本編の保持期限は後続。隔離試験中は失わない。
+
+4. 実行状態・公開境界
+公開API名は以下の意味を満たせば命名は任せる。scripts/events/README.mdに正確なシグネチャ・戻り値・エラーと例を記載しEV-1bの接続契約とする。正常/失敗を区別した戻り値、理由コードを返し例外でゲーム停止しない。
+ idle → intro_pending（introあり）→ choice_pending（選択肢あり）又は effect_pending → result_pending → completed。
+ introなしの自動報告はbegin内で結果選択・effect_pendingへ。introの終了通知でchoice_pending又はauto_outcomes抽選→effect_pendingへ。選択で対応するoutcomeを1回だけ抽選し、以後固定する。選択なしで結果だけ進める経路、選択肢なしintroあり経路も検証。
+- beginで選ばれたevent、instance_id、trigger_id、context、候補選択肢を固定。intro/choice/resultの表示用viewはCSVの行データ（コピー）と選択可否情報のみ取得。結果未決定/未適用の段階で結果文や効果値を表示用viewへ出さない。診断・試験用の内部状態取得は別APIと明示。
+- choose(choice_id) はchoice_pendingで有効な選択肢のみ。存在しない/条件不成立/別phase/同一入力再送は拒否し状態・RNG・履歴不変。confirm_intro/ack_result等も同様にphaseで制御。
+- effect_pendingで一括EffectRequestを出力: schema_version, request_id（instance_idに一意に紐づく、乱数不使用）、instance_id, event_id, outcome_id, effects（順序保持）。何度取得しても同じ。空効果でも同じ確認経路を通す。
+- EffectResultはrequest_id, status（applied/rejected）, applied_effects, reason。成功は全効果を同一内容・順序でapplied_effectsに返す（本版mockの契約）。拒否は空配列＋非空reason。異なるID/内容/phase/不正型は拒否、状態不変。成功・拒否を受理後result_pendingへ。appliedのときのみCSV結果文と実適用結果を提示。rejectedでは成功文を表示せず、機械的な失敗理由と適用なしを提示（失敗専用台本・代替は将来）。拒否を無料再抽選にしない。
+- result_pendingの確認でcompleted。次beginはidle/completedのみ。NONEの場合completedとして結果なしを返す。異常入力・重複confirmで二重適用・再抽選なし。
+- 模擬アダプタは本体非依存。要求全体を受理/拒否するfixtureスイッチと、適用回数/受理済みrequest_id→要求・receiptの台帳を持つ。初回のみ論理適用回数を+1（空効果の受付も1件）、同じrequest_id+同内容の再送は同じreceiptを返す、同ID別内容はエラー。拒否時に一部成功しない。実財布/在庫をシミュレートする必要なし。試験の対象は原子的要求/receiptの手順であり実経済決済ではない。
+
+5. 状態保存・復元
+- 独立実行器とモックのexport/import（辞書またはJSON互換構造）。本体SaveManager/セーブverは変更しない。実行器のschema_version=1、カタログ識別（定義/CSVの内容とパスを安定的に識別、同一内容で再読込可能）、カテゴリ別RNG seed/state、counter、最後のday、消費trigger、履歴、phase、instance/context/選択/結果/要求/receiptを必要な範囲保持。RNGの64bit整数はJSON精度喪失回避のため十進文字列で保存し、厳密に検証・復元（seed設定後にstate設定）。その他整数も定義範囲内で保持。
+- idle/intro_pending/choice_pending/effect_pending/result_pending/completedから同じ状態を再開できる。選択済みは再抽選しない。保存後に別の新規実行器・モックへ復元する試験を必須。effect_pendingでモック受理済みだがreceipt未通知という境界では同じrequest_idを再送し同一receipt、適用回数不変を確認。実行器とモックを対で保存する。外部経済との分散取引保証までは主張しない。
+- 未対応schema/カタログ不一致/型・ID・phaseと必要項目の矛盾/不正RNG/重複履歴/receipt不整合を拒否、既存稼働状態を変えない。復元時に既存状態への部分適用禁止。成功時にだけ一括採用。状態参照・exportは深いコピー。本編では当面移動中/選択待ちセーブ禁止を維持、拡張はEV-6別承認。
+
+6. 作業単位と成果物
+U0 環境・境界: 新セッションのリモート再開・Godot 4.3導入（可能ならENV-0のA-02補完）、基準/担当範囲確認。既存import副差分を比較、完全importの終了コードを記録。ベースライン既知エラーは記録のみ。
+U1 カタログ: 独立JSON/CSVロード、検証、少数fixture、keep設定、会話参照取得。検証A/B。
+U2 条件/抽選: context、AND/OR、候補/結果適格、NONE/force、専用乱数、trigger/cooldown。検証C。
+U3 進行/効果: phase、表示データ、効果要求、mock/receipt、エラー・再送。検証D。
+U4 保存/復元: schema、互換・拒否・JSON往復、64bit seed/state、途中復元、二重適用なし。検証E。
+U5 総合: scripts/events/tests/ev1a_test.gd（headless SceneTree等）で局所自動検証、再現コマンド/終了コード・README/summary/reproduce、変更境界・headless短時間起動、push/PR確認。検証F。
+各単位の試験はその時点で実施可能分、最終全件を再実行。重い経済T2〜T4は不要。Godot headless --path . --script res://scripts/events/tests/ev1a_test.gd で非0終了=失敗、全件成功時0。結果はIDごとにOK/NG/未実施/対象外。環境制約は隠さない。
+独立モジュールのAPI・データスキーマ・CSV制作例・起動/テスト方法、今後のEV-1b接続事項をREADMEへ記す。成果物/進捗を小単位で保存し、許可範囲を守る。完了後EV-1bに着手せずレビューを待つ。
