@@ -12,6 +12,12 @@ func play():
     w.world_updated.connect(func(): signals += 1)
     var d = m.dispatch
     var a: Dictionary = m._actor("NPC01")
+    for i in 4:
+        var daily: Dictionary = m.core.prepare(w.day+1,w.stock,w.price,w._market_trial_funds(),{},false,"")
+        assert(daily.ok)
+        w._adopt_market_day(daily)
+        m._freeze()
+    a.city = "RE0004"
     m.active_id = a.id
     var unseen: Dictionary = d.payload(m, a.id)
     assert(m.Carrier.choose(unseen).cart.is_empty())
@@ -41,6 +47,11 @@ func play():
     m.active_id = ""
     assert(m.valid_funds(w._market_trial_funds()) and not w.restore_market_trial_checkpoint({}).ok)
     var key := "RE0001/free/PR001/sell"
+    w.player.city = a.city
+    for candidate in m.core._purpose_book.open:
+        if candidate.begins_with(a.city + "/free/"):
+            key = candidate
+            break
     var q: Dictionary = m.quote(key, 1)
     if not q.is_empty() and q.limit > 0:
         var left: Dictionary = m._goods(q)
