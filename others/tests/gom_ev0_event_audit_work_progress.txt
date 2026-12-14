@@ -2,7 +2,7 @@ Guild of Merchants / EV-0 技術監査 作業進捗
 作成: 2026-12-14
 基準main SHA: d9c0424c6daa3e00dd532f13886eb46565f46e9d
 ブランチ: docs/ev0-event-design-20261214
-PR: 作成後PRを参照（担当者は既存PRで継続）
+PR: #80 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/80（担当者は既存PRで継続）
 仕様: others/specs/gom_ev0_event_audit_spec_2026-12-14.txt
 設計: others/specs/gom_event_development_design_2026-12-14.txt
 検証票: others/tests/gom_ev0_event_audit_test_2026-12-14.txt
