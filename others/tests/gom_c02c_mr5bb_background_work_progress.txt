@@ -12,3 +12,4 @@ U2 複数都市一括出荷・共通予約と確保資金・到着候補。構�
 U3 出荷→core→背景到着→個別到着→週報。UI・監査digest対応。次はU4局所。
 U4 局所fixture追加。U3=7780b6c fastD 8日 --mr5bb=background_v1 Day127完了 exit0 RNG197902706 28.123秒 304348KiB 677277B SHA256 c078b92d4f01d60571f4a3aed91659f11c99c0b761985b49969a64be170f44c6。監査full比較待ち。
 U4 38a8b0f cases.gd A01〜04主要局所OK（実地理/3係数枠/共有枠・口座/出荷到着各5故障・孤立予約・重複・全都市比較）。Day123 exit0 21.078秒 287944KiB RNG197902706 107B c0c1cd372f21f2a82fd8e112e45348a6db65052a5e2bb039030c539820b84c6f。次は8日監査比較。
+U4 audit 895282e exit/s/KiB 0 45.315 310668 3359210B 7887092d76b3dda693a3fb74175b256bec5c588b647ec3ba4180fa36afaf5815 D 8日 99d0ec6224a8(実行SHAは記録先親を参照) Day127 RNG197902706 fastDと全日一致、独立検算待ち。
