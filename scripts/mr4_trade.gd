@@ -18,6 +18,7 @@ var opening_keys := {}
 var deferred := {}
 var closed := {}
 var plan_day := -1
+var _day_inputs := {}
 const HOMES := {"NPC02": "RE0002", "NPC04": "RE0010", "NPC06": "RE0017"}
 var competing := false
 const Policy = preload("res://scripts/mr5a_profit.gd")
@@ -298,30 +299,29 @@ func _freeze() -> void:
         opening_keys[key] = true
     deferred = {}
     closed = {}
+    _day_inputs = {}
     plan_day = w.day
 
 
-func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
-    if plan_day != w.day:
-        return false
+# Only nominal calendar entries are read from demand by LocalSupply.configure.
+# Actual processing quantities are always recomputed after physical protection.
+func _inputs(purpose, day: int) -> Dictionary:
     var o = core._purpose_orders
-    var day := w.day
-    var purpose = next.purpose
     var later: Dictionary = core._purpose_later_claims(core._household, core._regional_reference)
     if not later.ok:
-        return false
-    purpose.protect(core._production.purpose_claims(day + 1) + later.claims, core._production.purpose_base_floor(day + 1))
-    if not purpose.error.is_empty():
-        return false
+        return {}
     var demand: Dictionary = o._demand.snapshot(day, core._production, core._household, core._services,
         core._regional_reference, purpose, o._roads.horizon)
     if not demand.ok:
-        return false
+        return {}
+    return {"demand": demand, "claims": core._production.purpose_claims(day + 1) + later.claims,
+        "floor": core._production.purpose_base_floor(day + 1)}
+
+
+func _terms(inputs: Dictionary) -> void:
+    var o = core._purpose_orders
+    var demand: Dictionary = inputs.demand
     var terms := {}
-    var export_stock = purpose.fork()
-    var simulations := {}
-    var state: Dictionary = core._external.duplicate(true)
-    var maintenance: Dictionary = core._production.snapshot().maintenance
     for c in demand.demand:
         terms[c] = {}
         for p in demand.demand[c]:
@@ -333,6 +333,35 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
                     active[b] = true
             terms[c][p] = {"lead": src.lead, "kind": src.kind, "city": src.city,
                 "window": o._demand.window(p), "fresh": fresh, "open": active}
+    inputs["terms"] = terms
+    inputs["maintenance"] = core._production.snapshot().maintenance
+
+
+func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
+    if plan_day != w.day:
+        return false
+    var o = core._purpose_orders
+    var day := w.day
+    var purpose = next.purpose
+    var inputs := _day_inputs
+    if all_cities or inputs.is_empty():
+        inputs = _inputs(purpose, day)
+        if inputs.is_empty():
+            return false
+        if not all_cities:
+            _day_inputs = inputs
+    if not inputs.has("terms"):
+        _terms(inputs)
+    purpose.protect(inputs.claims, inputs.floor, false, "" if all_cities else q.city)
+    if not purpose.error.is_empty():
+        return false
+    var terms: Dictionary = inputs.terms
+    var demand: Dictionary = inputs.demand
+    var maintenance: Dictionary = inputs.maintenance
+    var export_stock = purpose.fork()
+    var simulations := {}
+    var state: Dictionary = core._external.duplicate(true)
+    for c in demand.demand:
         if not all_cities and c != q.city:
             for p in state.protection[c]:
                 export_stock.rows[c][p].protected = state.protection[c][p]
@@ -349,8 +378,12 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
             var amount: float = export_stock.rows[c][p].protected
             if amount > purpose.rows[c][p].protected:
                 state.protection[c][p] = amount
-    var adjusted: Dictionary = o._demand.snapshot(day, core._production, core._household, core._services,
-        core._regional_reference, export_stock, o._roads.horizon)
+    var adjusted: Dictionary
+    if all_cities:
+        adjusted = o._demand.snapshot(day, core._production, core._household, core._services,
+            core._regional_reference, export_stock, o._roads.horizon)
+    else:
+        adjusted = o._demand.adjusted(demand.demand, core._production._model, export_stock, q.city)
     if not adjusted.ok:
         return false
     var book: Dictionary = core._purpose_book.duplicate(true)
@@ -475,13 +508,16 @@ func advance(detail := false, fault := "", audit := false) -> Dictionary:
         return {}
     busy = true
     var core_fault := "" if competing and fault == "npc" else fault
-    var next: Dictionary = core.prepare(w.day + 1, w.stock, w.price, w._market_trial_funds(), {}, detail, core_fault, null, audit)
+    var prepared_inputs := {}
+    var next: Dictionary = core.prepare(w.day + 1, w.stock, w.price, w._market_trial_funds(), {}, detail, core_fault, null, audit, prepared_inputs)
     if not next.ok or not core_fault.is_empty():
+        _day_inputs = {}
         stopped = next.get("error", "commit failed")
         busy = false
         return {}
     w._adopt_market_day(next)
     _freeze()
+    _day_inputs = prepared_inputs
     var arrived := _arrive(w.player)
     intel.completed_day(w)
     if competing:
@@ -631,6 +667,7 @@ func _morning(fault: String) -> bool:
         decisions.append(entry)
         active_id = ""
         if not ok or fault == "npc" or not valid_funds(w._market_trial_funds()):
+            _day_inputs = {}
             stopped = "NPC処理停止 Day %d %s" % [w.day, entry.actor]
             busy = false
             return false

@@ -246,7 +246,7 @@ func get_catalog() -> Dictionary:
 
 
 func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionary, incoming: Dictionary,
-    detail: bool, fail_at: String, revised_roads: Variant = null, audit := false) -> Dictionary:
+    detail: bool, fail_at: String, revised_roads: Variant = null, audit := false, merchant_inputs = null) -> Dictionary:
     if not (fail_at in ["", "production", "household", "service", "commit"]
             or ((_price_system != null or _regional != null) and fail_at == "price") or (_purpose != null and fail_at == "purpose")
             or (not _external.is_empty() and fail_at in ["forecast", "external"])
@@ -418,8 +418,11 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
         if not planned.ok:
             return planned
         var next_day := day + 1
-        var protected := purpose.protect(b.candidate.purpose_claims(next_day) + planned.claims,
-            b.candidate.purpose_base_floor(next_day), detail)
+        var claims: Array = b.candidate.purpose_claims(next_day) + planned.claims
+        var floor_supply: Dictionary = b.candidate.purpose_base_floor(next_day)
+        var protected := purpose.protect(claims, floor_supply, detail)
+        if merchant_inputs != null:
+            merchant_inputs.merge({"claims": claims, "floor": floor_supply})
         if not purpose.error.is_empty() or not purpose.valid(closing_quantities):
             return failure("invalid closing purpose stock: " + purpose.error)
         if fail_at == "purpose":
@@ -431,7 +434,7 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
                 "substitution_limits": _purpose_substitution_limits(c.report, b.report.flows, household_stock)}
     if _purpose_orders != null:
         var orders := _purpose_orders.prepare(day, _purpose_book, purpose, b.candidate, c.candidate,
-            _services, closing_reference if _regional != null else candidate.price, funds, detail, closing_regional, not _external.is_empty(), fail_at)
+            _services, closing_reference if _regional != null else candidate.price, funds, detail, closing_regional, not _external.is_empty(), fail_at, merchant_inputs)
         if not orders.ok:
             return orders
         if fail_at == "orders":

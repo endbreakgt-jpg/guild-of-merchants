@@ -74,25 +74,7 @@ func snapshot(day: int, production: ProductionSystem, household, services: Dicti
         var base: Dictionary = model.base[id]
         for pid in base.supplements:
             _add(demand, base.city_id, pid, "industry:" + id, 1, 0, "supplement", base.supplements[pid])
-    for id in model.recipes:
-        var recipe: Dictionary = model.recipes[id]
-        if recipe.nominal <= 0.0:
-            continue
-        var city: String = recipe.city_id
-        var product: String = recipe.product_id
-        var physical: Dictionary = stock.rows.get(city, {}).get(product, {})
-        var surplus := maxf(0.0, physical.get("free", 0.0) - physical.get("protected", 0.0) - physical.get("handoff", 0.0))
-        var rate: float = _nominal[city][product].s
-        var interval := window(product)
-        var factor := suppression(surplus, rate, interval)
-        var inputs := {}
-        for pid in recipe.inputs:
-            var qty: float = recipe.nominal * recipe.inputs[pid]
-            inputs[pid] = {"nominal": qty, "planned": qty * factor}
-            _add(demand, city, pid, "industry:" + recipe.placement, 2, 0, "processing", qty, factor)
-        if factor < 1.0:
-            reductions[id] = {"city": city, "purpose": "industry:" + recipe.placement, "product": product,
-                "surplus": surplus, "rate": rate, "window": interval, "factor": factor, "inputs": inputs}
+    _processing(model, stock, demand, reductions)
     for city in projection.quantities:
         for pid in projection.quantities[city]:
             _add(demand, city, pid, "household", 3, 0, "household", projection.quantities[city][pid])
@@ -120,3 +102,45 @@ static func _add(demand: Dictionary, city: String, pid: String, purpose: String,
         return
     var entries: Array = demand.get_or_add(city, {}).get_or_add(pid, {}).get_or_add(purpose, [])
     entries.append({"stage": stage, "offset": offset, "reason": reason, "nominal": qty, "qty": qty * factor})
+
+
+# Nominal rows, buyer keys and stage order cannot change with surplus.
+# Replace only processing entries, without writing through to the template.
+func adjusted(template: Dictionary, model: Dictionary, stock: Stock, only := "") -> Dictionary:
+    var dynamic := {}
+    var reductions := {}
+    _processing(model, stock, dynamic, reductions, only)
+    var demand := template.duplicate()
+    for c in dynamic:
+        demand[c] = template[c].duplicate(true)
+        for pid in dynamic[c]:
+            for buyer in dynamic[c][pid]:
+                var rows: Array = demand[c][pid][buyer]
+                var cursor := 0
+                for i in rows.size():
+                    if rows[i].stage == 2:
+                        rows[i] = dynamic[c][pid][buyer][cursor]
+                        cursor += 1
+    return {"ok": true, "demand": demand, "suppression": reductions}
+
+
+func _processing(model: Dictionary, stock: Stock, demand: Dictionary, reductions: Dictionary, only := "") -> void:
+    for id in model.recipes:
+        var recipe: Dictionary = model.recipes[id]
+        if recipe.nominal <= 0.0 or (only != "" and recipe.city_id != only):
+            continue
+        var city: String = recipe.city_id
+        var product: String = recipe.product_id
+        var physical: Dictionary = stock.rows.get(city, {}).get(product, {})
+        var surplus := maxf(0.0, physical.get("free", 0.0) - physical.get("protected", 0.0) - physical.get("handoff", 0.0))
+        var rate: float = _nominal[city][product].s
+        var interval := window(product)
+        var factor := suppression(surplus, rate, interval)
+        var inputs := {}
+        for pid in recipe.inputs:
+            var qty: float = recipe.nominal * recipe.inputs[pid]
+            inputs[pid] = {"nominal": qty, "planned": qty * factor}
+            _add(demand, city, pid, "industry:" + recipe.placement, 2, 0, "processing", qty, factor)
+        if factor < 1.0:
+            reductions[id] = {"city": city, "purpose": "industry:" + recipe.placement, "product": product,
+                "surplus": surplus, "rate": rate, "window": interval, "factor": factor, "inputs": inputs}

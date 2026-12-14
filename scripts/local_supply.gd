@@ -7,6 +7,10 @@ const POLICY := "local_supply_v1/nominal-hold/max-tomorrow-opening/1"
 
 var pools := {}
 var stages := [[], [], [], [], []]
+var dated := []
+var incoming := []
+var milestones := {}
+var terminal := []
 var base := {}
 var recipes := {}
 var cycles := []
@@ -38,9 +42,6 @@ func configure(city: String, model: Dictionary, maintenance: Dictionary, demand:
         for buyer in demand[pid]:
             pool.buyers[buyer] = {"empty": false, "end_owned": 0.0, "log": [], "free": 0.0,
                 "assigned": 0.0, "arrivals": 0.0, "local": 0.0}
-        for stage in range(5):
-            if not calendar.regular[stage].is_empty() or (stage in [0, 3] and not calendar.dated.is_empty()):
-                stages[stage].append(pool)
     for id in model.maintenance:
         var rule: Dictionary = model.maintenance[id]
         if rule.city_id == city:
@@ -54,7 +55,72 @@ func configure(city: String, model: Dictionary, maintenance: Dictionary, demand:
         var r: Dictionary = model.recipes[id]
         if r.city_id == city and r.nominal > 0:
             recipes[id] = r
+    var outputs := {}
+    for rule in base.values():
+        for pid in rule.outputs:
+            outputs[pid] = true
+    for rule in recipes.values():
+        outputs[rule.product_id] = true
+    for pool in pools.values():
+        var calendar: Dictionary = pool.calendar
+        pool.phases = calendar.regular
+        # Isolated final consumption cannot feed any production or other buyer.
+        if not detail and pool.buyers.size() == 1 and not outputs.has(pool.pid) and pool.receipts.is_empty():
+            var buyer: String = pool.buyers.keys()[0]
+            var items: Array = demand[pool.pid][buyer]
+            if not items.is_empty() and items[0].stage >= 3 and items.all(func(item): return item.stage == items[0].stage):
+                terminal.append([pool, buyer, items[0].stage])
+                continue
+        if not calendar.dated.is_empty():
+            dated.append(pool)
+        if not pool.receipts.is_empty():
+            incoming.append(pool)
+        milestones.get_or_add(pool.lead, []).append(pool)
+        milestones.get_or_add(pool.end, []).append(pool)
+        if pool.lead != D.POLICY.small_days and pool.end != D.POLICY.small_days:
+            milestones.get_or_add(D.POLICY.small_days, []).append(pool)
+        for stage in range(5):
+            if not calendar.regular[stage].is_empty() or (stage in [0, 3] and not calendar.dated.is_empty()):
+                stages[stage].append(pool)
     return true
+
+
+func _consume(p: Dictionary, buyer: String, stage: int, until: int) -> void:
+    var b: Dictionary = p.buyers[buyer]
+    var own: float = p.own.get(buyer, 0.0)
+    var free: float = p.free
+    var calendar: Dictionary = p.calendar
+    var regular: float = calendar.regular[stage].get(buyer, 0.0)
+    var end: int = p.end
+    var lead: int = p.lead
+    var record_until: int = until if b.get("extend", true) else end
+    var log_rows: Array = b.log
+    for date in range(elapsed + 1, until + 1):
+        var q := regular
+        if calendar.dated.has(date):
+            q = F._phases(calendar, date)[stage][buyer]
+        if q > 0:
+            var assigned := minf(q, own)
+            var opening := minf(maxf(0, q - assigned), free)
+            own -= assigned
+            free -= opening
+            if date <= end:
+                p.held += opening
+                b.free += opening
+                b.assigned += assigned
+            if date <= record_until:
+                log_rows.append([date, stage, q, assigned + opening])
+        if date == lead:
+            b.empty = free + own <= D.EPSILON
+        if date == end:
+            b.end_owned = own
+        if date == D.POLICY.small_days:
+            b["small_owned"] = own
+    p.free = free
+    p.own[buyer] = own
+    p.eta[buyer] = 0.0
+    p.phases = F._phases(calendar, until)
+
 
 
 func _allocate(p: Dictionary, stage: int, taken: Dictionary) -> void:
@@ -62,7 +128,7 @@ func _allocate(p: Dictionary, stage: int, taken: Dictionary) -> void:
     if phase.is_empty():
         return
     var limits := {}
-    if p.buyers.size() > 1:
+    if p.buyers.size() > 1 and p.free + p.local > F.EPS:
         limits = F._stock_for_phase(p.phases, stage, p.own, p.eta, p.rank, p.free + p.local)
     for buyer in phase:
         var q: float = phase[buyer]
@@ -150,10 +216,15 @@ func _record(stage: int, id: String, buyer: String, values: Array) -> void:
 
 
 func advance(until: int) -> void:
+    if until <= elapsed:
+        return
+    for entry in terminal:
+        _consume(entry[0], entry[1], entry[2], until)
     while elapsed < until:
         elapsed += 1
-        for p in pools.values():
+        for p in dated:
             p.phases = F._phases(p.calendar, elapsed)
+        for p in incoming:
             for buyer in p.receipts:
                 p.eta[buyer] = p.eta.get(buyer, 0.0) + p.receipts[buyer].scheduled.get(elapsed, 0)
         var equipment := {}
@@ -165,9 +236,7 @@ func advance(until: int) -> void:
                 equipment = _equipment(taken)
             elif stage <= 2:
                 _produce(stage, equipment, taken)
-        for p in pools.values():
-            if elapsed != p.lead and elapsed != p.end and elapsed != D.POLICY.small_days:
-                continue
+        for p in milestones.get(elapsed, []):
             for buyer in p.buyers:
                 var b: Dictionary = p.buyers[buyer]
                 var owned: float = p.own.get(buyer, 0) + p.eta.get(buyer, 0)
