@@ -46,6 +46,11 @@ func run():
     assert(Policy.terms(2, 1, 1, 5, 10, 20, 10).origin == "buy")
     assert(Policy.terms(2, 1, 1, 5, 10, 10, 10).origin == "sell")
     assert(Policy.terms(2, 1, 1, 5, 5, 10, 0).is_empty())
+    w.player.key_items = {"toll_pass_pilton": 2, "guild_permit_father": 1}
+    assert(m.route("RE0001", "RE0002", 16, "NPC01").tax_mult == 1.0)
+    m._actor("NPC01").key_items = w.player.key_items.duplicate()
+    assert(m.route("RE0001", "RE0002", 16, "NPC01").tax_mult == 0.9)
+    assert(m.route("RE0001", "RE0002", 31, "NPC01").is_empty())
     print("coverage ", coverage)
     scene.free()
     print("OK ", randi())
