@@ -171,8 +171,140 @@ U1: 既存イベント・危険度・カレンダー・一時補正の監査（B
 - **MR-4 / MR-4a / MR-5a / MR-5b-1 sandbox (`scenes/mr4_sandbox.tscn`)**: `select_mr4_sandbox` (`world.gd:777-788`) + `scripts/mr4_trade.gd` が専用日送り・1区間移動・用途別取引を制御し、既存ランダムイベント・天候・車列消耗・護衛・噂・定期市はすべて無効または未接続。
 
 ========================================================================
-U2 ～ U4: 調査進行中（後続単位で順次追記）
+U2: 移動・UI・日次処理・乱数・保存境界の監査（C-01, C-02, C-03）
 ========================================================================
-- U2（移動・UI・日付・乱数・保存）: 未着手
+
+1. 移動・日送り・到着・契約/ストーリー割込みの呼び出し順と状態識別（C-01）
+
+(1) 通常本編（CityModeUI / MapModeUI）での出発〜移動中〜到着の実呼び出し順
+- ① MAP遷移と移動準備:
+  - 都市画面 `CityModeUI` の `MoveBtn` (`ui/game_hud.gd:4514` `_on_city_move` → `_on_map_btn`) または旧 `MenuPanel._on_move` (`ui/menu_panel.gd:626` → `GameHUD._open_move_window`) から `_open_map_popup(true)` → `_open_map_mode()` (`ui/game_hud.gd:1399-1455`) を呼び出す。
+  - `_open_map_mode()` は契約等サブウィンドウを閉じ、`world.pause()` で自動時間進行を止め、`MapLayer` を `MapModeUI/.../MapHost` 配下へ再配置し、`MapLayer.begin_pick_for_player()` (`scripts/map_layer.gd:286`) を開始する。
+  - 都市クリックまたは右一覧選択で `MapScreenState.CITY_FOCUS` → 「この都市への移動準備」押下で `MapScreenState.TRAVEL_PREP` (`_build_map_travel_prep_panel` `ui/game_hud.gd:1808-2065`) に遷移し、`world.compute_path(cur_city, cid, mode)`（`"fastest"` または `"safest"`）で経路・所要日数・区間別通行税・基礎旅費・真の危険度 `_route_hazard(u, v)` を算出表示する。
+  - 「護衛を選んで出発」押下で `_open_escort_selection_dialog(...)` (`ui/game_hud.gd:2067-2188`) を開き、当該都市・当日の護衛オファー `world.get_city_escort_offers(cur_city)` (`world.gd:6711`) を最大3名まで選択する。
+- ② 出発確定と決済順序（注意すべき2段階決済）:
+  - `GameHUD._depart_with_escort_selection()` (`ui/game_hud.gd:2289-2348`) が以下の順で呼ぶ:
+    1. `world.player_move_via(cid, use_path, escort_level)` (`world.gd:7203-7285`): 全区間分の `travel_cost + toll + escort_cost(level由来=現状0)` を `Finance` で出発時に一括決済し、`player["enroute"] = true`, `player["dest"] = cid`, `player["arrival_day"] = day + days_total`, `player["arrival_day_base"] = arrival_day`, `player["escort_level"] = clampi(escort_level, 0, 3)` を設定する。
+    2. `world.apply_escort_offer_selection(selected_offers)` (`world.gd:6755-6785`): 個別護衛の `base_fee` 合計を `pay_escort()` で後から決済し `player["escort_offers"]` を保存する。
+    ※ **注意**: 事前残高検査はあるものの、`player_move_via` で `enroute = true` に遷移した後に `apply_escort_offer_selection` を呼ぶ非原子的な2段階呼び出しになっている。
+    3. `_close_map_mode()` で都市画面へ戻し、`GameHUD.start_auto_travel()` (`ui/game_hud.gd:3486-3530`) を開始する。
+- ③ 自動移動ループと1日ごとの進行 (`_auto_travel_timer`, 1.0秒周期):
+  - `start_auto_travel()` は `world.pause()` で `world._timer` を止め、`Dialog` (`scenes/world.tscn:120`, `ui/Dialog.gd`) の `debug_skip_delay = true` にして `"移動中・・・"` を表示し、`_auto_travel_timer` を起動する。
+  - 各 tick `_on_auto_travel_tick()` (`ui/game_hud.gd:3532-3574`) は `_auto_travel_waiting_for_event` / `_is_rolling` / `_any_supply_dialog_visible()` がすべて偽のとき `world.step_one_day()` を呼ぶ。
+  - ※ 旧 `MoveWindow` (`ui/move_window.gd:446-455`) にも直接 `player_move_via` / `player_move_to` を呼ぶコードが残存しているが、現行HUDでは `_open_move_window()` が `_open_map_popup(true)` に差し替えられており通常導線からは開かれない（仮に旧 `MoveWindow` 経由で出発すると `start_auto_travel()` が呼ばれず手動日送り待ちになる）。
+- ④ `step_one_day()` → ダイス抽選 → `finalize_day()` の実行順と非同期ハザード:
+  - 時間進行の入口は ①自動タイマー `_on_day_tick` (`world.gd:1597` → `step_one_turn`)、②手動ターン送り `MenuPanel._on_step_turn` (`ui/menu_panel.gd:544` → `step_one_turn`、`turn` が `turns_per_day` 到達時に `step_one_day`)、③1日待機 `GameHUD._on_wait_one_day_pressed` (`ui/game_hud.gd:3142`) / 指定日待機 `_on_auto_wait_tick` (`ui/game_hud.gd:3370`) / 整備 `MenuPanel._on_maint` (`ui/menu_panel.gd:539`) / 自動移動 `_on_auto_travel_tick` (`ui/game_hud.gd:3564`) の直接 `step_one_day()`。
+  - `step_one_day()` (`world.gd:1616-1638`):
+    1. `turn = 0`, `_day_in_progress = true`, `_trace.begin_day()`, **`day += 1`（ここで日付整数が確定）**
+    2. `_effects_tick_down()`（一時補正残り日数減算）
+    3. `_tick_weather_daily()`（天候シフト・当日天候確定）
+    4. `(day - 1) % 7 == 0` のとき朝一番で `_emit_weekly_report()`（週報生成・通知）
+    5. **分岐A (`use_event_dice == true` 時)**: `finalize_day()` を呼ばずに `day_advanced.emit(day)` を発火して関数を return する。`GameHUD._on_day()` (`ui/game_hud.gd:553-563`) が `_is_rolling = true` にし、`await _trigger_event_rolls()`（`DiceOverlay` 演出 + `resolve_travel_with_roll` または `resolve_daily_with_roll`）完了後に `world.finalize_day()` を呼ぶ。
+       - **既存非同期リスク1（二重 `day_advanced` 発火）**: `finalize_day()` 末尾 (`world.gd:1891`) でも再度 `day_advanced.emit(day)` が発火するため、`use_event_dice == true` 時は同一日に `day_advanced` が2回飛ぶ（2回目発火時点では `GameHUD._on_day` L561 の直後でまだ `_is_rolling == true` のため無限再帰を偶然免れている）。
+       - **既存非同期リスク2（呼び出し元の先行続行）**: `step_one_day()` 自体は `await` 完了前に同期 return するため、`_on_auto_travel_tick()` L3566-3573 や `_on_wait_one_day_pressed()` L3143 は `finalize_day()`（到着処理・市場計算）未完了のまま実行される。
+    6. **分岐B (`use_event_dice == false` 時＝現行 `world.tscn` 既定)**: `_roll_daily_event()` → `_roll_travel_event_for_player()` → `finalize_day()` を同期実行する。
+- ⑤ `finalize_day()` (`world.gd:1721-1896`) 内の順序と到着・契約・劣化タイミング:
+  1. 市場需要・生産・港湾輸入・河川物流・価格更新 (`update_prices`)・定期市/自動販売・購入注文 (`_orders.evaluate`)・倉庫 (`_warehouse.tick(true)`)・NPC滞在費・NPC商隊移動/到着
+  2. `_tick_player_convoy_condition_on_travel_day()` (`world.gd:1862`): `player.enroute == true` の間、整備度消耗と遅延抽選（到着日の朝〜昼分も `_player_arrive()` 直前に実行される）
+  3. **到着判定**: `if player.get("enroute", false) and int(player.get("arrival_day", 0)) <= day: _player_arrive()` (`world.gd:1863-1864`)
+  4. `_player_arrive()` (`world.gd:6793-6806`):
+     - `player["enroute"] = false`, `player["city"] = dest`, `player["last_arrival_day"] = day`, `player["arrival_day_base"] = 0`
+     - `escort_level = 0`, `escort_offers = []` クリア、到着都市の護衛キャッシュ再生成
+     - `_world_message("%sに到着した。")`（→ `supply_event("system", ...)` → 自動移動中は `_queue_auto_travel_message` へ積まれ `_auto_travel_timer` 停止）
+     - **`contracts_try_auto_deliver_at(city_id)` (`world.gd:9763-9825`)**: 到着都市宛てかつ `have >= qty` の受注中月次契約を即時自動納品（積荷減算・報酬加算・地方信用加算・完了メッセージを同じくキューへ追加）。なお期限切れ失敗判定 `_contracts_sweep_expired_and_penalize()` (`world.gd:1744, 9693`) は同日 `finalize_day()` 冒頭で既に走っているため、`deadline_day < day` の契約は到着前に失敗処理済み、`deadline_day == day` は当日納品セーフとなる。
+     - `player_arrived.emit(city_id)` → `world_updated.emit()`
+  5. `_apply_player_decay()` (`world.gd:1867`): プレイヤー生鮮ロットの経日・腐敗（移動中・到着日・滞在日すべてで毎日実行）
+  6. 価格理由スナップショット・公金支出・倉庫日末・`_trace.close_day()`・`_day_in_progress = false`・`day_advanced.emit(day)`
+- ⑥ 途中停止・再開と連続ルート:
+  - 自動移動中に `Dialog` 上でイベント/到着メッセージが出ると `_auto_travel_waiting_for_event = true` で `_auto_travel_timer` が一時停止し、プレイヤーがクリック/Enter（`talk` アクション）で `Dialog.finished` を発火させると `_on_dialog_finished_for_auto_travel()` (`ui/game_hud.gd:2788-2806`) が次メッセージ表示またはタイマー再開（到着済みなら `_finish_auto_travel_after_notifications()` で終了）を行う。
+  - 自動移動中にプレイヤーが手動で再生ボタンを押して `not world.is_paused()` になると `_on_auto_travel_tick()` (`ui/game_hud.gd:3553`) は自動移動モードだけを解除するが、`player.enroute` 自体は `true` のまま残り `world._timer` による通常日送りで到着まで進む。**目的地変更や途中キャンセル（引き返し）機能は存在しない**。
+  - 複数区間移動 (`use_path.size() >= 3`) は中間都市で一切停止せず `city = 出発地`, `dest = 最終目的地` の単一 `enroute` 区間として通しで日送りされる。
+- ⑦ ストーリー割込みとの関係:
+  - `Story` (`scripts/story.gd:41-73`) は `World._ready()` 後の deferred `_try_autostart()` でプロローグを開始し、`world.pause()` と全チュートリアルロック (`TUT_LOCK_*`) を掛け、`DialogPlayer.play("PROLOGUE_010"〜"040")` と `GameHUD.play_story_map_travel("RE0001", "RE0003")` (`ui/game_hud.gd:1475-1510` → `MapLayer.begin_story_travel` `scripts/map_layer.gd:166`) を実行する。
+  - この物語移動は地図上の馬車マーカー補間演出のみであり、**`world.day`・経済・移動抽選・`_player_arrive()` を一切通らず**、完了時に `world.place_player_for_story("RE0003")` (`world.gd:1950-1970`) で座標を直接配置する。現時点でプロローグ完了 (`PROLOGUE_DONE`) 後に発火するストーリー割込みは実装されていない。
+
+(2) 経済 sandbox モードでの移動・日次進行との差異
+- **D-3a / D-3b-1 (`scripts/d3a_sandbox.gd`, `world.gd:6808-6900`)**: 隣接1区間のみ `d3a_depart_to(dest_city)` で `enroute = true` にし、`d3a_step_day()` 1回ごとに `_market_trial` を1日進めて `arrival_day == day` で到着・`PlayerContracts` 検収・`D3aMarketIntel` 更新を行う。自動移動タイマーや `Dialog` 演出はない。
+- **MR-4 / MR-5 (`scripts/mr4_sandbox.gd`, `scripts/mr4_trade.gd:523-596`)**: 隣接1区間のみ `market.depart(move_quote)` で出発し、`market.advance()` 1回ごとに `core.prepare(day + 1, ...)` → `_adopt_market_day` → `_arrive(player)` → 基礎物流NPC納品 → `intel.completed_day` → 競合NPC朝行動 (`_morning`) → `intel.visit` → `player_arrived.emit` を同期実行する。
+
+(3) 都市滞在 / 移動中 / 到着日の識別点と将来接続点
+- 現行フィールドによる状態識別:
+  - **移動中**: `bool(player.get("enroute", false)) == true`（ただし `step_one_day()` 冒頭〜`finalize_day()` の `_player_arrive()` 実行前までは、**到着予定日当日の朝もまだ `enroute == true`** である点に要注意）。
+  - **到着日（到着処理後）**: `not bool(player.get("enroute", false)) and int(player.get("last_arrival_day", -999999)) == day`。
+  - **都市滞在日（非到着日）**: `not bool(player.get("enroute", false)) and int(player.get("last_arrival_day", -999999)) != day`。
+- 新設計（世界判定と個人判定の分離、移動中個人イベント抑制、出発時ルートダイス集積）に向けた技術上の留意点:
+  - 現行 `CityModeUI` の「1日待機」「指定日まで待機 (`_auto_wait_timer`, 最長7日)」は `get_stay_fee_for_current_city()` を `has_method` で呼ぶが、`World` 側に当該メソッドが未定義のため現状は滞在費 `0`（「滞在費: なし」）で `step_one_day()` を回している (`ui/game_hud.gd:3134, 3194, 4378`)。
+  - **重要（指定日待機のメッセージ上書き問題）**: `_on_auto_wait_tick()` (`ui/game_hud.gd:3332-3376`) は自動移動と異なりシステムメッセージ用キューを持たず、`Dialog.is_dialog_mode` もチェックしないまま `world.step_one_day()` 直後に `_update_wait_progress_text()` (`"待機中 x/y ・・・"`) で同じ `Dialog` を即座に上書きする。都市滞在中の日次個人イベントや選択UIを接続する際は、`_auto_wait_timer` にもイベント待機/一時停止フックが必要になる。
+
+2. UI構成・シーン・入力排他・選択肢対応状況（C-02）
+
+(1) 実UIファイル・シーンツリーと役割
+- メインシーン `scenes/world.tscn`:
+  - `World` (`Node2D`, `scripts/world.gd`)
+    - `MapLayer` (`Node2D`, `scripts/map_layer.gd`, 初期 `visible=false`、MAPモード時に `MapHost` へ一時 reparent)
+    - `旧DebugPanel` (`Control`, `ui/旧debug_panel.gd`, `visible=false`)
+    - `GameHUD` (`Control`, `ui/game_hud.gd`, `show_decay_dialog=false`, `show_supply_dialog=false`, `show_event_log_panel=false`, `show_weekly_report_dialog=false`)
+      - 実行時に `scenes/ui/city_mode_ui.tscn` (`CityModeUI`) と `scenes/ui/map_mode_ui.tscn` (`MapModeUI`) を子としてインスタンス化し、都市モードとMAPモードを切り替える。
+      - サブウィンドウ群（`TradeWindow` `ui/trade_window.gd`, `InventoryWindow` `ui/inventory_window.gd`, `SaveLoadWindow` `ui/save_load_window.gd`, `MenuPanel` `ui/menu_panel.gd` とその配下の `RumorWindow` / `TrustWindow` / `ContractsActiveWin` / `ContractsOffersWin`）は `Window` または `Control` として動的生成される。
+      - `DiceOverlay` (`ui/dice_overlay.gd`, `z_index = 1200`, 全画面 `Control`) は初回ダイスロール時に `GameHUD` 子として動的生成される (`ui/game_hud.gd:483-501`)。
+    - `Dialog` (`Panel`, `ui/Dialog.gd`, 実行時 `z_index = 999` + 兄弟オーバーレイ `InputBlocker` `ColorRect` `z_index = 998`)
+    - `DialogPlayer` (`Node`, `ui/dialog_player.gd`, `data/dialogs.csv` および `data/characters.csv` をロード)
+    - `Story` (`Node`, `scripts/story.gd`)
+- sandbox シーン:
+  - `scenes/d3a_sandbox.tscn` (`scripts/d3a_sandbox.gd`) および `scenes/mr4_sandbox.tscn` (`scripts/mr4_sandbox.gd`) は `GameHUD` / `Dialog` / `DiceOverlay` を一切持たず、独自の `CanvasLayer` パネルUIで直接取引・移動・日送りを行う。
+
+(2) 入力排他制御・表示API・選択肢UIの不在（重要ギャップ）
+- `Dialog` (`ui/Dialog.gd:1-382`):
+  - 公開APIは `start_dialog(dialog_id)` / `show_lines(lines: Array[String], speaker_name, speaker_portrait)` / `stop_dialog()` と完了シグナル `finished` のみ。
+  - 表示中は `InputBlocker` (`MOUSE_FILTER_STOP`, `z_index=998`) で背面のマウス操作を遮断し、`_input()` (`ui/Dialog.gd:199-236`) で `talk` アクション（左クリックまたは Enter: `project.godot:30-35`）を捕捉して文字送り・次ページ送りを行い、`get_viewport().set_input_as_handled()` で消費する。キーボードの矢印キーや `ui_accept`（Space等）によるボタン選択は `InputBlocker` の背面遮断対象外だが、`Dialog` 自体にボタン群は存在しない。
+- `DiceOverlay` (`ui/dice_overlay.gd:1-76`):
+  - 単一の d100 数値ラベル（`font_size=72`）を 0.12s フェードイン → 0.45s 保持 → 0.18s フェードアウトで中央表示し `roll_done(kind, value)` を返すのみ。`mouse_filter = MOUSE_FILTER_IGNORE` のため、入力排他は呼び出し側の `_is_rolling` フラグに依存している。**複数ダイスの高速連続ロール・ルート危険度やイベント枠への蓄積表示・スキップ/高速化制御は未実装**。
+- モーダルサブウィンドウ規約 (`ui/modal_subwindows.gd:1-17`):
+  - Godot 4 の `gui_embed_subwindows`（既定有効）環境で、`Window.exclusive = true`, `transient = true`, `unresizable = false` を標準としている。
+- **選択肢付きイベントUIの有無**:
+  - **`ui/` 配下に汎用的な「複数選択肢ボタン（条件付き活性/非活性・コスト/リスク表示）＋結果解決（1〜2ウィンドウ完結）」のイベントUIは存在しない**（既存の選択は `ConfirmationDialog` の OK/Cancel 2択、または `SaveLoadWindow` の `add_button` によるバックアップ読込ボタン、護衛雇用専用の `ItemList` モーダル `_escort_confirm_dlg` のみ）。
+  - したがって設計正本の「選択肢提示→結果表示の1〜2ウィンドウUI」および「出発時の高速ダイス蓄積UI」は、既存 `Dialog.gd` の改修ではなく**新規の独立イベントUIコンポーネント（Event Lab 単体でも起動・検証可能な構成）として新規作成するのが最も安全**である。
+
+3. 乱数管理・ID採番・セーブ/ロード境界の監査（C-03）
+
+(1) 乱数の所有・seed・消費順（リポジトリ全体の網羅調査）
+- **グローバルRNG（seed未記録・非分離）**:
+  - `World._ready()` (`world.gd:714`) が通常起動時に `randomize()` を1回呼び、seed値は保存されない。
+  - 現行の `begin_roll` (`world.gd:2595`), `_pick_travel_event_for_tier_layers` (`world.gd:8459-8479`), `_pick_daily_event_for_tier` (`world.gd:8419`), 旧イベント抽選 (`world.gd:3140, 3186, 3237, 3303`), 天候遷移 (`world.gd:2292-2392`), 車列整備遅延抽選 (`world.gd:2215`), 港湾輸入 (`world.gd:3887-3896`), 河川物流シャッフル (`world.gd:3968`), 噂生成・真偽判定 (`world.gd:2705-2768`), 委託屋台販売 (`world.gd:7686`), NPC隣接探索ノイズ (`world.gd:5830`) が**すべて同一のグローバルRNG (`randf()`, `randi()`, `randi_range()`, `Array.shuffle()`) を共有消費**している。
+  - そのため、UI操作（噂ウィンドウを開くだけで `generate_rumors` が `shuffle()`/`randf()` を消費する等）によって後続のイベント出目や天候が変わる非決定的な構造になっている。
+- **独立 `RandomNumberGenerator` インスタンス（2箇所のみ）**:
+  - 護衛オファー生成 `_generate_city_escort_offers` (`world.gd:6577, 6705`): `hash("%s|%s|%d" % [escort_offer_seed_salt, city_id, day])` を seed とする局所 `RandomNumberGenerator`（ただし `hash()` はプロセス固定だがセーブデータにRNG内部状態は持たない）。
+  - 旧月次契約生成 `_contracts_rng` (`world.gd:9426`): `hash("YYYY-MM|city_id")` を seed とする局所 `RandomNumberGenerator`。
+- **新経済系（D-1〜D-3b / MR-0〜MR-5）の決定論性**:
+  - `economy_market_trial.gd`, `economy_land_trial.gd`, `mr4_trade.gd`, `mr5a_profit.gd`, `mr5b_dispatch.gd`, `player_contract_system.gd` 等は**乱数呼び出しが0件（完全決定論）**である（`d3a_sandbox.gd:35` と `mr4_sandbox.gd:30` は冒頭で `seed(40401)` を設定し、`economy_land_trial.gd:30` の `seed_value` は署名記録のみ）。
+  - **設計上の重要帰結**: 新イベント基盤はグローバルRNGを一切使わず、世界seed / 個人seed（またはストリーム別 `RandomNumberGenerator.seed` + `state`）を完全分離して所有すれば、新経済の決定論性を一切汚染せずに再現性を保証できる。
+
+(2) 既存ID採番方式
+- 乱数UUIDは使われておらず、すべて単調増加整数カウンタまたは決定論的複合文字列である:
+  - 旧月次契約: `_contracts_next_id: int` (`world.gd:9404`, セーブ対象 `contracts.next_id`)
+  - 購入注文/ジョブ/倉庫/新契約: `_orders._book.next_id`, `_next_order_job_id`, `_warehouse.book.next_id`, `_player_contracts._next_id`（連番整数または `"PC%04d"` `scripts/player_contract_system.gd:142`）
+  - 護衛オファー: `"%s@%s@%d" % [escort_id, city_id, day]` (`world.gd:6668`)
+
+(3) セーブの正本・保存可能境界・厳格スキーマ検証と将来リスク
+- **セーブ正本**: `scripts/save_manager.gd` (`SaveManager`, `VERSION = 3`, スロット1〜2 `user://saves/slot_%d.json` + `.bak` アトミック置換、`number_bits` による全浮動小数点数の IEEE754 64bit バイナリ往復検証付き)。
+- **現行の保存・読込可能境界 (`World._save_boundary_safe` `world.gd:8037-8046`)**:
+  - 以下のいずれかに該当すると**セーブもロードも拒否**される:
+    1. `_is_market_trial() == true`（D-3a / MR-4 sandbox 等はセーブ非対応）
+    2. `_day_in_progress == true`（`step_one_day()` 開始〜`finalize_day()` 完了までの間＝ダイス演出中を含む）
+    3. **`player.get("enroute", false) == true`（移動中は一切セーブ/ロード不可）**
+    4. `debug_test_inventory_active == true`
+    5. `GameHUD.save_ui_busy()`（`_auto_travel_active`, `_auto_wait_active`, `_is_rolling`, `_story_map_travel_active`, `_auto_travel_message_queue` 非空）
+    6. `Story.save_busy()`, `Dialog.is_dialog_mode`, `DialogPlayer.save_busy()`
+  - 加えて `SaveManager.valid_state()` (`save_manager.gd:450-452`) でも **`if s.player.get("enroute", false): return fail("移動中のプレイヤーを再開できないセーブです")`** とハードコード検証されており、移動中状態のセーブデータは読込時に破損扱いとして弾かれる。
+- **スキーマ固定性（隔離実装上の重要制約）**:
+  - `SaveManager.GROUPS` (`save_manager.gd:14-26`) と `prepare()` (`save_manager.gd:127-247`) はトップレベルキーおよび `state` 内キーの型・構造を厳密にホワイトリスト検査している。`SaveManager` を編集せずに未知キーを本編セーブへ混ぜると検証エラーになる場合がある（`state` 直下の未検査キーは一部素通りするが `GROUPS` 登録キー以外は `apply` されない）。
+- **再抽選・二重適用リスクと将来の保存境界**:
+  - 現行は「都市滞在中の静止状態（会話・移動・日送り・ダイス中ではない時点）」でのみセーブ可能なため、**移動途中や選択肢表示中のセーブによる二重適用は現状の境界ガードで封じられている**。
+  - 一方、現行でも「都市滞在中にセーブ → 1日進めて日次イベント抽選 → ロードして同じ日を進め直す」と、グローバルRNG状態が未保存かつロード時に `randomize()` も呼ばれないため、**そのセッション中の現在RNG位置から別の出目で再抽選される（セーブ＆ロードによる結果厳選が可能）**。
+  - 新設計で ①再ロード厳選防止（乱数 `state` 保存）、②複数区間移動中の区間境界セーブやイベント選択待ち（`pending_event`）セーブを将来認めるかどうかは、EV-7（または本体接続工程）での `SaveManager` バージョン更新・境界設計事項となる。EV-1a〜EV-4 の隔離期間中は、イベント基盤単独の `serialize_state() / deserialize_state()` 辞書APIとして分離実装し、`SaveManager` には触れない構成が必須である。
+
+========================================================================
+U3 ～ U4: 調査進行中（後続単位で順次追記）
+========================================================================
 - U3（経済/情報/契約依存と隔離）: 未着手
 - U4（設計照合・提出・最終確認）: 未着手
