@@ -1,6 +1,9 @@
 extends "res://scripts/d3a_market_intel.gd"
 ## Snapshot only public terms. Balances and production never enter the report.
 
+var show_issued := false
+
+
 func _observe(w, city: String) -> Dictionary:
     var rows := {}
     var book: Dictionary = w._market_trial._purpose_book.open
@@ -12,6 +15,8 @@ func _observe(w, city: String) -> Dictionary:
         rows[key] = {"id": row.id, "pid": row.pid, "side": row.side, "purpose": row.purpose,
             "qty": row.open_qty, "price": quote.price, "reference": quote.reference,
             "registered": w.stock[city].has(row.pid)}
+        if show_issued:
+            rows[key]["issued"] = row.issued
     return {"observed_day": w.day, "rows": rows, "registered": w.stock[city].keys()}
 
 

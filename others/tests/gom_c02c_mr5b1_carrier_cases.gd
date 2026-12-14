@@ -1,0 +1,46 @@
+extends SceneTree
+const Scene = preload("res://scenes/mr4_sandbox.tscn")
+const Policy = preload("res://scripts/mr5b_policy.gd")
+var m
+var w
+
+
+func _initialize():
+    run.call_deferred()
+
+
+func run():
+    var scene = Scene.instantiate()
+    scene.competition = "carrier_v1"
+    scene.render = false
+    root.add_child(scene)
+    m = scene.market
+    w = scene.world
+    assert(m.ready() and w.traders.size() == 9 and m.valid_funds(w._market_trial_funds()))
+    assert(not w.save_to_slot(1) and not w.restore_market_trial_checkpoint({}).ok)
+    var expected := ["01020304050607/08","060809101224/02111323","131415161718192021/111222",
+        "1516171819202122/131423","10121321222324/0911141520","09101112131415222324/081621"]
+    var coverage := {}
+    for id in m.areas:
+        var area: Dictionary = m.areas[id]
+        var core := ""
+        var outer := ""
+        var cities := area.keys()
+        cities.sort()
+        for c in cities:
+            if area[c] < 3:
+                core += c.right(2)
+                coverage[c] = coverage.get(c, 0) + 1
+            else:
+                outer += c.right(2)
+            for d in w.adj[c]:
+                assert(m.route(c, d, 0, id).is_empty() != Policy.allowed(area, c, d))
+        assert(core + "/" + outer == expected.pop_front())
+        m.active_id = id
+        assert(m._quote_for(id,"RE0001/free/PR001/sell",1).is_empty())
+    m.active_id = ""
+    assert(coverage.size() == 24 and coverage.values().count(1) == 8)
+    print("coverage ", coverage)
+    scene.free()
+    print("OK ", randi())
+    quit()

@@ -20,6 +20,9 @@ var closed := {}
 var plan_day := -1
 var _day_inputs := {}
 const HOMES := {"NPC02": "RE0002", "NPC04": "RE0010", "NPC06": "RE0017"}
+const Carrier = preload("res://scripts/mr5b_policy.gd")
+var areas := {}
+var homes := HOMES.duplicate()
 var competing := false
 const Policy = preload("res://scripts/mr5a_profit.gd")
 var decisions := []
@@ -35,6 +38,10 @@ var serial := 0
 func _actor(id: String) -> Dictionary:
     if id == "YOU":
         return w.player
+    if areas.has(id):
+        for npc in w.traders:
+            if npc.id == id:
+                return npc
     if competing and id in HOMES:
         for npc in w.traders:
             if npc.id == id and w.cities.has(npc.city) and w.cities[npc.city].province == w.cities[HOMES[id]].province:
@@ -43,7 +50,7 @@ func _actor(id: String) -> Dictionary:
 
 
 func _authorized(id: String) -> bool:
-    return ready() and (id == "YOU" if active_id.is_empty() else id == active_id) and not _actor(id).is_empty()
+    return not areas.has(id) and ready() and (id == "YOU" if active_id.is_empty() else id == active_id) and not _actor(id).is_empty()
 
 
 
@@ -51,7 +58,7 @@ func start(world: World) -> bool:
     if w != null or world._mr4_owner == null or world.get_parent() != world._mr4_owner \
             or not world._mr4_scene(world._mr4_owner) or world._market_trial == null:
         return false
-    if world._mr4_owner.market != self or not world._mr4_owner.competition in ["off", "profit_v1"]:
+    if world._mr4_owner.market != self or not world._mr4_owner.competition in ["off", "profit_v1", "carrier_v1"]:
         return false
     w = world
     core = w._market_trial
@@ -64,15 +71,26 @@ func start(world: World) -> bool:
         return false
     if not w.traders.is_empty():
         return false
-    competing = w._mr4_owner.competition == "profit_v1"
+    competing = w._mr4_owner.competition != "off"
+    if w._mr4_owner.competition == "carrier_v1":
+        areas = Carrier.areas(w.adj)
+        homes.merge(Carrier.HOMES)
+        var ids := homes.keys()
+        ids.sort()
+        homes = {}
+        for id in ids:
+            homes[id] = HOMES.get(id, Carrier.HOMES.get(id))
+        intel.show_issued = true
     if competing:
-        for id in HOMES:
-            npc_lots[id] = {}
-            w.traders.append({"id": id, "city": HOMES[id], "cash": 200.0, "cap": 30,
+        for id in homes:
+            if not areas.has(id):
+                npc_lots[id] = {}
+            w.traders.append({"id": id, "city": homes[id], "cash": 200.0, "cap": 30,
                 "cargo": {}, "key_items": {}, "enroute": false, "dest": "",
                 "arrival_day": 0, "last_arrival_day": 119})
     for npc in w.traders:
         var reader_npc := preload("res://scripts/mr4_intel.gd").new()
+        reader_npc.show_issued = not areas.is_empty()
         npc_intel[npc.id] = reader_npc
         reader_npc.visit(reader_npc.context(w, npc))
     intel.visit(w)
@@ -92,14 +110,14 @@ func valid_funds(f: Dictionary) -> bool:
             if not account.has(city) or not is_finite(account[city]) or account[city] < 0:
                 return false
             total += account[city]
-    if w.traders.size() != (HOMES.size() if competing else 0):
+    if w.traders.size() != (homes.size() if competing else 0):
         return false
     for i in w.traders.size():
         var npc := w.traders[i]
-        if npc.id != HOMES.keys()[i] or not is_finite(npc.cash) or npc.cash < 0:
+        if npc.id != homes.keys()[i] or not is_finite(npc.cash) or npc.cash < 0:
             return false
         total += npc.cash
-    return absf(total - (93500 if competing else 92900)) < 0.000001
+    return absf(total - (92900 + 200 * w.traders.size())) < 0.000001
 
 
 func ready() -> bool:
@@ -447,7 +465,9 @@ func route(origin: String, dest: String, load_used: int, id := "YOU") -> Diction
     var merchant := _actor(id)
     if merchant.is_empty() or not w.cities.has(dest) or not w.cities.has(origin):
         return {}
-    if id != "YOU" and (w.cities[dest].province != w.cities[HOMES[id]].province or w.cities[origin].province != w.cities[dest].province):
+    if areas.has(id) and not Carrier.allowed(areas[id], origin, dest):
+        return {}
+    if id in HOMES and (w.cities[dest].province != w.cities[HOMES[id]].province or w.cities[origin].province != w.cities[dest].province):
         return {}
     if load_used < 0 or load_used > merchant.cap or not dest in w.adj.get(origin, []):
         return {}
