@@ -18,3 +18,4 @@ U4 ui 76dd5ac exit/s/KiB 0 32.905 481764 322B 082c3b7a7f80bdbcfeac6ede0d149c1436
 U4 検算拡張。D8日全日物量・資金・予約・枠OK（36枠28出荷27着1輸送中、最大残差2.92e-11未満）。旧DL原本dc515e82…6d8b hash一致・再検算OK。次は旧回帰。
 U4 A 42437c1 exit/s/KiB 0 29.693 290192 13115B 6a0e1804d7e1d2ea4b5eaa6262a66ba6977481359df1930989c895ecfb3f9b00 Day129 RNG197902706 比較OK
 U4 D a4e1293 exit/s/KiB 0 27.962 297268 31167B b66c1798a32cf79eee0bfb355af05bbc23e33fcbdaded7129507f8eb508bf2d7 Day129 RNG197902706 比較OK
+U4 35日計測に背景イベントの出力追加。旧off/profit各10日一致。次は直列35日。
