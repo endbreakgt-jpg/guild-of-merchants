@@ -1,0 +1,42 @@
+Guild of Merchants / EV-1b Event Lab・独立イベントUI 検証結果サマリー
+実施日: 2026-12-15
+ブランチ: docs/ev1b-event-lab-20261215
+PR: #85 (https://github.com/endbreakgt-jpg/guild-of-merchants/pull/85)
+基準main: 279d875516b7d0dc3cbbe493cdf0f3791bf43c47（仕様作成時 101cd51df + 並行PR #83 マージ後）
+実行環境: Linux VM (Ubuntu 24.04) / Godot 4.3.stable.official.77dcf97d8 (/home/antigravity/.local/bin/godot) / Xvfb + Mesa llvmpipe (OpenGL 4.5 Compat)
+
+1. 実装内容（許可範囲内のみ）
+- scripts/events/lab/event_effect_formatter.gd: 7種効果の符号付き整形（空効果時は「変化なし」）
+- scripts/events/lab/event_presentation.gd + scenes/event_lab/event_presentation.tscn: 再利用可能な独立イベント表示部品（Control）。get_view().view と line_index を受け取り描画し、シグナルのみ返却。連打・二重signal・ESC/暗幕クリック遮断、NotoSansJP動的読込・実画像/欠落画像フォールバック内蔵
+- scripts/events/lab/event_lab_controller.gd: Catalog/Runner/MockAdapter所有、セッション初期化（64bit seed）、厳格Context検証、プリセット4種、非乱数trigger連番、effect_pending自動仲介・エラー停止、ログ200件上限、ネタバレ分離診断、JSON往復チェックポイント保存/復元
+- scripts/events/lab/event_lab.gd + scenes/event_lab/event_lab.tscn: Event Lab本体画面（上バナー・左設定/実行・中表示舞台・右チェックポイント/ログ/診断）
+- scripts/events/lab/README.md: EventPresentation公開契約・Event Lab操作・CSV/JSON編集再読込・制約
+- data/events/fixtures/ev1b/: ev1b_presentation_fixture.json + dialogs/ev1b_dialogs.csv + .csv.import (importer="keep")
+- scripts/events/tests/ev1b_test.gd: B-01〜D-03の局所自動試験スクリプト
+
+2. 検証結果一覧（OK / NG / 未実施 / 対象外）
+- A-01 (U0 基準・環境): OK（ブランチ・PR #85・最新main 279d875・並行PR #84/#51・Godot 4.3・EV-1a 18/18確認。同一VM作業のため別VM再開実測は未実施、全import 300s timeoutは既知制約）
+- B-01 (U1 表示): OK（ev1b_test.gd + G-02 GUI: EVT_TRAVEL_ESCORT_CHECK seq10->20・missing hero_01.pngフォールバック、ev1b_presentation_fixture guide.png実表示、空話者/空portrait時の前行非残留、BBCode非解釈、長文/長い選択肢表示を確認）
+- B-02 (U1 選択/結果): OK（ev1b_test.gd + G-02 GUI: 有効選択肢順・状況窓内表示、複数行結果、7種全効果の順序・符号、空効果「変化なし」、拒否理由/成功台詞非表示、未確定結果非露出を確認）
+- C-01 (U2 進行): OK（ev1b_test.gd: 護衛なし迂回のみ/+1日、護衛あり2択・mock applied_count加算、進行中の抽選/強制ボタンロックと完了後解除を確認）
+- C-02 (U2 別経路): OK（ev1b_test.gd + G-02 GUI: 自動報告直結果、weight=0強制可/通常抽選10回非選出、祭りあり/なし強制拒否/NONE無窓を確認）
+- C-03 (U2 入力排他): OK（ev1b_test.gd + G-02 GUI: 連打・重複signal・描画再実行・choice時次へ/ESC無効・進行中プリセット/リセット拒否・状態/乱数/適用回数不変を確認）
+- C-04 (U2 効果拒否): OK（ev1b_test.gd + G-02 GUI: mock拒否設定固定、成功台詞非表示＋理由「mock_rejected/warehouse_full」表示、適用件数0、次試行正常復帰、Halt時確認付き破棄を確認）
+- D-01 (U3 条件): OK（ev1b_test.gd: 2^53超64bit seed入力保持、不正seed/小数day/超過weight/日付逆行拒否でtrigger・RNG不変、任意フィールド省略切替を確認）
+- D-02 (U3 再現/診断): OK（ev1b_test.gd: 同一seed/入力列/選択で2セッション完全一致、診断初期非表示・開閉時状態不変、ログ200件上限を確認）
+- D-03 (U3 チェックポイント): OK（ev1b_test.gd + G-02 GUI: intro 2行目/choice待ち/result待ち保存復元、lineカーソル/選択候補/要求ID/適用件数/次trigger復元、result復元時再適用なし、不正データ拒否・原状維持、リセット時消去を確認）
+- E-01 (U4 EV-1b自動): OK（`godot --headless --path . --script res://scripts/events/tests/ev1b_test.gd` -> ALL 9/9 CASES PASSED, EXIT=0, エラー/警告0件、途中中断NG自己検査OK）
+- E-02 (U4 EV-1a回帰): OK（`godot --headless --path . --script res://scripts/events/tests/ev1a_test.gd` -> ALL 18/18 CASES PASSED, EXIT=0, エラー/警告0件、EV-1a無変更）
+- E-03 (U4 非接続): OK（`--quit-after 30` EXIT=0 既知baseline警告のみ、グローバル乱数/class_name/Autoload/既存UI・経済・project.godot・EV-1aファイル変更なし、新規.translationなし）
+- G-01 (U4 GUI起動): OK（Xvfb+OpenGL3で `event_lab.tscn` を1280x720・1920x1080で実起動、日本語・バナー・条件入力・ログ表示と重なり/見切れなしを確認。起動時エラーなし・VSync未対応baseline警告のみ。証跡: g01_1280x720_idle.png, g01_1920x1080_idle.png）
+- G-02 (U4 GUI実操作): OK（1920x1080実X11マウス操作(xdotool)でカタログ切替→導入(`guide.png`)→長文・選択肢（`missing_portrait.png`フォールバック）→連打抑止（1回のみ適用）→7種効果表示結果→祭りなしNONE→祭りあり模擬拒否＋チェックポイント保存を確認。証跡: g02_1_intro.png, g02_2_choice.png, g02_3_result.png, g02_4_rejected.png）
+- F-01 (U4 提出): OK（README・reproduce・summary・work_progress・画面証跡PNG一式を許可範囲内のみでコミット/Push、リモートSHA照合・PR #85報告）
+- 対象外 / 未実施: Windows実機画面確認（未実施・責任者試遊で別途判定）、本編world統合、EV-2移動ダイス、EV-3日次抽選、EV-4世界イベント、長期経済試験、別VM再開実測、全import 300s再実行。
+
+3. 画面証跡（others/tests/gom_ev1b_event_lab_evidence/）
+- g01_1280x720_idle.png: G-01 1280x720相当 起動直後（待機状態・日本語・3カラム非重なり確認）
+- g01_1920x1080_idle.png: G-01 1920x1080相当 起動直後（待機状態・ボタン視認性・エラー通知帯固定）
+- g02_1_intro.png: G-02 状況表示画面（EVT_TRAVEL_EV1B_SHOWCASE、実在 res://ui/portraits/guide.png 表示、左パネルロック）
+- g02_2_choice.png: G-02 選択肢画面（長文＋長い選択肢折返し、missing_portraitフォールバック＋ログ警告記録）
+- g02_3_result.png: G-02 結果画面（実適用結果7種、選択連打後 applied_count=1 のみ計上）
+- g02_4_rejected.png: G-02 模擬効果拒否画面（「効果を適用できませんでした（試験）」＋理由＋「適用なし」、applied_count=0、チェックポイント保存済み）
