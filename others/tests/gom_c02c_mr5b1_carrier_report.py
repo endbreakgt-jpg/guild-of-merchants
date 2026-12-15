@@ -66,10 +66,14 @@ with Path('data/economy_v1/household/demand_products.csv').open() as fh:
 
 summary, people, regional, purposes, trips, household = [],[],[],[],[],[]
 lifetimes = []
-background_run = sys.argv[4:] == ['--background']
+scale_run = sys.argv[4:] == ['--scale']
+background_run = scale_run or sys.argv[4:] == ['--background']
 lanes = defaultdict(Counter)
 products = defaultdict(Counter)
-for mode in (['DL','DLB'] if background_run else ['C','D','CL','DL']):
+modes = ['DL','DLB'] if background_run else ['C','D','CL','DL']
+if scale_run:
+    modes.append('DLBa')
+for mode in modes:
     path = (old if len(mode)==1 else raw)/(mode+'.jsonl')
     check = json.loads((raw/'verified'/(mode+'.json')).read_text())
     import hashlib
@@ -113,18 +117,21 @@ for mode in (['DL','DLB'] if background_run else ['C','D','CL','DL']):
                 shipped, arrived, cargo = row['background']
                 for lane,n in shipped['slots'].items():
                     expired = shipped['unused'][lane]
-                    lanes[lane].update(slots=n,used=n-expired,expired=expired)
+                    lanes[mode,lane].update(slots=n,used=n-expired,expired=expired)
                     stats.update(slots=n,used=n-expired,expired=expired)
                 stats.update({'reject_'+k:v for k,v in shipped['rejected'].items()})
                 for j in shipped['jobs']:
                     n = j['quantity']
-                    key = tuple(j[k] for k in ('route','src','dest','pid','purpose'))
+                    key = (mode,) + tuple(j[k] for k in ('route','src','dest','pid','purpose'))
                     products[key].update(units=n,goods=j['goods'],capacity_days=n*sizes[j['pid']]*(j['eta']-j['departure_day']))
+                    if scale_run:
+                        stats['bg_jobs'] += 1
+                        stats['bg_capacity_days'] += n*sizes[j['pid']]*(j['eta']-j['departure_day'])
                     cities[j['src']]['bg_out'] += n
                 for j in arrived['jobs']:
                     cities[j['dest']]['bg_in'] += j['quantity']
                     stats['bg_in'] += j['quantity']
-                    products[tuple(j[k] for k in ('route','src','dest','pid','purpose'))]['received'] += j['quantity']
+                    products[(mode,) + tuple(j[k] for k in ('route','src','dest','pid','purpose'))]['received'] += j['quantity']
                 stats['bg_locked'] = sum(j['goods'] for j in cargo.values())
                 stats['bg_pending'] = len(cargo)
             before=row['morning']['book']
@@ -152,6 +159,11 @@ for mode in (['DL','DLB'] if background_run else ['C','D','CL','DL']):
                 city,buyer,p,side=key.split('/')
                 label=buyer.split(':')[0]
                 age=day-issued
+                if scale_run:
+                    cities[city][side+'_age_sum'] += age
+                    cities[city][side+'_order_days'] += 1
+                    if day == 239:
+                        cities[city][side+'_end_qty'] += q
                 counts=orders[label]
                 counts.update(rows=1,units_days=q,price_sum=price,age_sum=age,aged14=int(age>=14))
                 counts['max_age']=max(counts['max_age'],age)
@@ -214,8 +226,11 @@ save('actors.csv',people)
 save('cities.csv',regional)
 save('orders.csv',purposes)
 if background_run:
-    save('roads.csv',[dict(route=r['route_id'],**lanes[r['route_id']]) for r in roads])
-    save('products.csv',[dict(route=r,src=c,dst=d,pid=p,purpose=b,**v) for (r,c,d,p,b),v in sorted(products.items())])
+    if scale_run:
+        save('roads.csv',[dict(mode=m,route=r['route_id'],**lanes[m,r['route_id']]) for m in modes[1:] for r in roads])
+    else:
+        save('roads.csv',[dict(route=r['route_id'],**lanes['DLB',r['route_id']]) for r in roads])
+    save('products.csv',[dict(route=r,src=c,dst=d,pid=p,purpose=b,**v,**({'mode':m} if scale_run else {})) for (m,r,c,d,p,b),v in sorted(products.items())])
 else:
     save('trips.csv',trips)
 save('household.csv',household)
