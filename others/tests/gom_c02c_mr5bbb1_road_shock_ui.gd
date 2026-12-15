@@ -49,6 +49,17 @@ func play():
                 assert(m.route(pair[0],pair[1],0,id).is_empty() == blocked)
         assert(not m.route("RE0001","RE0004",0).is_empty())
         assert(not m.route("RE0004","RE0002",0).is_empty())
+        if w.day in [134,144]:
+            var local := {"purpose":m.core._purpose.fork()}
+            var full := {"purpose":m.core._purpose.fork()}
+            var q := {"city":"RE0001","affected":["RE0001","RE0002","RE0004"]}
+            assert(m._replan(local,q) and m._replan(full,q,true))
+            assert(local.scans == 3 and full.scans == 24)
+            for key in ["book","offers","external","closed","deferred"]:
+                assert(local[key] == full[key], key)
+        if blocked:
+            assert(m.background.select_jobs(m,{"RT01":1}).is_empty())
+            assert(m.dispatch._offer(m,{"id":"NPC01","city":"RE0001"},{"dest":"RE0002","cart":[]},[]).is_empty())
         if w.day >= 135:
             assert(arrivals == 1 and w.player.city == "RE0002")
             assert(m.move_quote("RE0001").is_empty() == blocked)
