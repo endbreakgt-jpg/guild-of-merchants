@@ -1,0 +1,24 @@
+Guild of Merchants / EV-1b Event Lab・独立UI 検証票
+2026-12-15 / Godot 4.3
+仕様: ../specs/gom_ev1b_event_lab_spec_2026-12-15.txt
+結果: gom_ev1b_event_lab_summary.txt、gom_ev1b_event_lab_reproduce.md、gom_ev1b_event_lab_work_progress.txt
+試験は実際の新規UI/コントローラを対象にする。各IDにOK/NG/未実施/対象外・根拠・実値・環境・SHA。未実施を合格としない。
+
+A-01 U0 基準・環境: 指定ブランチ/PR、最新main/並行PR、Godot 4.3、作業ツリー、既存EV-1a API。新規VM再開性は実測した場合のみOK、全import timeout既知制約。既存コード修正禁止。
+B-01 U1 表示: 実fixture EVT_TRAVEL_ESCORT_CHECK のseq10→20（CSV逆順記述）、話者/日本語/句読点/引用符保持、空話者・空portraitで前行の残留なし。missing portraitのフォールバックと実在Texture2Dの表示（リポジトリ内既存画像を試験に利用可）。長文・長い選択肢・複数効果のスクロール/折返し。UIは抽選しない。
+B-02 U1 選択/結果: 有効選択肢のみ記述順、ラベルCSV一致、状況窓に選択を表示。結果CSVの複数行、空効果、7種効果の順序と符号（既存fixtureにない種類は新規表示fixtureで確認）、拒否理由と成功台詞非表示。非確定結果をプレイヤー表示に含めない。
+C-01 U2 進行: 強制護衛イベントでintro複数行→choice→mock→result→閉じる、護衛なしで迂回のみ・+1日。護衛ありの護衛分岐。UI操作→実Runner状態→実receipt照合。通常/強制ボタンは適切にロック。
+C-02 U2 別経路: EVT_TRAVEL_AUTO_REPORTはintroなし・結果のみ・変化なし、EVT_TRAVEL_NO_CHOICE_INTROはintroあり・選択なし・穀物+2、祭りありEVT_PERSONAL_FESTIVAL_RUMOR、祭りなしでは強制拒否/通常NONE。weight0は通常抽選で選ばれない。NONEで会話窓なし。
+C-03 U2 入力排他: 連打、長押し、重複signal、古いボタン、選択待ちの次へ、ESC/背景クリック、描画再実行・リサイズ。1操作で意図しない行/phase進行なし、効果件数1回、乱数/履歴不変（不正操作/表示だけの操作）。API失敗時に勝手なfallback/再抽選なし。
+C-04 U2 効果拒否: mock拒否プリセットで成功文なし、reason表示、適用件数0、完了後に次試行可能。効果表示は実receiptのみ。想定外エラーは停止・明示破棄で復帰。
+D-01 U3 条件: seed初期値/入力、64bit整数（2^53超）、不正seed/weight/day/contextの拒否、タグ空/有、プリセット、条件/cooldown/日付逆行で拒否、trigger据置。新規セッションでRunner/Mock/採番/ログ/保存初期化。受理時のみtrigger増加、拒否でRNG不変。
+D-02 U3 再現/診断: 同seed・同入力列・同選択で2セッションのevent/outcome/effects/乱数結果一致。診断を開閉しても状態不変、初期非表示、ログに受理/拒否/結果/適用件数、上限・スクロール。異なるseedの挙動は参考（必ず異結果とはしない）。
+D-03 U3 チェックポイント: intro中の2行目、choice待ち、result待ち、idle/completedの保存→状態進行→復元。行カーソル、選択候補、要求ID、適用件数、次trigger、入力復元。result待ちで再適用なし、復元後同じ選択/次抽選一致。不正付随情報/片方import失敗時に原状維持、保存なし復元拒否、リセットで消去。通常effect_pendingは操作不可。
+E-01 U4 EV-1b自動: godot --headless --path . --script res://scripts/events/tests/ev1b_test.gd。B〜Dを実Control/コントローラに対する自動試験でカバー（実マウス/画面確認はG）。全期待IDの完了マーカー、非0失敗、timeout/ERROR/警告も判定。既存テストの途中中断対策を踏襲。実ログと機械的合否を記録。
+E-02 U4 EV-1a回帰: godot --headless --path . --script res://scripts/events/tests/ev1a_test.gd → ALL 18/18 CASES PASSED、EXIT=0、実行時エラー/警告なし。EV-1aコード/fixture/試験を変更しない。
+E-03 U4 非接続: git diff基準と担当開始差分、既存本体/経済/会話/保存/project.godot不変。新規グローバル登録・乱数・共有クラスなし。通常起動（--quit-after 30等）で新規異常なし、既知baselineは区別。経済長期試験対象外。
+G-01 U4 GUI起動: Xvfb/OpenGLで event_lab.tscn を明示起動、1280x720相当と1920x1080相当。日本語・画面タイトル・条件入力・ログ、欠け/重なりなし、リサイズ/スクロール。画面サイズ実値、起動コマンド、エラー/警告、画面証跡。
+G-02 U4 GUI実操作: 実マウス（可能ならTab/Enter）で護衛あり/なし→複数台詞→選択→結果→閉じる、祭りなし拒否/通常NONE、自動報告、拒否結果、再初期化/チェックポイント。連打時の重複適用なし、ログ/状態表示で確認。代表画面（状況、選択、結果、拒否）少数のPNGを証跡として記録。座標クリックだけで成功とせず画面/状態を確認。Windows実機は未実施と明記。
+F-01 U4 提出: 新規READMEに公開表示部品契約、試験シーンの起動・操作、CSV/JSONの編集と再読込、seed/保存/診断、実装制約を記載。summary/reproduce/進捗、スクリーンショット対応ID、最新SHA。許可範囲のみpush、リモートHEAD照合、既存PR更新、main未マージ、EV-2未着手。
+
+完了判定: B〜Dの機能、E-01/E-02/E-03、G-01/G-02、F-01の成立。Linux環境で実施不可の箇所は制約として責任者判断。Windows/本編統合/経済試験/世界イベント/移動ダイスは対象外。A-01の別VM実測未実施は継続課題。既存全importの再実行は必須でない。

@@ -1,0 +1,16 @@
+Guild of Merchants / EV-1b 作業進捗
+作成: 2026-12-15
+基準main: 101cd51dfaff56c1faba306dfc161d916e8c6dc2
+ブランチ: docs/ev1b-event-lab-20261215
+PR: 作成後記入
+仕様: others/specs/gom_ev1b_event_lab_spec_2026-12-15.txt
+検証票: others/tests/gom_ev1b_event_lab_test_2026-12-15.txt
+前工程: PR #81マージ済、others/tests/gom_ev1a_event_core_summary.txt
+成果物: others/tests/gom_ev1b_event_lab_summary.txt、gom_ev1b_event_lab_reproduce.md、gom_ev1b_event_lab_evidence/（未作成）
+許可範囲: 新規 scenes/event_lab/、scripts/events/lab/、scripts/events/tests/ev1b_*、data/events/fixtures/ev1b/（必要時）、上記成果物と本進捗。既存EV-1aコード・fixture・試験含む共有ファイルは変更禁止。
+状態: 仕様・検証票作成済、実装未着手。
+U0〜U4: 未着手
+A-01 / B-01〜02 / C-01〜04 / D-01〜03 / E-01〜03 / G-01〜02 / F-01: 未実施
+並行PR: #83/#51（開始時に再確認）
+既知制約: ENV-0/EV-1a参照。Linux GUI OpenGL、全import timeout再実行不要、Windows実機未実施。既存fixtureのportraitに存在しないパスあり、フォールバック必須。
+次回: U0から開始、単位ごとに進捗・commit/push・HEAD照合。EV-2着手・mainマージ禁止。
