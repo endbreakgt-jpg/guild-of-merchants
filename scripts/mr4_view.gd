@@ -279,7 +279,7 @@ func _refresh() -> void:
                 names.append(id + ("外" if distance == 3 else "内"))
         for r in session.core._purpose_book.reservations.values():
             if r.city == _city and (session.background == null or not session.background.cargo.has(str(r.id))):
-                incoming.append("%s×%d Day%d" % [world.get_product_name(r.pid), r.remaining, r.eta])
+                incoming.append("%s×%d %s" % [world.get_product_name(r.pid), r.remaining, "到着日未定" if r.eta == null else "Day%d" % r.eta])
         _guide.message.text = "利益3人・物流6人と競争中　商圏 %s　確定入荷 %d件（詳細はカーソル）" % [" ".join(names), incoming.size()]
         if session.background != null:
             _guide.message.text = "基礎物流 " + session.background.coefficient() + "　" + _guide.message.text.replace("確定入荷", "委託入荷")

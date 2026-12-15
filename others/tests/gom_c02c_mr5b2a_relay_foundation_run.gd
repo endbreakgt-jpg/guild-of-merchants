@@ -17,6 +17,11 @@ func play():
     print("offer ",offer.get("reason","ok"))
     assert(offer.ok and m.relay.accept(m,offer))
     assert(m.valid_funds(w._market_trial_funds()))
+    for i in 9:
+        var step = m.advance(false,"",true)
+        print(w.day," ",m.stopped," ",m.relay.snapshot()[1].state)
+        assert(step.ok and m.valid_funds(w._market_trial_funds()))
+    assert(m.relay.snapshot()[1].state == "delivered")
     print("accept OK ",randi())
     scene.free()
     quit()

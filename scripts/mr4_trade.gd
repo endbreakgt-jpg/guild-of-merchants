@@ -583,7 +583,7 @@ func _depart_for(id: String, q: Dictionary, fault := "") -> bool:
     return true
 
 
-func advance(detail := false, fault := "", audit := false) -> Dictionary:
+func advance(detail := false, fault := "", audit := false, relay_holds: Array = []) -> Dictionary:
     if not active_id.is_empty() or not ready():
         return {}
     if not valid_funds(w._market_trial_funds()):
@@ -637,13 +637,17 @@ func advance(detail := false, fault := "", audit := false) -> Dictionary:
             busy = false
             return {}
         dispatch.arrivals = []
+        if relay != null and not relay.process(self,relay_holds):
+            stopped = "中継処理停止 Day %d" % w.day
+            busy = false
+            return {}
         if audit:
             next.report["before_delivery"] = {}
             for key in core._purpose_book.open:
                 var order: Dictionary = core._purpose_book.open[key]
                 next.report.before_delivery[key] = [order.id, order.open_qty, core._regional_offers[key].price, order.issued]
         for npc in w.traders:
-            if areas.has(npc.id) and npc.enroute and npc.arrival_day == w.day:
+            if areas.has(npc.id) and npc.enroute and npc.arrival_day == w.day and (relay == null or relay.assignment(npc.id).is_empty()):
                 if not dispatch.deliver(self, npc):
                     stopped = "納品停止 Day %d %s" % [w.day, npc.id]
                     busy = false

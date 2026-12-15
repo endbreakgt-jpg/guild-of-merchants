@@ -285,3 +285,154 @@ func escrow(m, receipts: Dictionary, seen: Dictionary) -> float:
                 return NAN
             total += value
     return total
+
+
+func _arrival(m, p: Dictionary, fault: String) -> bool:
+    var job: Dictionary = p.jobs[p.leg]
+    var a: Dictionary = m._actor(job.actor)
+    if p.state != "moving" or p.until != m.w.day or a.arrival_day != p.until:
+        return false
+    p.index += 1
+    p.state = "stopped"
+    if p.index < job.end:
+        return _publish(m,p,"arrive",[],{},fault)
+    var pocket := "first" if p.leg == 0 else "second"
+    var legs := [F.leg(_ref(p,pocket),F.actor(a),p.price[pocket],"relay_reward")]
+    job.done = true
+    if p.leg == 0:
+        p.state = "stored"
+        p.slot = "occupied"
+        p.holder = p.warehouse_id
+        p["deposited"] = m.w.day
+        p["last_charge"] = m.w.day
+        return _publish(m,p,"deposit",legs,{},fault)
+    var next: Dictionary = m.dispatch._market(m,{"src":p.src,"dest":p.dest,"jobs":[p]},true,fault)
+    if next.is_empty():
+        return false
+    legs.append(F.leg(_ref(p,"goods"),F.private_account(p.src),p.price.goods,"relay_goods"))
+    p.state = "delivered"
+    p.holder = ""
+    p["delivered"] = m.w.day
+    return _publish(m,p,"deliver",legs,next,fault)
+
+
+# Charge completed nights only. Keep each unpaid vintage until actually funded.
+func _rent(m, p: Dictionary, fault: String) -> bool:
+    if p.state != "stored" or p.last_charge + 1 != m.w.day:
+        return false
+    var amount: float = p.load*p.rate
+    var legs := []
+    var depot := F.private_account(p.hub)
+    if p.charged < 5:
+        var debit: float = p.cash.storage if p.charged == 4 else amount
+        legs.append(F.leg(_ref(p,"storage"),depot,debit,"relay_storage"))
+        p.prepaid_used += debit
+    else:
+        p.arrears.append({"day":m.w.day,"due":amount})
+        var available := F.available(m.w,p.extension_payer)
+        if available < 0:
+            return false
+        while not p.arrears.is_empty():
+            var debt: Dictionary = p.arrears[0]
+            var paid := minf(available,debt.due)
+            if paid > 0:
+                legs.append(F.leg(p.extension_payer,depot,paid,"relay_extension"))
+                available -= paid
+                p.extra_paid += paid
+                debt.due -= paid
+            if debt.due > 0:
+                break
+            p.arrears.pop_front()
+    p.charged += 1
+    p.last_charge = m.w.day
+    return _publish(m,p,"rent",legs,{},fault)
+
+
+func _retime(m, p: Dictionary, eta: Variant) -> Dictionary:
+    var book: Dictionary = m.core._purpose_book.duplicate(true)
+    var receipt: Dictionary = book.reservations[str(p.job_id)]
+    if receipt != Dispatch.receipt(p):
+        return {}
+    p.eta = eta
+    receipt.eta = eta
+    var next := {"candidate_book":book,"purpose":m.core._purpose.fork()}
+    if not m._replan(next,{"city":p.dest,"physical":[]}):
+        return {}
+    return next
+
+
+func _departure(m, p: Dictionary, hold: bool, fault: String) -> bool:
+    if not p.state in ["stored","stopped"]:
+        return false
+    var pickup: bool = p.state == "stored"
+    var index: int = 1 if pickup else p.leg
+    var actor: String = p.jobs[index].actor
+    var a: Dictionary = m._actor(actor)
+    var path: Array = p.request.path
+    if a.enroute or a.city != path[p.index] or m.dispatch.last_move.get(actor) == m.w.day:
+        return false
+    var fare: Dictionary = m.route(a.city,path[p.index+1],p.load,actor)
+    var reason := ""
+    if not p.arrears.is_empty():
+        reason = "arrears"
+    elif hold:
+        reason = "controlled"
+    elif fare.is_empty():
+        reason = "route"
+    elif a.cash < fare.total:
+        reason = "fare"
+    if not reason.is_empty():
+        var update := {}
+        if p.eta != null:
+            update = _retime(m,p,null)
+            if update.is_empty():
+                return false
+        p["wait"] = reason
+        p["wait_day"] = m.w.day
+        return _publish(m,p,"wait",[],update,fault)
+    if fare != p.edges[p.index]:
+        return false
+    var eta: Variant = m.w.day
+    for i in range(p.index,p.edges.size()):
+        var driver: String = p.jobs[0 if i < p.jobs[0].end else 1].actor
+        if m.route(path[i],path[i+1],p.load,driver).is_empty():
+            eta = null
+            break
+        eta += p.edges[i].days
+    var next := {}
+    if p.eta != eta:
+        next = _retime(m,p,eta)
+        if next.is_empty():
+            return false
+    var legs := []
+    if pickup:
+        p.slot = "released"
+        p.leg = 1
+        p.refund = p.cash.storage
+        if p.refund > 0:
+            legs.append(F.leg(_ref(p,"storage"),p.cost_payer,p.refund,"relay_refund"))
+    p.erase("wait")
+    _travel(m,p,fare,legs)
+    return _publish(m,p,"pickup" if pickup else "depart",legs,next,fault)
+
+
+func process(m, holds: Array, fault := "") -> bool:
+    if m.relay != self or not m.busy or m.plan_day != m.w.day or not m.valid_funds(m.w._market_trial_funds()):
+        return false
+    for id in _parents:
+        var p: Dictionary = _parents[id]
+        if p.state == "delivered":
+            continue
+        if p.state == "moving":
+            if p.until > m.w.day:
+                continue
+            if not _arrival(m,p.duplicate(true),fault):
+                return false
+        elif p.state == "stored":
+            if not _rent(m,p.duplicate(true),fault):
+                return false
+        p = _parents[id]
+        if p.state in ["stored","stopped"]:
+            if p.get("wait_day") == m.w.day or not _departure(m,p.duplicate(true),id in holds,fault):
+                return false
+    return m.valid_funds(m.w._market_trial_funds())
