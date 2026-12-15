@@ -22,6 +22,7 @@ var _day_inputs := {}
 const HOMES := {"NPC02": "RE0002", "NPC04": "RE0010", "NPC06": "RE0017"}
 const Carrier = preload("res://scripts/mr5b_policy.gd")
 var background
+var relay
 var dispatch := preload("res://scripts/mr5b_dispatch.gd").new()
 var areas := {}
 var homes := HOMES.duplicate()
@@ -72,7 +73,7 @@ func closure_for(day: int) -> Array:
     return []
 
 
-func start(world: World, factor := 2, shock := false, ale := false) -> bool:
+func start(world: World, factor := 2, shock := false, ale := false, relay_mode := false) -> bool:
     if w != null or world._mr4_owner == null or world.get_parent() != world._mr4_owner \
             or not world._mr4_scene(world._mr4_owner) or world._market_trial == null:
         return false
@@ -83,6 +84,12 @@ func start(world: World, factor := 2, shock := false, ale := false) -> bool:
         return false
     if ale and (shock or factor != 1 or w._mr4_owner.competition != "carrier_v1" or w._mr4_owner.background != "background_v1"):
         return false
+    if relay_mode:
+        if shock or ale or w._mr4_owner.competition != "carrier_v1":
+            return false
+        relay = preload("res://scripts/mr5b_relay.gd").new()
+        if not relay.configure(w):
+            return false
     _shock_enabled = shock
     _adj = w.adj
     core = w._market_trial
@@ -162,7 +169,7 @@ func used(id := "YOU") -> int:
     var merchant := _actor(id)
     if merchant.is_empty():
         return -1
-    var n := 0
+    var n: int = relay.load_for(id) if relay != null else 0
     for p in merchant.cargo:
         n += w.products[p].size * merchant.cargo[p]
     return n
@@ -576,7 +583,7 @@ func _depart_for(id: String, q: Dictionary, fault := "") -> bool:
     return true
 
 
-func advance(detail := false, fault := "", audit := false) -> Dictionary:
+func advance(detail := false, fault := "", audit := false, relay_holds: Array = []) -> Dictionary:
     if not active_id.is_empty() or not ready():
         return {}
     if not valid_funds(w._market_trial_funds()):
@@ -630,13 +637,17 @@ func advance(detail := false, fault := "", audit := false) -> Dictionary:
             busy = false
             return {}
         dispatch.arrivals = []
+        if relay != null and not relay.process(self,relay_holds):
+            stopped = "中継処理停止 Day %d" % w.day
+            busy = false
+            return {}
         if audit:
             next.report["before_delivery"] = {}
             for key in core._purpose_book.open:
                 var order: Dictionary = core._purpose_book.open[key]
                 next.report.before_delivery[key] = [order.id, order.open_qty, core._regional_offers[key].price, order.issued]
         for npc in w.traders:
-            if areas.has(npc.id) and npc.enroute and npc.arrival_day == w.day:
+            if areas.has(npc.id) and npc.enroute and npc.arrival_day == w.day and (relay == null or relay.assignment(npc.id).is_empty()):
                 if not dispatch.deliver(self, npc):
                     stopped = "納品停止 Day %d %s" % [w.day, npc.id]
                     busy = false
@@ -784,7 +795,11 @@ func _morning(fault: String) -> bool:
         var entry := {"actor": active_id, "intel": {}, "rejected": [], "reduced": [], "no_buyer": false}
         var start_time := Time.get_ticks_usec()
         busy = false
-        var ok := dispatch.act(self, active_id, entry) if areas.has(active_id) else _act(active_id, entry)
+        var ok := true
+        if relay != null and not relay.assignment(active_id).is_empty():
+            entry.reason = "relay"
+        else:
+            ok = dispatch.act(self, active_id, entry) if areas.has(active_id) else _act(active_id, entry)
         busy = true
         entry.usec = Time.get_ticks_usec() - start_time
         decisions.append(entry)
