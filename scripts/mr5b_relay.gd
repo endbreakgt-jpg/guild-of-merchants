@@ -191,6 +191,8 @@ func _travel(m, p: Dictionary, fare: Dictionary, legs: Array):
 
 
 func _publish(m, p: Dictionary, event: String, legs: Array, next: Dictionary, fault: String) -> bool:
+    if not is_same(m.relay,self) or not m.w._mr4_scene(m.w._mr4_owner) or m.w._mr4_owner.market != m:
+        return false
     _pending = p
     var settlement := F._prepare_settlement(m.w,legs,{"mr5b2a":p},false,false,true)
     _pending = {}
@@ -226,7 +228,9 @@ func _publish(m, p: Dictionary, event: String, legs: Array, next: Dictionary, fa
     _seals[p.job_id] = hash(p)
     m.serial += 1
     _events.append({"day":m.w.day,"serial":m.serial,"id":p.job_id,"event":event,"actor":id,
-        "index":p.index,"eta":p.eta,"state":p.state,"legs":legs.duplicate(true),"scans":next.get("scans",0)})
+        "index":p.index,"eta":p.eta,"state":p.state,"holder":p.holder,"slot":p.slot,
+        "wait":p.get("wait",""),"cash":p.cash.duplicate(),"charged":p.charged,"arrears":p.arrears.duplicate(true),
+        "receipt":core._purpose_book.reservations.get(str(p.job_id),{}).duplicate(),"legs":legs.duplicate(true),"scans":next.get("scans",0)})
     error = ""
     return true
 
@@ -288,6 +292,8 @@ func escrow(m, receipts: Dictionary, seen: Dictionary) -> float:
 
 
 func _arrival(m, p: Dictionary, fault: String) -> bool:
+    if not _current(m,p):
+        return false
     var job: Dictionary = p.jobs[p.leg]
     var a: Dictionary = m._actor(job.actor)
     if p.state != "moving" or p.until != m.w.day or a.arrival_day != p.until:
@@ -318,6 +324,8 @@ func _arrival(m, p: Dictionary, fault: String) -> bool:
 
 # Charge completed nights only. Keep each unpaid vintage until actually funded.
 func _rent(m, p: Dictionary, fault: String) -> bool:
+    if not _current(m,p):
+        return false
     if p.state != "stored" or p.last_charge + 1 != m.w.day:
         return false
     var amount: float = p.load*p.rate
@@ -362,6 +370,8 @@ func _retime(m, p: Dictionary, eta: Variant) -> Dictionary:
 
 
 func _departure(m, p: Dictionary, hold: bool, fault: String) -> bool:
+    if not _current(m,p):
+        return false
     if not p.state in ["stored","stopped"]:
         return false
     var pickup: bool = p.state == "stored"
@@ -436,3 +446,9 @@ func process(m, holds: Array, fault := "") -> bool:
             if p.get("wait_day") == m.w.day or not _departure(m,p.duplicate(true),id in holds,fault):
                 return false
     return m.valid_funds(m.w._market_trial_funds())
+
+
+func _current(m, candidate: Dictionary) -> bool:
+    var id = candidate.get("job_id")
+    return m.relay == self and _parents.has(id) and not is_same(_parents[id],candidate) \
+        and candidate == _parents[id] and _seals[id] == hash(candidate) and m.valid_funds(m.w._market_trial_funds())
