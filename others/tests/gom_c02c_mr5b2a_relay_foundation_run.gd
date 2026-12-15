@@ -8,7 +8,7 @@ const REQUEST = {"path":["RE0009","RE0010","RE0012","RE0011","RE0014"],
 func frame() -> Dictionary:
     return packed().merged(actors()).merged({"contracts":m.relay.snapshot(),"events":m.relay.history(),
         "receipts":m.core._purpose_book.reservations,"capacity":m.relay.capacity("RE0012"),
-        "bg":m.background.cargo,"digest":digest()})
+        "bg":m.background.cargo if m.background != null else {},"digest":digest()})
 
 
 func play():
