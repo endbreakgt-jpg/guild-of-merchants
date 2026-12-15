@@ -346,7 +346,7 @@ static func _validate_outcome(raw, path: String, dialogs: Dictionary, referenced
         return U.err("outcome_invalid", "%s: effects must be an array" % path)
     var effects: Array = []
     for f_idx in raw["effects"].size():
-        var fres := _validate_effect(raw["effects"][f_idx], "%s.effects[%d]" % [path, f_idx])
+        var fres := validate_effect(raw["effects"][f_idx], "%s.effects[%d]" % [path, f_idx])
         if not fres.ok:
             return fres
         effects.append(fres.effect)
@@ -362,7 +362,7 @@ static func _validate_outcome(raw, path: String, dialogs: Dictionary, referenced
     })
 
 
-static func _validate_effect(raw, path: String) -> Dictionary:
+static func validate_effect(raw, path: String) -> Dictionary:
     if typeof(raw) != TYPE_DICTIONARY:
         return U.err("effect_invalid", "%s: effect must be an object" % path)
     if not raw.has("type") or typeof(raw["type"]) != TYPE_STRING:

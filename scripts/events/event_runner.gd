@@ -40,7 +40,7 @@ var _active_receipt: Dictionary = {}
 func setup(catalog: Dictionary, travel_seed: int, personal_seed: int) -> Dictionary:
     if typeof(catalog) != TYPE_DICTIONARY or not catalog.has("events") or not catalog.has("event_ids_sorted") or not catalog.has("dialogs") or not catalog.has("digest"):
         return U.err("invalid_catalog", "catalog dictionary is missing required fields")
-    _catalog = catalog
+    _catalog = U.deep_copy(catalog)
     _rng_travel = RandomNumberGenerator.new()
     _rng_travel.seed = travel_seed
     _rng_personal = RandomNumberGenerator.new()
@@ -115,7 +115,7 @@ func begin(trigger_id: String, category: String, context: Dictionary, none_weigh
             if not elig.eligible:
                 continue
             var w: int = ev["weight"]
-            if total_weight + w > U.INT32_MAX:
+            if w > U.INT32_MAX - total_weight:
                 return U.err("weight_overflow", "total candidate weight exceeds INT32_MAX")
             total_weight += w
             candidates.append({
@@ -145,6 +145,14 @@ func begin(trigger_id: String, category: String, context: Dictionary, none_weigh
                         selected_valid_choices = c["valid_choices"]
                         selected_valid_autos = c["valid_autos"]
                         break
+
+    # introなしの自動報告時は状態更新前にoutcome合計ウェイト上限を検証
+    var pre_auto_total: int = 0
+    if selected_eid != "" and events[selected_eid]["intro_dialog_id"] == null:
+        var sum_r := _sum_outcome_weights(selected_valid_autos)
+        if not sum_r.ok:
+            return sum_r
+        pre_auto_total = sum_r.total
 
     # ここから状態更新（失敗しない）
     _consumed_triggers[trigger_id] = true
@@ -190,7 +198,7 @@ func begin(trigger_id: String, category: String, context: Dictionary, none_weigh
         })
 
     # introなしの自動報告
-    var picked := _pick_outcome(selected_valid_autos, category)
+    var picked := _pick_outcome_with_total(selected_valid_autos, pre_auto_total, category)
     _active_outcome_id = picked["id"]
     _active_request = _build_request(_active_instance_id, _active_event_id, picked)
     _phase = "effect_pending"
@@ -215,7 +223,10 @@ func confirm_intro() -> Dictionary:
         return U.ok({"phase": _phase, "instance_id": _active_instance_id})
 
     var valid_autos := _filter_valid_outcomes(ev["auto_outcomes"], _active_context)
-    var picked := _pick_outcome(valid_autos, _active_category)
+    var sum_r := _sum_outcome_weights(valid_autos)
+    if not sum_r.ok:
+        return sum_r
+    var picked := _pick_outcome_with_total(valid_autos, sum_r.total, _active_category)
     _active_outcome_id = picked["id"]
     _active_request = _build_request(_active_instance_id, _active_event_id, picked)
     _phase = "effect_pending"
@@ -242,7 +253,10 @@ func choose(choice_id: String) -> Dictionary:
             chosen = ch
             break
     var valid_outcomes := _filter_valid_outcomes(chosen["outcomes"], _active_context)
-    var picked := _pick_outcome(valid_outcomes, _active_category)
+    var sum_r := _sum_outcome_weights(valid_outcomes)
+    if not sum_r.ok:
+        return sum_r
+    var picked := _pick_outcome_with_total(valid_outcomes, sum_r.total, _active_category)
     _active_choice_id = choice_id
     _active_outcome_id = picked["id"]
     _active_request = _build_request(_active_instance_id, _active_event_id, picked)
@@ -526,6 +540,13 @@ func import_state(data) -> Dictionary:
     if typeof(ph) != TYPE_STRING or not PHASES.has(ph):
         return U.err("import_invalid_phase", "invalid phase '%s'" % str(ph))
 
+    if ph == "idle":
+        if new_counter != 0 or new_last_day != -1 or not new_triggers.is_empty() or not new_history.is_empty():
+            return U.err("import_phase_mismatch", "idle phase requires counter=0, last_day=-1, empty triggers and history")
+    else:
+        if new_counter < 1 or new_last_day < 0 or new_triggers.size() != new_counter:
+            return U.err("import_counter_mismatch", "non-idle phase requires counter >= 1, last_day >= 0, and counter == consumed_triggers.size()")
+
     var act = data["active"]
     if typeof(act) != TYPE_DICTIONARY:
         return U.err("import_invalid", "active must be a Dictionary")
@@ -537,14 +558,25 @@ func import_state(data) -> Dictionary:
     if aek != "":
         return U.err("import_invalid", "active %s" % aek)
 
+    for sk in ["instance_id", "trigger_id", "category", "event_id", "choice_id", "outcome_id"]:
+        if typeof(act[sk]) != TYPE_STRING:
+            return U.err("import_invalid", "active.%s must be a string" % sk)
+    for dk in ["context", "request", "receipt"]:
+        if typeof(act[dk]) != TYPE_DICTIONARY:
+            return U.err("import_invalid", "active.%s must be a Dictionary" % dk)
+    if typeof(act["eligible_choice_ids"]) != TYPE_ARRAY:
+        return U.err("import_invalid", "active.eligible_choice_ids must be an array")
+
     var new_act := {}
     if ph == "idle":
-        if act["instance_id"] != "" or act["trigger_id"] != "" or act["category"] != "" or act["event_id"] != "" or not act["context"].is_empty() or not act["request"].is_empty() or not act["receipt"].is_empty():
-            return U.err("import_phase_mismatch", "idle phase must have empty active fields")
+        if act["instance_id"] != "" or act["trigger_id"] != "" or act["category"] != "" or act["event_id"] != "" or act["choice_id"] != "" or act["outcome_id"] != "" or not act["context"].is_empty() or not act["eligible_choice_ids"].is_empty() or not act["request"].is_empty() or not act["receipt"].is_empty():
+            return U.err("import_phase_mismatch", "idle phase must have all active fields empty")
         new_act = U.deep_copy(act)
     else:
-        if not U.is_nonempty_string(act["instance_id"]) or not U.is_nonempty_string(act["trigger_id"]):
+        if act["instance_id"] == "" or act["trigger_id"] == "":
             return U.err("import_phase_mismatch", "active instance_id and trigger_id required")
+        if not _is_valid_instance_id_for_counter(act["instance_id"], new_counter):
+            return U.err("import_instance_id_mismatch", "active instance_id '%s' is invalid for counter %d" % [act["instance_id"], new_counter])
         if not new_triggers.has(act["trigger_id"]):
             return U.err("import_phase_mismatch", "active trigger_id must be in consumed_triggers")
         if not ALLOWED_CATEGORIES.has(act["category"]):
@@ -552,43 +584,73 @@ func import_state(data) -> Dictionary:
         var ctx_r := Cond.validate_context(act["context"])
         if not ctx_r.ok:
             return U.err("import_phase_mismatch", "invalid active context: %s" % ctx_r.message)
+        var act_ctx: Dictionary = ctx_r.context
+        if act_ctx["day"] != new_last_day:
+            return U.err("import_history_mismatch", "active context day (%d) must match last_day (%d)" % [act_ctx["day"], new_last_day])
+
         new_act = U.deep_copy(act)
-        new_act["context"] = ctx_r.context
+        new_act["context"] = act_ctx
 
         if ph == "completed" and act["event_id"] == "":
             if act["choice_id"] != "" or act["outcome_id"] != "" or not act["eligible_choice_ids"].is_empty() or not act["request"].is_empty() or not act["receipt"].is_empty():
                 return U.err("import_phase_mismatch", "NONE completed state has unexpected active fields")
         else:
-            if not U.is_nonempty_string(act["event_id"]) or not events.has(act["event_id"]):
+            if act["event_id"] == "" or not events.has(act["event_id"]):
                 return U.err("import_phase_mismatch", "unknown active event_id")
             var ev: Dictionary = events[act["event_id"]]
-            if typeof(act["eligible_choice_ids"]) != TYPE_ARRAY:
-                return U.err("import_phase_mismatch", "eligible_choice_ids must be array")
+            if ev["category"] != act["category"]:
+                return U.err("import_category_mismatch", "active category '%s' does not match event category '%s'" % [act["category"], ev["category"]])
+            if not Cond.evaluate(ev["conditions"], act_ctx):
+                return U.err("import_condition_mismatch", "active event conditions do not hold for active context")
+            if not new_history.has(act["event_id"]) or not new_history[act["event_id"]].has(act_ctx["scope_id"]) or new_history[act["event_id"]][act_ctx["scope_id"]] != act_ctx["day"]:
+                return U.err("import_history_mismatch", "history does not match active event_id, scope_id, and day")
+
+            var expected_choices := _compute_valid_choice_ids(ev, act_ctx)
+            if not ev["choices"].is_empty():
+                if expected_choices.is_empty():
+                    return U.err("import_condition_mismatch", "active event has no valid choices for active context")
+                if not U.deep_equal(act["eligible_choice_ids"], expected_choices):
+                    return U.err("import_choices_mismatch", "eligible_choice_ids does not match valid choices for active context")
+            else:
+                if not act["eligible_choice_ids"].is_empty():
+                    return U.err("import_choices_mismatch", "eligible_choice_ids must be empty for event without choices")
+                if _filter_valid_outcomes(ev["auto_outcomes"], act_ctx).is_empty():
+                    return U.err("import_condition_mismatch", "active event has no valid auto_outcomes for active context")
+
             if ph == "intro_pending":
                 if ev["intro_dialog_id"] == null:
                     return U.err("import_phase_mismatch", "intro_pending requires event with intro_dialog_id")
-                if act["outcome_id"] != "" or not act["request"].is_empty() or not act["receipt"].is_empty():
-                    return U.err("import_phase_mismatch", "intro_pending cannot have outcome/request/receipt")
+                if act["choice_id"] != "" or act["outcome_id"] != "" or not act["request"].is_empty() or not act["receipt"].is_empty():
+                    return U.err("import_phase_mismatch", "intro_pending cannot have choice/outcome/request/receipt")
             elif ph == "choice_pending":
-                if act["eligible_choice_ids"].is_empty():
-                    return U.err("import_phase_mismatch", "choice_pending requires non-empty eligible_choice_ids")
-                for cid in act["eligible_choice_ids"]:
-                    if not _has_choice(ev, cid):
-                        return U.err("import_phase_mismatch", "invalid choice_id '%s' in eligible_choice_ids" % str(cid))
-                if act["outcome_id"] != "" or not act["request"].is_empty() or not act["receipt"].is_empty():
-                    return U.err("import_phase_mismatch", "choice_pending cannot have outcome/request/receipt")
+                if ev["choices"].is_empty() or act["eligible_choice_ids"].is_empty():
+                    return U.err("import_phase_mismatch", "choice_pending requires non-empty choices")
+                if act["choice_id"] != "" or act["outcome_id"] != "" or not act["request"].is_empty() or not act["receipt"].is_empty():
+                    return U.err("import_phase_mismatch", "choice_pending cannot have choice_id/outcome/request/receipt")
             elif ph in ["effect_pending", "result_pending", "completed"]:
-                if not U.is_nonempty_string(act["outcome_id"]):
+                if not ev["choices"].is_empty():
+                    if act["choice_id"] == "" or not expected_choices.has(act["choice_id"]):
+                        return U.err("import_phase_mismatch", "active choice_id '%s' is not valid for context" % act["choice_id"])
+                else:
+                    if act["choice_id"] != "":
+                        return U.err("import_phase_mismatch", "choice_id must be empty for auto_outcomes event")
+                if act["outcome_id"] == "":
                     return U.err("import_phase_mismatch", "%s requires outcome_id" % ph)
                 var oc := _find_outcome(ev, act["choice_id"], act["outcome_id"])
                 if oc.is_empty():
                     return U.err("import_phase_mismatch", "invalid choice_id/outcome_id combination")
+                if not Cond.evaluate(oc["conditions"], act_ctx):
+                    return U.err("import_condition_mismatch", "selected outcome conditions do not hold for active context")
                 var req_v := MockAdapter._validate_request(act["request"])
                 if not req_v.ok:
                     return U.err("import_phase_mismatch", "invalid active request: %s" % req_v.message)
                 var req: Dictionary = act["request"]
+                if req["request_id"] != "evreq_%s" % act["instance_id"]:
+                    return U.err("import_request_id_mismatch", "active request_id does not match instance_id")
                 if req["instance_id"] != act["instance_id"] or req["event_id"] != act["event_id"] or req["outcome_id"] != act["outcome_id"]:
                     return U.err("import_phase_mismatch", "active request does not match active event/outcome")
+                if not U.deep_equal(req["effects"], oc["effects"]):
+                    return U.err("import_request_effects_mismatch", "active request effects do not match outcome definition")
                 if ph == "effect_pending":
                     if not act["receipt"].is_empty():
                         return U.err("import_phase_mismatch", "effect_pending must have empty receipt")
@@ -636,11 +698,7 @@ func _check_event_eligibility(ev: Dictionary, category: String, ctx: Dictionary,
     var valid_choices: Array = []
     var valid_autos: Array = []
     if not ev["choices"].is_empty():
-        for ch in ev["choices"]:
-            if Cond.evaluate(ch["conditions"], ctx):
-                var vos := _filter_valid_outcomes(ch["outcomes"], ctx)
-                if not vos.is_empty():
-                    valid_choices.append(ch["id"])
+        valid_choices = _compute_valid_choice_ids(ev, ctx)
         if valid_choices.is_empty():
             return {"eligible": false, "reason": "no_valid_choices"}
     else:
@@ -656,6 +714,16 @@ func _check_event_eligibility(ev: Dictionary, category: String, ctx: Dictionary,
     }
 
 
+func _compute_valid_choice_ids(ev: Dictionary, ctx: Dictionary) -> Array:
+    var out: Array = []
+    for ch in ev["choices"]:
+        if Cond.evaluate(ch["conditions"], ctx):
+            var vos := _filter_valid_outcomes(ch["outcomes"], ctx)
+            if not vos.is_empty():
+                out.append(ch["id"])
+    return out
+
+
 func _filter_valid_outcomes(outcomes: Array, ctx: Dictionary) -> Array:
     var out: Array = []
     for oc in outcomes:
@@ -665,12 +733,21 @@ func _filter_valid_outcomes(outcomes: Array, ctx: Dictionary) -> Array:
     return out
 
 
-func _pick_outcome(sorted_outcomes: Array, category: String) -> Dictionary:
-    if sorted_outcomes.size() == 1:
-        return sorted_outcomes[0]
+func _sum_outcome_weights(sorted_outcomes: Array) -> Dictionary:
+    if sorted_outcomes.is_empty():
+        return U.err("no_valid_outcomes", "no valid outcomes available")
     var total: int = 0
     for oc in sorted_outcomes:
-        total += oc["weight"]
+        var w: int = oc["weight"]
+        if w > U.INT32_MAX - total:
+            return U.err("weight_overflow", "total outcome weight exceeds INT32_MAX")
+        total += w
+    return U.ok({"total": total})
+
+
+func _pick_outcome_with_total(sorted_outcomes: Array, total: int, category: String) -> Dictionary:
+    if sorted_outcomes.size() == 1:
+        return sorted_outcomes[0]
     var rng := _get_rng(category)
     var roll := rng.randi_range(1, total)
     var acc: int = 0
@@ -679,6 +756,16 @@ func _pick_outcome(sorted_outcomes: Array, category: String) -> Dictionary:
         if roll <= acc:
             return oc
     return sorted_outcomes[sorted_outcomes.size() - 1]
+
+
+static func _is_valid_instance_id_for_counter(instance_id: String, counter: int) -> bool:
+    if not instance_id.begins_with("evrun_"):
+        return false
+    var suffix := instance_id.substr(6)
+    if suffix.length() < 6 or not suffix.is_valid_int():
+        return false
+    var n := suffix.to_int()
+    return n >= 1 and n <= counter and instance_id == ("evrun_%06d" % n)
 
 
 func _build_request(instance_id: String, event_id: String, outcome: Dictionary) -> Dictionary:

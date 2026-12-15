@@ -7,6 +7,7 @@ extends RefCounted
 ## - 空効果の受理も論理適用回数+1。拒否時は一部適用せずapplied_count不変。
 
 const U = preload("res://scripts/events/event_util.gd")
+const Catalog = preload("res://scripts/events/event_catalog.gd")
 
 const SUPPORTED_SCHEMA_VERSION := 1
 
@@ -126,12 +127,14 @@ func import_state(data) -> Dictionary:
         var rreq = entry["request"]
         var vr := _validate_request(rreq)
         if not vr.ok or rreq["request_id"] != rid:
-            return U.err("mock_import_invalid", "record[%s] invalid request" % rid)
+            return U.err("mock_import_invalid", "record[%s] invalid request: %s" % [rid, vr.message])
         var rrec = entry["receipt"]
         var vrec := validate_receipt(rrec)
         if not vrec.ok or rrec["request_id"] != rid:
-            return U.err("mock_import_invalid", "record[%s] invalid receipt" % rid)
+            return U.err("mock_import_invalid", "record[%s] invalid receipt: %s" % [rid, vrec.message])
         if rrec["status"] == "applied":
+            if not U.deep_equal(rrec["applied_effects"], rreq["effects"]):
+                return U.err("mock_import_inconsistent", "record[%s] applied_effects does not match request effects" % rid)
             counted_applied += 1
         new_records[rid] = {
             "request": U.deep_copy(rreq),
@@ -162,6 +165,10 @@ static func _validate_request(req) -> Dictionary:
             return U.err("effect_request_invalid", "EffectRequest '%s' must be non-empty string" % k)
     if typeof(req["effects"]) != TYPE_ARRAY:
         return U.err("effect_request_invalid", "EffectRequest 'effects' must be an array")
+    for idx in req["effects"].size():
+        var er := Catalog.validate_effect(req["effects"][idx], "EffectRequest.effects[%d]" % idx)
+        if not er.ok:
+            return er
     return U.ok()
 
 

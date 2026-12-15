@@ -10,13 +10,14 @@ PR: #81 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/81（既存PR�
 前工程: PR #80（マージ済）、others/tests/gom_ev0_event_audit_summary.txt
 成果物: others/tests/gom_ev1a_event_core_summary.txt、others/tests/gom_ev1a_event_core_reproduce.md（作成済）
 許可範囲: scripts/events/、data/events/ の新規独立実装・試験fixture・README・専用CSV import設定、上記成果物、本進捗のみ。既存共有ファイル禁止。
-状態: U0〜U5 実装・自動検証・成果物作成完了。レビュー待ち。
+状態: U0〜U5およびレビュー指摘対応(R-01〜R-05)完了。レビュー待ち。
 U0 環境・境界: 完了（Godot 4.3確認、並行PR #77/#51確認、ベースラインimport 300sタイムアウト確認・副次差分個別復元）
 U1 カタログ: 完了（B-01〜B-03 OK、A-02はkeep設定確認・全importタイムアウト制約を記録）
 U2 条件/抽選: 完了（C-01〜C-04 OK）
 U3 進行/効果: 完了（D-01〜D-03 OK）
 U4 保存/復元: 完了（E-01〜E-03 OK）
-U5 総合/提出: 完了（F-01〜F-03 OK、`ev1a_test.gd` EXIT=0 全13件合格、`--quit-after 30` EXIT=0）
+U5 総合/提出: 完了（F-01〜F-03 OK、`ev1a_test.gd` EXIT=0 全18件合格、`--quit-after 30` EXIT=0）
+R-01〜R-05 レビュー指摘対応: 完了（カタログdeep_copy隔離、import_state整合検証強化、MockAdapter台帳・効果検証強化、結果合計ウェイトINT32_MAX検査、乱数非干渉・順序不変・拒否保存復元・エラー0件検証を追加）
 並行PR: #77 (OPEN 6b307aee), #51 (OPEN 1323a112)
-既知制約: A-02完全import 300sタイムアウト、別セッション新規VM再構築未実測、Windows画面対象外、JSONオブジェクト内重複キーはGodot標準JSONパーサー仕様。
+既知制約: A-02完全import 300sタイムアウト（再実行不要）、別セッション新規VM再構築未実測、Windows画面対象外、JSONオブジェクト内重複キーはGodot標準JSONパーサー仕様。
 次回: 責任者レビュー待ち。EV-1b未着手、main未マージ。

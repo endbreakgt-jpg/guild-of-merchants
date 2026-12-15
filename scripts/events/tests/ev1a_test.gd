@@ -27,6 +27,11 @@ func _init() -> void:
     _run_case("E-01", _test_e01_save_restore_phases)
     _run_case("E-02", _test_e02_boundary_idempotency)
     _run_case("E-03", _test_e03_invalid_restore)
+    _run_case("R-01", _test_r01_catalog_isolation)
+    _run_case("R-02", _test_r02_import_state_consistency)
+    _run_case("R-03", _test_r03_mock_ledger_and_effect_validation)
+    _run_case("R-04", _test_r04_outcome_weight_overflow)
+    _run_case("R-05", _test_r05_rng_repro_and_rejected_restore)
 
     print("=== EV-1a TEST SUMMARY ===")
     for r in _results:
@@ -616,3 +621,282 @@ func _test_e03_invalid_restore() -> void:
     for idx in bad_states.size():
         _assert(not r.import_state(bad_states[idx]).ok, "E-03: bad state %d should fail" % idx)
         _assert(U.deep_equal(r.get_debug_state(), snap), "E-03: runner state mutated on failed import %d" % idx)
+
+
+func _test_r01_catalog_isolation() -> void:
+    var cat: Dictionary = _load_fixture_catalog().catalog
+    var r := Runner.new()
+    r.setup(cat, 101, 202)
+
+    # Mutate caller's catalog aggressively after setup()
+    cat["events"]["EVT_TRAVEL_ESCORT_CHECK"]["choices"][0]["outcomes"][0]["effects"].append({"type": "money_delta", "value": 9999})
+    cat["events"]["EVT_TRAVEL_ESCORT_CHECK"]["choices"].clear()
+    cat["dialogs"]["evt_trv_escort_intro"][0]["text"] = "TAMPERED"
+    cat["event_ids_sorted"].clear()
+    cat["events"].clear()
+
+    var b := r.begin("r01_1", "travel", _base_ctx(1, "s1"), 0, "EVT_TRAVEL_ESCORT_CHECK")
+    _assert(b.ok and b.event_id == "EVT_TRAVEL_ESCORT_CHECK", "R-01: runner affected by caller catalog clear")
+    var v: Dictionary = r.get_view().view
+    _assert(v["intro_lines"][0]["text"] != "TAMPERED", "R-01: runner dialog mutated by caller")
+    _assert(r.confirm_intro().ok, "R-01: confirm_intro failed after caller cleared choices")
+    var vc: Dictionary = r.get_view().view
+    _assert(vc["choices"].size() == 2, "R-01: runner choices affected by caller mutation")
+    _assert(r.choose("choice_escort").ok, "R-01: choose failed")
+    var req: Dictionary = r.get_effect_request().request
+    for eff in req["effects"]:
+        if eff["type"] == "money_delta":
+            _assert(float(eff["value"]) != 9999.0, "R-01: runner effects affected by caller mutation")
+
+
+func _test_r02_import_state_consistency() -> void:
+    var cat: Dictionary = _load_fixture_catalog().catalog
+    var r := Runner.new()
+    var m := MockAdapter.new()
+    r.setup(cat, 55, 66)
+    r.begin("r02_1", "travel", _base_ctx(5, "s1"), 0, "EVT_TRAVEL_ESCORT_CHECK")
+    r.confirm_intro()
+    r.choose("choice_escort")
+    var req: Dictionary = r.get_effect_request().request
+    var rec: Dictionary = m.apply_request(req).receipt
+    r.submit_effect_result(rec)
+
+    var base_state: Dictionary = r.export_state().state
+    var snap := r.get_debug_state()
+
+    var bad_cases: Array = []
+
+    # 1. Malformed types in active (must not crash with runtime error)
+    var b_type1: Dictionary = U.deep_copy(base_state); b_type1["active"]["context"] = 123; bad_cases.append(b_type1)
+    var b_type2: Dictionary = U.deep_copy(base_state); b_type2["active"]["eligible_choice_ids"] = "bad"; bad_cases.append(b_type2)
+    var b_type3: Dictionary = U.deep_copy(base_state); b_type3["active"]["request"] = 999; bad_cases.append(b_type3)
+    var b_type4: Dictionary = U.deep_copy(base_state); b_type4["active"]["choice_id"] = 42; bad_cases.append(b_type4)
+
+    # 2. Category mismatch
+    var b_cat: Dictionary = U.deep_copy(base_state); b_cat["active"]["category"] = "personal"; bad_cases.append(b_cat)
+
+    # 3. eligible_choice_ids mismatch with active context (escort_count=0 -> choice_escort invalid)
+    var b_elig: Dictionary = U.deep_copy(base_state)
+    b_elig["active"]["context"]["escort_count"] = 0
+    bad_cases.append(b_elig)
+
+    # 4. request_id != evreq_<instance_id>
+    var b_reqid: Dictionary = U.deep_copy(base_state)
+    b_reqid["active"]["request"]["request_id"] = "evreq_other"
+    b_reqid["active"]["receipt"]["request_id"] = "evreq_other"
+    bad_cases.append(b_reqid)
+
+    # 5. request.effects mismatch with event outcome definition
+    var b_eff: Dictionary = U.deep_copy(base_state)
+    b_eff["active"]["request"]["effects"] = [{"type": "money_delta", "value": 999}]
+    b_eff["active"]["receipt"]["applied_effects"] = [{"type": "money_delta", "value": 999}]
+    bad_cases.append(b_eff)
+
+    # 6. counter / consumed_triggers mismatch
+    var b_ctr: Dictionary = U.deep_copy(base_state); b_ctr["counter"] = 5; bad_cases.append(b_ctr)
+
+    # 7. instance_id invalid format or > counter
+    var b_iid: Dictionary = U.deep_copy(base_state)
+    b_iid["active"]["instance_id"] = "evrun_000099"
+    b_iid["active"]["request"]["instance_id"] = "evrun_000099"
+    b_iid["active"]["request"]["request_id"] = "evreq_evrun_000099"
+    b_iid["active"]["receipt"]["request_id"] = "evreq_evrun_000099"
+    bad_cases.append(b_iid)
+
+    # 8. history missing / day mismatch with context.day / last_day
+    var b_hist: Dictionary = U.deep_copy(base_state); b_hist["history"] = {}; bad_cases.append(b_hist)
+    var b_lday: Dictionary = U.deep_copy(base_state); b_lday["last_day"] = 99; bad_cases.append(b_lday)
+
+    # 9. idle with non-empty counter or choice_id
+    var r_idle := Runner.new()
+    r_idle.setup(cat, 1, 2)
+    var idle_state: Dictionary = r_idle.export_state().state
+    var b_idle1: Dictionary = U.deep_copy(idle_state); b_idle1["counter"] = 1; bad_cases.append(b_idle1)
+    var b_idle2: Dictionary = U.deep_copy(idle_state); b_idle2["active"]["choice_id"] = "x"; bad_cases.append(b_idle2)
+
+    for idx in bad_cases.size():
+        var res := r.import_state(bad_cases[idx])
+        _assert(not res.ok, "R-02: bad state case %d should fail" % idx)
+        _assert(U.deep_equal(r.get_debug_state(), snap), "R-02: state mutated on failed import %d" % idx)
+
+
+func _test_r03_mock_ledger_and_effect_validation() -> void:
+    var m := MockAdapter.new()
+    var valid_req := {
+        "schema_version": 1,
+        "request_id": "evreq_evrun_000001",
+        "instance_id": "evrun_000001",
+        "event_id": "EVT_TRAVEL_ESCORT_CHECK",
+        "outcome_id": "out_escort_safe",
+        "effects": [
+            {"type": "reputation_delta", "value": 2},
+            {"type": "information_gain", "information_id": "info_bandit_watch"},
+        ],
+    }
+    _assert(m.apply_request(valid_req).ok, "R-03: valid request failed")
+    var snap_m := m.export_state()
+
+    # Invalid effect types/args rejected on apply_request
+    var bad_req1: Dictionary = U.deep_copy(valid_req)
+    bad_req1["request_id"] = "evreq_evrun_000002"
+    bad_req1["effects"] = [{"type": "cargo_delta", "product_id": "grain", "quantity": "two"}]
+    _assert(not m.apply_request(bad_req1).ok, "R-03: bad cargo_delta quantity should fail")
+    _assert(m.get_applied_count() == 1 and not m.has_receipt("evreq_evrun_000002"), "R-03: bad request mutated mock")
+
+    var bad_req2: Dictionary = U.deep_copy(valid_req)
+    bad_req2["request_id"] = "evreq_evrun_000003"
+    bad_req2["effects"] = [{"type": "unknown_effect", "value": 1}]
+    _assert(not m.apply_request(bad_req2).ok, "R-03: unknown effect should fail")
+
+    # Tampered ledger import: applied_effects order swapped or invalid effect args
+    var bad_state_order: Dictionary = U.deep_copy(snap_m)
+    var rec_entry: Dictionary = bad_state_order["records"]["evreq_evrun_000001"]
+    rec_entry["receipt"]["applied_effects"] = [
+        {"type": "information_gain", "information_id": "info_bandit_watch"},
+        {"type": "reputation_delta", "value": 2},
+    ]
+    _assert(not m.import_state(bad_state_order).ok, "R-03: swapped applied_effects order must fail import")
+    _assert(U.deep_equal(m.export_state(), snap_m), "R-03: mock state mutated on failed import")
+
+    var bad_state_eff: Dictionary = U.deep_copy(snap_m)
+    bad_state_eff["records"]["evreq_evrun_000001"]["request"]["effects"] = [{"type": "flag_set", "flag_id": "f", "value": 123}]
+    _assert(not m.import_state(bad_state_eff).ok, "R-03: invalid effect args in ledger must fail import")
+    _assert(U.deep_equal(m.export_state(), snap_m), "R-03: mock state mutated on failed import (2)")
+
+
+func _test_r04_outcome_weight_overflow() -> void:
+    # Synthetic catalog with outcome weights summing > INT32_MAX
+    var cat: Dictionary = _load_fixture_catalog().catalog
+    var ev_choice: Dictionary = cat["events"]["EVT_TRAVEL_ESCORT_CHECK"]
+    ev_choice["choices"][0]["outcomes"][0]["weight"] = 1500000000
+    ev_choice["choices"][0]["outcomes"][1]["weight"] = 1500000000
+
+    var ev_auto: Dictionary = cat["events"]["EVT_TRAVEL_AUTO_REPORT"]
+    var oc2: Dictionary = U.deep_copy(ev_auto["auto_outcomes"][0])
+    oc2["id"] = "out_clear_road_2"
+    ev_auto["auto_outcomes"][0]["weight"] = 1500000000
+    oc2["weight"] = 1500000000
+    ev_auto["auto_outcomes"].append(oc2)
+
+    var r := Runner.new()
+    r.setup(cat, 7, 8)
+
+    # 1. auto_outcomes overflow on begin() must fail without changing phase/counter/triggers/RNG
+    var snap_idle := r.get_debug_state()
+    var b_auto := r.begin("r04_auto", "travel", _base_ctx(1, "s1"), 0, "EVT_TRAVEL_AUTO_REPORT")
+    _assert(not b_auto.ok and b_auto.code == "weight_overflow", "R-04: auto_outcomes weight overflow should fail")
+    _assert(U.deep_equal(r.get_debug_state(), snap_idle), "R-04: runner state/RNG mutated on auto_outcomes overflow")
+
+    # 2. choice outcomes overflow on choose() must fail without changing phase/RNG
+    _assert(r.begin("r04_ch", "travel", _base_ctx(2, "s1"), 0, "EVT_TRAVEL_ESCORT_CHECK").ok, "R-04: begin choice event failed")
+    _assert(r.confirm_intro().ok, "R-04: confirm_intro failed")
+    var snap_choice := r.get_debug_state()
+    var c_res := r.choose("choice_escort")
+    _assert(not c_res.ok and c_res.code == "weight_overflow", "R-04: choice outcomes weight overflow should fail")
+    _assert(U.deep_equal(r.get_debug_state(), snap_choice), "R-04: runner state/RNG mutated on choice outcomes overflow")
+
+
+func _test_r05_rng_repro_and_rejected_restore() -> void:
+    var cat: Dictionary = _load_fixture_catalog().catalog
+    var r := Runner.new()
+    var m := MockAdapter.new()
+    r.setup(cat, 111, 222)
+
+    # 1. Travel draw does not change personal RNG; personal draw does not change travel RNG
+    var personal_before: Dictionary = U.deep_copy(r.get_debug_state()["rng"]["personal"])
+    r.begin("r05_t1", "travel", _base_ctx(1, "s1"), 100)
+    if r.get_phase() == "intro_pending":
+        r.confirm_intro()
+    if r.get_phase() == "choice_pending":
+        r.choose("choice_escort")
+    if r.get_phase() == "effect_pending":
+        r.submit_effect_result(m.apply_request(r.get_effect_request().request).receipt)
+        r.ack_result()
+    _assert(U.deep_equal(r.get_debug_state()["rng"]["personal"], personal_before), "R-05: personal RNG changed during travel draw")
+
+    var travel_before: Dictionary = U.deep_copy(r.get_debug_state()["rng"]["travel"])
+    r.begin("r05_p1", "personal", _base_ctx(2, "s1"), 100)
+    if r.get_phase() == "intro_pending":
+        r.confirm_intro()
+    if r.get_phase() == "choice_pending":
+        r.choose("choice_listen")
+    if r.get_phase() == "effect_pending":
+        r.submit_effect_result(m.apply_request(r.get_effect_request().request).receipt)
+        r.ack_result()
+    _assert(U.deep_equal(r.get_debug_state()["rng"]["travel"], travel_before), "R-05: travel RNG changed during personal draw")
+
+    # 2. Global RNG non-interference with fixed seed
+    seed(98765)
+    var expected_global_1: int = randi()
+    var expected_global_2: int = randi()
+
+    seed(98765)
+    var r_g := Runner.new()
+    r_g.setup(cat, 333, 444)
+    r_g.begin("r05_g1", "travel", _base_ctx(1, "s1"), 50)
+    if r_g.get_phase() == "intro_pending":
+        r_g.confirm_intro()
+    if r_g.get_phase() == "choice_pending":
+        r_g.choose("choice_escort")
+    if r_g.get_phase() == "effect_pending":
+        r_g.submit_effect_result(m.apply_request(r_g.get_effect_request().request).receipt)
+        r_g.ack_result()
+    _assert(randi() == expected_global_1 and randi() == expected_global_2, "R-05: global RNG interfered by event runner")
+
+    # 3. Actual draw invariance when JSON events and outcomes order is reversed
+    var raw_fwd: Dictionary = JSON.parse_string(FileAccess.open("res://data/events/fixtures/ev1a_events.json", FileAccess.READ).get_as_text())
+    var raw_rev: Dictionary = U.deep_copy(raw_fwd)
+    raw_rev["events"].reverse()
+    raw_rev["events"][raw_rev["events"].size() - 1]["choices"][0]["outcomes"].reverse()
+    var cat_fwd: Dictionary = Catalog.load_from_raw(raw_fwd, {
+        "res://data/events/fixtures/dialogs/travel_dialogs.csv": FileAccess.open("res://data/events/fixtures/dialogs/travel_dialogs.csv", FileAccess.READ).get_as_text(),
+        "res://data/events/fixtures/dialogs/personal_dialogs.csv": FileAccess.open("res://data/events/fixtures/dialogs/personal_dialogs.csv", FileAccess.READ).get_as_text(),
+    }).catalog
+    var cat_rev: Dictionary = Catalog.load_from_raw(raw_rev, {
+        "res://data/events/fixtures/dialogs/travel_dialogs.csv": FileAccess.open("res://data/events/fixtures/dialogs/travel_dialogs.csv", FileAccess.READ).get_as_text(),
+        "res://data/events/fixtures/dialogs/personal_dialogs.csv": FileAccess.open("res://data/events/fixtures/dialogs/personal_dialogs.csv", FileAccess.READ).get_as_text(),
+    }).catalog
+    var rf1 := Runner.new(); var rf2 := Runner.new()
+    rf1.setup(cat_fwd, 2026, 2027)
+    rf2.setup(cat_rev, 2026, 2027)
+    var m_inv := MockAdapter.new()
+    for i in 20:
+        var c := _base_ctx(i + 1, "scope_%d" % i)
+        var b1 := rf1.begin("inv_%d" % i, "travel", c, 30)
+        var b2 := rf2.begin("inv_%d" % i, "travel", c, 30)
+        _assert(b1.outcome == b2.outcome and b1.event_id == b2.event_id, "R-05: order invariance event mismatch at %d" % i)
+        if rf1.get_phase() == "intro_pending":
+            rf1.confirm_intro(); rf2.confirm_intro()
+        if rf1.get_phase() == "choice_pending":
+            var ch1 := rf1.choose("choice_escort")
+            var ch2 := rf2.choose("choice_escort")
+            _assert(ch1.outcome_id == ch2.outcome_id, "R-05: order invariance outcome mismatch at %d" % i)
+        if rf1.get_phase() == "effect_pending":
+            var rec_i: Dictionary = m_inv.apply_request(rf1.get_effect_request().request).receipt
+            rf1.submit_effect_result(rec_i); rf2.submit_effect_result(rec_i)
+            rf1.ack_result(); rf2.ack_result()
+
+    # 4. Rejected effect request save/restore
+    var r_rej := Runner.new()
+    var m_rej := MockAdapter.new()
+    m_rej.set_reject_mode(true, "insufficient_funds")
+    r_rej.setup(cat, 88, 99)
+    r_rej.begin("r05_rej", "personal", _base_ctx(10, "s1"), 0, "EVT_PERSONAL_FESTIVAL_RUMOR")
+    r_rej.confirm_intro()
+    r_rej.choose("choice_listen")
+    var req_rej: Dictionary = r_rej.get_effect_request().request
+    var rec_rej: Dictionary = m_rej.apply_request(req_rej).receipt
+    r_rej.submit_effect_result(rec_rej)
+
+    var saved_r_rej := JSON.stringify(r_rej.export_state().state)
+    var saved_m_rej := JSON.stringify(m_rej.export_state())
+    var r_rej2 := Runner.new()
+    var m_rej2 := MockAdapter.new()
+    r_rej2.setup(cat, 1, 1)
+    _assert(r_rej2.import_state(JSON.parse_string(saved_r_rej)).ok, "R-05: rejected runner import failed")
+    _assert(m_rej2.import_state(JSON.parse_string(saved_m_rej)).ok, "R-05: rejected mock import failed")
+    var v_rej: Dictionary = r_rej2.get_view().view
+    _assert(v_rej["effect_status"] == "rejected" and v_rej["result_lines"].is_empty() and v_rej["reason"] == "insufficient_funds", "R-05: rejected view mismatch after restore")
+    _assert(m_rej2.get_applied_count() == 0, "R-05: rejected applied_count must stay 0")
+    var resend_rej := m_rej2.apply_request(req_rej)
+    _assert(resend_rej.ok and resend_rej.idempotent and resend_rej.receipt["status"] == "rejected" and m_rej2.get_applied_count() == 0, "R-05: rejected idempotent resend mismatch")

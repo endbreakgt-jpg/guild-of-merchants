@@ -12,8 +12,9 @@ echo "EXIT=$?"
 ```
 
 期待結果:
-- `B-01`〜`E-03` の全 13 件が `[OK]`
-- `ALL 13 CASES PASSED`
+- `B-01`〜`E-03` および `R-01`〜`R-05` の全 18 件が `[OK]`
+- `ALL 18 CASES PASSED`
+- 実行ログに `ERROR:` / `SCRIPT ERROR:` / `WARNING:` が出ないこと
 - `EXIT=0`
 
 ## 2. 既存ゲーム短時間ヘッドレス起動確認（F-01）
