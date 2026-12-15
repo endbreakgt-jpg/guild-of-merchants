@@ -11,12 +11,15 @@ func _initialize():
     for bad in ["", "0.1", "0.050", "-1", "nan"]:
         assert(scene._factor([arg+bad]) < 0)
     assert(scene._factor([arg+"0.05", arg+"0.025"]) < 0)
-    scene.render = false
+    scene.render = true
     root.add_child.call_deferred(scene)
     verify.call_deferred(scene)
 
 func verify(scene):
     var bg = scene.market.background
+    await process_frame
+    await process_frame
+    assert(scene.get_node("SandboxView")._guide.message.text.contains("基礎物流 0.025"))
     assert(bg.coefficient() == "0.025" and not bg.configure(scene.world,2))
     assert(not scene.world.save_to_slot(1) and bg.roads.size() == 30)
     for factor in [1,2,4]:
