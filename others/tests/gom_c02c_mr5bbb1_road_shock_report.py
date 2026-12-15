@@ -100,8 +100,6 @@ for name in ['S0','S1']:
                     if city!=dst and v['asks'] and b['bids']:
                         v['spread_'+dst] += b['bid']/b['bids']-v['ask']/v['asks']
                         v['pairs_'+dst] += 1
-        for city in f['flows']:
-            daily[d].update(cities[d,city])
         ship,arrive,_ = f['background']
         for edge,n in ship['slots'].items():
             lanes[d-1,edge,'BG'].update(slots=n,expired=ship['unused'][edge])
@@ -117,10 +115,8 @@ for name in ['S0','S1']:
                 previous[actor] = (src,dst)
                 if eta<=164:
                     cities[eta,dst]['visits'] += 1
-                    daily[eta]['visits'] += 1
             if eta<=164:
                 cities[eta,dst]['cargo_arrived'] += n
-                daily[eta]['cargo_arrived'] += n
             if t==164:
                 continue
             lanes[t,edge,actor].update(departures=1,empty=int(not n),units=n,capacity_days=cap*fare['days'],
@@ -135,6 +131,10 @@ for name in ['S0','S1']:
             day = d-1 if actor=='YOU' else d
             traders[day,actor].update(income=cash+cost-sum(balances[actor]),cash=cash,cost=cost)
         balances = now
+    for (d,city),values in cities.items():
+        daily[d].update(values)
+    assert sum(v["visits"] for v in daily.values()) == sum(
+        r["mode"]==name and r["actor"]!="BG" and r["eta"]<=164 for r in tables["movement"])
     for (d,a),v in sorted(traders.items()):
         emit('daily_people',day=d,actor=a,**v)
     for (d,edge,a),v in lanes.items():
