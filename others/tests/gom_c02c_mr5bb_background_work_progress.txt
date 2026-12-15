@@ -1,0 +1,39 @@
+Guild of Merchants / MR-5b-B 作業進捗
+2026-12-14 / Linux検証・集計終了、レビュー待ち
+基準main 278e8cf4b186e5e25032ab06513734c014a94a98（PR76マージ済）
+branch docs/phase4c02c-mr5bb-background-20261214
+仕様 others/specs/gom_phase4c02c_mr5bb_background_spec_2026-12-14.txt
+検証 others/tests/gom_phase4c02c_mr5bb_background_test_2026-12-14.txt
+前工程 tests/gom_c02c_mr5b1_carrier_summary.txt / reproduce.md / work_progress.txt
+設計静的集計: 新rank_candidate/30街道のrank合計123、rank×days合計213.5。120日枠364/738/1476（0.025/0.05/0.1、初期0、小数のみ繰越）。実行地理未検証。中心0.05暫定、感度長期は後続判断。
+U0 起動モードと街道別整数枠。次はU1。A/B/W未実施。
+U1 全街道の候補照合・共有残の逐次配分。次はU2、局所検証待ち。
+U2 複数都市一括出荷・共通予約と確保資金・到着候補。構文確認、次は日境界接続。
+U3 出荷→core→背景到着→個別到着→週報。UI・監査digest対応。次はU4局所。
+U4 局所fixture追加。U3=7780b6c fastD 8日 --mr5bb=background_v1 Day127完了 exit0 RNG197902706 28.123秒 304348KiB 677277B SHA256 c078b92d4f01d60571f4a3aed91659f11c99c0b761985b49969a64be170f44c6。監査full比較待ち。
+U4 38a8b0f cases.gd A01〜04主要局所OK（実地理/3係数枠/共有枠・口座/出荷到着各5故障・孤立予約・重複・全都市比較）。Day123 exit0 21.078秒 287944KiB RNG197902706 107B c0c1cd372f21f2a82fd8e112e45348a6db65052a5e2bb039030c539820b84c6f。次は8日監査比較。
+U4 audit 895282e exit/s/KiB 0 45.315 310668 3359210B 7887092d76b3dda693a3fb74175b256bec5c588b647ec3ba4180fa36afaf5815 D 8日 99d0ec6224a8(実行SHAは記録先親を参照) Day127 RNG197902706 fastDと全日一致、独立検算待ち。
+U4 pure 2772871 exit/s/KiB 0 22.213 293936 322B 4baae138736c3172b6216eb61c020fe68ed7eb4363415fd394fe61d22bbe772e Day126 RNG197902706 7日直接移動・待機完了。UI比較待ち。
+U4 ui 76dd5ac exit/s/KiB 0 32.905 481764 322B 082c3b7a7f80bdbcfeac6ede0d149c1436bbdb918db2956f20d9d3edce814f91 Day126 RNG197902706 3回起動・7日連打、直接実行と初期/末一致。次は独立検算。
+U4 検算拡張。D8日全日物量・資金・予約・枠OK（36枠28出荷27着1輸送中、最大残差2.92e-11未満）。旧DL原本dc515e82…6d8b hash一致・再検算OK。次は旧回帰。
+U4 A 42437c1 exit/s/KiB 0 29.693 290192 13115B 6a0e1804d7e1d2ea4b5eaa6262a66ba6977481359df1930989c895ecfb3f9b00 Day129 RNG197902706 比較OK
+U4 D a4e1293 exit/s/KiB 0 27.962 297268 31167B b66c1798a32cf79eee0bfb355af05bbc23e33fcbdaded7129507f8eb508bf2d7 Day129 RNG197902706 比較OK
+U4 35日計測に背景イベントの出力追加。旧off/profit各10日一致。次は直列35日。
+U4 old35 53a31df exit/s/KiB 0 123.112 354264 366065B a2c262caec8dc2a61b7b548ea9b291223a1ba1069e52797e0ef17aa4d42877e3 Day154 RNG197902706 比較OK
+U4 new35 d020c06 exit/s/KiB 0 147.514 350416 479832B 36e74f3d1be99354f72c813ec436842adb53923cecb1423cef9d1af4ff7a7dbb Day154 RNG197902706 比較OK
+B02 35日比較と再現手順。日次平均2.680→3.362秒、照合平均3.44ms。次は旧D-L全日照合と中心条件のみ。
+U4 old120 e5cf28c exit/s/KiB 0 424.275 384036 8817561B 6593f74068dad2010126c44e641d728a5310be8f8543c7e19b96ded343287b79 Day239 RNG197902706 比較OK
+U4 new120 39b9dbd exit/s/KiB 0 519.432 387744 48509851B dd49e70de8141503901df11d593b37d4f36af7380131077a4ccdb077aafac139 Day239 RNG197902706 比較OK
+U5 DLB全日独立再計算（注文優先・現物・入荷・全口座）OK。738枠491出荷478到着。比較CSVとcore失敗fixture追加。
+U5 boundary CLI 150ff43 Day122 exit0 10.462秒 285380KiB RNG197902706 261B 3294d86d0738546690eb6120f24f414211a820d0b52b49d719abcbdd9f90e17d。core故障後の出荷保持・二重処理拒否、共通剰余で3係数の候補4/5/15件。新旧35日とも各120日と一致。
+A05 通常World d1652c5 0 2.905 191944 1109B e95b7fe1325a04121dcb967f09edcd85d7ac92ab6483de98cdc7b2f9f72faf52 ready 24/36/30、既知Linux地図/終了時エラーあり。
+A05 旧UI layout 98829da 0 13.09 495560 434B 8ab1bb7aa873b6225493bd1a37d3fe5f4e24d05074bcbe1611430c0b9079d6c2 4解像度OK。
+A03/04 実走は民間のみ。公共・複数個・新ID・価格変化の人工街道fixture追加。
+A03/04 public 282b900 Day123 exit0 10.656秒 269416KiB RNG197902706 95B f1c6035047890e0f7981e0edb678a9b93483b783ee5f72d6f99b1c60f7a30266 公共・価格拒否・集約・古い見積拒否・新ID納品OK。
+Godot 4.3.stable.official.77dcf97d8 Linux headless、分離XDG、Day119 seed40401、設定/再現は同prefix reproduce.md。MR5b-1 schema3・master schema6。
+geo a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55
+master 54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2
+実行Git→GitHub同tree（全件照合済）
+7287fc9→d023a78、9f1e40d→9d0c843、0b93a04→c2316ea、33eac4a→7780b6c、f35d094→38a8b0f、895282e→99d0ec6、2772871→a89f677、76dd5ac→1772731、4994c34→f01f7fe、42437c1→9fe6d4e、a4e1293→128d803、152b174→ca0c833、53a31df→1ca6c95、d020c06→020ff20、6e72616→22008fa、e5cf28c→1d2bc72、39b9dbd→7130d6b、57783ec→7859c3b、ffbc038→150ff43、d1652c5→ee36819、98829da→201f317、24f2e89→2589da3、282b900→daf7c60、010e8b4→c443fc3
+DLB検算2.446秒。全日照合・局所範囲はsummary参照。
+U5 完了。Windows W01未実施。次はレビュー・係数判断。長期感度未実施。mainマージはユーザー。

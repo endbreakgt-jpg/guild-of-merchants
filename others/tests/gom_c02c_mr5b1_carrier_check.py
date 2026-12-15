@@ -265,6 +265,9 @@ def world_stock(state):
         totals.update(a['cargo'])
         for j in a.get('carrier_job',{}).get('jobs',[]):
             totals[j['pid']] += j['quantity']
+    if "background" in state:
+        for j in state["background"][2].values():
+            totals[j["pid"]] += j["quantity"]
     return totals
 
 
@@ -342,6 +345,15 @@ def receipt_check(record):
             eq(j['goods'],j['reserved_goods'])
             eq(j['reward'],j['reserved_reward'])
             locked += j['goods'] + j['reward']
+    if "background" in record:
+        assert record["background"][2] == background
+    for key,j in background.items():
+        i = j['job_id']
+        assert key == str(i) and i not in completed and i not in ids and j['eta'] > day
+        ids.add(i)
+        assert receipts[key] == dict(id=i,city=j['dest'],key=j['buy'],buy_id=j['buy_id'],
+            purpose=j['purpose'],pid=j['pid'],eta=j['eta'],remaining=j['quantity'],state='reserved')
+        locked += j['goods']
     assert len(ids) == len(receipts)
     return locked
 
@@ -513,6 +525,109 @@ def freight(a,events,entry):
     serial+=1
 
 
+background = {}
+ticks = Counter()
+bg_counts = Counter()
+
+
+def expected_shipments(lanes, available):
+    """Enumerate using only live order remainders, opening cash and road slots."""
+    limits = {k:v[1] for k,v in book.items()}
+    cash = deepcopy(money)
+    remaining = available.copy()
+    eligible = []
+    for buy,(ident,count,bid,issued) in book.items():
+        d,purpose,p,side = buy.split('/')
+        if side != 'buy':
+            continue
+        for k in remaining:
+            r = lanes[k]
+            if d not in (r['from'],r['to']):
+                continue
+            c = r['to'] if d == r['from'] else r['from']
+            sell = c+'/free/'+p+'/sell'
+            if sell not in book or book[sell][2] > bid:
+                continue
+            pocket = 'public' if purpose=='public' else 'private'
+            eligible.append((issued,ident,c,k,sell,buy,pocket,d))
+    result = Counter()
+    while True:
+        options = [(-limits[b],date,i,c,k,s,b,account,d)
+                   for date,i,c,k,s,b,account,d in eligible
+                   if remaining[k] and limits[s] and limits[b] and cash[account][d] >= book[s][2]]
+        if not options:
+            return list(result.items())
+        _,_,_,_,k,s,b,account,d = min(options)
+        remaining[k] -= 1
+        limits[s] -= 1
+        limits[b] -= 1
+        cash[account][d] -= book[s][2]
+        result[k,s,b] += 1
+
+
+def background_step(record):
+    global serial, next_job
+    shipment, arrival, live = record['background']
+    assert shipment['day'] == day and arrival['day'] == day+1
+    slots = {}
+    lanes = {}
+    for r in roads:
+        k = r['route_id']
+        lanes[k] = r
+        quota,ticks[k] = divmod(ticks[k]+2*(effective[r['from']]+effective[r['to']]),80)
+        if quota:
+            slots[k] = quota
+    assert shipment['ticks'] == ticks and slots == shipment['slots']
+    assert expected_shipments(lanes, slots) == [
+        ((j['route'], j['sell'], j['buy']), j['quantity']) for j in shipment['jobs']], day
+    bg_counts['slots'] += sum(slots.values())
+    fills = Counter()
+    for j in shipment['jobs']:
+        c,d,p,n,k = (j[x] for x in ('src','dest','pid','quantity','route'))
+        r = lanes[k]
+        assert {c,d} == {r['from'],r['to']} and j['eta'] == day+r['days']
+        assert j['departure_day'] == day and j['state'] == 'transit'
+        assert type(n) is int and 0 < n <= slots[k]
+        slots[k] -= n
+        assert j['job_id'] == next_job
+        background[str(next_job)] = j
+        next_job += 1
+        b,s = j['buy'],j['sell']
+        assert b.split('/') == [d,j['purpose'],p,'buy'] and s.split('/') == [c,'free',p,'sell']
+        assert book[b][0] == j['buy_id'] and book[s][0] == j['sell_id']
+        assert book[s][2] == j['ask'] <= book[b][2] and j['issued'] == book[b][3]
+        fills[b] += n
+        fills[s] += n
+        assert fills[b] <= book[b][1] and fills[s] <= book[s][1]
+        pocket = 'public' if j['purpose']=='public' else 'private'
+        assert j['payer'] == ['city_'+pocket,d,'funds' if pocket=='public' else '']
+        g = j['ask']*n
+        eq(g,j['reserved_goods'])
+        eq(g,j['goods'])
+        money[pocket][d] -= g
+        assert money[pocket][d] >= -1e-8
+        st = stock[c][p]
+        st[0] -= n
+        st[3] -= n
+        assert st[0] >= -1e-8
+        bg_counts['shipped'] += n
+    assert slots == shipment['unused']
+    changes(dict(shipment,actor='background'),fills)
+    serial += bool(fills)
+    due = [j for j in background.values() if j['eta']==day+1]
+    assert due == arrival['jobs']
+    serial += bool(due)
+    for j in due:
+        i = j['job_id']
+        del background[str(i)]
+        assert i not in completed
+        completed.add(i)
+        money['private'][j['src']] += j['goods']
+        bg_counts['delivered'] += j['quantity']
+    assert live == background
+    return due
+
+
 with path.open() as file:
     records = map(json.loads,file)
     h = next(records)
@@ -530,10 +645,13 @@ with path.open() as file:
     expected_world = world_stock(base)
     digests.append(h.get('digest'))
     end = 129 if kind in ('full','off') else 239
+    if len(sys.argv) > 3:
+        end = 119 + int(sys.argv[3])
     while day < end:
         row = next(records)
         if kind in ('C','D'):
             actors['YOU'].act(row['events'],row['intel'],row['plan'],'player')
+        incoming = background_step(row) if 'background' in row else []
         day += 1
         assert row['day'] == day
         due = sorted(n for n,t in pending.items() if t['eta']==day)
@@ -541,6 +659,9 @@ with path.open() as file:
         for a in actors.values():
             a.arrive()
         drops = Counter()
+        for j in incoming:
+            drops[j['dest'],j['pid']] += j['quantity']
+            assert row['morning']['stock'][j['dest']][j['pid']][1][j['purpose']] >= j['quantity']-1e-7
         for name in due:
             for job in pending[name]['jobs']:
                 drops[job['dest'],job['pid']] += job['quantity']
@@ -643,6 +764,9 @@ for c in ranks:
     cities[c]['max_gap']=max(b-a for a,b in zip(dates,dates[1:]))
     cities[c]['last_visit']=max(history[c], default=0)
 summary = {k:h[k] for k in ('source','engine','schema','geo','settings','seed','mode')}
+if bg_counts:
+    summary['background'] = bg_counts
+    print(bg_counts)
 summary.update(cities=cities,jobs=next_job-1,delivered=len(completed),pending=receipt_check(row),days=end-119, rng=footer['rng'], residual=peak, actors={k:a.stats for k,a in actors.items()},
                times_us={k:[len(v),median(v),max(v)] for k,v in times.items()}, bytes=path.stat().st_size,
                sha256=hashlib.sha256(path.read_bytes()).hexdigest(), check_seconds=round(perf_counter()-start,3),

@@ -106,6 +106,8 @@ func escrow(m) -> float:
             total += j.goods + j.reward
         if units != trip.load_used or units > a.cap:
             return NAN
+    if m.background != null:
+        total += m.background.escrow(m, receipts, seen)
     return total if seen.size() == receipts.size() else NAN
 
 
@@ -124,7 +126,15 @@ func _market(m, trip: Dictionary, delivery: bool, fault: String, reference := fa
     var fills := {}
     var register := []
     var city: String = trip.dest if delivery else trip.src
+    var batch: bool = trip.get("background", false)
+    var physical := {}
+    var touched := {}
     for j in trip.jobs:
+        if batch:
+            city = j.dest if delivery else j.src
+            physical[city] = true
+            touched[city] = true
+            touched[j.dest] = true
         var p: String = j.pid
         var key := str(j.job_id)
         if delivery:
@@ -138,7 +148,7 @@ func _market(m, trip: Dictionary, delivery: bool, fault: String, reference := fa
                 order.reserved -= j.quantity
                 order.delivered += j.quantity
             if not stock[city].has(p):
-                register.append(p)
+                register.append([city, p] if batch else p)
                 stock[city][p] = core._market_fields(city, p)
                 stock[city][p].qty = 0.0
                 price[city][p] = core._regional_reference[city][p]
@@ -151,8 +161,8 @@ func _market(m, trip: Dictionary, delivery: bool, fault: String, reference := fa
                 return {}
             book.next_reservation += 1
             book.reservations[key] = receipt(j)
-            fills[j.sell] = j.quantity
-            fills[j.buy] = j.quantity
+            fills[j.sell] = fills.get(j.sell, 0) + j.quantity
+            fills[j.buy] = fills.get(j.buy, 0) + j.quantity
             stock[city][p].qty -= j.quantity
             purpose.rows[city][p].free -= j.quantity
     if fault in ["receipt","goods"]:
@@ -166,7 +176,11 @@ func _market(m, trip: Dictionary, delivery: bool, fault: String, reference := fa
         return {}
     var affected := [city] if delivery else [city, trip.dest]
     var next := {"stock":stock, "price":price, "purpose":purpose, "candidate_book":book, "register":register}
-    if not m._replan(next, {"city":city, "affected":affected, "fills":fills}, reference) or fault == "forecast":
+    var request := {"city":city, "affected":affected, "fills":fills}
+    if batch:
+        request.affected = touched.keys()
+        request["physical"] = physical.keys()
+    if not m._replan(next, request, reference) or fault == "forecast":
         return {}
     return next
 

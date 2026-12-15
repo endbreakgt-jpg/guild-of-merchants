@@ -3,8 +3,15 @@ extends "res://others/tests/gom_c02c_mr5a_profit_npc_run.gd"
 
 func digest() -> String:
     var d = m.dispatch
-    return JSON.stringify([super.digest(), m.areas, d.sequence, d.visits, d.inquiries, d.fulfilled, d.last_move],
+    var state := JSON.stringify([super.digest(), m.areas, d.sequence, d.visits, d.inquiries, d.fulfilled, d.last_move],
         "", true, true).sha256_text()
+
+
+    if m.background != null:
+        var bg = m.background
+        return JSON.stringify([state, bg.roads, bg.last_day, bg.ticks, bg.cargo,
+            m.core._purpose_book.next_reservation, m.core._purpose_book.reservations], "", true, true).sha256_text()
+    return state
 
 
 func play():
@@ -43,6 +50,8 @@ func play():
         frame.merge({"before_delivery": report.get("before_delivery", {}), "morning": opening() if audit else {}, "arrivals": m.dispatch.arrivals, "receipts":m.core._purpose_book.reservations, "events": events, "npc": m.npc_events, "decisions": m.decisions,
             "plan": plan, "intel": evidence, "flows": report.get("flows",{}), "projection": report.get("projection_days",{}),
             "usec": elapsed, "digest": digest()})
+        if m.background != null:
+            frame["background"] = [m.background.shipment, m.background.arrival, m.background.cargo]
         write(frame)
     write({"complete": true, "day": w.day, "rng": randi()})
     out.close()

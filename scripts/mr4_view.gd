@@ -278,9 +278,11 @@ func _refresh() -> void:
             if distance <= 3:
                 names.append(id + ("外" if distance == 3 else "内"))
         for r in session.core._purpose_book.reservations.values():
-            if r.city == _city:
+            if r.city == _city and (session.background == null or not session.background.cargo.has(str(r.id))):
                 incoming.append("%s×%d Day%d" % [world.get_product_name(r.pid), r.remaining, r.eta])
         _guide.message.text = "利益3人・物流6人と競争中　商圏 %s　確定入荷 %d件（詳細はカーソル）" % [" ".join(names), incoming.size()]
+        if session.background != null:
+            _guide.message.text = "基礎物流 ON　" + _guide.message.text.replace("確定入荷", "委託入荷")
         _guide.message.mouse_filter = Control.MOUSE_FILTER_STOP
         _guide.message.tooltip_text = "内＝中心、外＝外縁　初回ガイドは競争offのみ。\n" + "\n".join(incoming)
     _day.disabled = not session.stopped.is_empty()

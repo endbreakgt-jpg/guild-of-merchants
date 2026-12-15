@@ -148,6 +148,7 @@
 - MR-5a 利益型NPC・商人共通取引基盤（レビュー待ち） [仕様](specs/gom_phase4c02c_mr5a_profit_npc_spec_2026-12-13.txt) / [検証](tests/gom_phase4c02c_mr5a_profit_npc_test_2026-12-13.txt) / [進捗](tests/gom_c02c_mr5a_profit_npc_work_progress.txt) / [結果](tests/gom_c02c_mr5a_profit_npc_summary.txt) / [起動・再現](tests/gom_c02c_mr5a_profit_npc_reproduce.md) / [集計](tests/gom_c02c_mr5a_profit_npc_120)
 
 - MR-5b-1 委託直送・混載・物流NPC商圏 [仕様](specs/gom_phase4c02c_mr5b1_carrier_spec_2026-12-14.txt) / [試遊と検算](tests/gom_c02c_mr5b1_carrier_reproduce.md)
+- MR-5b-B 街道単位の基礎物流 [仕様](specs/gom_phase4c02c_mr5bb_background_spec_2026-12-14.txt) / [検証結果](tests/gom_c02c_mr5bb_background_summary.txt) / [再現](tests/gom_c02c_mr5bb_background_reproduce.md)
 
 ## イベント開発（EV）
 - [イベント全体設計・並行開発計画](specs/gom_event_development_design_2026-12-14.txt)：移動・個人・世界イベント、経済接続境界、EV-0～7の工程。詳細未確定を区別。

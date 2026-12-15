@@ -52,6 +52,8 @@ func play():
         assert(notifications == before + 1 and w.day == 120+i and m.ready())
         var step := {"day": w.day, "us": elapsed, "count": notifications, "arrivals": arrivals,
             "events": events, "plan": plan, "intel": evidence, "deliveries": m.dispatch.arrivals, "npc": m.npc_events, "decisions": m.decisions}
+        if m.background != null:
+            step["background"] = [m.background.shipment, m.background.arrival]
         for e in m.npc_events:
             e.erase("session")
         if passive:

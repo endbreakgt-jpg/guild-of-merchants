@@ -21,6 +21,7 @@ var plan_day := -1
 var _day_inputs := {}
 const HOMES := {"NPC02": "RE0002", "NPC04": "RE0010", "NPC06": "RE0017"}
 const Carrier = preload("res://scripts/mr5b_policy.gd")
+var background
 var dispatch := preload("res://scripts/mr5b_dispatch.gd").new()
 var areas := {}
 var homes := HOMES.duplicate()
@@ -74,6 +75,10 @@ func start(world: World) -> bool:
         return false
     competing = w._mr4_owner.competition != "off"
     if w._mr4_owner.competition == "carrier_v1":
+        if w._mr4_owner.background == "background_v1":
+            background = preload("res://scripts/mr5bb_background.gd").new()
+            if not background.configure(w):
+                return false
         areas = Carrier.areas(w.adj)
         homes.merge(Carrier.HOMES)
         var ids := homes.keys()
@@ -380,9 +385,10 @@ func _replan(next: Dictionary, q: Dictionary, all_cities := false) -> bool:
         if r.state == "reserved":
             receipts.get_or_add(r.city, {}).get_or_add(r.pid, []).append(r)
     # A booking only changes physical stock at the source, delivery only at its destination.
-    purpose.protect(inputs.claims, inputs.floor, false, "" if all_cities else q.city)
-    if not purpose.error.is_empty():
-        return false
+    for physical_city in ([""] if all_cities else q.get("physical", [q.city])):
+        purpose.protect(inputs.claims, inputs.floor, false, physical_city)
+        if not purpose.error.is_empty():
+            return false
     var terms: Dictionary = inputs.terms
     var demand: Dictionary = inputs.demand
     var maintenance: Dictionary = inputs.maintenance
@@ -555,6 +561,10 @@ func advance(detail := false, fault := "", audit := false) -> Dictionary:
             _day_inputs = {}
         return {}
     busy = true
+    if background != null and not background.process(self, false):
+        stopped = "基礎物流出荷停止"
+        busy = false
+        return {}
     var core_fault := "" if competing and fault == "npc" else fault
     var prepared_inputs := {}
     var next: Dictionary = core.prepare(w.day + 1, w.stock, w.price, w._market_trial_funds(), {}, detail, core_fault, null, audit, prepared_inputs)
@@ -568,6 +578,10 @@ func advance(detail := false, fault := "", audit := false) -> Dictionary:
     _day_inputs = prepared_inputs
     var arrived := _arrive(w.player)
     if not areas.is_empty():
+        if background != null and not background.process(self, true):
+            stopped = "基礎物流到着停止"
+            busy = false
+            return {}
         dispatch.arrivals = []
         if audit:
             next.report["before_delivery"] = {}
