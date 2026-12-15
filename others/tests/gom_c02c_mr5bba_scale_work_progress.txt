@@ -8,3 +8,4 @@ branch docs/phase4c02c-mr5bba-scale-20261215
 U0 係数の厳格な起動指定・UI・tick適用。次は観測と独立検算。
 U1 係数指紋・公開観測保存と独立枠検算、起動fixture。次は短期。
 A01 700fb67 起動・枠OK 0/2.825s/230724KiB RNG197902706 90B b456ce77caed19a02d3090e631005a5724f81e589c6612f62db77bc103ac6f16
+fast 10 日 36b7cf2 GitHub 2629e5efc0c95fcb1075394eb88e1899e8f1720a exit/s/KiB 0 29.599 315172 802424B 51a8e18df35871b900f307a8999674143b68d375c95e31cbfad28c37cc8ee180 RNG197902706 OK
