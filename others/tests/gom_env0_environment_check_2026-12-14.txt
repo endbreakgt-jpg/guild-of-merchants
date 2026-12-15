@@ -1,0 +1,158 @@
+【文書情報】
+工程ID: ENV-0（初回確認 + 追加検証）
+目的: Guild of Merchants 開発作業環境の能力確認（実装作業なし）
+実施日: 2026-12-14
+作業環境: リモート Linux VM (Antigravity 実行環境)
+リポジトリ: https://github.com/endbreakgt-jpg/guild-of-merchants
+作業ブランチ: test/env0-environment-check-20261214
+基準 main SHA: d9c0424c6daa3e00dd532f13886eb46565f46e9d
+
+【参照した運用文書】
+- others/はじめに.txt
+- others/引継.txt
+- others/並行作業ルール.txt（第8項 ENV-01～ENV-07）
+
+========================================================================
+1. 初回 ENV-01 ～ ENV-07 確認結果（前回確認＋今回更新）
+========================================================================
+
+[ENV-01] Git利用
+- 判定: OK
+- 根拠:
+  - git --version: git version 2.56.1
+  - origin URL: https://github.com/endbreakgt-jpg/guild-of-merchants.git (fetch / push)
+  - fetch / pull: origin/main 最新 (d9c0424c6daa3e00dd532f13886eb46565f46e9d) を取得済み
+  - ブランチ作成・切替: main から test/env0-environment-check-20261214 を作成・切替済み
+  - UTF-8 日本語文書閲覧: others/はじめに.txt, others/引継.txt, others/並行作業ルール.txt を文字化けなく閲覧可能
+  - GitHub 読取権限: gh pr list --state open --limit 5 でオープンPR (#77, #51) の参照を確認
+- 制約: なし
+
+[ENV-02] 作業環境
+- 判定: OK（一部制約あり）
+- 根拠:
+  - OS: Ubuntu 24.04.5 LTS (Noble Numbat) / Linux 6.18.65 x86_64
+  - シェル: /bin/bash
+  - CPU: 2 コア (nproc = 2)
+  - メモリ: 合計 7.8GiB（利用可能 7.3GiB）/ Swap 8.0GiB
+  - ディスク空き容量: 85GiB（overlay 98GiB中 9%使用）
+  - ファイル編集・コマンド実行: 正常に実行可能
+- 制約:
+  - リモート専用VMであり、ユーザーのローカルPC (Windows) 上のパスには直接アクセスできない。
+  - 会話単位のリソース上限により実行が中断される可能性があるため、小単位でのコミット・push が必要。
+  - 永続的な成果物は必ず GitHub の作業ブランチへ commit / push して保全する必要がある。
+
+[ENV-03] Godot（追加検証で導入・確認済み）
+- 判定: OK（詳細は第2項を参照）
+- 根拠:
+  - リポジトリ外（/home/antigravity/.local/share/godot/4.3-stable/ および /home/antigravity/.local/bin/godot）へ Godot 4.3-stable Linux x86_64 公式バイナリを導入し、プロジェクト認識・インポート・構文解析・ヘッドレス起動・Xvfb GUI起動まで確認。
+  - project.godot（4.3 / Forward Plus）は未変更。
+
+[ENV-04] 検証能力（追加検証で更新）
+- 判定: OK（一部制約あり）
+- 根拠:
+  - Python 3.12.16（PIL / python-xlib 導入済み）、Node.js v22.23.5 が利用可能。
+  - Xvfb (DISPLAY=:99) + xdotool + python-xlib/PIL により、GUI起動・画面キャプチャ・マウス入力操作まで確認。
+  - 経済の長期試験は本件対象外のため未実施。
+- 制約:
+  - ユーザーの Windows 実機環境での直接操作・描画確認の代替は不可（Linux Xvfb + Mesa llvmpipe ソフトウェア描画での確認となる）。
+
+[ENV-05] 書込・push（追加検証で更新）
+- 判定: OK
+- 根拠:
+  - 前回はプロジェクトリソース未アタッチのため git push が HTTP 403 で失敗したが、今回はプロジェクトへのリポジトリ紐付け後に git push --dry-run origin HEAD:refs/heads/test/env0-environment-check-20261214 が成功することを確認。
+  - 本ファイル更新後、指定ブランチへの commit / push / リモートSHA照合を実施。
+  - 本体コード、稼働データ (data/)、共有設定 (project.godot 等)、既存文書は未変更。
+
+[ENV-06] PR・再開
+- 判定: OK（PR作成実施、別セッション再開は手順確認のみ・実測未実施）
+- 根拠:
+  - gh CLI による認証 (endbreakgt-jpg) が有効であり、test/env0-environment-check-20261214 から main 向け PR を作成。
+  - 別作業セッションでの fetch → switch による再開実測は単一セッション内のため未実施（リモートブランチが存在するため手順上は再開可能）。
+- 制約:
+  - main への直接Push・マージは行わない（責任者判断）。
+
+[ENV-07] 最終確認
+- 判定: OK
+- 根拠:
+  - 本体コード・稼働データ・共有設定・main ブランチは未変更。
+  - origin/main...HEAD の差分が others/tests/gom_env0_environment_check_2026-12-14.txt のみであることを確認。
+
+========================================================================
+2. Godot 4.3 導入・検証および新規セッション再構築手順（追加検証）
+========================================================================
+
+[2-1] Godot 4.3-stable の導入結果
+- 判定: OK
+- 導入先（リポジトリ外）:
+  - 本体: /home/antigravity/.local/share/godot/4.3-stable/Godot_v4.3-stable_linux.x86_64
+  - シンボリックリンク: /home/antigravity/.local/bin/godot
+- 導入コマンド:
+  curl -fSL -o /tmp/godot_dl/godot43.zip https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+  unzip -q -o /tmp/godot_dl/godot43.zip -d /home/antigravity/.local/share/godot/4.3-stable
+  chmod +x /home/antigravity/.local/share/godot/4.3-stable/Godot_v4.3-stable_linux.x86_64
+  ln -sf /home/antigravity/.local/share/godot/4.3-stable/Godot_v4.3-stable_linux.x86_64 /home/antigravity/.local/bin/godot
+- 新規セッションでの環境再構築方法（調査結果）:
+  - 本環境（リモートVM）は会話の一時停止・再開では /home/antigravity 配下が保持されるが、新規会話（新規VM）では初期状態に戻る。
+  - 共有設定（project.godot 等）を変更せずに新規セッションで再構築するには、以下のいずれかが有効:
+    1. セッション開始時に上記の GitHub Releases からの取得・展開コマンド（所要約6秒）を実行する。
+    2. Antigravity のユーザー/プロジェクト用スキル（env-setup 等、リポジトリ外）にセットアップ手順を保存し、新規セッション開始時に呼び出す。
+
+[2-2] Godot 各検証項目の結果
+
+1) バージョン確認
+- 判定: OK
+- コマンド: /home/antigravity/.local/bin/godot --version
+- 結果: 4.3.stable.official.77dcf97d8
+
+2) プロジェクトのインポート
+- 判定: OK（タイムアウト挙動および副次生成物に注意）
+- コマンド:
+  - timeout 60s /home/antigravity/.local/bin/godot --headless --path . --editor --import
+    → 60秒で EXIT_CODE=124（タイムアウト終了）となったが、.godot/（editor/, imported/, uid_cache.bin, global_script_class_cache.cfg）は生成された。
+  - 続けて timeout 30s /home/antigravity/.local/bin/godot --headless --path . --editor --quit
+    → EXIT_CODE=0 で正常終了（終了時警告: WARNING: Scan thread aborted...）。
+- 制約・注意点:
+  - --editor --import 実行により、追跡済みファイル data/*.translation の更新および others/tests/ 配下での *.csv.import 生成・更新が発生する。
+  - コミット前には必ず git checkout -- data/ others/tests/ 等で不要なインポート差分を戻す必要がある（本検証でも復元済み）。
+
+3) GDScript構文解析
+- 判定: OK
+- コマンド: /home/antigravity/.local/bin/godot --headless --path . --check-only -s <script>
+- 結果:
+  - scripts/world.gd: EXIT=0
+  - scripts/map_layer.gd: EXIT=0
+  - scripts/story.gd: EXIT=0
+  - （参考）scripts/game_hud.gd, scripts/menu_panel.gd は scripts/ 直下に存在しないため File not found（EXIT=1、対象配置差異）
+
+4) ヘッドレス起動・短時間の動作確認
+- 判定: OK
+- コマンド: timeout 15s /home/antigravity/.local/bin/godot --headless --path . --quit-after 30
+- 結果: EXIT_CODE=0
+- 標準出力確認:
+  - Industries: loaded=19 (res://data/industries.csv)
+  - KeyItems: defs=5 (res://data/key_items.csv)
+  - Ports loaded: ports=6 routes=5 (ports=true water=true import=true)
+  - World ready. Cities=24, Products=36, Routes=30
+- 記録された既存ベースラインエラー・警告（修正せず記録のみ）:
+  - ERROR: Resource file not found: res://ui/back/Worldmap.png (expected type: )
+  - WARNING: ObjectDB instances leaked at exit (run with --verbose for details).
+  - ERROR: 1 resources still in use at exit (run with --verbose for details).
+
+5) Xvfbを利用したGUI起動
+- 判定: OK（要 --rendering-driver opengl3 指定）
+- 根拠:
+  - 既定の Vulkan (Forward Plus) で起動した場合は `ERROR: Required extension VK_KHR_surface not found.` / `Could not initialize vulkan` となり Segmentation fault (EXIT_CODE=139) で失敗（NG）。
+  - `--rendering-driver opengl3` を指定して `DISPLAY=:99`（既存 Xvfb 1280x1024x24 + Mesa llvmpipe LLVM 20.1.2）で起動した場合は `EXIT_CODE=0` で正常起動・終了（OK）。
+  - オーディオは ALSA デバイス不在のため dummy driver へフォールバック（`WARNING: All audio drivers failed, falling back to the dummy driver.`）。
+
+6) ゲーム画面のスクリーンショット取得
+- 判定: OK
+- 方法: DISPLAY=:99 上で Godot (--rendering-driver opengl3) を起動し、python3 (python-xlib + PIL) で X11 ルートウィンドウを取得して PNG 保存。
+- 結果: 1280x1024 のゲーム画面（「都市での行動」「Durton」「行動メニュー」「取引（市場）」等の日本語UI）が正常に描画されていることを目視確認。
+
+7) GUIへの入力操作の可否
+- 判定: OK（WM不在によるウィンドウアクティブ化制約あり）
+- 方法: DISPLAY=:99 上で Godot を起動後、`xdotool mousemove 295 518 click 1` により「取引（市場）」ボタン座標をクリックし、再度スクリーンショットを取得。
+- 結果:
+  - CLICK_EXIT=0 で入力が通り、クリック後のスクリーンショットで「Trade」ウィンドウ（「取引 / 市場 / 委託販売 / 定期市」）が開いたことを確認。
+  - なお、Xvfb 環境にウィンドウマネージャが存在しないため `xdotool windowactivate` は `_NET_ACTIVE_WINDOW` 非対応エラーとなる。座標指定のクリックや `--window` なしのキー送信で操作する必要がある。

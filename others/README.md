@@ -6,6 +6,7 @@
 ## 現行の入口（others直下）
 - [はじめに.txt](はじめに.txt)：GitHub/PR運用、承認・検証・資料整理ルール
 - [引継.txt](引継.txt)：現在の方針、実装状態、次タスク、注意点
+- [並行作業ルール.txt](並行作業ルール.txt)：別担当・別環境の作業境界、ブランチ・push・PR、初回環境確認（ENV-0）
 - [Guild of Merchants 憲法](00_Guild_of_Merchants_憲法_v1.0_2026-03-16.txt)：ゲーム設計上の最上位原則
 - このREADME：資料の分類・参照先
 
@@ -148,3 +149,7 @@
 
 - MR-5b-1 委託直送・混載・物流NPC商圏 [仕様](specs/gom_phase4c02c_mr5b1_carrier_spec_2026-12-14.txt) / [試遊と検算](tests/gom_c02c_mr5b1_carrier_reproduce.md)
 - MR-5b-B 街道単位の基礎物流 [仕様](specs/gom_phase4c02c_mr5bb_background_spec_2026-12-14.txt) / [検証結果](tests/gom_c02c_mr5bb_background_summary.txt) / [再現](tests/gom_c02c_mr5bb_background_reproduce.md)
+
+## イベント開発（EV）
+- [イベント全体設計・並行開発計画](specs/gom_event_development_design_2026-12-14.txt)：移動・個人・世界イベント、経済接続境界、EV-0～7の工程。詳細未確定を区別。
+- [EV-0 技術監査仕様](specs/gom_ev0_event_audit_spec_2026-12-14.txt)／[検証票](tests/gom_ev0_event_audit_test_2026-12-14.txt)：コード変更なし、監査未着手。

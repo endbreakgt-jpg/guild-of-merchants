@@ -139,3 +139,6 @@
 - MR-4 [仕様](gom_phase4c02c_mr4_player_trade_spec_2026-12-13.txt) / [実装・検証結果](../tests/gom_c02c_mr4_player_trade_summary.txt)
 
 - [MR-5b-1 委託直送・混載・物流NPC商圏](gom_phase4c02c_mr5b1_carrier_spec_2026-12-14.txt)
+
+- [イベント全体設計・並行開発計画（2026-12-14）](gom_event_development_design_2026-12-14.txt)：移動・個人・世界イベントの設計相談集約、未確定項目、経済との境界とEV工程。
+- [EV-0 技術監査仕様](gom_ev0_event_audit_spec_2026-12-14.txt)：責任者側設計に基づく現行実装監査。コード変更なし。
