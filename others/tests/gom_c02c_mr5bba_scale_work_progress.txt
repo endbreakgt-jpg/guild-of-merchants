@@ -1,10 +1,8 @@
 Guild of Merchants / MR-5b-Ba 作業進捗
-2026-12-15 / 設計文書のみ・実装未着手
+2026-12-15 / 実装中
 基準main 488c4d664a5a9e15c483eadf2a2bb64fffa841c3（PR77マージ済、README両工程保持確認）
 branch docs/phase4c02c-mr5bba-scale-20261215
 仕様 others/specs/gom_phase4c02c_mr5bba_scale_spec_2026-12-15.txt
 検証 others/tests/gom_phase4c02c_mr5bba_scale_test_2026-12-15.txt
 前工程 others/tests/gom_c02c_mr5bb_background_summary.txt / reproduce.md / work_progress.txt
-U0〜U2 未着手、A01/02・B00/01/02・W01 未実施、T3/T4対象外。
-次回 U0 起動時係数の設定と互換境界から。既定off、従来0.05不変、新規0.025代表120日1条件。商機追跡は観測のみ。外乱試験はMR5b-Bb候補として別承認、イベント班のファイルに触れない。係数正式採用は未決定。
-実装担当は次工程の索引・引継更新時にPR77マージ済みへ訂正し、他班変更を保持。mainマージは責任者。
+U0 係数の厳格な起動指定・UI・tick適用。次は観測と独立検算。

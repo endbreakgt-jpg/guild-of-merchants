@@ -23,6 +23,18 @@ var market
 var startup_error := ""
 
 
+func _factor(args: PackedStringArray) -> int:
+    var factor := 0
+    for arg in args:
+        if arg == "--mr5bb-factor":
+            return -1
+        if arg.begins_with("--mr5bb-factor="):
+            if factor != 0 or background != "background_v1" or competition != "carrier_v1":
+                return -1
+            factor = {"0.025":1, "0.05":2}.get(arg.trim_prefix("--mr5bb-factor="), -1)
+    return factor if factor != 0 else 2
+
+
 func _ready() -> void:
     for option in OS.get_cmdline_user_args():
         if option.begins_with("--mr5a="):
@@ -37,6 +49,11 @@ func _ready() -> void:
         startup_error = "invalid background mode"
         $Status.text = startup_error
         return
+    var factor := _factor(OS.get_cmdline_user_args())
+    if factor < 0:
+        startup_error = "invalid background factor"
+        $Status.text = startup_error
+        return
     var candidate := World.new()
     candidate.name = "World"
     var selected := candidate.select_mr4_sandbox(self)
@@ -46,7 +63,7 @@ func _ready() -> void:
         selected = candidate.economy_profile_status()
     if selected.ok:
         market = preload("res://scripts/mr4_trade.gd").new()
-        if market.start(candidate):
+        if market.start(candidate, factor):
             world = candidate
             $Status.hide()
             if render:
