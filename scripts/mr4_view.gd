@@ -211,7 +211,7 @@ func _build_map(right: Control) -> void:
 func _focus_map() -> void:
     var dest: String = world.player.dest if world.player.enroute else _city
     var path := []
-    if dest in world.adj.get(world.player.city, []):
+    if dest in session.neighbors(world.player.city):
         path = [world.player.city, dest]
     _map.set_focus_city(dest)
     _map.set_selected_route(path)
@@ -285,6 +285,8 @@ func _refresh() -> void:
             _guide.message.text = "基礎物流 " + session.background.coefficient() + "　" + _guide.message.text.replace("確定入荷", "委託入荷")
         _guide.message.mouse_filter = Control.MOUSE_FILTER_STOP
         _guide.message.tooltip_text = "内＝中心、外＝外縁　初回ガイドは競争offのみ。\n" + "\n".join(incoming)
+    if not session.closed_edges.is_empty():
+        _guide.message.text = "RT01 本日通行不可　" + _guide.message.text
     _day.disabled = not session.stopped.is_empty()
     _day.text = "移動を1日進める" if travelling else "1日待機"
     _map.set_map_input_enabled(not travelling and not _busy)
@@ -295,7 +297,7 @@ func _refresh() -> void:
     _neighbors.add_item("隣接する移動先")
     _neighbors.set_item_disabled(0, true)
     _neighbors.selected = 0
-    for dest in world.adj.get(world.player.city, []):
+    for dest in session.neighbors(world.player.city):
         var cost: Dictionary = session.move_quote(dest)
         if not cost.is_empty():
             _neighbors.add_item("%s　%d日" % [world.get_city_name(dest), cost.days])

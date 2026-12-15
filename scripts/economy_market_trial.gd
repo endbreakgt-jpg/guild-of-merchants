@@ -246,7 +246,7 @@ func get_catalog() -> Dictionary:
 
 
 func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionary, incoming: Dictionary,
-    detail: bool, fail_at: String, revised_roads: Variant = null, audit := false, merchant_inputs = null) -> Dictionary:
+    detail: bool, fail_at: String, revised_roads: Variant = null, audit := false, merchant_inputs = null, sync_forecast := false) -> Dictionary:
     if not (fail_at in ["", "production", "household", "service", "commit"]
             or ((_price_system != null or _regional != null) and fail_at == "price") or (_purpose != null and fail_at == "purpose")
             or (not _external.is_empty() and fail_at in ["forecast", "external"])
@@ -433,7 +433,18 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
                 "protection": protected, "activity": purpose.observed_activity(),
                 "substitution_limits": _purpose_substitution_limits(c.report, b.report.flows, household_stock)}
     if _purpose_orders != null:
-        var orders := _purpose_orders.prepare(day, _purpose_book, purpose, b.candidate, c.candidate,
+        var planner := _purpose_orders
+        if sync_forecast and revised_roads != null:
+            # The live planner remains usable until this entire day is adopted.
+            planner = PurposeOrders.new()
+            planner._products = _purpose_orders._products
+            planner._nominal = _purpose_orders._nominal
+            planner._demand = _purpose_orders._demand
+            var active: Array = _regional_settings.roads.filter(func(r): return not r.route_id in revised_roads)
+            if not planner._roads.configure({"cities":_regional_settings.cities, "routes":active}):
+                return failure("invalid forecast graph")
+            candidate["revised_planner"] = planner
+        var orders := planner.prepare(day, _purpose_book, purpose, b.candidate, c.candidate,
             _services, closing_reference if _regional != null else candidate.price, funds, detail, closing_regional, not _external.is_empty(), fail_at, merchant_inputs)
         if not orders.ok:
             return orders
@@ -469,6 +480,8 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
 
 
 func adopt(candidate: Dictionary) -> void:
+    if candidate.has("revised_planner"):
+        _purpose_orders = candidate.revised_planner
     if candidate.has("regional_model"):
         if candidate.has("external"):
             _external = candidate.external

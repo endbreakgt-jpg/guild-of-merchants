@@ -14,6 +14,20 @@ func digest() -> String:
     return state
 
 
+func road_state() -> Dictionary:
+    var forecast = m.core._purpose_orders._roads
+    var graph := {"active":m.roads._roads.keys(), "adj":{}, "distance":forecast.distances,
+        "horizon":forecast.horizon, "price":m.core._regional.fingerprint(),
+        "movement":m.roads.fingerprint(), "closed":m.closed_edges,
+        "regional_closed":m.core._regional_history.segments.back().closed}
+    for city in w.cities:
+        graph.adj[city] = m.neighbors(city)
+        assert(graph.adj[city].size() == forecast.adjacent[city].size())
+        for dst in graph.adj[city]:
+            assert(forecast.adjacent[city].has(dst))
+    return graph
+
+
 func play():
     var args := OS.get_cmdline_user_args()
     var kind := args[0]
@@ -29,10 +43,17 @@ func play():
     assert(m.ready() and m.competing and OS.has_environment("XDG_DATA_HOME"))
     out = FileAccess.open(args[2], FileAccess.WRITE)
     var scale: String = "off" if m.background == null else m.background.coefficient()
-    write({"scale":scale, "scale_hash":scale.sha256_text(), "schema": 3, "mode": kind, "source": args[3], "seed": 40401, "engine": Engine.get_version_info().string,
+    var diagnostic := args.has("--road-audit")
+    var header := {"scale":scale, "scale_hash":scale.sha256_text(), "schema": 3, "mode": kind, "source": args[3], "seed": 40401, "engine": Engine.get_version_info().string,
         "settings": w._market_trial_options, "meta": m.core._metadata, "initial": packed().merged(actors()),
-        "digest": digest(), "geo": JSON.stringify([w.cities, w.routes, w.city_ports, w._warehouse.definitions], "", true, true).sha256_text()})
+        "digest": digest(), "geo": JSON.stringify([w.cities, w.routes, w.city_ports, w._warehouse.definitions], "", true, true).sha256_text()}
+    if diagnostic:
+        header["shock"] = m.SHOCK if m._shock_enabled else {}
+        header["graph"] = road_state()
+        header["areas"] = m.areas
+    write(header)
     for i in count:
+        var outgoing: Array = m.closed_edges
         events = []
         plan = {}
         evidence = {}
@@ -60,6 +81,16 @@ func play():
             frame["background"] = [m.background.shipment, m.background.arrival, m.background.cargo]
         if audit:
             frame["observed_targets"] = observations
+        if diagnostic:
+            var graph := road_state()
+            frame["road"] = {"depart":outgoing, "graph":graph,
+                "digest":JSON.stringify([header.shock, graph, frame.digest], "", true, true).sha256_text()}
+            if audit:
+                frame["reference"] = m.core._regional_reference
+                frame["sources"] = {}
+                for k in m.core._purpose_book.open:
+                    var order: Dictionary = m.core._purpose_book.open[k]
+                    frame.sources[k] = [order.source_kind, order.source_city, order.lead]
         write(frame)
     write({"complete": true, "day": w.day, "rng": randi()})
     out.close()

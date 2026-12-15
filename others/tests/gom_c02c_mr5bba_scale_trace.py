@@ -110,7 +110,7 @@ def period_stats(frames, first, end):
     return {k:round(v,7) for k,v in stats.items()}
 
 
-def trace(path, accounts=None):
+def trace(path, accounts=None, settle_fare=False):
     with path.open() as stream:
         header = json.loads(next(stream))
         frames = {119:header['initial']}
@@ -167,7 +167,13 @@ def trace(path, accounts=None):
             if not row['loaded']:
                 row['status']='left'
                 continue
-            snapshot(row,'depart',departures[day],frames[day]['funds'],n)
+            funds = frames[day]['funds']
+            if settle_fare:
+                # Only the destination budgets enter this snapshot. Purchases settled at src.
+                funds = {k:funds[k].copy() for k in ('public','private')}
+                funds['private'][dst] += move['travel']
+                funds['public'][dst] += move['tax'] + move['toll']
+            snapshot(row,'depart',departures[day],funds,n)
             same = oid==row['depart_id']
             row['stale'] = n-(row['depart_target'] if same else 0)
             eta = plan['arrival']
