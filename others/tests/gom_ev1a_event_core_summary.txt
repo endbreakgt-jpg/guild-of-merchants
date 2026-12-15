@@ -32,14 +32,14 @@ PR: #81 (https://github.com/endbreakgt-jpg/guild-of-merchants/pull/81)
 - E-01 (U4 保存): OK（ev1a_test.gd: 全6フェーズ JSON往復復元、>2^53 の64bit seed/state一致、別インスタンス復元後の継続抽選一致）
 - E-02 (U4 境界): OK（ev1a_test.gd: effect_pendingでmock適用済み/runner未受領の対保存・復元・再送で同一receipt/適用回数不変）
 - E-03 (U4 不正復元): OK（ev1a_test.gd: schema違い/catalog不一致/不正RNG文字列/phase矛盾/重複trigger拒否、失敗時稼働状態不変）
-- F-01 (U5 総合): OK（`godot --headless --path . --script res://scripts/events/tests/ev1a_test.gd` EXIT=0 全18件OK・実行時エラー/警告0件、失敗時exit 1実装、`--quit-after 30` EXIT=0 既知baseline警告のみ）
-- F-02 (U5 非接続): OK（`scripts/events/` 内にグローバルRNG/class_name/既存UI・セーブ参照なし、許可範囲外ファイル変更なし）
+- F-01 (U5 総合): OK（`godot --headless --path . --script res://scripts/events/tests/ev1a_test.gd` EXIT=0・ALL 18/18 CASES PASSED・実行時エラー/警告0件、`--quit-after 30` EXIT=0 既知baseline警告のみ）
+- F-02 (U5 非接続): OK（製品コード `scripts/events/*.gd` 内にグローバル乱数関数/class_name/既存UI・セーブ参照0件、試験対照用 `seed`/`randi` は `tests/ev1a_test.gd` に隔離、許可範囲外変更なし）
 - F-03 (U5 提出): OK（README・reproduce・summary・work_progress更新、commit/push・リモートSHA照合・PR #81報告）
 - R-01 (レビュー修正 カタログ隔離): OK（setup時に`U.deep_copy(catalog)`を保持し、呼び出し元からの変更が実行器に影響しないことを確認）
-- R-02 (レビュー修正 保存復元整合): OK（import_stateでactive型/カテゴリ/成立条件/有効選択肢/結果条件/効果要求/request_id-instance_id対応/counter-trigger数/履歴日付整合を検証、不正時に実行時エラーなく拒否し状態・RNG不変）
+- R-02 / R-02a (レビュー修正 保存復元整合): OK（import_stateでactive型/カテゴリ/成立条件/有効選択肢/結果条件/効果要求/request_id-instance_id対応/counter-trigger数/履歴日付整合、および最新instance_id==counter厳密一致を検証。counter未満の過去instance_id拒否・状態/乱数不変を確認）
 - R-03 (レビュー修正 模擬適用器): OK（apply_request・import_stateで全効果型/引数と台帳内applied_effectsの順序/内容一致を検証、不正時に台帳・適用回数不変）
-- R-04 (レビュー修正 結果ウェイト上限): OK（auto_outcomes/choice.outcomesの合計ウェイトINT32_MAX上限を状態更新・RNG消費前に検証、超過時状態・RNG不変）
-- R-05 (レビュー修正 検証補強): OK（travel/personal相互非干渉、固定seedグローバル乱数非干渉、記述順変更時の実抽選一致、拒否receipt保存復元、不正データ追加試験、テスト中エラー/警告0件確認）
+- R-04 / R-04a (レビュー修正 結果ウェイト上限): OK（auto_outcomes/choice.outcomesの合計ウェイトINT32_MAX上限を抽選・状態更新前に検証。force_idなし通常抽選経路で個別<=1000000・合計>INT32_MAXの2148結果定義を検出し乱数・状態・履歴不変を確認）
+- R-05 / R-05a (レビュー修正 検証補強・手順): OK（travel/personal相互非干渉、固定seedグローバル乱数非干渉、記述順変更時の実抽選一致、拒否receipt保存復元、完了マーカー未到達の途中中断をNG扱いする保証、再現手順の機械的合否判定および製品/試験コード分離監査を整備）
 - 対象外: Windows実画面確認、GUI/Event Lab、移動ダイス式、世界イベント、実経済決済・既存セーブ統合、長期経済試験T2〜T4
 
 3. 既知の制約・EV-1b引継事項

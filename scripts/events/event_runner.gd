@@ -125,6 +125,15 @@ func begin(trigger_id: String, category: String, context: Dictionary, none_weigh
                 "valid_autos": elig.valid_autos,
             })
 
+        # 抽選前に自動報告候補の結果合計ウェイト上限を検証（乱数非消費保証）
+        for c in candidates:
+            var cev: Dictionary = events[c["id"]]
+            if cev["intro_dialog_id"] == null:
+                var csum := _sum_outcome_weights(c["valid_autos"])
+                if not csum.ok:
+                    return csum
+                c["auto_total"] = csum.total
+
         if candidates.is_empty():
             selected_eid = ""
         elif candidates.size() == 1 and nw == 0:
@@ -146,7 +155,7 @@ func begin(trigger_id: String, category: String, context: Dictionary, none_weigh
                         selected_valid_autos = c["valid_autos"]
                         break
 
-    # introなしの自動報告時は状態更新前にoutcome合計ウェイト上限を検証
+    # introなしの自動報告時は状態更新前にoutcome合計ウェイト上限を検証（force_id経路含む）
     var pre_auto_total: int = 0
     if selected_eid != "" and events[selected_eid]["intro_dialog_id"] == null:
         var sum_r := _sum_outcome_weights(selected_valid_autos)
@@ -759,13 +768,9 @@ func _pick_outcome_with_total(sorted_outcomes: Array, total: int, category: Stri
 
 
 static func _is_valid_instance_id_for_counter(instance_id: String, counter: int) -> bool:
-    if not instance_id.begins_with("evrun_"):
+    if counter < 1:
         return false
-    var suffix := instance_id.substr(6)
-    if suffix.length() < 6 or not suffix.is_valid_int():
-        return false
-    var n := suffix.to_int()
-    return n >= 1 and n <= counter and instance_id == ("evrun_%06d" % n)
+    return instance_id == ("evrun_%06d" % counter)
 
 
 func _build_request(instance_id: String, event_id: String, outcome: Dictionary) -> Dictionary:

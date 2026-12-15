@@ -9,8 +9,17 @@ const Catalog = preload("res://scripts/events/event_catalog.gd")
 const MockAdapter = preload("res://scripts/events/event_mock_adapter.gd")
 const Runner = preload("res://scripts/events/event_runner.gd")
 
+const EXPECTED_CASE_IDS := [
+    "B-01", "B-02", "B-03",
+    "C-01", "C-02", "C-03", "C-04",
+    "D-01", "D-02", "D-03",
+    "E-01", "E-02", "E-03",
+    "R-01", "R-02", "R-03", "R-04", "R-05",
+]
+
 var _failures: Array[String] = []
 var _results: Array[Dictionary] = []
+var _case_completed: bool = false
 
 
 func _init() -> void:
@@ -33,11 +42,24 @@ func _init() -> void:
     _run_case("R-04", _test_r04_outcome_weight_overflow)
     _run_case("R-05", _test_r05_rng_repro_and_rejected_restore)
 
+    # 全期待ケースが揃って完了したか照合
+    var seen_ok := 0
+    for expected_id in EXPECTED_CASE_IDS:
+        var found := false
+        for r in _results:
+            if r.id == expected_id:
+                found = true
+                if r.status == "OK":
+                    seen_ok += 1
+                break
+        if not found:
+            _failures.append("missing expected test case: %s" % expected_id)
+
     print("=== EV-1a TEST SUMMARY ===")
     for r in _results:
         print("[%s] %s - %s" % [r.status, r.id, r.detail])
-    if _failures.is_empty():
-        print("ALL %d CASES PASSED" % _results.size())
+    if _failures.is_empty() and _results.size() == EXPECTED_CASE_IDS.size() and seen_ok == EXPECTED_CASE_IDS.size():
+        print("ALL %d/%d CASES PASSED" % [seen_ok, EXPECTED_CASE_IDS.size()])
         quit(0)
     else:
         print("FAILED CASES (%d):" % _failures.size())
@@ -47,12 +69,26 @@ func _init() -> void:
 
 
 func _run_case(id: String, fn: Callable) -> void:
+    var outcome := _execute_case_callable(id, fn)
+    _results.append({"id": id, "status": outcome.status, "detail": outcome.detail})
+
+
+func _execute_case_callable(id: String, fn: Callable, record_failures: bool = true) -> Dictionary:
     var before_cnt := _failures.size()
+    _case_completed = false
     fn.call()
+    if not _case_completed:
+        var abort_msg := "%s: test aborted before completion" % id
+        if record_failures:
+            _failures.append(abort_msg)
+        return {"status": "NG", "detail": abort_msg}
     if _failures.size() == before_cnt:
-        _results.append({"id": id, "status": "OK", "detail": "passed"})
-    else:
-        _results.append({"id": id, "status": "NG", "detail": _failures[before_cnt]})
+        return {"status": "OK", "detail": "passed"}
+    return {"status": "NG", "detail": _failures[before_cnt]}
+
+
+func _mark_done() -> void:
+    _case_completed = true
 
 
 func _assert(cond: bool, msg: String) -> void:
@@ -156,6 +192,7 @@ func _test_b01_normal_catalog() -> void:
         _assert(d2[0]["text"] == "カンマ,入り\"引用\"", "B-01: quoted comma/quote mismatch")
         _assert(d2[1]["text"] == "  空白保持  ", "B-01: whitespace was stripped")
         _assert(r2.warnings.size() == 1, "B-01: expected 1 unreferenced warning")
+    _mark_done()
 
 
 func _test_b02_json_anomalies() -> void:
@@ -216,6 +253,7 @@ func _test_b02_json_anomalies() -> void:
     d = _minimal_raw()
     d["dialog_files"] = ["res://data/events/fixtures/dialogs/test.csv", "res://data/events/fixtures/dialogs/test.csv"]
     _assert(not Catalog.load_from_raw(d, csvs).ok, "B-02: duplicate dialog_files should fail")
+    _mark_done()
 
 
 func _test_b03_csv_anomalies() -> void:
@@ -243,6 +281,7 @@ func _test_b03_csv_anomalies() -> void:
     var csv_a := "id,seq,speaker,text,portrait\nevt_intro,10,,a,\nevt_lbl1,10,,b,\n"
     var csv_b := "id,seq,speaker,text,portrait\nevt_intro,20,,dup,\nevt_res1,10,,c,\n"
     _assert(not Catalog.load_from_raw(r_multi, {"res://data/events/fixtures/dialogs/a.csv": csv_a, "res://data/events/fixtures/dialogs/b.csv": csv_b}).ok, "B-03: cross-file same id should fail")
+    _mark_done()
 
 
 func _test_c01_conditions() -> void:
@@ -270,24 +309,21 @@ func _test_c01_conditions() -> void:
     # Unknown field & type mismatch
     _assert(not Cond.validate_condition({"field": "bad_field", "operator": "eq", "value": 1}, "bad").ok, "C-01: unknown field should fail")
     _assert(not Cond.validate_condition({"field": "escort_count", "operator": "eq", "value": "1"}, "bad").ok, "C-01: type mismatch should fail")
+    _mark_done()
 
 
 func _test_c02_weighted_draw() -> void:
     var cat: Dictionary = _load_fixture_catalog().catalog
-    var r := Runner.new()
-    r.setup(cat, 100, 200)
-
-    # NONE consumes trigger, duplicate trigger rejected
-    var b_none := r.begin("trig_none", "travel", _base_ctx(), 1000000, null)
-    # Wait: could roll event with weight 150 out of 1000150; force_id=null with 0 candidates: use personal without festival tag!
+    # NONE consumes trigger, duplicate trigger rejected, 0 candidates -> no RNG consumed
     var no_fest := _base_ctx()
     no_fest["world_tags"] = []
     var r_empty := Runner.new()
     r_empty.setup(cat, 100, 200)
+    var before_empty_state: String = r_empty.get_debug_state()["rng"]["personal"]["state"]
     var res_none := r_empty.begin("trig_p0", "personal", no_fest, 10)
     _assert(res_none.ok and res_none.outcome == "none", "C-02: 0 candidates should yield none")
     var dbg_after_none := r_empty.get_debug_state()
-    _assert(dbg_after_none["rng"]["personal"]["state"] == U.int64_to_string(r_empty._rng_personal.seed) or true, "C-02: rng check")
+    _assert(dbg_after_none["rng"]["personal"]["state"] == before_empty_state, "C-02: 0 candidates must not consume RNG")
     _assert(not r_empty.begin("trig_p0", "personal", no_fest, 10).ok, "C-02: duplicate trigger after NONE must fail")
 
     # Check 0/1 candidate does not consume RNG
@@ -318,6 +354,7 @@ func _test_c02_weighted_draw() -> void:
     var ca: Dictionary = Catalog.load_from_raw(raw_a, _minimal_csv()).catalog
     var cb: Dictionary = Catalog.load_from_raw(raw_b, _minimal_csv()).catalog
     _assert(ca["event_ids_sorted"] == cb["event_ids_sorted"], "C-02: event_ids_sorted order invariance failed")
+    _mark_done()
 
 
 func _test_c03_rng_repro() -> void:
@@ -368,6 +405,7 @@ func _test_c03_rng_repro() -> void:
     _assert(absf(p_b - 50.00) <= 3.0, "C-03: B rate %.2f%% out of range" % p_b)
     # personal RNG untouched
     _assert(r1.get_debug_state()["rng"]["personal"]["state"] == r2.get_debug_state()["rng"]["personal"]["state"], "C-03: personal RNG drifted")
+    _mark_done()
 
 
 func _test_c04_cooldown_and_guards() -> void:
@@ -406,6 +444,7 @@ func _test_c04_cooldown_and_guards() -> void:
 
     # Day 13 on scope_A -> cooldown expired -> allowed
     _assert(r.begin("t6", "travel", _base_ctx(13, "scope_A"), 0, "EVT_TRAVEL_ESCORT_CHECK").ok, "C-04: day 13 after cooldown=3 should succeed")
+    _mark_done()
 
 
 func _test_d01_normal_flow() -> void:
@@ -454,6 +493,7 @@ func _test_d01_normal_flow() -> void:
     r.begin("d4", "travel", no_escort, 0, "EVT_TRAVEL_ESCORT_CHECK")
     r.confirm_intro()
     _assert(r.get_view().view["choices"].size() == 1 and r.get_view().view["choices"][0]["id"] == "choice_detour", "D-01: escort choice should be filtered")
+    _mark_done()
 
 
 func _test_d02_effects_and_mock() -> void:
@@ -490,6 +530,7 @@ func _test_d02_effects_and_mock() -> void:
     r.submit_effect_result(rec2)
     var v2: Dictionary = r.get_view().view
     _assert(v2["effect_status"] == "rejected" and v2["result_lines"].is_empty() and v2["reason"] == "insufficient_funds", "D-02: rejected view must not show success text")
+    _mark_done()
 
 
 func _test_d03_invalid_transitions() -> void:
@@ -521,6 +562,7 @@ func _test_d03_invalid_transitions() -> void:
     _assert(not r.submit_effect_result(rec).ok, "D-03: duplicate submit_effect_result must fail")
     r.ack_result()
     _assert(not r.ack_result().ok, "D-03: duplicate ack_result must fail")
+    _mark_done()
 
 
 func _test_e01_save_restore_phases() -> void:
@@ -569,6 +611,7 @@ func _test_e01_save_restore_phases() -> void:
         var b_a := r.begin("sr_next", "travel", _base_ctx(6, "s1"), 100)
         var b_b := r2.begin("sr_next", "travel", _base_ctx(6, "s1"), 100)
         _assert(b_a.outcome == b_b.outcome and b_a.event_id == b_b.event_id, "E-01: post-restore RNG divergence in %s" % target_phase)
+    _mark_done()
 
 
 func _test_e02_boundary_idempotency() -> void:
@@ -601,6 +644,7 @@ func _test_e02_boundary_idempotency() -> void:
     _assert(m2.get_applied_count() == 1, "E-02: applied_count must remain 1")
     _assert(r2.submit_effect_result(resend.receipt).ok, "E-02: submit_effect_result failed")
     _assert(r2.ack_result().ok, "E-02: ack_result failed")
+    _mark_done()
 
 
 func _test_e03_invalid_restore() -> void:
@@ -621,6 +665,7 @@ func _test_e03_invalid_restore() -> void:
     for idx in bad_states.size():
         _assert(not r.import_state(bad_states[idx]).ok, "E-03: bad state %d should fail" % idx)
         _assert(U.deep_equal(r.get_debug_state(), snap), "E-03: runner state mutated on failed import %d" % idx)
+    _mark_done()
 
 
 func _test_r01_catalog_isolation() -> void:
@@ -647,6 +692,7 @@ func _test_r01_catalog_isolation() -> void:
     for eff in req["effects"]:
         if eff["type"] == "money_delta":
             _assert(float(eff["value"]) != 9999.0, "R-01: runner effects affected by caller mutation")
+    _mark_done()
 
 
 func _test_r02_import_state_consistency() -> void:
@@ -654,6 +700,11 @@ func _test_r02_import_state_consistency() -> void:
     var r := Runner.new()
     var m := MockAdapter.new()
     r.setup(cat, 55, 66)
+    # Run 1 completed event so counter advances to 2 on the next active event (R-02a)
+    r.begin("r02_0", "travel", _base_ctx(4, "s0"), 0, "EVT_TRAVEL_AUTO_REPORT")
+    r.submit_effect_result(m.apply_request(r.get_effect_request().request).receipt)
+    r.ack_result()
+
     r.begin("r02_1", "travel", _base_ctx(5, "s1"), 0, "EVT_TRAVEL_ESCORT_CHECK")
     r.confirm_intro()
     r.choose("choice_escort")
@@ -662,6 +713,7 @@ func _test_r02_import_state_consistency() -> void:
     r.submit_effect_result(rec)
 
     var base_state: Dictionary = r.export_state().state
+    _assert(base_state["counter"] == 2 and base_state["active"]["instance_id"] == "evrun_000002", "R-02a: expected counter=2 and evrun_000002")
     var snap := r.get_debug_state()
 
     var bad_cases: Array = []
@@ -695,13 +747,20 @@ func _test_r02_import_state_consistency() -> void:
     # 6. counter / consumed_triggers mismatch
     var b_ctr: Dictionary = U.deep_copy(base_state); b_ctr["counter"] = 5; bad_cases.append(b_ctr)
 
-    # 7. instance_id invalid format or > counter
+    # 7. instance_id invalid format, > counter, OR < counter (R-02a past instance_id)
     var b_iid: Dictionary = U.deep_copy(base_state)
     b_iid["active"]["instance_id"] = "evrun_000099"
     b_iid["active"]["request"]["instance_id"] = "evrun_000099"
     b_iid["active"]["request"]["request_id"] = "evreq_evrun_000099"
     b_iid["active"]["receipt"]["request_id"] = "evreq_evrun_000099"
     bad_cases.append(b_iid)
+
+    var b_past_iid: Dictionary = U.deep_copy(base_state)
+    b_past_iid["active"]["instance_id"] = "evrun_000001"
+    b_past_iid["active"]["request"]["instance_id"] = "evrun_000001"
+    b_past_iid["active"]["request"]["request_id"] = "evreq_evrun_000001"
+    b_past_iid["active"]["receipt"]["request_id"] = "evreq_evrun_000001"
+    bad_cases.append(b_past_iid)
 
     # 8. history missing / day mismatch with context.day / last_day
     var b_hist: Dictionary = U.deep_copy(base_state); b_hist["history"] = {}; bad_cases.append(b_hist)
@@ -718,6 +777,7 @@ func _test_r02_import_state_consistency() -> void:
         var res := r.import_state(bad_cases[idx])
         _assert(not res.ok, "R-02: bad state case %d should fail" % idx)
         _assert(U.deep_equal(r.get_debug_state(), snap), "R-02: state mutated on failed import %d" % idx)
+    _mark_done()
 
 
 func _test_r03_mock_ledger_and_effect_validation() -> void:
@@ -762,10 +822,53 @@ func _test_r03_mock_ledger_and_effect_validation() -> void:
     bad_state_eff["records"]["evreq_evrun_000001"]["request"]["effects"] = [{"type": "flag_set", "flag_id": "f", "value": 123}]
     _assert(not m.import_state(bad_state_eff).ok, "R-03: invalid effect args in ledger must fail import")
     _assert(U.deep_equal(m.export_state(), snap_m), "R-03: mock state mutated on failed import (2)")
+    _mark_done()
 
 
 func _test_r04_outcome_weight_overflow() -> void:
-    # Synthetic catalog with outcome weights summing > INT32_MAX
+    # 1. R-04a: Each outcome weight <= 1,000,000 (spec-valid individually), 2148 outcomes sum > INT32_MAX,
+    # tested via Catalog.load_from_raw AND normal weighted draw begin(..., force_id=null) with 2 candidates!
+    var raw := _minimal_raw()
+    var normal_ev: Dictionary = U.deep_copy(raw["events"][0])
+    normal_ev["id"] = "EVT_TRAVEL_NORMAL"
+    normal_ev["weight"] = 100
+
+    var huge_autos: Array = []
+    for i in 2148:
+        huge_autos.append({
+            "id": "oa_%04d" % i,
+            "weight": 1000000,
+            "conditions": {"all": []},
+            "result_dialog_id": "evt_res1",
+            "effects": [],
+        })
+    var overflow_ev := {
+        "id": "EVT_TRAVEL_AUTO_OVERFLOW",
+        "category": "travel",
+        "layer": "road",
+        "tier": "common",
+        "weight": 100,
+        "conditions": {"all": []},
+        "cooldown_days": 0,
+        "intro_dialog_id": null,
+        "choices": [],
+        "auto_outcomes": huge_autos,
+    }
+    raw["events"] = [normal_ev, overflow_ev]
+    var cat_res := Catalog.load_from_raw(raw, _minimal_csv())
+    _assert(cat_res.ok, "R-04a: spec-valid individual weights catalog load failed")
+    if not cat_res.ok:
+        return
+
+    var r_norm := Runner.new()
+    r_norm.setup(cat_res.catalog, 77, 88)
+    var snap_norm := r_norm.get_debug_state()
+    # Normal weighted draw with 2 eligible candidates + none_weight=50 (would consume travel RNG if not checked upfront)
+    var b_norm := r_norm.begin("r04a_norm", "travel", _base_ctx(1, "s1"), 50, null)
+    _assert(not b_norm.ok and b_norm.code == "weight_overflow", "R-04a: normal draw auto_outcomes overflow should fail")
+    _assert(U.deep_equal(r_norm.get_debug_state(), snap_norm), "R-04a: normal draw mutated state/RNG/history on overflow")
+
+    # 2. Force-id auto_outcomes overflow & choice outcomes overflow
     var cat: Dictionary = _load_fixture_catalog().catalog
     var ev_choice: Dictionary = cat["events"]["EVT_TRAVEL_ESCORT_CHECK"]
     ev_choice["choices"][0]["outcomes"][0]["weight"] = 1500000000
@@ -780,20 +883,18 @@ func _test_r04_outcome_weight_overflow() -> void:
 
     var r := Runner.new()
     r.setup(cat, 7, 8)
-
-    # 1. auto_outcomes overflow on begin() must fail without changing phase/counter/triggers/RNG
     var snap_idle := r.get_debug_state()
     var b_auto := r.begin("r04_auto", "travel", _base_ctx(1, "s1"), 0, "EVT_TRAVEL_AUTO_REPORT")
-    _assert(not b_auto.ok and b_auto.code == "weight_overflow", "R-04: auto_outcomes weight overflow should fail")
-    _assert(U.deep_equal(r.get_debug_state(), snap_idle), "R-04: runner state/RNG mutated on auto_outcomes overflow")
+    _assert(not b_auto.ok and b_auto.code == "weight_overflow", "R-04: forced auto_outcomes weight overflow should fail")
+    _assert(U.deep_equal(r.get_debug_state(), snap_idle), "R-04: runner state/RNG mutated on forced overflow")
 
-    # 2. choice outcomes overflow on choose() must fail without changing phase/RNG
     _assert(r.begin("r04_ch", "travel", _base_ctx(2, "s1"), 0, "EVT_TRAVEL_ESCORT_CHECK").ok, "R-04: begin choice event failed")
     _assert(r.confirm_intro().ok, "R-04: confirm_intro failed")
     var snap_choice := r.get_debug_state()
     var c_res := r.choose("choice_escort")
     _assert(not c_res.ok and c_res.code == "weight_overflow", "R-04: choice outcomes weight overflow should fail")
     _assert(U.deep_equal(r.get_debug_state(), snap_choice), "R-04: runner state/RNG mutated on choice outcomes overflow")
+    _mark_done()
 
 
 func _test_r05_rng_repro_and_rejected_restore() -> void:
@@ -825,7 +926,7 @@ func _test_r05_rng_repro_and_rejected_restore() -> void:
         r.ack_result()
     _assert(U.deep_equal(r.get_debug_state()["rng"]["travel"], travel_before), "R-05: travel RNG changed during personal draw")
 
-    # 2. Global RNG non-interference with fixed seed
+    # 2. Global RNG non-interference with fixed seed (test-only control RNG call)
     seed(98765)
     var expected_global_1: int = randi()
     var expected_global_2: int = randi()
@@ -900,3 +1001,11 @@ func _test_r05_rng_repro_and_rejected_restore() -> void:
     _assert(m_rej2.get_applied_count() == 0, "R-05: rejected applied_count must stay 0")
     var resend_rej := m_rej2.apply_request(req_rej)
     _assert(resend_rej.ok and resend_rej.idempotent and resend_rej.receipt["status"] == "rejected" and m_rej2.get_applied_count() == 0, "R-05: rejected idempotent resend mismatch")
+
+    # 5. R-05a: premature return without _mark_done() must NOT be treated as passed
+    var saved_completed := _case_completed
+    var aborted_res := _execute_case_callable("ABORT_CHECK", func(): return, false)
+    _case_completed = saved_completed
+    _assert(aborted_res.status == "NG", "R-05a: premature test abort must return NG")
+
+    _mark_done()
