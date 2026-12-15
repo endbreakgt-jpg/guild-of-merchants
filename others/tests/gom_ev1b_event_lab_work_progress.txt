@@ -2,7 +2,7 @@ Guild of Merchants / EV-1b 作業進捗
 作成: 2026-12-15
 基準main: 101cd51dfaff56c1faba306dfc161d916e8c6dc2
 ブランチ: docs/ev1b-event-lab-20261215
-PR: 作成後記入
+PR: #85 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/85（既存PRで継続）
 仕様: others/specs/gom_ev1b_event_lab_spec_2026-12-15.txt
 検証票: others/tests/gom_ev1b_event_lab_test_2026-12-15.txt
 前工程: PR #81マージ済、others/tests/gom_ev1a_event_core_summary.txt
