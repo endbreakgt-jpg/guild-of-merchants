@@ -56,13 +56,33 @@ func _authorized(id: String) -> bool:
 
 
 
-func start(world: World, factor := 2) -> bool:
+const SHOCK = {"mode":"rt01_v1", "edge":"RT01", "start":134, "end":144}
+var _shock_enabled := false
+var closed_edges := []
+var _adj := {}
+
+
+func neighbors(city: String) -> Array:
+    return _adj.get(city, [])
+
+
+func closure_for(day: int) -> Array:
+    if _shock_enabled and day >= SHOCK.start and day < SHOCK.end:
+        return [SHOCK.edge]
+    return []
+
+
+func start(world: World, factor := 2, shock := false) -> bool:
     if w != null or world._mr4_owner == null or world.get_parent() != world._mr4_owner \
             or not world._mr4_scene(world._mr4_owner) or world._market_trial == null:
         return false
     if world._mr4_owner.market != self or not world._mr4_owner.competition in ["off", "profit_v1", "carrier_v1"]:
         return false
     w = world
+    if shock and (factor != 1 or w._mr4_owner.competition != "carrier_v1" or w._mr4_owner.background != "background_v1"):
+        return false
+    _shock_enabled = shock
+    _adj = w.adj
     core = w._market_trial
     var reader := CsvLoader.new()
     var definitions := reader.load_csv_dicts(w.data_dir + w.key_items_file)

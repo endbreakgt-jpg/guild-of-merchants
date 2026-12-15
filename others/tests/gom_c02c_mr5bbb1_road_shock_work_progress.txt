@@ -1,10 +1,8 @@
 Guild of Merchants / MR-5b-Bb-1 作業進捗
-2026-12-15 / 設計文書のみ・実装未着手
+2026-12-15 / 実装中
 基準main 7a70dd4477a564293a635dc194d6a46811a68688（PR82マージ済）
 branch docs/phase4c02c-mr5bbb1-road-shock-20261215
 仕様 others/specs/gom_phase4c02c_mr5bbb1_road_shock_spec_2026-12-15.txt
 検証 others/tests/gom_phase4c02c_mr5bbb1_road_shock_test_2026-12-15.txt
 前工程 others/tests/gom_c02c_mr5bba_scale_summary.txt / reproduce.md / work_progress.txt
-U0〜U3未着手、A01〜03/B00〜01/W01未実施。T3/T4対象外。
-S1 RT01 Day134〜143封鎖、Day144再開、Day119→164、0.025。S0は旧DLBa45日分を原本確認の上再利用。実行経路/相場/注文Forecastを同期、既出発はETA履行、商圏固定、閉鎖中tick増分なし。実行コード・マスターの変更は未実施。
-次回U0から。各条件終了ごとに証拠・SHA・再開点を更新する。引継・索引更新時にPR82マージ済みへ訂正、イベント班の変更を保持。突発需要はBb-2として別承認、mainマージは責任者。
+U0 日程・起動条件・開放隣接の境界。PR82のDLBa原本が環境にないためS0は45日のみ再取得。
