@@ -51,6 +51,9 @@ func play():
         header["shock"] = m.SHOCK if m._shock_enabled else {}
         header["graph"] = road_state()
         header["areas"] = m.areas
+    if m.core._ale_trial:
+        header["demand_shock"] = m.core.ALE
+        header["opening_prices"] = m.core._regional_reference.RE0003
     write(header)
     for i in count:
         var outgoing: Array = m.closed_edges
@@ -91,6 +94,12 @@ func play():
                 for k in m.core._purpose_book.open:
                     var order: Dictionary = m.core._purpose_book.open[k]
                     frame.sources[k] = [order.source_kind, order.source_city, order.lead]
+        if m.core._ale_trial:
+            var factor: int = m.core._household.ale_factor
+            frame["demand_state"] = {"factor":factor, "fingerprint":JSON.stringify(
+                [m.core.ALE,w.day,factor,frame.digest],"",true,true).sha256_text()}
+            if audit:
+                frame["ale"] = report.ale
         write(frame)
     write({"complete": true, "day": w.day, "rng": randi()})
     out.close()

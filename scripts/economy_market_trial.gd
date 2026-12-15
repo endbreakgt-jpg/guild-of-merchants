@@ -35,6 +35,8 @@ var _regional_history := {}
 var _regional_models := {}
 var _master: Master
 var _production: Production
+const ALE = {"mode":"ale_v1","city":"RE0003","group":"DG10","pid":"PR007","factor":3,"start":134,"end":144}
+var _ale_trial := false
 var _household: Household
 var _household_dir: String
 var _metadata: Dictionary = {}
@@ -245,6 +247,18 @@ func get_catalog() -> Dictionary:
     return _master.snapshot()
 
 
+func enable_ale_trial(day: int) -> bool:
+    if _ale_trial or day != 119 or _household._state.last_day != day or _regional == null or _external.is_empty():
+        return false
+    var plan: Dictionary = _household._catalog.plans.get(ALE.city + ":" + ALE.group, {})
+    if plan.get("city_id") != ALE.city or plan.get("group_id") != ALE.group or ALE.factor != 3 or ALE.end - ALE.start != 10:
+        return false
+    if not _household._catalog.groups[ALE.group].products.has(ALE.pid):
+        return false
+    _ale_trial = true
+    return true
+
+
 func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionary, incoming: Dictionary,
     detail: bool, fail_at: String, revised_roads: Variant = null, audit := false, merchant_inputs = null, sync_forecast := false) -> Dictionary:
     if not (fail_at in ["", "production", "household", "service", "commit"]
@@ -270,6 +284,12 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
             if _purpose != null and incoming[cid][pid] != 0.0:
                 return failure("purpose_stock_v1 rejects unattributed incoming stock")
     var purpose: PurposeStock
+    var today := _household
+    if _ale_trial:
+        if revised_roads != null:
+            return failure("incompatible road revision")
+        var factor: int = ALE.factor if day >= ALE.start and day < ALE.end else 1
+        today = _household.with_ale_factor(factor)
     var later := []
     var references := _regional_reference if _regional != null else prices
     if _purpose != null:
@@ -277,7 +297,7 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
             return failure("opening purpose stock does not match physical markets")
         purpose = _purpose.fork()
         purpose.observe = detail
-        var planned := _purpose_later_claims(_household, references)
+        var planned := _purpose_later_claims(today, references)
         if not planned.ok:
             return planned
         later = planned.claims
@@ -297,9 +317,9 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
                 household_stock[cid][pid] = purpose.available(cid, pid, "household", true)
     var c: Dictionary
     if _price_system == null and _regional == null:
-        c = _household.prepare_market_day(day, household_stock)
+        c = today.prepare_market_day(day, household_stock)
     else:
-        c = _household.prepare_market_day(day, household_stock, references)
+        c = today.prepare_market_day(day, household_stock, references)
     if not c.ok:
         return c
     if fail_at == "household":
@@ -455,6 +475,12 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
             if audit:
                 report["flows"] = flows
                 report["projection_days"] = orders.projection_days
+                if _ale_trial:
+                    report["ale"] = {"classes":c.report.classes["RE0003:DG10"],
+                        "available":household_stock.RE0003, "prices":references.RE0003,
+                        "substitutions":c.report.substitutions.filter(func(x): return x.city_id == ALE.city and x.group_id == ALE.group)}
+                    if merchant_inputs != null:
+                        report.ale["forecast"] = merchant_inputs.demand.demand.RE0003.PR007.household
             if detail:
                 report["external"] = orders.external.duplicate(true)
         candidate["purpose_book"] = orders.book

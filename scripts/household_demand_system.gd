@@ -17,6 +17,7 @@ const PHASES := ["current_normal_used", "current_substitute_used", "deferred_nor
 var _catalog: Dictionary = {}
 var _baseline: Dictionary = {}
 var _state: Dictionary = {}
+var ale_factor := 1
 
 
 func configure(master: Master, household_dir: String, start_day: Variant) -> Dictionary:
@@ -41,9 +42,33 @@ func get_price_projection(prices: Dictionary = {}) -> Dictionary:
     var normalized := _validate_input(prices, true)
     if not normalized.ok:
         return normalized
-    if normalized.value.is_empty():
-        return _baseline.duplicate(true)
-    return _projection(_catalog, normalized.value)
+    var result := _baseline.duplicate(true) if normalized.value.is_empty() else _projection(_catalog, normalized.value)
+    if ale_factor == 1 or not result.ok:
+        return result
+    # Only adjust the fresh projection. Keep baseline shares, price index and u0 intact.
+    var tiers: Dictionary = result.classes["RE0003:DG10"]
+    var products: Dictionary = _catalog.groups.DG10.products
+    if ale_factor != 3 or tiers.size() != Catalog.CLASSES.size():
+        return _failure("invalid ale projection")
+    var extra := 0.0
+    for tier in Catalog.CLASSES:
+        if not tiers.has(tier):
+            return _failure("invalid ale tier")
+        var row: Dictionary = tiers[tier]
+        var delta: float = (ale_factor - 1) * row.quantities.PR007
+        var total: float = row.u + delta * products.PR007.fulfillment_per_unit
+        if not _quantity(total):
+            return _failure("invalid ale total")
+        row["ordinary_u"] = row.u
+        row["extra_ale"] = delta
+        row.u = total
+        row.quantities.PR007 += delta
+        extra += delta
+        for pid in products:
+            var units: float = row.quantities[pid] * products[pid].fulfillment_per_unit
+            row.shares[pid] = units / total if total > 0.0 else 0.0
+    _add(result.quantities, "RE0003", "PR007", extra)
+    return result
 
 
 func get_substitution_info(group_id: String, city_id: String = "", tier: String = "") -> Dictionary:
@@ -127,11 +152,17 @@ func restore(master: Master, household_dir: String, state: Dictionary) -> Dictio
 
 
 # The coordinator can commit by replacing this engine with the returned candidate.
+func with_ale_factor(factor: int):
+    var view = get_script().new()
+    view._catalog = _catalog
+    view._baseline = _baseline
+    view._state = _state.duplicate()
+    view.ale_factor = factor
+    return view
+
+
 func prepare_market_day(day: Variant, available_stock: Dictionary, prices: Dictionary = {}) -> Dictionary:
-    var candidate = get_script().new()
-    candidate._catalog = _catalog
-    candidate._baseline = _baseline
-    candidate._state = _state.duplicate()
+    var candidate = with_ale_factor(ale_factor)
     var report: Dictionary = candidate.step_day(day, available_stock, prices)
     if not report.ok:
         return report
@@ -147,7 +178,7 @@ func step_day(day: Variant, available_stock: Dictionary, prices: Dictionary = {}
     if not input.ok:
         return input
     var adjusted := _baseline
-    if not prices.is_empty():
+    if ale_factor != 1 or not prices.is_empty():
         adjusted = get_price_projection(prices)
         if not adjusted.ok:
             return adjusted
