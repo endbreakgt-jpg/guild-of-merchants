@@ -285,6 +285,9 @@ func _refresh() -> void:
             _guide.message.text = "基礎物流 " + session.background.coefficient() + "　" + _guide.message.text.replace("確定入荷", "委託入荷")
         _guide.message.mouse_filter = Control.MOUSE_FILTER_STOP
         _guide.message.tooltip_text = "内＝中心、外＝外縁　初回ガイドは競争offのみ。\n" + "\n".join(incoming)
+    if session.core._ale_trial:
+        var active: bool = session.core._household.ale_factor > 1
+        _guide.message.text = ("[開発 ale_v1 有効] " if active else "[開発 ale_v1 通常] ") + _guide.message.text
     if not session.closed_edges.is_empty():
         _guide.message.text = "RT01 本日通行不可　" + _guide.message.text
     _day.disabled = not session.stopped.is_empty()

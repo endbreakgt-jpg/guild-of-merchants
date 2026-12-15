@@ -284,6 +284,12 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
             if _purpose != null and incoming[cid][pid] != 0.0:
                 return failure("purpose_stock_v1 rejects unattributed incoming stock")
     var purpose: PurposeStock
+    var today := _household
+    if _ale_trial:
+        if revised_roads != null:
+            return failure("incompatible road revision")
+        var factor: int = ALE.factor if day >= ALE.start and day < ALE.end else 1
+        today = _household.with_ale_factor(factor)
     var later := []
     var references := _regional_reference if _regional != null else prices
     if _purpose != null:
@@ -291,7 +297,7 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
             return failure("opening purpose stock does not match physical markets")
         purpose = _purpose.fork()
         purpose.observe = detail
-        var planned := _purpose_later_claims(_household, references)
+        var planned := _purpose_later_claims(today, references)
         if not planned.ok:
             return planned
         later = planned.claims
@@ -311,9 +317,9 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
                 household_stock[cid][pid] = purpose.available(cid, pid, "household", true)
     var c: Dictionary
     if _price_system == null and _regional == null:
-        c = _household.prepare_market_day(day, household_stock)
+        c = today.prepare_market_day(day, household_stock)
     else:
-        c = _household.prepare_market_day(day, household_stock, references)
+        c = today.prepare_market_day(day, household_stock, references)
     if not c.ok:
         return c
     if fail_at == "household":
@@ -469,6 +475,12 @@ func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionar
             if audit:
                 report["flows"] = flows
                 report["projection_days"] = orders.projection_days
+                if _ale_trial:
+                    report["ale"] = {"classes":c.report.classes["RE0003:DG10"],
+                        "available":household_stock.RE0003, "prices":references.RE0003,
+                        "substitutions":c.report.substitutions.filter(func(x): return x.city_id == ALE.city and x.group_id == ALE.group)}
+                    if merchant_inputs != null:
+                        report.ale["forecast"] = merchant_inputs.demand.demand.RE0003.PR007.household
             if detail:
                 report["external"] = orders.external.duplicate(true)
         candidate["purpose_book"] = orders.book

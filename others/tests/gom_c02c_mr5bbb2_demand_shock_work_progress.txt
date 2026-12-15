@@ -8,3 +8,4 @@ branch docs/phase4c02c-mr5bbb2-demand-shock-20261215
 前工程 others/tests/gom_c02c_mr5bbb1_road_shock_summary.txt / reproduce.md / work_progress.txt
 Merge main 2e22dbdc4d6378178f778d222020ab93ce5d975f into PR84。PR83マージ済、平時原本SHA一致。次U0
 U0 固定Piltonエール日程、起動条件・封鎖排他・対象マスター検証。次は候補伝搬
+U1 価格反応後の階層別補正と非変異候補を実消費・保護・定常予測・当日再投影へ伝搬。開発表示と初日起動確認
