@@ -573,6 +573,8 @@ def background_step(record):
     lanes = {}
     for r in roads:
         k = r['route_id']
+        if shock and k=='RT01' and 134 <= day < 144:
+            continue
         lanes[k] = r
         quota,ticks[k] = divmod(ticks[k]+factor*(effective[r['from']]+effective[r['to']]),80)
         if quota:
@@ -631,6 +633,7 @@ def background_step(record):
 with path.open() as file:
     records = map(json.loads,file)
     h = next(records)
+    shock = bool(h.get('shock'))
     kind = h['mode']
     assert h['seed'] == 40401 and kind in ('C','D','full','off')
     competition = True

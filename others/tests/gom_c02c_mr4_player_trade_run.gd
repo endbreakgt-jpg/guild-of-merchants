@@ -110,7 +110,7 @@ func act() -> void:
     var local := orders(city)
     var best := {}
     var explore := ""
-    for dest in w.adj[city]:
+    for dest in m.neighbors(city):
         if w.cities[dest].province != "Pilton":
             continue
         orders_cached[dest] = orders(dest)

@@ -2,6 +2,7 @@ extends RefCounted
 
 const UNIT := 80
 var roads := {}
+var closed_edges := []
 var ticks := {}
 var last_day := 118
 var cargo := {}
@@ -33,6 +34,9 @@ func quotas(day: int, factor := 2) -> Dictionary:
     var remainder := {}
     var slots := {}
     for id in roads:
+        if id in closed_edges:
+            remainder[id] = ticks[id]
+            continue
         var t: int = ticks[id] + roads[id].rank2 * factor
         remainder[id] = t % UNIT
         if t >= UNIT:
@@ -61,6 +65,8 @@ func select_jobs(m, slots: Dictionary) -> Dictionary:
         if o.side == "buy":
             buyers.get_or_add(o.city, []).append(key)
     for id in slots:
+        if id in closed_edges or not roads.has(id):
+            return {}
         var road: Dictionary = roads[id]
         for dst in [road.a, road.b]:
             var src: String = road.b if dst == road.a else road.a

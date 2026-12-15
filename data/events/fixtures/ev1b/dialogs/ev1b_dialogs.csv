@@ -1,0 +1,9 @@
+id,seq,speaker,text,portrait
+evt_ev1b_showcase_intro,10,案内役,"「ようこそ、試験用の長文と立ち絵確認の場面へ。ここには半角カンマ, と ""引用符"" と　全角空白、そして『句読点。』が含まれています。」",res://ui/portraits/guide.png
+evt_ev1b_showcase_intro,20,,"立ち絵と名前が空に切り替わった行です。前行の名前『案内役』や立ち絵が残ってはいけません。[b]BBCode無効[/b] のまま文字列として表示されます。",
+evt_ev1b_showcase_intro,30,旅商人,"長文スクロール確認用の段落です。街道の向こうからいくつもの荷車が列をなして進んできており、御者たちは積荷の固定状態や車輪の軋み、天候の急変に備えた覆いの結び目まで細かく点検しながら慎重に速度を落としています。文字数が多くてもメッセージ欄の中で折り返され、見切れや重なりを起こさずにスクロールで最後まで読めることを確認するための試験文章です。",res://ui/portraits/missing_portrait.png
+evt_ev1b_showcase_lbl_all7,10,,"長い選択肢ラベルの折り返し確認：7種類の試験効果（所持金・積荷・日数・商隊状態・信用・情報・フラグ）を所定の順序と符号付きで一括要求して結果画面へ進む",
+evt_ev1b_showcase_lbl_short,10,,通常の短い選択肢で変化なしの結果を確認する,
+evt_ev1b_showcase_res_all7,10,案内役,1行目の結果台詞です。立ち絵が再表示されます。,res://ui/portraits/guide.png
+evt_ev1b_showcase_res_all7,20,,2行目の結果台詞です。この行で7種類の実適用効果欄が同時に表示されます。,
+evt_ev1b_showcase_res_empty,10,,効果配列が空（変化なし）の結果文です。,
