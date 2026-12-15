@@ -6,3 +6,4 @@ branch docs/phase4c02c-mr5bba-scale-20261215
 検証 others/tests/gom_phase4c02c_mr5bba_scale_test_2026-12-15.txt
 前工程 others/tests/gom_c02c_mr5bb_background_summary.txt / reproduce.md / work_progress.txt
 U0 係数の厳格な起動指定・UI・tick適用。次は観測と独立検算。
+U1 係数指紋・公開観測保存と独立枠検算、起動fixture。次は短期。

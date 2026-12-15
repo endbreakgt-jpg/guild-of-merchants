@@ -574,7 +574,7 @@ def background_step(record):
     for r in roads:
         k = r['route_id']
         lanes[k] = r
-        quota,ticks[k] = divmod(ticks[k]+2*(effective[r['from']]+effective[r['to']]),80)
+        quota,ticks[k] = divmod(ticks[k]+factor*(effective[r['from']]+effective[r['to']]),80)
         if quota:
             slots[k] = quota
     assert shipment['ticks'] == ticks and slots == shipment['slots']
@@ -635,6 +635,10 @@ with path.open() as file:
     assert h['seed'] == 40401 and kind in ('C','D','full','off')
     competition = True
     assert h['schema'] == 3
+    scale = h.get('scale')
+    if scale is not None or 'scale_hash' in h:
+        assert scale in ('0.025','0.05','off') and h['scale_hash']==hashlib.sha256(scale.encode()).hexdigest()
+    factor = 1 if scale == '0.025' else 2
     day = 119
     base = h['initial']
     assert base['day'] == day
@@ -651,6 +655,8 @@ with path.open() as file:
         row = next(records)
         if kind in ('C','D'):
             actors['YOU'].act(row['events'],row['intel'],row['plan'],'player')
+        if scale is not None:
+            assert ('background' in row) == (scale != 'off')
         incoming = background_step(row) if 'background' in row else []
         day += 1
         assert row['day'] == day
