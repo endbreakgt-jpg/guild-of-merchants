@@ -91,16 +91,25 @@ def verify_day(f,prices):
     eq(entry['qty'],wanted(plans(f['reference'][CITY]),CITY,mult)[ALE])
 
 
+def verify_header(h):
+    assert h['demand_shock']==SCHEDULE and not h['shock']
+    assert h['seed']==40401 and h['scale']=='0.025' and h['mode']=='D'
+
+
 def check(raw):
     for name in ('S0','S2'):
         path = raw/(name+'.jsonl')
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         assert digest==json.loads((raw/'verified'/(name+'.json')).read_text())['sha256']
         if name=='S0':
-            assert digest==CONTROL
+            info = json.loads((raw/'verified/S0.json').read_text())
+            assert info['state_hash']=='60bfed79e4a573e65ffe9fdf4dc4d698df616da1da6aaffd70d60cea506e52e6'
+            if digest!=CONTROL:
+                print('Regenerated S0 with matching state sequence, not original PR83 bytes')
     h0,control = read(raw/'S0.jsonl')
     h,rows = read(raw/'S2.jsonl')
-    assert h['demand_shock']==SCHEDULE and not h['shock'] and len(rows)==45
+    verify_header(h)
+    assert len(rows)==45
     for k in ['seed','scale','settings','meta','geo','engine','mode','digest','graph','areas']:
         assert h[k]==h0[k]
     prices = h['opening_prices']

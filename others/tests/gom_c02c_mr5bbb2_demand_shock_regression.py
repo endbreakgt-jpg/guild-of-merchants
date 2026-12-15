@@ -4,7 +4,7 @@ from copy import deepcopy
 from pathlib import Path
 from gom_c02c_mr5ap_performance_check import check as performance
 from gom_c02c_mr5bbb1_road_shock_check import check as roads, read
-from gom_c02c_mr5bbb2_demand_shock_check import CITY,SCHEDULE,verify_day
+from gom_c02c_mr5bbb2_demand_shock_check import CITY,verify_header,verify_day
 
 raw,old = map(Path,sys.argv[1:])
 performance(old/'off.jsonl',raw/'off.jsonl')
@@ -22,7 +22,11 @@ for name,reference,n in [('fast',raw/'S2.jsonl',26),('DL',old/'DL.jsonl',8),('DL
 header,rows = read(raw/'S2.jsonl')
 for key,value in [('start',133),('pid','PR015'),('factor',2)]:
     changed = dict(header['demand_shock'],**{key:value})
-    assert changed!=SCHEDULE
+    try:
+        verify_header(dict(header,demand_shock=changed))
+    except AssertionError:
+        continue
+    raise AssertionError(key)
 for i,keys in [(14,['demand_state','factor']),(14,['ale','classes','low','price','quantities','PR007']),
                (0,['ale','substitutions',0,'quantity']),(14,['flows',CITY,'PR007','current_normal_used']),
                (14,['ale','forecast',0,'qty']),(14,['ale','classes','high','current','unmet'])]:
