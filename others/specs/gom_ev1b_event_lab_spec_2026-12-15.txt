@@ -1,0 +1,62 @@
+Guild of Merchants / EV-1b Event Lab・独立イベントUI
+2026-12-15 / Godot 4.3 / 設計承認範囲の具体化
+基準main: 101cd51dfaff56c1faba306dfc161d916e8c6dc2（EV-1a PR #81 マージ済）
+ブランチ: docs/ev1b-event-lab-20261215
+参照: ../はじめに.txt、../引継.txt、../並行作業ルール.txt、憲法、
+ gom_event_development_design_2026-12-14.txt、gom_ev1a_event_core_spec_2026-12-14.txt、
+ ../tests/gom_ev1a_event_core_summary.txt、../tests/gom_ev1a_event_core_reproduce.md、
+ ../../scripts/events/README.md、../tests/gom_ev0_event_audit_summary.txt、ENV-0結果。
+検証票: ../tests/gom_ev1b_event_lab_test_2026-12-15.txt
+進捗: ../tests/gom_ev1b_event_lab_work_progress.txt
+
+1. 目的・境界
+EV-1aで完成した共通基盤を画面操作できる独立試験環境（Event Lab）と、後続の本編でも流用可能な会話/選択/結果表示部品を作る。シナリオ制作者がCSV・JSONを編集し、護衛有無や都市状況、seedを変えて実際の分岐を確認できること。
+- 本編ではない。画面に「Event Lab / 試験専用・模擬効果」と明示する。実経済、日付、移動、契約、セーブ、Story、既存DialogPlayerに接続しない。EV-2のダイス・移動演出、EV-3の日次抽選、EV-4の世界状態管理は未実装のまま。
+- 許可範囲: 新規 scenes/event_lab/、scripts/events/lab/、scripts/events/tests/ev1b_*、data/events/fixtures/ev1b/（必要な追加fixtureと当該CSV .importのみ）、新規 others/tests/gom_ev1b_event_lab_summary.txt、gom_ev1b_event_lab_reproduce.md、gom_ev1b_event_lab_evidence/（小規模GUI証跡）、本進捗更新。READMEは新規ディレクトリ内。既存EV-1aコード/試験/fixture/READMEも参照専用。追加変更が必要なら責任者に報告して承認を待つ。
+- 既存 ui/Dialog.gd、ui/dialog_player.gd、既存会話データ/シーン、scripts/world.gd、経済系、project.godot、共有資料、InputMap、Autoload、class_nameは変更禁止。既存フォント/画像の読み取りは可。新規アセット制作・外部依存追加不要。
+- 並行PR #83（街道封鎖外乱）、#51を開始・push前に再確認。独立シーンのみを起動し、通常main sceneや経済試験を起動しない（短時間回帰確認は例外）。同一PRで小単位のcommit/push、mainマージは責任者。
+- Godot 4.3・スペースインデント、C系三項演算子なし。グローバル乱数不使用。UIは既存Runnerの公開APIを呼ぶだけで、抽選/条件/効果を独自再実装しない。
+
+2. シーンと構成
+起動: godot --path . res://scenes/event_lab/event_lab.tscn
+Linux VM GUIは --rendering-driver opengl3、必要に応じて --audio-driver Dummy、Xvfb利用。F6（シーン実行）でも起動可。通常ゲームの起動シーンや設定は変更しない。
+- Event Lab本体: 試験設定、セッション管理、Runner/MockAdapter接続、診断/ログ、試験用保存復元を担当。
+- Event presentation（独立Control/シーン）: get_view().view の表示内容を受け取って描画し、次へ/選択/結果確認の意図をsignal等で返す。Runner/Mockの所有、試験条件、抽選、実効果を持たない。後続本編でも表示部品として利用できる構造。名前・内部ノードは実装担当に委ねるが、READMEに接続契約を記載する。
+- プレイヤー表示と開発用診断を分離。表示部品には未公開outcome/効果要求/乱数/診断情報を渡さない。Labの診断詳細は初期非表示とし「診断（ネタバレあり）」で明示的に開く。Labの操作結果ログは発生後の情報を基本とする。
+- 画面案: 左または上に試験設定、中央にイベント表示、右または下にログ/診断。既存Dialogの暗幕・話者名・立ち絵・下部メッセージ窓を参考にするが完全再現は不要。日本語フォントは既存NotoSansJPを参照可。装飾より読みやすさ、ボタンの状態、スクロールを優先。
+- 1280x720相当と1920x1080相当の画面で主要操作が可能。project.godotの1920x1080 viewport / canvas_items / expandを変更しない。狭い画面はスクロール/コンテナで対応。長文、長い選択肢、複数効果で重なり・切断がないこと。最低限マウス操作、キーボードはTab/Enter等の標準フォーカス操作を利用。新規InputMap不要。
+
+3. イベント表示・操作（状態遷移）
+- Runner.setup / begin / get_view / confirm_intro / choose / get_effect_request / submit_effect_result / ack_result を仕様・READMEに従って使用。全戻り値のokを確認し、失敗時にはcode/messageをLabに表示し、勝手な再抽選や次phaseへの進行をしない。初期ロード失敗なら実行を無効化。
+- idle/completed(NONE): イベント窓を閉じ、Labに状態/「イベントなし」を表示。NONEはプレイヤー用台詞を生成しない。通常抽選/強制発生ボタンはidle/completedでのみ有効。
+- intro_pending: CSVのseq順の全行を1行ずつ表示。話者、本文、立ち絵を行ごとに更新。空話者は空表示（前行名を残さない）。空portraitは画像を消す。存在しない/Texture2Dでない画像は空または中立プレースホルダー、Labに診断を記録し会話継続。毎行の描画を原因に抽選・効果適用しない。
+- 本文は初期は全文即時表示（文字送りアニメは後続/任意、必須でない）。CSVの半角カンマ、引用符、日本語、空白を保持し、任意のBBCode/命令として評価しない。次へで1行進む。最後の行で明示操作した時だけconfirm_intro。選択肢のあるイベントは同じ状況窓の最終行を残して選択肢表示へ（別ウィンドウを増やさない）。introなしは状況窓なし。
+- choice_pending: get_viewのchoicesの順で有効なラベルを表示（不成立は非表示）。選択以外で先に進めない。選択ボタンのsignal多重接続、連打、押しっぱなし、キー/マウス同時入力でchooseが二重実行されないよう制御。描画直後の同一入力を次phaseへ通さない。背景のLab条件編集/新規抽選/リセットは進行中無効（明示した試験用保存操作を除く）。ESCや外側クリックによる無償キャンセル/再抽選なし。
+- effect_pending: コントローラが要求を取得し、mock.apply_request(req) → runner.submit_effect_result(receipt) を順に実行。正常時は自動でresult_pendingへ。一件のrequest_idに論理適用1回。描画や再表示では効果を適用しない。模擬適用拒否は正常な結果経路。想定外APIエラーなら進行停止して理由を表示、既存状態を維持し新規抽選しない。Labの明示リセットのみ復帰可。
+- result_pending: 適用成功時はCSV結果を1行ずつ表示し、最後に実適用効果を表示する（同じ結果窓の欄）。適用拒否時は成功台詞を表示せず「効果を適用できませんでした（試験）」とreason、適用なし。空効果は「変化なし」。効果表示はreceiptのapplied_effectsだけから生成し、fixtureの予定値を成果として表示しない。
+- 効果表示: money_delta=所持金 ±値G、cargo_delta=商品IDと±数量、travel_days_delta=移動日数±日、convoy_condition_delta=商隊状態±値、reputation_delta=信用±値、information_gain=情報ID、flag_set=フラグIDとON/OFF。数値は符号を明示（0は0）、単位未確定の状態値に独自単位を付けない。実経済残高を計算しない。順序保持、全効果が読める。結果の最後に「閉じる/確認」でack_resultし窓を閉じ、Labへ戻す。通常イベントは状況窓＋結果窓の最大2段階（複数行は同一窓）。自動報告は結果窓のみ。
+- 不正操作は拒否し、状態/乱数/台帳が変わらないこと。読み取り・再描画・リサイズは副作用なし。終了時はsignalや処理を残さない。UIとLabの入力排他は各phaseで明示する。
+
+4. Event Labの設定・実行
+初期カタログは既存 res://data/events/fixtures/ev1a_events.json。既存4イベントで正常系を確認（全IDを選べること）。任意の追加カタログは同じ隔離領域の検証用fixtureを明示パスで読み込み可。ファイルの書き換えやゲームデータ自動走査はしない。
+- セッション初期化: travel_seed=12345、personal_seed=67890（試験初期値）、10進整数文字列で入力、EV-1aのint64変換を利用。2^53超の入力保持、範囲外/小数/空を拒否。seed変更は明示の新規セッション開始でのみ適用。RunnerとMockを対で新規生成し、履歴/ログ/採番/保存スロットを初期化することを表示。既存進行中の通常リセットは禁止、エラー停止時のみ確認付き破棄。リセット前後のseed/状態を混在させない。
+- 設定: category(travel/personal)、none_weight(0〜1000000)、day(初期10)、scope_id、city_id、route_id、escort_count(初期1)、money(500)、reputation(10)、convoy_condition(90)、world_tags(初期festival)、escort_traits(初期veteran)、flags(初期空)。基本項目と詳細項目に分けてよい。CSV風カンマ区切り等でタグ配列入力、空欄は空配列。任意のcontextフィールド省略を試せるJSON入力または個別無効化を用意（どちらかでよい）。明示のcontext検証を経由し、型の暗黙変換/不正値丸めをしない。
+- すぐ試せるプリセット: 護衛あり、護衛なし、祭りあり、祭りなし（category/関連contextの入力だけ変更。seed・履歴・dayを勝手に巻き戻さない）。通常抽選ボタン、強制発生用イベントID選択・実行。force_idはEV-1a仕様通り条件/cooldownを無視しない。weight0の試験イベントも強制候補に含む。条件不成立は理由表示、通常抽選へフォールバックしない。
+- trigger_idはLabの非乱数の連番で自動採番、現在値を表示。受理後のみ次番号へ進め、拒否時は据え置き。同じseed・同じ入力列・同じ選択でリセット後に同結果。日付を自動進行しない。day+1等の補助操作は可、日付逆行は拒否。mock拒否チェックとreason入力を用意、begin時に固定し途中変更不可。mockはEV-1aの一括受理/拒否のみ。
+- 診断: 現phase、trigger/instance/event ID、seed、受理/拒否、結果、適用件数、エラー理由を時系列に記録。最新200件程度の上限（UIログのみ、Runner台帳や履歴を削除しない）。ログをスクロール可能にし、コピー可能なテキストにする。開発用詳細にはget_debug_state/要求/receiptを必要に応じて表示するが、通常プレイヤー表示に混ぜない。結果決定前に未来の結果を計算・表示しない。
+- 連続試行は手動で繰り返せれば十分。大量抽選の統計UI、イベントエディタ、ホットリロード、CSV編集機能は対象外。台本修正は外部エディタで行いシーン再起動/明示新規セッションで読み直す。
+
+5. 試験用保存・復元
+Lab内に1つのメモリ上のチェックポイントを設ける。実ゲームのセーブファイルや永続化には触れない。
+- Runner.export_state().state、Mock.export_state()、Labの次trigger番号・確定入力/seed・会話カーソル（表示行index）を対で深いコピーして保持。JSON往復可能な構造を使用。intro/choice/result待ち及びidle/completedで保存可能。通常effect_pendingは自動処理中で操作不可（途中境界の試験はEV-1aの既存テストで保証）。保存ボタンは抽選・効果適用を呼ばない。
+- 復元は新しいRunner/Mockを仮生成し両方import_state成功、Lab付随状態・行indexが妥当であることを確認してから一括置換。失敗時は元状態維持。復元後はget_viewで描画し、最後に表示していた行・選択待ち・結果確認待ちを再現する。結果待ちの復元でmockを再適用しない。チェックポイントは明示リセット時破棄。台帳を巻き戻すのは試験専用の意図した挙動で、本編のセーブ設計を決めない。
+- 保存/復元ボタンは開発用操作として通常のプレイヤーUIから分離し、操作時に現在の試験を巻き戻す旨を表示。状態復元で画面の操作フォーカス/入力ロックも正常に再設定する。
+
+6. 作業単位・完了条件
+U0: 環境/基準/境界、EV-1a API・fixture・既存UI参考調査、起動条件確認。ENV-0既知の全import timeoutは繰り返さなくてよい。必要なimportは局所/既存キャッシュで確認。新規VMなら再開性を記録。
+U1: 独立表示部品・画面レイアウト、CSV行/話者/画像/長文/選択肢/結果/拒否表示。表示と入力の単体検証。
+U2: Labコントローラ、Runner/Mock API接続、通常・強制抽選、状態遷移、入力排他、エラー、効果表示。
+U3: 試験設定/プリセット、seed/trigger、ログ/診断、チェックポイント、再現・異常系。
+U4: 局所自動検証、EV-1a 18/18回帰、Linux GUI実操作・画面証跡、README、summary/reproduce/進捗、提出。新規テストは scripts/events/tests/ev1b_test.gd を入口とし、実際の表示部品/コントローラを使い、終了コード+全完了+実行時エラーを確認。試験が独自の擬似処理のみで済まないようにする。
+- 各単位で進捗/commit/push。試験ID別OK/NG/未実施/対象外、環境、コマンド、実値、対象SHA。GUIの実画面試験はLinux Xvfb/OpenGLで実施し、少数のPNG証跡（スクリーンショットのみ、個人情報なし）を保存。Windowsは責任者試遊で別判定。
+- 既存EV-1aの全18件が合格、EV-1b必須局所テスト合格、Linux実GUIで主要操作成立、既存ファイル非変更。Linux GUIが制約で不可なら未実施としてレビュー判断。経済長期試験不要。本編接続済みと報告しない。EV-2には着手せずレビューを待つ。
