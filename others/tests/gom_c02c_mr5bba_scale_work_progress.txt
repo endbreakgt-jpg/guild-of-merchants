@@ -1,5 +1,5 @@
 Guild of Merchants / MR-5b-Ba 作業進捗
-2026-12-15 / 実装中
+2026-12-15 / Linux検証済・レビュー待ち
 基準main 488c4d664a5a9e15c483eadf2a2bb64fffa841c3（PR77マージ済、README両工程保持確認）
 branch docs/phase4c02c-mr5bba-scale-20261215
 仕様 others/specs/gom_phase4c02c_mr5bba_scale_spec_2026-12-15.txt
@@ -22,3 +22,10 @@ DLBa 120 日 84775d4 GitHub 34af96d823d1675435e341503c8203653b2d0228 exit/s/KiB 
 U1/A02 公開観測・FIFO追跡と期間別収支。旧2原本再検算済み。改変7件拒否・商機fixture・日次照合OK。
 U2 3条件の集計と再現手順。0.025の出荷268個・納品258個、実現114.65G。
 A01 画面の係数表示を文字列で検証するfixture追加。
+共通 Godot 4.3.stable.official.77dcf97d8 Linux headless XDG分離、Day119 seed40401 D、schema3。コマンドと条件は同prefix reproduce.md。cases実行Git 700fb67=GitHub 603da5e。各実行GitとGitHubはtree一致。
+geo a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55
+master 54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2
+旧DL 5beae8705e dc515e8241021c9dd2e2b95e6d2f1fdbe630ec5a649213f17556487b9d1f6d8b
+旧DLB 39b9dbdc15 dd49e70de8141503901df11d593b37d4f36af7380131077a4ccdb077aafac139
+新DLBa 0.025指紋98fcc7a319ae18a5afb886159537cddd90fa882631187b9cc87f1da8f9173b7b 全日digest列hash a07a7c9c4cc768a51189cc9e2aedc6c9d1a5e088589bd184486931e51df1ac4a 独立検算2.481秒。
+U2 完了。display 31cab46 exit0 4.409s 448108KiB 90B b456ce77caed19a02d3090e631005a5724f81e589c6612f62db77bc103ac6f16 RNG197902706 OK。次はレビュー、W01未実施。
