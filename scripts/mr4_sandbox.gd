@@ -47,6 +47,18 @@ func _shock(args: PackedStringArray, factor: int) -> String:
     return mode
 
 
+func _ale(args: PackedStringArray, factor: int, road: String) -> String:
+    var mode := ""
+    for arg in args:
+        if arg == "--mr5bbb2" or arg.begins_with("--mr5bbb2="):
+            if mode != "" or not arg in ["--mr5bbb2=off", "--mr5bbb2=ale_v1"]:
+                return "invalid"
+            mode = arg.trim_prefix("--mr5bbb2=")
+    if mode == "ale_v1" and (factor != 1 or competition != "carrier_v1" or background != "background_v1" or road == "rt01_v1"):
+        return "invalid"
+    return mode
+
+
 func _ready() -> void:
     for option in OS.get_cmdline_user_args():
         if option.begins_with("--mr5a="):
@@ -71,6 +83,11 @@ func _ready() -> void:
         startup_error = "invalid road shock"
         $Status.text = startup_error
         return
+    var ale := _ale(OS.get_cmdline_user_args(), factor, shock)
+    if ale == "invalid":
+        startup_error = "invalid demand shock"
+        $Status.text = startup_error
+        return
     var candidate := World.new()
     candidate.name = "World"
     var selected := candidate.select_mr4_sandbox(self)
@@ -80,7 +97,7 @@ func _ready() -> void:
         selected = candidate.economy_profile_status()
     if selected.ok:
         market = preload("res://scripts/mr4_trade.gd").new()
-        if market.start(candidate, factor, shock == "rt01_v1"):
+        if market.start(candidate, factor, shock == "rt01_v1", ale == "ale_v1"):
             world = candidate
             $Status.hide()
             if render:

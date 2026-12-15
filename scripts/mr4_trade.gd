@@ -72,7 +72,7 @@ func closure_for(day: int) -> Array:
     return []
 
 
-func start(world: World, factor := 2, shock := false) -> bool:
+func start(world: World, factor := 2, shock := false, ale := false) -> bool:
     if w != null or world._mr4_owner == null or world.get_parent() != world._mr4_owner \
             or not world._mr4_scene(world._mr4_owner) or world._market_trial == null:
         return false
@@ -81,9 +81,13 @@ func start(world: World, factor := 2, shock := false) -> bool:
     w = world
     if shock and (factor != 1 or w._mr4_owner.competition != "carrier_v1" or w._mr4_owner.background != "background_v1"):
         return false
+    if ale and (shock or factor != 1 or w._mr4_owner.competition != "carrier_v1" or w._mr4_owner.background != "background_v1"):
+        return false
     _shock_enabled = shock
     _adj = w.adj
     core = w._market_trial
+    if ale and not core.enable_ale_trial(w.day):
+        return false
     var reader := CsvLoader.new()
     var definitions := reader.load_csv_dicts(w.data_dir + w.key_items_file)
     reader.free()

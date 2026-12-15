@@ -35,6 +35,8 @@ var _regional_history := {}
 var _regional_models := {}
 var _master: Master
 var _production: Production
+const ALE = {"mode":"ale_v1","city":"RE0003","group":"DG10","pid":"PR007","factor":3,"start":134,"end":144}
+var _ale_trial := false
 var _household: Household
 var _household_dir: String
 var _metadata: Dictionary = {}
@@ -243,6 +245,18 @@ func get_nominal() -> Dictionary:
 
 func get_catalog() -> Dictionary:
     return _master.snapshot()
+
+
+func enable_ale_trial(day: int) -> bool:
+    if _ale_trial or day != 119 or _household._state.last_day != day or _regional == null or _external.is_empty():
+        return false
+    var plan: Dictionary = _household._catalog.plans.get(ALE.city + ":" + ALE.group, {})
+    if plan.get("city_id") != ALE.city or plan.get("group_id") != ALE.group or ALE.factor != 3 or ALE.end - ALE.start != 10:
+        return false
+    if not _household._catalog.groups[ALE.group].products.has(ALE.pid):
+        return false
+    _ale_trial = true
+    return true
 
 
 func prepare(day: int, markets: Dictionary, prices: Dictionary, funds: Dictionary, incoming: Dictionary,
