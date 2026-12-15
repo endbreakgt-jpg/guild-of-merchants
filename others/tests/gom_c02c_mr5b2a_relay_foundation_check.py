@@ -218,3 +218,28 @@ if __name__=='__main__':
     for a,b in zip(fast,read(root/'normal.jsonl')[1],strict=True):
         assert a['digest']==b['digest'] and a['contracts']==b['contracts']
     print('audit parity OK')
+    header,rows,footer=read(root/'delay.jsonl')
+    sample=rows[4]
+    parent=sample['contracts']['1']
+    for obj,key in [(parent,'eta'),(parent,'quantity'),(sample['fleet'][0],'cash'),
+                    (parent['cash'],'second'),(parent,'charged'),(sample['capacity'],'used'),
+                    (rows[0]['contracts']['1']['edges'][0],'days')]:
+        old=obj[key]
+        obj[key]=(old or 0)+1
+        try:
+            check('delay',header,rows,footer)
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError(key)
+        finally:
+            obj[key]=old
+    print('tamper rejection OK')
+    with (root/'events.csv').open('w',newline='') as out:
+        writer=csv.writer(out,lineterminator='\n')
+        cols=['day','serial','event','actor','state','holder','slot','eta','wait','charged','scans']
+        pockets=['goods','first','second','storage']
+        writer.writerow(['scenario']+cols+pockets)
+        for name in ['normal','delay']:
+            for event in read(root/(name+'.jsonl'))[1][-1]['events']:
+                writer.writerow([name]+[event[k] for k in cols]+[round(event['cash'][k],6) for k in pockets])
