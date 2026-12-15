@@ -28,7 +28,8 @@ func play():
     m = scene.market
     assert(m.ready() and m.competing and OS.has_environment("XDG_DATA_HOME"))
     out = FileAccess.open(args[2], FileAccess.WRITE)
-    write({"schema": 3, "mode": kind, "source": args[3], "seed": 40401, "engine": Engine.get_version_info().string,
+    var scale: String = "off" if m.background == null else m.background.coefficient()
+    write({"scale":scale, "scale_hash":scale.sha256_text(), "schema": 3, "mode": kind, "source": args[3], "seed": 40401, "engine": Engine.get_version_info().string,
         "settings": w._market_trial_options, "meta": m.core._metadata, "initial": packed().merged(actors()),
         "digest": digest(), "geo": JSON.stringify([w.cities, w.routes, w.city_ports, w._warehouse.definitions], "", true, true).sha256_text()})
     for i in count:
@@ -37,6 +38,11 @@ func play():
         evidence = {}
         if kind in ["C","D","fastD","fastC"]:
             act()
+        var observations := {}
+        if audit:
+            for item in plan.get("cart", []):
+                var target: String = item.target
+                observations[target] = orders_cached[plan.dest][target].duplicate(true)
         var start := Time.get_ticks_usec()
         var report: Dictionary = m.advance(kind == "full", "", audit)
         var elapsed := Time.get_ticks_usec() - start
@@ -52,6 +58,8 @@ func play():
             "usec": elapsed, "digest": digest()})
         if m.background != null:
             frame["background"] = [m.background.shipment, m.background.arrival, m.background.cargo]
+        if audit:
+            frame["observed_targets"] = observations
         write(frame)
     write({"complete": true, "day": w.day, "rng": randi()})
     out.close()

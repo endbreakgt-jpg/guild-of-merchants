@@ -56,7 +56,7 @@ func _authorized(id: String) -> bool:
 
 
 
-func start(world: World) -> bool:
+func start(world: World, factor := 2) -> bool:
     if w != null or world._mr4_owner == null or world.get_parent() != world._mr4_owner \
             or not world._mr4_scene(world._mr4_owner) or world._market_trial == null:
         return false
@@ -77,7 +77,7 @@ func start(world: World) -> bool:
     if w._mr4_owner.competition == "carrier_v1":
         if w._mr4_owner.background == "background_v1":
             background = preload("res://scripts/mr5bb_background.gd").new()
-            if not background.configure(w):
+            if not background.configure(w, factor):
                 return false
         areas = Carrier.areas(w.adj)
         homes.merge(Carrier.HOMES)

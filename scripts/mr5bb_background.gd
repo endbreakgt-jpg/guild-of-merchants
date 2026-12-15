@@ -7,9 +7,17 @@ var last_day := 118
 var cargo := {}
 
 
-func configure(w: World) -> bool:
-    if not roads.is_empty() or w.day != 119:
+var _factor := 2
+
+
+func coefficient() -> String:
+    return "0.025" if _factor == 1 else "0.05"
+
+
+func configure(w: World, factor := 2) -> bool:
+    if not factor in [1, 2] or not roads.is_empty() or w.day != 119:
         return false
+    _factor = factor
     for r in w.routes:
         if roads.has(r.route_id) or r.days <= 0:
             return false
@@ -166,7 +174,7 @@ func process(m, delivery: bool, fault := "", reference := false) -> bool:
             if j.eta == day:
                 event.jobs.append(j)
     else:
-        var quota := quotas(day)
+        var quota := quotas(day, _factor)
         if quota.is_empty():
             return false
         var selected := select_jobs(m, quota.slots)

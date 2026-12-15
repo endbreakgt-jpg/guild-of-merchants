@@ -1,4 +1,4 @@
-新規チャット用 引継サマリ（更新: 2026-12-14）
+新規チャット用 引継サマリ（更新: 2026-12-15）
 ※作業の進め方は others/はじめに.txt。資料索引は others/README.md。
 ※GitHub編集は作業ブランチ＋PRを標準とし、mainマージはユーザーが判断する。
 
@@ -141,4 +141,5 @@ E. UI・デバッグ
 - 2026-12-13 MR-5a #74 マージ済。専用MR4 scene competition=profit_v1のみNPC02/04/06、既定off。C/D各120日検算済、player実現188.32/167.13G。tests/gom_c02c_mr5a_profit_npc_summary.txt。
 - 2026-12-14 MR-5a-P #75 P0〜P4 Linux検証完了、マージ済み。D35直列で日次中央値2.306→1.224秒、p95 3.942→1.514秒、7日連続競争あり10.833→7.342秒。RSS約5.8%増。A/D各120日全日一致。Windows W-01未実施。tests/gom_c02c_mr5ap_performance_summary.txt、同prefix reproduce.md・work_progress.txt。
 - 2026-12-14 MR-5b-1 #76 マージ済。専用試遊のcarrier_v1で利益3＋物流6。C-L/D-L各120日、旧A/D各120日一致。委託納品ゼロ4都市、売却起点偏重・回送と物流追加時の日次p95増加が課題。tests/gom_c02c_mr5b1_carrier_summary.txt、同prefix reproduce.md・work_progress.txt。Windows W-01未実施。増員・調整は保留、中継・倉庫は後続設計。
-- 2026-12-14 MR-5b-B #77 レビュー待ち。専用carrier_v1に --mr5bb=background_v1 追加、既定off。120日491個出荷、478個着。委託＋背景納品なし4→1都市、プレイヤー実現115.87→33.07G。係数変更なし。tests/gom_c02c_mr5bb_background_summary.txt、同prefixのreproduce.md・work_progress.txt参照。Windows実機未確認。次は商機減少と性能をレビュー、感度長期は別判断。
+- 2026-12-14 MR-5b-B #77 マージ済。専用carrier_v1の基礎物流。tests/gom_c02c_mr5bb_background_summary.txt。
+- 2026-12-15 MR-5b-Ba #82 レビュー待ち。既定off、背景有効時0.05、--mr5bb-factor=0.025 で比較可能。0.025の全期実現114.65G、序盤21.34G。正式値はレビューで判断。tests/gom_c02c_mr5bba_scale_summary.txt、同prefixのreproduce.md・work_progress.txt参照。外乱は別承認。
