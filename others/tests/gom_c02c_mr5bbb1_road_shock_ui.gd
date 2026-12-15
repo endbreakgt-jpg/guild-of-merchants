@@ -55,8 +55,12 @@ func play():
             var q := {"city":"RE0001","affected":["RE0001","RE0002","RE0004"]}
             assert(m._replan(local,q) and m._replan(full,q,true))
             assert(local.scans == 3 and full.scans == 24)
-            for key in ["book","offers","external","closed","deferred"]:
+            for key in ["book","offers","external","closed"]:
                 assert(local[key] == full[key], key)
+            assert(local.purpose.rows == full.purpose.rows)
+            # Unprojected cities have no deferred cache entry in the local path.
+            for city in w.cities:
+                assert(local.deferred.get(city,{}) == full.deferred.get(city,{}), city)
         if blocked:
             assert(m.background.select_jobs(m,{"RT01":1}).is_empty())
             assert(m.dispatch._offer(m,{"id":"NPC01","city":"RE0001"},{"dest":"RE0002","cart":[]},[]).is_empty())
