@@ -1,0 +1,50 @@
+Guild of Merchants / EV-1a 共通イベント実行基盤 検証結果サマリー
+実施日: 2026-12-14
+ブランチ: docs/ev1a-event-core-20261214
+PR: #81 (https://github.com/endbreakgt-jpg/guild-of-merchants/pull/81)
+基準main: 06e49bba841f1e65e9205d78faf18deb6912c1c6
+実行環境: Linux VM (Ubuntu 24.04) / Godot 4.3.stable.official.77dcf97d8 (/home/antigravity/.local/bin/godot)
+
+1. 実装概要（許可範囲内のみ）
+- scripts/events/event_util.gd: 結果辞書(ok/err)、厳格型変換、深いコピー/比較、64bit整数十進文字列変換
+- scripts/events/event_csv_parser.gd: 独立CSVパーサー（UTF-8・BOM・LF/CRLF・引用符内カンマ・""エスケープ、stripなし、セル内改行拒否）
+- scripts/events/event_conditions.gd: EventContext検証およびAND/OR/比較条件評価（ネスト上限16、欠落フィールドfalse）
+- scripts/events/event_catalog.gd: JSON制御定義・CSV台本の分離読込、全参照整合性検証、SHA-256ダイジェスト算出
+- scripts/events/event_mock_adapter.gd: 模擬効果適用アダプタ（一括受理/拒否切替、冪等receipt台帳、状態保存復元）
+- scripts/events/event_runner.gd: 共通イベント実行器（travel/personal別RNG、6フェーズ遷移、cooldown/日付逆行/二重実行防止、状態保存復元）
+- scripts/events/tests/ev1a_test.gd: B-01〜E-03 自動検証スクリプト（SceneTree）
+- scripts/events/README.md / data/events/README.md: API・スキーマ・CSV規約・EV-1b接続情報
+- data/events/fixtures/ev1a_events.json + dialogs/*.csv + *.csv.import (importer="keep")
+
+2. 検証結果一覧（OK / NG / 未実施 / 対象外）
+- A-01 (U0 基準/境界): OK（同一セッション内継続、Godot 4.3確認、並行PR #77/#51再確認。新規VMからの別セッション実測はENV-0同様 未実施）
+- A-02 (U1 import): 未実施（制約あり: 新規CSVに importer="keep" を設定し data/events/ 内に .translation 未生成を確認。ただし `godot --headless --editor --import --path .` は事前ベースライン時点で 300s タイムアウト EXIT=124 となり完全importを完了できず、副次生成された既存差分は個別復元・削除した）
+- B-01 (U1 正常カタログ): OK（ev1a_test.gd: 4イベント/2CSV読込、seq整数昇順、日本語/quote/カンマ/BOM/CRLF/空白保持、未参照警告を確認）
+- B-02 (U1 JSON異常): OK（ev1a_test.gd: 未知キー/型不正/bool重量/負・超過重量/重複ID/空分岐/intro欠落/worldカテゴリ/未知効果/外部・重複dialog_files拒否）
+- B-03 (U1 CSV異常): OK（ev1a_test.gd: ヘッダー/列数/重複id+seq/複数ファイル同id/空text/負seq/未終了引用/DEV話者/ラベル複数行・話者あり/欠落参照拒否）
+- C-01 (U2 条件): OK（ev1a_test.gd: eq/ne/gt/ge/lt/le/contains/not_contains、空all=true/空any=false、ネスト16可/17不可、欠落フィールドfalse）
+- C-02 (U2 抽選): OK（ev1a_test.gd: 0/1/複数候補、NONE消費と重複trigger拒否、0/1/force時のRNG非消費、force_id weight=0可/不適格拒否、並び不変性）
+- C-03 (U2 乱数再現): OK（ev1a_test.gd: 同一seed一致、travel/personal独立、10000回抽選でNONE:1/A:2/B:3の期待比率±3ポイント以内を確認）
+- C-04 (U2 再発): OK（ev1a_test.gd: scope別cooldown境界 day10+cd3->12不可/13可、別scope可、進行中begin拒否、日付逆行拒否、状態不変）
+- D-01 (U3 正常進行): OK（ev1a_test.gd: intro->choice->effect->result->completed、選択肢なしintroあり、introなし自動報告、護衛分岐、結果前view非露出）
+- D-02 (U3 効果): OK（ev1a_test.gd: 7種効果/順序保持、空効果の適用+1、冪等再送同receipt、同ID異内容拒否、拒否時成功文非表示＋理由返却）
+- D-03 (U3 異常状態): OK（ev1a_test.gd: 不正phase操作・重複確認・不正choice・部分効果・別ID receipt拒否、失敗時状態不変）
+- E-01 (U4 保存): OK（ev1a_test.gd: 全6フェーズ JSON往復復元、>2^53 の64bit seed/state一致、別インスタンス復元後の継続抽選一致）
+- E-02 (U4 境界): OK（ev1a_test.gd: effect_pendingでmock適用済み/runner未受領の対保存・復元・再送で同一receipt/適用回数不変）
+- E-03 (U4 不正復元): OK（ev1a_test.gd: schema違い/catalog不一致/不正RNG文字列/phase矛盾/重複trigger拒否、失敗時稼働状態不変）
+- F-01 (U5 総合): OK（`godot --headless --path . --script res://scripts/events/tests/ev1a_test.gd` EXIT=0・ALL 18/18 CASES PASSED・実行時エラー/警告0件、`--quit-after 30` EXIT=0 既知baseline警告のみ）
+- F-02 (U5 非接続): OK（製品コード `scripts/events/*.gd` 内にグローバル乱数関数/class_name/既存UI・セーブ参照0件、試験対照用 `seed`/`randi` は `tests/ev1a_test.gd` に隔離、許可範囲外変更なし）
+- F-03 (U5 提出): OK（README・reproduce・summary・work_progress更新、commit/push・リモートSHA照合・PR #81報告）
+- R-01 (レビュー修正 カタログ隔離): OK（setup時に`U.deep_copy(catalog)`を保持し、呼び出し元からの変更が実行器に影響しないことを確認）
+- R-02 / R-02a (レビュー修正 保存復元整合): OK（import_stateでactive型/カテゴリ/成立条件/有効選択肢/結果条件/効果要求/request_id-instance_id対応/counter-trigger数/履歴日付整合、および最新instance_id==counter厳密一致を検証。counter未満の過去instance_id拒否・状態/乱数不変を確認）
+- R-03 (レビュー修正 模擬適用器): OK（apply_request・import_stateで全効果型/引数と台帳内applied_effectsの順序/内容一致を検証、不正時に台帳・適用回数不変）
+- R-04 / R-04a (レビュー修正 結果ウェイト上限): OK（auto_outcomes/choice.outcomesの合計ウェイトINT32_MAX上限を抽選・状態更新前に検証。force_idなし通常抽選経路で個別<=1000000・合計>INT32_MAXの2148結果定義を検出し乱数・状態・履歴不変を確認）
+- R-05 / R-05a (レビュー修正 検証補強・手順): OK（travel/personal相互非干渉、固定seedグローバル乱数非干渉、記述順変更時の実抽選一致、拒否receipt保存復元、完了マーカー未到達の途中中断をNG扱いする保証、再現手順の機械的合否判定および製品/試験コード分離監査を整備）
+- 対象外: Windows実画面確認、GUI/Event Lab、移動ダイス式、世界イベント、実経済決済・既存セーブ統合、長期経済試験T2〜T4
+
+3. 既知の制約・EV-1b引継事項
+- Godot標準 `JSON` パーサーの制約により、単一JSONオブジェクト内の重複キーは検出されず後勝ちとなる（配列内のID重複等は厳密検出）。
+- CSVは1レコード1物理行（セル内改行非対応、複数行は別seqで表現）。
+- Linux VMでは `--editor --import` 全件インポートが300sタイムアウトするため、新規CSVの実際のエディタインポート完了確認はローカルWindows等での確認推奨。
+- 新規セッションVMでの環境再構築・再開実測は未実施。
+- EV-1bでは `scripts/events/README.md` の公開API（`get_view()` / `get_effect_request()` / `submit_effect_result()`）を接続する。

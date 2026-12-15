@@ -1,0 +1,137 @@
+{
+  "schema_version": 1,
+  "dialog_files": [
+    "res://data/events/fixtures/dialogs/travel_dialogs.csv",
+    "res://data/events/fixtures/dialogs/personal_dialogs.csv"
+  ],
+  "events": [
+    {
+      "id": "EVT_TRAVEL_ESCORT_CHECK",
+      "category": "travel",
+      "layer": "road",
+      "tier": "common",
+      "weight": 100,
+      "conditions": { "all": [] },
+      "cooldown_days": 3,
+      "intro_dialog_id": "evt_trv_escort_intro",
+      "choices": [
+        {
+          "id": "choice_escort",
+          "label_dialog_id": "evt_trv_escort_lbl_escort",
+          "conditions": { "field": "escort_count", "operator": "gt", "value": 0 },
+          "outcomes": [
+            {
+              "id": "out_escort_safe",
+              "weight": 70,
+              "conditions": { "all": [] },
+              "result_dialog_id": "evt_trv_escort_res_safe",
+              "effects": [
+                { "type": "reputation_delta", "value": 2 },
+                { "type": "information_gain", "information_id": "info_bandit_watch" }
+              ]
+            },
+            {
+              "id": "out_escort_skirmish",
+              "weight": 30,
+              "conditions": { "all": [] },
+              "result_dialog_id": "evt_trv_escort_res_skirmish",
+              "effects": [
+                { "type": "convoy_condition_delta", "value": -5 },
+                { "type": "money_delta", "value": 50 }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "choice_detour",
+          "label_dialog_id": "evt_trv_escort_lbl_detour",
+          "conditions": { "all": [] },
+          "outcomes": [
+            {
+              "id": "out_detour_delay",
+              "weight": 100,
+              "conditions": { "all": [] },
+              "result_dialog_id": "evt_trv_escort_res_detour",
+              "effects": [
+                { "type": "travel_days_delta", "value": 1 }
+              ]
+            }
+          ]
+        }
+      ],
+      "auto_outcomes": []
+    },
+    {
+      "id": "EVT_TRAVEL_AUTO_REPORT",
+      "category": "travel",
+      "layer": "weather",
+      "tier": "minor",
+      "weight": 50,
+      "conditions": { "all": [] },
+      "cooldown_days": 0,
+      "intro_dialog_id": null,
+      "choices": [],
+      "auto_outcomes": [
+        {
+          "id": "out_clear_road",
+          "weight": 100,
+          "conditions": { "all": [] },
+          "result_dialog_id": "evt_trv_auto_clear",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "EVT_TRAVEL_NO_CHOICE_INTRO",
+      "category": "travel",
+      "layer": "road",
+      "tier": "minor",
+      "weight": 0,
+      "conditions": { "all": [] },
+      "cooldown_days": 0,
+      "intro_dialog_id": "evt_trv_noci_intro",
+      "choices": [],
+      "auto_outcomes": [
+        {
+          "id": "out_noci_cargo",
+          "weight": 100,
+          "conditions": { "all": [] },
+          "result_dialog_id": "evt_trv_noci_res",
+          "effects": [
+            { "type": "cargo_delta", "product_id": "test_grain", "quantity": 2 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EVT_PERSONAL_FESTIVAL_RUMOR",
+      "category": "personal",
+      "layer": "city",
+      "tier": "common",
+      "weight": 100,
+      "conditions": { "field": "world_tags", "operator": "contains", "value": "festival" },
+      "cooldown_days": 5,
+      "intro_dialog_id": "evt_per_fest_intro",
+      "choices": [
+        {
+          "id": "choice_listen",
+          "label_dialog_id": "evt_per_fest_lbl_listen",
+          "conditions": { "all": [] },
+          "outcomes": [
+            {
+              "id": "out_fest_tip",
+              "weight": 100,
+              "conditions": { "all": [] },
+              "result_dialog_id": "evt_per_fest_res_tip",
+              "effects": [
+                { "type": "flag_set", "flag_id": "heard_fest_tip", "value": true },
+                { "type": "money_delta", "value": -10 }
+              ]
+            }
+          ]
+        }
+      ],
+      "auto_outcomes": []
+    }
+  ]
+}
