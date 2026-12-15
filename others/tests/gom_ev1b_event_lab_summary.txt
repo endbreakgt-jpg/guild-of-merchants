@@ -11,14 +11,15 @@ EV-1b「Event Lab・独立イベントUI」作業結果サマリー（レビュ�
   - scripts/events/lab/event_effect_formatter.gd
   - scripts/events/lab/README.md
   - data/events/fixtures/ev1b/ev1b_presentation_fixture.json, dialogs/ev1b_dialogs.csv
-- レビュー指摘対応 (R-01〜R-04):
+- レビュー指摘対応 (R-01〜R-04 / R-02a・R-03a):
   - R-01（チェックポイント相互整合性）:
     - event_lab_controller.gd の restore_checkpoint() にて、Runner と MockAdapter の request/receipt 一致、結果待ち/完了（非NONE）時の模擬適用記録存在・内容一致、idle/intro_pending/choice_pending/NONE完了時の不要記録不在、next_trigger_seq == runner.counter + 1、lab_meta seed と Runner RNG seed 一致、catalog_path + catalog_digest 一致を検証。不整合時は現行状態・乱数・フォームを不変のまま拒否。
-  - R-02（入力エラー時のイベント開始防止）:
+  - R-02 / R-02a（入力エラー時のイベント開始・チェックポイント保存防止）:
     - event_lab.gd の _sync_form_to_controller() が set_form_state / set_mock_reject_mode の戻り値を確認し、DrawButton / ForceButton / Preset / DayPlusButton / idle時Checkpoint保存 でエラー時に開始・保存を阻止して ErrorBanner 表示。
     - set_mock_reject_mode() で無効な拒否理由（空・空白）時に前回の有効理由を残さず拒否することを保証。進行中フェーズでの保存ボタンは UI入力ロック中でも保存可能であることを維持。
-  - R-03（復元データの型・フォーム検証）:
-    - validate_form_structure() で form の厳密な13キー・文字列型・任意項目 {enabled: bool, value: String} 構造を検証し、build_context_from_form() で空辞書 {} の _form_state 代替を廃止。lab_meta 各項目の型検証を含め、不正辞書でも実行時エラーなしで拒否・状態維持。
+    - R-02a: save_checkpoint() でもフォーム構造 (validate_form_structure) と入力値 (build_context_from_form) を検証し、day 等に不正値がある場合の再保存を拒否・エラー理由表示・既存チェックポイントおよび Runner/MockAdapter/乱数状態を上書きせず保持し、既存チェックポイントからの正常復元を保証。
+  - R-03 / R-03a（復元データの型・フォーム・nullフォーム拒否検証）:
+    - validate_form_structure() で form の厳密な13キー・文字列型・任意項目 {enabled: bool, value: String} 構造を検証。restore_checkpoint() では build_context_from_form(meta["form"]) の前に validate_form_structure(meta["form"]) を明示実行し、form=null および空辞書 {} が現在フォームで代替されないよう拒否。実行時エラーなしで現行状態（Runner/MockAdapter/フォーム/乱数/採番）を維持。
   - R-04（GUI検証の実施/未実施区別と追加実操作）:
     - Xvfb (1920x1080) 実GUI上で、祭りなし強制発生拒否、自動報告 (EVT_TRAVEL_AUTO_REPORT)、護衛なし分岐 (EVT_TRAVEL_ESCORT_CHECK 1択表示 + Returnキー進行)、チェックポイント保存→選択(+1日)→復元（巻戻し）クリックを実操作で確認。
 
@@ -34,8 +35,8 @@ EV-1b「Event Lab・独立イベントUI」作業結果サマリー（レビュ�
   - [OK] D-02: seed再現性・診断トグル非干渉・ログ200件上限
   - [OK] D-03: チェックポイント保存/復元（各フェーズ・リセット破棄・中断非合格検証）
   - [OK] R-01: チェックポイント相互整合性（Runner/Mock不一致・seed/catalog/seq不一致拒否と状態不変）
-  - [OK] R-02: UI同期エラー時の抽選/強制発生/プリセット/保存抑止および進行中保存
-  - [OK] R-03: lab_meta / form の型・必須/任意項目構造検証と空form代替禁止
+  - [OK] R-02 (+R-02a): UI同期エラー時の開始抑止・不正入力での再保存拒否/前チェックポイント保持・復元回復・進行中保存
+  - [OK] R-03 (+R-03a): lab_meta / form の型・必須/任意項目構造検証および null / 空 form 代替禁止
 - EV-1a 回帰テスト (scripts/events/tests/ev1a_test.gd): ALL 18/18 CASES PASSED (B-01〜R-05)
 
 3. GUI・実操作検証区分（Linux Xvfb / Windows）

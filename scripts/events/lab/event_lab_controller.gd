@@ -597,6 +597,14 @@ func save_checkpoint() -> Dictionary:
         var rr := U.err("invalid_reject_reason", "模擬拒否理由が空のため保存できません")
         _record_error(rr)
         return rr
+    var fv := validate_form_structure(_form_state)
+    if not fv.ok:
+        _record_error(fv)
+        return fv
+    var ctx_r := build_context_from_form(_form_state)
+    if not ctx_r.ok:
+        _record_error(ctx_r)
+        return ctx_r
 
     var exp_r: Dictionary = _runner.export_state()
     if not exp_r.ok:
@@ -706,7 +714,12 @@ func restore_checkpoint(override_data = null) -> Dictionary:
         _record_error(r)
         return r
 
-    # 入力フォーム構造・型・内容を事前検証（空辞書や不正構造の代替を禁止）
+    # 入力フォーム構造・型・内容を事前検証（null・空辞書・不正構造の代替を禁止）
+    var form_struct := validate_form_structure(meta["form"])
+    if not form_struct.ok:
+        var r := U.err("checkpoint_invalid_form", "復元form構造が不正です: %s" % form_struct.message)
+        _record_error(r)
+        return r
     var form_check := build_context_from_form(meta["form"])
     if not form_check.ok:
         var r := U.err("checkpoint_invalid_form", "復元form入力が不正です: %s" % form_check.message)

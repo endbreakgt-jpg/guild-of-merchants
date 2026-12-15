@@ -756,6 +756,26 @@ func _test_r02_ui_sync_prevents_begin_on_error() -> void:
     ctrl.advance_or_confirm_intro()
     cp_save_btn.pressed.emit()
     _assert(ctrl.has_checkpoint(), "R-02: CheckpointSaveButton must save during active phase")
+    var saved_cp_snap: Dictionary = U.deep_copy(ctrl._checkpoint)
+
+    # R-02a: Complete event, enter invalid day, attempt re-save -> must reject, keep previous checkpoint, keep state, and restore cleanly
+    _assert(ctrl.select_choice("choice_detour").ok, "R-02a: select detour failed")
+    _assert(ctrl.advance_or_ack_result().ok, "R-02a: ack result failed")
+    day_edit.text = "abc"
+    snap_ui = U.deep_copy(ctrl.get_spoiler_diagnostics())
+    cp_save_btn.pressed.emit()
+    _assert(error_banner.text.find("invalid_day") != -1, "R-02a: ErrorBanner did not display invalid_day on invalid checkpoint save")
+    _assert(U.deep_equal(ctrl._checkpoint, saved_cp_snap), "R-02a: invalid save overwrote previous valid checkpoint via UI")
+    _assert(U.deep_equal(ctrl.get_spoiler_diagnostics(), snap_ui), "R-02a: invalid save mutated Runner/Mock/RNG state")
+
+    var r_save_bad: Dictionary = ctrl.save_checkpoint()
+    _assert(not r_save_bad.ok and r_save_bad.code == "invalid_day", "R-02a: direct save_checkpoint must reject invalid_day")
+    _assert(U.deep_equal(ctrl._checkpoint, saved_cp_snap), "R-02a: direct invalid save overwrote previous valid checkpoint")
+    _assert(U.deep_equal(ctrl.get_spoiler_diagnostics(), snap_ui), "R-02a: direct invalid save mutated Runner/Mock/RNG state")
+
+    var cp_restore_btn: Button = lab.find_child("CheckpointRestoreButton", true, false)
+    cp_restore_btn.pressed.emit()
+    _assert(ctrl.get_phase() == "choice_pending" and day_edit.text == "10", "R-02a: expected restored choice_pending and day=10")
 
     _cleanup_node(lab)
     _mark_done()
@@ -817,7 +837,12 @@ func _test_r03_restore_form_and_type_validation() -> void:
     cp_neg_cur["lab_meta"]["cursor_line"] = -1
     assert_bad.call(cp_neg_cur, "negative cursor_line")
 
-    # 3. Empty form {} (must NOT fall back to _form_state)
+    # 3. Null / empty form {} (must NOT fall back to _form_state)
+    var cp_null_form: Dictionary = U.deep_copy(cp_valid)
+    cp_null_form["lab_meta"]["form"] = null
+    assert_bad.call(cp_null_form, "null form")
+    _assert(ctrl.restore_checkpoint(cp_null_form).code == "checkpoint_invalid_form", "R-03a: expected checkpoint_invalid_form for null form")
+
     var cp_empty_form: Dictionary = U.deep_copy(cp_valid)
     cp_empty_form["lab_meta"]["form"] = {}
     assert_bad.call(cp_empty_form, "empty form dict")

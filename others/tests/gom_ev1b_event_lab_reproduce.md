@@ -43,9 +43,10 @@ DISPLAY=:98 godot --rendering-driver opengl3 --audio-driver Dummy \
 ## 3. 非変更境界監査
 ```bash
 git diff --name-only origin/main -- \
-  scripts/events/*.gd scripts/events/tests/ev1a_test.gd \
+  ':(glob)scripts/events/*.gd' scripts/events/tests/ev1a_test.gd \
   data/events/fixtures/ev1a_events.json data/events/fixtures/dialogs \
   ui scripts/world.gd project.godot
 git diff --check
 ```
 - 出力が空であり（変更なし）、`git diff --check` が終了コード `0` であること。
+（`ev1b_test.gd` の `R-02`/`R-03` には `R-02a` チェックポイント再保存拒否および `R-03a` `form=null` 復元拒否検証を含む）

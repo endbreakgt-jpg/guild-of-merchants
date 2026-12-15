@@ -12,6 +12,9 @@ PR: #85 (https://github.com/endbreakgt-jpg/guild-of-merchants/pull/85)
   - R-02: UI入力同期エラー時の抽選/強制発生/プリセット/idle時保存抑止および進行中保存を修正・試験
   - R-03: form 13キー・型・任意構造検証および空 form 代替禁止を実装・試験
   - R-04: Xvfb実GUIにて不足シナリオ（祭りなし強制拒否・自動報告・護衛なし1択+Return進行・チェックポイント復元）を追加検証し、実施/未実施を分離記録
+[完了] 最終追加修正 (R-02a・R-03a):
+  - R-02a: save_checkpoint() にフォーム構造・入力値検証を追加し、不正値保存時にエラー表示・前チェックポイント保持・状態不変・正常復元および進行中保存を維持
+  - R-03a: restore_checkpoint() で validate_form_structure(meta["form"]) を事前実行し、form=null の代替検証を禁止・状態不変を検証
   - 最終回帰確認: ev1b_test.gd ALL 12/12 PASSED (EXIT=0) / ev1a_test.gd ALL 18/18 PASSED (EXIT=0)
 
 残課題・対象外:
