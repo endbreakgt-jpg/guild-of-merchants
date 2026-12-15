@@ -155,13 +155,21 @@ func _apply_form_to_widgets(form: Dictionary) -> void:
     _syncing_ui = false
 
 
-func _sync_form_to_controller() -> void:
+func _sync_form_to_controller() -> Dictionary:
     if _syncing_ui:
-        return
+        return {"ok": true, "code": "", "message": ""}
     if _controller.is_active_phase() or _controller.is_halted():
-        return
-    _controller.set_form_state(_collect_form_from_widgets())
-    _controller.set_mock_reject_mode(_mock_reject_chk.button_pressed, _mock_reason_edit.text)
+        return {"ok": false, "code": "input_locked", "message": "進行中は設定を変更できません"}
+    var fs_res: Dictionary = _controller.set_form_state(_collect_form_from_widgets())
+    if not fs_res.ok:
+        _on_error_reported(String(fs_res.get("code", "")), String(fs_res.get("message", "")))
+        return fs_res
+    var mr_res: Dictionary = _controller.set_mock_reject_mode(_mock_reject_chk.button_pressed, _mock_reason_edit.text)
+    if not mr_res.ok:
+        _on_error_reported(String(mr_res.get("code", "")), String(mr_res.get("message", "")))
+        return mr_res
+    _on_error_reported("", "")
+    return {"ok": true, "code": "", "message": ""}
 
 
 func _refresh_all() -> void:
@@ -313,34 +321,45 @@ func _on_halt_discard_confirmed() -> void:
 
 
 func _on_preset_pressed(preset_name: String) -> void:
-    _sync_form_to_controller()
+    var sync_r := _sync_form_to_controller()
+    if not sync_r.ok:
+        return
     var res: Dictionary = _controller.apply_preset(preset_name)
     if res.ok:
         _apply_form_to_widgets(_controller.get_form_state())
 
 
 func _on_day_plus_pressed() -> void:
-    _sync_form_to_controller()
+    var sync_r := _sync_form_to_controller()
+    if not sync_r.ok:
+        return
     var res: Dictionary = _controller.increment_day(1)
     if res.ok:
         _apply_form_to_widgets(_controller.get_form_state())
 
 
 func _on_draw_pressed() -> void:
-    _sync_form_to_controller()
+    var sync_r := _sync_form_to_controller()
+    if not sync_r.ok:
+        return
     _controller.trigger_draw()
 
 
 func _on_force_pressed() -> void:
     if _force_opt.selected < 0 or _force_opt.selected >= _force_opt.item_count:
         return
-    _sync_form_to_controller()
+    var sync_r := _sync_form_to_controller()
+    if not sync_r.ok:
+        return
     var fid := String(_force_opt.get_item_metadata(_force_opt.selected))
     _controller.trigger_forced(fid)
 
 
 func _on_save_checkpoint_pressed() -> void:
-    _sync_form_to_controller()
+    if not _controller.is_active_phase() and not _controller.is_halted():
+        var sync_r := _sync_form_to_controller()
+        if not sync_r.ok:
+            return
     _controller.save_checkpoint()
 
 

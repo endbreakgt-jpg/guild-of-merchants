@@ -217,6 +217,10 @@ func get_form_state() -> Dictionary:
 func set_form_state(form: Dictionary) -> Dictionary:
     if is_active_phase() or _halted_error:
         return U.err("input_locked", "進行中は条件設定を変更できません")
+    var fv := validate_form_structure(form)
+    if not fv.ok:
+        _record_error(fv)
+        return fv
     _form_state = U.deep_copy(form)
     return U.ok()
 
@@ -224,11 +228,12 @@ func set_form_state(form: Dictionary) -> Dictionary:
 func set_mock_reject_mode(enabled: bool, reason: String = "mock_rejected") -> Dictionary:
     if is_active_phase() or _halted_error:
         return U.err("input_locked", "進行中は模擬拒否設定を変更できません")
-    if enabled and reason.strip_edges() == "":
-        return U.err("invalid_reject_reason", "拒否理由を入力してください")
     _mock_reject_enabled = enabled
-    if reason != "":
-        _mock_reject_reason = reason
+    _mock_reject_reason = reason
+    if enabled and reason.strip_edges() == "":
+        var r := U.err("invalid_reject_reason", "模擬拒否理由を入力してください")
+        _record_error(r)
+        return r
     return U.ok()
 
 
@@ -276,21 +281,54 @@ func increment_day(delta: int = 1) -> Dictionary:
     return U.ok({"day": next_day})
 
 
-func build_context_from_form(form: Dictionary = {}) -> Dictionary:
-    var src: Dictionary = _form_state if form.is_empty() else form
-    var cat := String(src.get("category", ""))
+static func validate_form_structure(form) -> Dictionary:
+    if typeof(form) != TYPE_DICTIONARY:
+        return U.err("invalid_form", "form は Dictionary である必要があります")
+    var expected_keys := [
+        "category", "none_weight", "day", "scope_id",
+        "city_id", "route_id", "escort_count", "money",
+        "reputation", "convoy_condition", "world_tags", "escort_traits", "flags"
+    ]
+    var ek := U.check_exact_keys(form, expected_keys)
+    if ek != "":
+        return U.err("invalid_form", "form 構造不正: %s" % ek)
+    for bk in ["category", "none_weight", "day", "scope_id"]:
+        if typeof(form[bk]) != TYPE_STRING:
+            return U.err("invalid_form", "form.%s は文字列である必要があります" % bk)
+    for ok_key in ["city_id", "route_id", "escort_count", "money", "reputation", "convoy_condition", "world_tags", "escort_traits", "flags"]:
+        var ent = form[ok_key]
+        if typeof(ent) != TYPE_DICTIONARY:
+            return U.err("invalid_form", "form.%s は Dictionary である必要があります" % ok_key)
+        var eek := U.check_exact_keys(ent, ["enabled", "value"])
+        if eek != "":
+            return U.err("invalid_form", "form.%s 構造不正: %s" % [ok_key, eek])
+        if typeof(ent["enabled"]) != TYPE_BOOL:
+            return U.err("invalid_form", "form.%s.enabled は bool である必要があります" % ok_key)
+        if typeof(ent["value"]) != TYPE_STRING:
+            return U.err("invalid_form", "form.%s.value は文字列である必要があります" % ok_key)
+    return U.ok()
+
+
+func build_context_from_form(form = null) -> Dictionary:
+    var src: Variant = _form_state if form == null else form
+    var fv := validate_form_structure(src)
+    if not fv.ok:
+        return fv
+    var src_d: Dictionary = src
+
+    var cat: String = src_d["category"]
     if cat != "travel" and cat != "personal":
         return U.err("invalid_category", "category は travel または personal を選択してください")
 
-    var nw_r := _parse_strict_int(String(src.get("none_weight", "")), 0, 1000000)
+    var nw_r := _parse_strict_int(src_d["none_weight"], 0, 1000000)
     if not nw_r.ok:
         return U.err("invalid_none_weight", "none_weight は 0〜1000000 の整数で入力してください")
 
-    var day_r := _parse_strict_int(String(src.get("day", "")), 0, U.INT32_MAX)
+    var day_r := _parse_strict_int(src_d["day"], 0, U.INT32_MAX)
     if not day_r.ok:
         return U.err("invalid_day", "day は 0 以上の整数で入力してください")
 
-    var scope_id := String(src.get("scope_id", ""))
+    var scope_id: String = src_d["scope_id"]
     if scope_id == "":
         return U.err("invalid_scope_id", "scope_id は空にできません")
 
@@ -300,36 +338,36 @@ func build_context_from_form(form: Dictionary = {}) -> Dictionary:
     }
 
     for sk in ["city_id", "route_id"]:
-        var ent: Dictionary = src.get(sk, {"enabled": false, "value": ""})
-        if bool(ent.get("enabled", false)):
-            ctx[sk] = String(ent.get("value", ""))
+        var ent: Dictionary = src_d[sk]
+        if ent["enabled"]:
+            ctx[sk] = ent["value"]
 
-    var ec_ent: Dictionary = src.get("escort_count", {"enabled": false, "value": "0"})
-    if bool(ec_ent.get("enabled", false)):
-        var ec_r := _parse_strict_int(String(ec_ent.get("value", "")), 0, U.INT32_MAX)
+    var ec_ent: Dictionary = src_d["escort_count"]
+    if ec_ent["enabled"]:
+        var ec_r := _parse_strict_int(ec_ent["value"], 0, U.INT32_MAX)
         if not ec_r.ok:
             return U.err("invalid_escort_count", "escort_count は 0 以上の整数で入力してください")
         ctx["escort_count"] = ec_r.value
 
-    var m_ent: Dictionary = src.get("money", {"enabled": false, "value": "0"})
-    if bool(m_ent.get("enabled", false)):
-        var m_r := _parse_strict_number(String(m_ent.get("value", "")), true)
+    var m_ent: Dictionary = src_d["money"]
+    if m_ent["enabled"]:
+        var m_r := _parse_strict_number(m_ent["value"], true)
         if not m_r.ok:
             return U.err("invalid_money", "money は 0 以上の有限数値で入力してください")
         ctx["money"] = m_r.value
 
     for nk in ["reputation", "convoy_condition"]:
-        var n_ent: Dictionary = src.get(nk, {"enabled": false, "value": "0"})
-        if bool(n_ent.get("enabled", false)):
-            var n_r := _parse_strict_number(String(n_ent.get("value", "")), false)
+        var n_ent: Dictionary = src_d[nk]
+        if n_ent["enabled"]:
+            var n_r := _parse_strict_number(n_ent["value"], false)
             if not n_r.ok:
                 return U.err("invalid_%s" % nk, "%s は有限数値で入力してください" % nk)
             ctx[nk] = n_r.value
 
     for ak in ["world_tags", "escort_traits", "flags"]:
-        var a_ent: Dictionary = src.get(ak, {"enabled": false, "value": ""})
-        if bool(a_ent.get("enabled", false)):
-            ctx[ak] = _parse_tag_csv(String(a_ent.get("value", "")))
+        var a_ent: Dictionary = src_d[ak]
+        if a_ent["enabled"]:
+            ctx[ak] = _parse_tag_csv(a_ent["value"])
 
     var cv := Cond.validate_context(ctx)
     if not cv.ok:
@@ -555,6 +593,10 @@ func save_checkpoint() -> Dictionary:
         var r := U.err("checkpoint_invalid_phase", "effect_pending 中はチェックポイント保存できません")
         _record_error(r)
         return r
+    if _mock_reject_enabled and _mock_reject_reason.strip_edges() == "":
+        var rr := U.err("invalid_reject_reason", "模擬拒否理由が空のため保存できません")
+        _record_error(rr)
+        return rr
 
     var exp_r: Dictionary = _runner.export_state()
     if not exp_r.ok:
@@ -630,11 +672,19 @@ func restore_checkpoint(override_data = null) -> Dictionary:
         var r := U.err("checkpoint_invalid", "lab_meta %s" % mek)
         _record_error(r)
         return r
-    if not _catalog_loaded or String(meta["catalog_digest"]) != _catalog["digest"]:
-        var r := U.err("checkpoint_catalog_mismatch", "現在のカタログとチェックポイントのカタログが一致しません")
+    if typeof(meta["catalog_path"]) != TYPE_STRING or typeof(meta["catalog_digest"]) != TYPE_STRING:
+        var r := U.err("checkpoint_invalid", "catalog_path/catalog_digest は文字列である必要があります")
+        _record_error(r)
+        return r
+    if not _catalog_loaded or meta["catalog_digest"] != _catalog["digest"] or meta["catalog_path"] != _catalog_path:
+        var r := U.err("checkpoint_catalog_mismatch", "現在のカタログ情報とチェックポイントが一致しません")
         _record_error(r)
         return r
 
+    if typeof(meta["travel_seed"]) != TYPE_STRING or typeof(meta["personal_seed"]) != TYPE_STRING:
+        var r := U.err("checkpoint_invalid", "seed情報は文字列である必要があります")
+        _record_error(r)
+        return r
     var ts_r := U.string_to_int64(meta["travel_seed"])
     var ps_r := U.string_to_int64(meta["personal_seed"])
     if not ts_r.ok or not ps_r.ok:
@@ -647,8 +697,19 @@ func restore_checkpoint(override_data = null) -> Dictionary:
         var r := U.err("checkpoint_invalid", "next_trigger_seq または cursor_line が不正です")
         _record_error(r)
         return r
-    if typeof(meta["reject_effects"]) != TYPE_BOOL or typeof(meta["reject_reason"]) != TYPE_STRING or typeof(meta["form"]) != TYPE_DICTIONARY:
-        var r := U.err("checkpoint_invalid", "reject設定またはform情報が不正です")
+    if typeof(meta["reject_effects"]) != TYPE_BOOL or typeof(meta["reject_reason"]) != TYPE_STRING:
+        var r := U.err("checkpoint_invalid", "reject設定の型が不正です")
+        _record_error(r)
+        return r
+    if bool(meta["reject_effects"]) and String(meta["reject_reason"]).strip_edges() == "":
+        var r := U.err("checkpoint_invalid", "reject_effects 有効時の reject_reason が空です")
+        _record_error(r)
+        return r
+
+    # 入力フォーム構造・型・内容を事前検証（空辞書や不正構造の代替を禁止）
+    var form_check := build_context_from_form(meta["form"])
+    if not form_check.ok:
+        var r := U.err("checkpoint_invalid_form", "復元form入力が不正です: %s" % form_check.message)
         _record_error(r)
         return r
 
@@ -677,6 +738,52 @@ func restore_checkpoint(override_data = null) -> Dictionary:
         var r := U.err("checkpoint_invalid_phase", "effect_pending 状態の復元は試験チェックポイント対象外です")
         _record_error(r)
         return r
+
+    # --- 相互整合性検証 (R-01) ---
+    var r_dbg: Dictionary = tmp_runner.get_debug_state()
+    var rng_dbg: Dictionary = r_dbg["rng"]
+    if String(rng_dbg["travel"]["seed"]) != meta["travel_seed"] or String(rng_dbg["personal"]["seed"]) != meta["personal_seed"]:
+        var r := U.err("checkpoint_seed_mismatch", "lab_meta と Runner の seed が一致しません")
+        _record_error(r)
+        return r
+    if seq_r.value != int(r_dbg["counter"]) + 1:
+        var r := U.err("checkpoint_counter_mismatch", "next_trigger_seq (%d) が Runner counter+1 (%d) と一致しません" % [seq_r.value, int(r_dbg["counter"]) + 1])
+        _record_error(r)
+        return r
+
+    var m_state: Dictionary = tmp_mock.export_state()
+    var m_records: Dictionary = m_state["records"]
+    var act: Dictionary = r_dbg["active"]
+    if restored_phase == "idle":
+        if not m_records.is_empty() or int(m_state["applied_count"]) != 0:
+            var r := U.err("checkpoint_mock_mismatch", "idle 状態で模擬台帳に記録が存在します")
+            _record_error(r)
+            return r
+    elif restored_phase == "intro_pending" or restored_phase == "choice_pending":
+        var expected_req_id := "evreq_%s" % String(act["instance_id"])
+        if m_records.has(expected_req_id):
+            var r := U.err("checkpoint_mock_mismatch", "%s 状態で当該実行の模擬適用記録が既に存在します" % restored_phase)
+            _record_error(r)
+            return r
+    elif restored_phase == "completed" and String(act["event_id"]) == "":
+        var expected_none_req_id := "evreq_%s" % String(act["instance_id"])
+        if m_records.has(expected_none_req_id):
+            var r := U.err("checkpoint_mock_mismatch", "NONE 完了状態で当該実行の模擬適用記録が存在します")
+            _record_error(r)
+            return r
+    elif (restored_phase == "result_pending" or restored_phase == "completed") and String(act["event_id"]) != "":
+        var act_req: Dictionary = act["request"]
+        var act_rec: Dictionary = act["receipt"]
+        var req_id := String(act_req["request_id"])
+        if not m_records.has(req_id):
+            var r := U.err("checkpoint_mock_mismatch", "結果状態に対応する模擬適用記録 (%s) が存在しません" % req_id)
+            _record_error(r)
+            return r
+        var rec_entry: Dictionary = m_records[req_id]
+        if not U.deep_equal(rec_entry["request"], act_req) or not U.deep_equal(rec_entry["receipt"], act_rec):
+            var r := U.err("checkpoint_mock_mismatch", "Runner と MockAdapter の要求/receipt が一致しません (%s)" % req_id)
+            _record_error(r)
+            return r
 
     var gv := tmp_runner.get_view()
     if not gv.ok:
@@ -708,22 +815,15 @@ func restore_checkpoint(override_data = null) -> Dictionary:
             _record_error(r)
             return r
 
-    # 入力フォーム復元検証
-    var form_check := build_context_from_form(meta["form"])
-    if not form_check.ok:
-        var r := U.err("checkpoint_invalid_form", "復元form入力が不正です: %s" % form_check.message)
-        _record_error(r)
-        return r
-
     # 一括置換（部分適用なし）
     _runner = tmp_runner
     _mock = tmp_mock
-    _travel_seed_str = String(meta["travel_seed"])
-    _personal_seed_str = String(meta["personal_seed"])
+    _travel_seed_str = meta["travel_seed"]
+    _personal_seed_str = meta["personal_seed"]
     _next_trigger_seq = seq_r.value
     _cursor_line = cursor
     _mock_reject_enabled = bool(meta["reject_effects"])
-    _mock_reject_reason = String(meta["reject_reason"])
+    _mock_reject_reason = meta["reject_reason"]
     _form_state = U.deep_copy(meta["form"])
     _halted_error = false
     _last_error = {"code": "", "message": ""}

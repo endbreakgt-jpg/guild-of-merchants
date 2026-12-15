@@ -13,6 +13,7 @@ const EXPECTED_CASE_IDS := [
     "B-01", "B-02",
     "C-01", "C-02", "C-03", "C-04",
     "D-01", "D-02", "D-03",
+    "R-01", "R-02", "R-03",
 ]
 
 var _failures: Array[String] = []
@@ -34,6 +35,9 @@ func _run_all() -> void:
     _run_case("D-01", _test_d01_seeds_context_presets_and_trigger)
     _run_case("D-02", _test_d02_repro_logs_and_diagnostics)
     _run_case("D-03", _test_d03_checkpoint_save_restore)
+    _run_case("R-01", _test_r01_checkpoint_mutual_consistency)
+    _run_case("R-02", _test_r02_ui_sync_prevents_begin_on_error)
+    _run_case("R-03", _test_r03_restore_form_and_type_validation)
 
     var seen_ok := 0
     for expected_id in EXPECTED_CASE_IDS:
@@ -558,4 +562,311 @@ func _test_d03_checkpoint_save_restore() -> void:
     _assert(aborted.status == "NG", "D-03: aborted test check must return NG")
 
     _cleanup_node(lab)
+    _mark_done()
+
+
+func _test_r01_checkpoint_mutual_consistency() -> void:
+    var ctrl: Object = ControllerScript.new()
+    _assert(ctrl.initialize_session(ControllerScript.DEFAULT_CATALOG_PATH, "12345", "67890").ok, "R-01: init failed")
+
+    # Save checkpoints at distinct phases for tampering tests
+    _assert(ctrl.save_checkpoint().ok, "R-01: save idle checkpoint failed")
+    var cp_idle: Dictionary = U.deep_copy(ctrl._checkpoint)
+
+    # NONE completed checkpoint (personal + festival_off guarantees NONE)
+    var f_none: Dictionary = ControllerScript.create_default_form()
+    f_none["category"] = "personal"
+    _assert(ctrl.set_form_state(f_none).ok, "R-01: set personal form failed")
+    ctrl.apply_preset("festival_off")
+    var b_none: Dictionary = ctrl.trigger_draw()
+    _assert(b_none.ok and b_none.outcome == "none", "R-01: expected none draw")
+    _assert(ctrl.save_checkpoint().ok, "R-01: save NONE completed checkpoint failed")
+    var cp_none: Dictionary = U.deep_copy(ctrl._checkpoint)
+
+    # choice_pending and result_pending checkpoints
+    _assert(ctrl.initialize_session(ControllerScript.DEFAULT_CATALOG_PATH, "12345", "67890").ok, "R-01: re-init failed")
+    _assert(ctrl.set_form_state(ControllerScript.create_default_form()).ok, "R-01: reset form failed")
+    ctrl.increment_day(1)
+    _assert(ctrl.trigger_forced("EVT_TRAVEL_ESCORT_CHECK").ok, "R-01: trigger escort failed")
+    ctrl.advance_or_confirm_intro()
+    ctrl.advance_or_confirm_intro()
+    _assert(ctrl.get_phase() == "choice_pending", "R-01: expected choice_pending")
+    _assert(ctrl.save_checkpoint().ok, "R-01: save choice checkpoint failed")
+    var cp_choice: Dictionary = U.deep_copy(ctrl._checkpoint)
+
+    _assert(ctrl.select_choice("choice_detour").ok, "R-01: select detour failed")
+    _assert(ctrl.get_phase() == "result_pending", "R-01: expected result_pending")
+    _assert(ctrl.save_checkpoint().ok, "R-01: save result checkpoint failed")
+    var cp_res: Dictionary = U.deep_copy(ctrl._checkpoint)
+    _assert(ctrl.advance_or_ack_result().ok, "R-01: ack result failed")
+
+    # Live anchor state distinct from saved checkpoints
+    ctrl.increment_day(3)
+    var assert_reject := func(tampered: Dictionary, label: String) -> void:
+        var snap_diag: Dictionary = U.deep_copy(ctrl.get_spoiler_diagnostics())
+        var snap_form: Dictionary = U.deep_copy(ctrl.get_form_state())
+        var snap_sum: Dictionary = U.deep_copy(ctrl.get_status_summary())
+        snap_sum.erase("last_error")
+        snap_sum.erase("status_note")
+        var res: Dictionary = ctrl.restore_checkpoint(tampered)
+        _assert(not res.ok, "R-01: %s must be rejected" % label)
+        _assert(U.deep_equal(ctrl.get_spoiler_diagnostics(), snap_diag), "R-01: %s mutated diagnostics" % label)
+        _assert(U.deep_equal(ctrl.get_form_state(), snap_form), "R-01: %s mutated form" % label)
+        var after_sum: Dictionary = U.deep_copy(ctrl.get_status_summary())
+        after_sum.erase("last_error")
+        after_sum.erase("status_note")
+        _assert(U.deep_equal(after_sum, snap_sum), "R-01: %s mutated summary" % label)
+
+    # 1a. result_pending with missing mock record
+    var cp_missing_rec: Dictionary = U.deep_copy(cp_res)
+    cp_missing_rec["mock_state"]["records"] = {}
+    cp_missing_rec["mock_state"]["applied_count"] = 0
+    assert_reject.call(cp_missing_rec, "result_pending missing mock record")
+
+    # 1b. result_pending with mismatched Runner vs MockAdapter request/receipt
+    var cp_diff_rec: Dictionary = U.deep_copy(cp_res)
+    var rec_keys: Array = cp_diff_rec["mock_state"]["records"].keys()
+    _assert(rec_keys.size() == 1, "R-01: expected 1 record in cp_res")
+    var rk: String = String(rec_keys[0])
+    cp_diff_rec["mock_state"]["records"][rk]["receipt"]["reason"] = "tampered_receipt"
+    assert_reject.call(cp_diff_rec, "result_pending receipt mismatch")
+
+    var cp_diff_req: Dictionary = U.deep_copy(cp_res)
+    cp_diff_req["mock_state"]["records"][rk]["request"]["day"] = 999
+    assert_reject.call(cp_diff_req, "result_pending request mismatch")
+
+    # 2. choice_pending with premature mock record for active instance
+    var cp_choice_mock: Dictionary = U.deep_copy(cp_choice)
+    var ch_inst: String = String(cp_choice_mock["runner_state"]["active"]["instance_id"])
+    cp_choice_mock["mock_state"]["records"]["evreq_" + ch_inst] = U.deep_copy(cp_res["mock_state"]["records"][rk])
+    assert_reject.call(cp_choice_mock, "choice_pending with premature mock record")
+
+    # 3a. idle with non-empty mock ledger
+    var cp_idle_mock: Dictionary = U.deep_copy(cp_idle)
+    cp_idle_mock["mock_state"] = U.deep_copy(cp_res["mock_state"])
+    assert_reject.call(cp_idle_mock, "idle with non-empty mock ledger")
+
+    # 3b. NONE completed with bogus mock record for active instance
+    var cp_none_mock: Dictionary = U.deep_copy(cp_none)
+    var none_inst: String = String(cp_none_mock["runner_state"]["active"]["instance_id"])
+    cp_none_mock["mock_state"]["records"]["evreq_" + none_inst] = U.deep_copy(cp_res["mock_state"]["records"][rk])
+    assert_reject.call(cp_none_mock, "NONE completed with mock record")
+
+    # 4. next_trigger_seq != runner.counter + 1
+    var cp_bad_seq: Dictionary = U.deep_copy(cp_res)
+    cp_bad_seq["lab_meta"]["next_trigger_seq"] = int(cp_bad_seq["lab_meta"]["next_trigger_seq"]) + 5
+    assert_reject.call(cp_bad_seq, "next_trigger_seq mismatch vs counter")
+
+    # 5. lab_meta seed != runner rng seed
+    var cp_bad_tseed: Dictionary = U.deep_copy(cp_res)
+    cp_bad_tseed["lab_meta"]["travel_seed"] = "99999999"
+    assert_reject.call(cp_bad_tseed, "travel_seed mismatch")
+
+    var cp_bad_pseed: Dictionary = U.deep_copy(cp_res)
+    cp_bad_pseed["lab_meta"]["personal_seed"] = "88888888"
+    assert_reject.call(cp_bad_pseed, "personal_seed mismatch")
+
+    # 6. catalog_path or catalog_digest mismatch
+    var cp_bad_cpath: Dictionary = U.deep_copy(cp_res)
+    cp_bad_cpath["lab_meta"]["catalog_path"] = "res://data/events/fixtures/ev1b_presentation_fixture.json"
+    assert_reject.call(cp_bad_cpath, "catalog_path mismatch")
+
+    var cp_bad_cdigest: Dictionary = U.deep_copy(cp_res)
+    cp_bad_cdigest["lab_meta"]["catalog_digest"] = "deadbeef0000"
+    assert_reject.call(cp_bad_cdigest, "catalog_digest mismatch")
+
+    # Valid checkpoint still restores cleanly
+    _assert(ctrl.restore_checkpoint(cp_res).ok, "R-01: valid cp_res restore failed")
+    _assert(ctrl.get_phase() == "result_pending", "R-01: expected restored result_pending")
+
+    _mark_done()
+
+
+func _test_r02_ui_sync_prevents_begin_on_error() -> void:
+    var lab := _spawn_lab()
+    var ctrl: Object = lab.get_controller()
+    var mock_check: CheckBox = lab.find_child("MockRejectCheck", true, false)
+    var mock_reason: LineEdit = lab.find_child("MockReasonEdit", true, false)
+    var day_edit: LineEdit = lab.find_child("DayEdit", true, false)
+    var day_plus_btn: Button = lab.find_child("DayPlusButton", true, false)
+    var draw_btn: Button = lab.find_child("DrawButton", true, false)
+    var force_btn: Button = lab.find_child("ForceButton", true, false)
+    var preset_fest_on: Button = lab.find_child("Preset_festival_on", true, false)
+    var cp_save_btn: Button = lab.find_child("CheckpointSaveButton", true, false)
+    var error_banner: Label = lab.find_child("ErrorBanner", true, false)
+
+    # First configure a valid reject reason so any stale value would be dangerous if reused
+    _assert(ctrl.set_mock_reject_mode(true, "古い拒否理由").ok, "R-02: initial valid reject setup failed")
+
+    # Direct controller test: clearing reason must not leave old reason active on trigger
+    var r_empty: Dictionary = ctrl.set_mock_reject_mode(true, "   ")
+    _assert(not r_empty.ok and r_empty.code == "invalid_reject_reason", "R-02: expected invalid_reject_reason")
+    var snap_direct: Dictionary = U.deep_copy(ctrl.get_spoiler_diagnostics())
+    var r_forced: Dictionary = ctrl.trigger_forced("EVT_TRAVEL_ESCORT_CHECK")
+    _assert(not r_forced.ok and r_forced.code == "invalid_reject_reason", "R-02: trigger_forced must block empty reject reason")
+    _assert(U.deep_equal(ctrl.get_spoiler_diagnostics(), snap_direct), "R-02: direct trigger altered state on invalid reject reason")
+
+    # UI level: check MockRejectCheck and set MockReasonEdit to "" -> Draw, Force, CheckpointSave must abort and show error
+    mock_check.button_pressed = true
+    mock_reason.text = ""
+    var snap_ui: Dictionary = U.deep_copy(ctrl.get_spoiler_diagnostics())
+    var sum_ui: Dictionary = U.deep_copy(ctrl.get_status_summary())
+
+    draw_btn.pressed.emit()
+    _assert(ctrl.get_phase() == "idle", "R-02: DrawButton started event with empty reject reason")
+    _assert(U.deep_equal(ctrl.get_spoiler_diagnostics(), snap_ui), "R-02: DrawButton mutated diagnostics with empty reject reason")
+    _assert(ctrl.get_current_trigger_id() == sum_ui["next_trigger_id"], "R-02: DrawButton incremented trigger id on error")
+    _assert(error_banner.text.find("invalid_reject_reason") != -1, "R-02: ErrorBanner did not show invalid_reject_reason after draw")
+
+    force_btn.pressed.emit()
+    _assert(ctrl.get_phase() == "idle", "R-02: ForceButton started event with empty reject reason")
+    _assert(U.deep_equal(ctrl.get_spoiler_diagnostics(), snap_ui), "R-02: ForceButton mutated diagnostics with empty reject reason")
+    _assert(error_banner.text.find("invalid_reject_reason") != -1, "R-02: ErrorBanner did not show invalid_reject_reason after force")
+
+    cp_save_btn.pressed.emit()
+    _assert(not ctrl.has_checkpoint(), "R-02: CheckpointSaveButton saved checkpoint despite invalid reject reason")
+
+    # UI level: invalid DayEdit text must prevent Draw, Force, Day+1, and Preset
+    mock_check.button_pressed = false
+    mock_reason.text = "試験用模擬拒否"
+    day_edit.text = "abc"
+    snap_ui = U.deep_copy(ctrl.get_spoiler_diagnostics())
+
+    draw_btn.pressed.emit()
+    _assert(ctrl.get_phase() == "idle" and U.deep_equal(ctrl.get_spoiler_diagnostics(), snap_ui), "R-02: DrawButton ran with invalid day")
+    _assert(error_banner.text.find("invalid_day") != -1, "R-02: ErrorBanner missing invalid_day after draw")
+
+    force_btn.pressed.emit()
+    _assert(ctrl.get_phase() == "idle" and U.deep_equal(ctrl.get_spoiler_diagnostics(), snap_ui), "R-02: ForceButton ran with invalid day")
+
+    day_plus_btn.pressed.emit()
+    _assert(day_edit.text == "abc" and U.deep_equal(ctrl.get_spoiler_diagnostics(), snap_ui), "R-02: DayPlusButton ignored invalid day error")
+
+    preset_fest_on.pressed.emit()
+    _assert(day_edit.text == "abc" and U.deep_equal(ctrl.get_spoiler_diagnostics(), snap_ui), "R-02: Preset button mutated diagnostics under invalid day")
+
+    # Active-phase checkpoint save via UI button must still succeed once day is valid
+    var preset_escort_on: Button = lab.find_child("Preset_escort_on", true, false)
+    day_edit.text = "10"
+    day_edit.text_changed.emit("10")
+    preset_escort_on.pressed.emit()
+    var r_trig: Dictionary = ctrl.trigger_forced("EVT_TRAVEL_ESCORT_CHECK")
+    _assert(r_trig.ok, "R-02: force after valid day failed (%s)" % str(r_trig))
+    ctrl.advance_or_confirm_intro()
+    ctrl.advance_or_confirm_intro()
+    cp_save_btn.pressed.emit()
+    _assert(ctrl.has_checkpoint(), "R-02: CheckpointSaveButton must save during active phase")
+
+    _cleanup_node(lab)
+    _mark_done()
+
+
+func _test_r03_restore_form_and_type_validation() -> void:
+    var ctrl: Object = ControllerScript.new()
+    _assert(ctrl.initialize_session(ControllerScript.DEFAULT_CATALOG_PATH, "12345", "67890").ok, "R-03: init failed")
+    _assert(ctrl.trigger_forced("EVT_TRAVEL_ESCORT_CHECK").ok, "R-03: trigger failed")
+    _assert(ctrl.advance_or_confirm_intro().ok, "R-03: intro advance failed")
+    _assert(ctrl.save_checkpoint().ok, "R-03: save valid checkpoint failed")
+    var cp_valid: Dictionary = U.deep_copy(ctrl._checkpoint)
+
+    # Advance live session to a different state so failed restores can be verified non-mutating
+    _assert(ctrl.advance_or_confirm_intro().ok, "R-03: advance to choice failed")
+    ctrl.increment_day(2)
+
+    # Empty form must be rejected by build_context_from_form directly too
+    _assert(not ctrl.build_context_from_form({}).ok, "R-03: build_context_from_form({}) must fail")
+
+    var assert_bad := func(cp: Dictionary, label: String) -> void:
+        var snap_diag: Dictionary = U.deep_copy(ctrl.get_spoiler_diagnostics())
+        var snap_form: Dictionary = U.deep_copy(ctrl.get_form_state())
+        var snap_sum: Dictionary = U.deep_copy(ctrl.get_status_summary())
+        snap_sum.erase("last_error")
+        snap_sum.erase("status_note")
+        var res: Dictionary = ctrl.restore_checkpoint(cp)
+        _assert(not res.ok, "R-03: %s must be rejected" % label)
+        _assert(U.deep_equal(ctrl.get_spoiler_diagnostics(), snap_diag), "R-03: %s mutated diagnostics" % label)
+        _assert(U.deep_equal(ctrl.get_form_state(), snap_form), "R-03: %s mutated form" % label)
+        var after_sum: Dictionary = U.deep_copy(ctrl.get_status_summary())
+        after_sum.erase("last_error")
+        after_sum.erase("status_note")
+        _assert(U.deep_equal(after_sum, snap_sum), "R-03: %s mutated summary" % label)
+
+    # 1. Missing or wrong type lab_meta
+    var cp_no_meta: Dictionary = U.deep_copy(cp_valid)
+    cp_no_meta.erase("lab_meta")
+    assert_bad.call(cp_no_meta, "missing lab_meta")
+
+    var cp_str_meta: Dictionary = U.deep_copy(cp_valid)
+    cp_str_meta["lab_meta"] = "bad"
+    assert_bad.call(cp_str_meta, "non-dict lab_meta")
+
+    # 2. Wrong types in lab_meta fields
+    var cp_bad_cpath_type: Dictionary = U.deep_copy(cp_valid)
+    cp_bad_cpath_type["lab_meta"]["catalog_path"] = 123
+    assert_bad.call(cp_bad_cpath_type, "non-string catalog_path")
+
+    var cp_bad_rej_type: Dictionary = U.deep_copy(cp_valid)
+    cp_bad_rej_type["lab_meta"]["reject_effects"] = "true"
+    assert_bad.call(cp_bad_rej_type, "non-bool reject_effects")
+
+    var cp_bad_seq_type: Dictionary = U.deep_copy(cp_valid)
+    cp_bad_seq_type["lab_meta"]["next_trigger_seq"] = "bad"
+    assert_bad.call(cp_bad_seq_type, "non-int next_trigger_seq")
+
+    var cp_neg_cur: Dictionary = U.deep_copy(cp_valid)
+    cp_neg_cur["lab_meta"]["cursor_line"] = -1
+    assert_bad.call(cp_neg_cur, "negative cursor_line")
+
+    # 3. Empty form {} (must NOT fall back to _form_state)
+    var cp_empty_form: Dictionary = U.deep_copy(cp_valid)
+    cp_empty_form["lab_meta"]["form"] = {}
+    assert_bad.call(cp_empty_form, "empty form dict")
+
+    # 4. Non-dict form
+    var cp_arr_form: Dictionary = U.deep_copy(cp_valid)
+    cp_arr_form["lab_meta"]["form"] = [1, 2]
+    assert_bad.call(cp_arr_form, "array form")
+
+    # 5. Missing required key / missing optional key / extra unknown key
+    var cp_missing_key: Dictionary = U.deep_copy(cp_valid)
+    cp_missing_key["lab_meta"]["form"].erase("day")
+    assert_bad.call(cp_missing_key, "form missing day")
+
+    var cp_missing_opt: Dictionary = U.deep_copy(cp_valid)
+    cp_missing_opt["lab_meta"]["form"].erase("escort_count")
+    assert_bad.call(cp_missing_opt, "form missing escort_count")
+
+    var cp_extra_key: Dictionary = U.deep_copy(cp_valid)
+    cp_extra_key["lab_meta"]["form"]["unexpected_key"] = "x"
+    assert_bad.call(cp_extra_key, "form extra key")
+
+    # 6. Malformed optional entry structure & wrong basic field type
+    var cp_opt_str: Dictionary = U.deep_copy(cp_valid)
+    cp_opt_str["lab_meta"]["form"]["escort_count"] = "yes"
+    assert_bad.call(cp_opt_str, "optional entry string")
+
+    var cp_opt_bad_en: Dictionary = U.deep_copy(cp_valid)
+    cp_opt_bad_en["lab_meta"]["form"]["escort_count"] = {"enabled": "true", "value": "1"}
+    assert_bad.call(cp_opt_bad_en, "optional enabled non-bool")
+
+    var cp_opt_no_val: Dictionary = U.deep_copy(cp_valid)
+    cp_opt_no_val["lab_meta"]["form"]["escort_count"] = {"enabled": true}
+    assert_bad.call(cp_opt_no_val, "optional entry missing value")
+
+    var cp_opt_bad_val_type: Dictionary = U.deep_copy(cp_valid)
+    cp_opt_bad_val_type["lab_meta"]["form"]["escort_count"] = {"enabled": true, "value": 1}
+    assert_bad.call(cp_opt_bad_val_type, "optional value non-string")
+
+    var cp_opt_bad_int: Dictionary = U.deep_copy(cp_valid)
+    cp_opt_bad_int["lab_meta"]["form"]["escort_count"] = {"enabled": true, "value": "not_int"}
+    assert_bad.call(cp_opt_bad_int, "optional int invalid content")
+
+    var cp_bad_day_type: Dictionary = U.deep_copy(cp_valid)
+    cp_bad_day_type["lab_meta"]["form"]["day"] = 1
+    assert_bad.call(cp_bad_day_type, "basic day non-string")
+
+    # Valid checkpoint still restores cleanly after all rejected attempts
+    _assert(ctrl.restore_checkpoint(cp_valid).ok, "R-03: valid checkpoint restore failed")
+    _assert(ctrl.get_phase() == "intro_pending" and ctrl.get_cursor_line() == 1, "R-03: expected restored intro_pending line 1")
+
     _mark_done()

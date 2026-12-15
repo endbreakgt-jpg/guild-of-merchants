@@ -1,42 +1,61 @@
-Guild of Merchants / EV-1b Event Lab・独立イベントUI 検証結果サマリー
-実施日: 2026-12-15
-ブランチ: docs/ev1b-event-lab-20261215
-PR: #85 (https://github.com/endbreakgt-jpg/guild-of-merchants/pull/85)
-基準main: 279d875516b7d0dc3cbbe493cdf0f3791bf43c47（仕様作成時 101cd51df + 並行PR #83 マージ後）
-実行環境: Linux VM (Ubuntu 24.04) / Godot 4.3.stable.official.77dcf97d8 (/home/antigravity/.local/bin/godot) / Xvfb + Mesa llvmpipe (OpenGL 4.5 Compat)
+EV-1b「Event Lab・独立イベントUI」作業結果サマリー（レビュー指摘 R-01〜R-04 対応済み）
+作成日: 2026-12-15
+作業ブランチ: docs/ev1b-event-lab-20261215
+関連PR: #85 (https://github.com/endbreakgt-jpg/guild-of-merchants/pull/85)
 
-1. 実装内容（許可範囲内のみ）
-- scripts/events/lab/event_effect_formatter.gd: 7種効果の符号付き整形（空効果時は「変化なし」）
-- scripts/events/lab/event_presentation.gd + scenes/event_lab/event_presentation.tscn: 再利用可能な独立イベント表示部品（Control）。get_view().view と line_index を受け取り描画し、シグナルのみ返却。連打・二重signal・ESC/暗幕クリック遮断、NotoSansJP動的読込・実画像/欠落画像フォールバック内蔵
-- scripts/events/lab/event_lab_controller.gd: Catalog/Runner/MockAdapter所有、セッション初期化（64bit seed）、厳格Context検証、プリセット4種、非乱数trigger連番、effect_pending自動仲介・エラー停止、ログ200件上限、ネタバレ分離診断、JSON往復チェックポイント保存/復元
-- scripts/events/lab/event_lab.gd + scenes/event_lab/event_lab.tscn: Event Lab本体画面（上バナー・左設定/実行・中表示舞台・右チェックポイント/ログ/診断）
-- scripts/events/lab/README.md: EventPresentation公開契約・Event Lab操作・CSV/JSON編集再読込・制約
-- data/events/fixtures/ev1b/: ev1b_presentation_fixture.json + dialogs/ev1b_dialogs.csv + .csv.import (importer="keep")
-- scripts/events/tests/ev1b_test.gd: B-01〜D-03の局所自動試験スクリプト
+1. 実装・修正概要
+- UI部品 / Labシーン:
+  - scenes/event_lab/event_presentation.tscn / scripts/events/lab/event_presentation.gd
+  - scenes/event_lab/event_lab.tscn / scripts/events/lab/event_lab.gd
+  - scripts/events/lab/event_lab_controller.gd
+  - scripts/events/lab/event_effect_formatter.gd
+  - scripts/events/lab/README.md
+  - data/events/fixtures/ev1b/ev1b_presentation_fixture.json, dialogs/ev1b_dialogs.csv
+- レビュー指摘対応 (R-01〜R-04):
+  - R-01（チェックポイント相互整合性）:
+    - event_lab_controller.gd の restore_checkpoint() にて、Runner と MockAdapter の request/receipt 一致、結果待ち/完了（非NONE）時の模擬適用記録存在・内容一致、idle/intro_pending/choice_pending/NONE完了時の不要記録不在、next_trigger_seq == runner.counter + 1、lab_meta seed と Runner RNG seed 一致、catalog_path + catalog_digest 一致を検証。不整合時は現行状態・乱数・フォームを不変のまま拒否。
+  - R-02（入力エラー時のイベント開始防止）:
+    - event_lab.gd の _sync_form_to_controller() が set_form_state / set_mock_reject_mode の戻り値を確認し、DrawButton / ForceButton / Preset / DayPlusButton / idle時Checkpoint保存 でエラー時に開始・保存を阻止して ErrorBanner 表示。
+    - set_mock_reject_mode() で無効な拒否理由（空・空白）時に前回の有効理由を残さず拒否することを保証。進行中フェーズでの保存ボタンは UI入力ロック中でも保存可能であることを維持。
+  - R-03（復元データの型・フォーム検証）:
+    - validate_form_structure() で form の厳密な13キー・文字列型・任意項目 {enabled: bool, value: String} 構造を検証し、build_context_from_form() で空辞書 {} の _form_state 代替を廃止。lab_meta 各項目の型検証を含め、不正辞書でも実行時エラーなしで拒否・状態維持。
+  - R-04（GUI検証の実施/未実施区別と追加実操作）:
+    - Xvfb (1920x1080) 実GUI上で、祭りなし強制発生拒否、自動報告 (EVT_TRAVEL_AUTO_REPORT)、護衛なし分岐 (EVT_TRAVEL_ESCORT_CHECK 1択表示 + Returnキー進行)、チェックポイント保存→選択(+1日)→復元（巻戻し）クリックを実操作で確認。
 
-2. 検証結果一覧（OK / NG / 未実施 / 対象外）
-- A-01 (U0 基準・環境): OK（ブランチ・PR #85・最新main 279d875・並行PR #84/#51・Godot 4.3・EV-1a 18/18確認。同一VM作業のため別VM再開実測は未実施、全import 300s timeoutは既知制約）
-- B-01 (U1 表示): OK（ev1b_test.gd + G-02 GUI: EVT_TRAVEL_ESCORT_CHECK seq10->20・missing hero_01.pngフォールバック、ev1b_presentation_fixture guide.png実表示、空話者/空portrait時の前行非残留、BBCode非解釈、長文/長い選択肢表示を確認）
-- B-02 (U1 選択/結果): OK（ev1b_test.gd + G-02 GUI: 有効選択肢順・状況窓内表示、複数行結果、7種全効果の順序・符号、空効果「変化なし」、拒否理由/成功台詞非表示、未確定結果非露出を確認）
-- C-01 (U2 進行): OK（ev1b_test.gd: 護衛なし迂回のみ/+1日、護衛あり2択・mock applied_count加算、進行中の抽選/強制ボタンロックと完了後解除を確認）
-- C-02 (U2 別経路): OK（ev1b_test.gd + G-02 GUI: 自動報告直結果、weight=0強制可/通常抽選10回非選出、祭りあり/なし強制拒否/NONE無窓を確認）
-- C-03 (U2 入力排他): OK（ev1b_test.gd + G-02 GUI: 連打・重複signal・描画再実行・choice時次へ/ESC無効・進行中プリセット/リセット拒否・状態/乱数/適用回数不変を確認）
-- C-04 (U2 効果拒否): OK（ev1b_test.gd + G-02 GUI: mock拒否設定固定、成功台詞非表示＋理由「mock_rejected/warehouse_full」表示、適用件数0、次試行正常復帰、Halt時確認付き破棄を確認）
-- D-01 (U3 条件): OK（ev1b_test.gd: 2^53超64bit seed入力保持、不正seed/小数day/超過weight/日付逆行拒否でtrigger・RNG不変、任意フィールド省略切替を確認）
-- D-02 (U3 再現/診断): OK（ev1b_test.gd: 同一seed/入力列/選択で2セッション完全一致、診断初期非表示・開閉時状態不変、ログ200件上限を確認）
-- D-03 (U3 チェックポイント): OK（ev1b_test.gd + G-02 GUI: intro 2行目/choice待ち/result待ち保存復元、lineカーソル/選択候補/要求ID/適用件数/次trigger復元、result復元時再適用なし、不正データ拒否・原状維持、リセット時消去を確認）
-- E-01 (U4 EV-1b自動): OK（`godot --headless --path . --script res://scripts/events/tests/ev1b_test.gd` -> ALL 9/9 CASES PASSED, EXIT=0, エラー/警告0件、途中中断NG自己検査OK）
-- E-02 (U4 EV-1a回帰): OK（`godot --headless --path . --script res://scripts/events/tests/ev1a_test.gd` -> ALL 18/18 CASES PASSED, EXIT=0, エラー/警告0件、EV-1a無変更）
-- E-03 (U4 非接続): OK（`--quit-after 30` EXIT=0 既知baseline警告のみ、グローバル乱数/class_name/Autoload/既存UI・経済・project.godot・EV-1aファイル変更なし、新規.translationなし）
-- G-01 (U4 GUI起動): OK（Xvfb+OpenGL3で `event_lab.tscn` を1280x720・1920x1080で実起動、日本語・バナー・条件入力・ログ表示と重なり/見切れなしを確認。起動時エラーなし・VSync未対応baseline警告のみ。証跡: g01_1280x720_idle.png, g01_1920x1080_idle.png）
-- G-02 (U4 GUI実操作): OK（1920x1080実X11マウス操作(xdotool)でカタログ切替→導入(`guide.png`)→長文・選択肢（`missing_portrait.png`フォールバック）→連打抑止（1回のみ適用）→7種効果表示結果→祭りなしNONE→祭りあり模擬拒否＋チェックポイント保存を確認。証跡: g02_1_intro.png, g02_2_choice.png, g02_3_result.png, g02_4_rejected.png）
-- F-01 (U4 提出): OK（README・reproduce・summary・work_progress・画面証跡PNG一式を許可範囲内のみでコミット/Push、リモートSHA照合・PR #85報告）
-- 対象外 / 未実施: Windows実機画面確認（未実施・責任者試遊で別途判定）、本編world統合、EV-2移動ダイス、EV-3日次抽選、EV-4世界イベント、長期経済試験、別VM再開実測、全import 300s再実行。
+2. 自動テスト結果（コマンド終了コード=0・SCRIPT ERROR なし）
+- EV-1b 自動テスト (scripts/events/tests/ev1b_test.gd): ALL 12/12 CASES PASSED
+  - [OK] B-01: 初期化・カタログ読込・会話文順再生・話者/立ち絵/フォールバック
+  - [OK] B-02: 日本語効果表示・複数効果順・拒否時「適用なし」・ネタバレ境界
+  - [OK] C-01: 強制発生・連打二重適用防止・クールダウン
+  - [OK] C-02: 通常抽選・条件/NONE分岐・模擬拒否履歴・トリガー採番
+  - [OK] C-03: 任意Context省略・長文・異常データ停止・確認付き復帰
+  - [OK] C-04: セッション初期化（履歴/採番/保存/ログリセット）
+  - [OK] D-01: 入力境界値・日付逆行拒否・seed検証
+  - [OK] D-02: seed再現性・診断トグル非干渉・ログ200件上限
+  - [OK] D-03: チェックポイント保存/復元（各フェーズ・リセット破棄・中断非合格検証）
+  - [OK] R-01: チェックポイント相互整合性（Runner/Mock不一致・seed/catalog/seq不一致拒否と状態不変）
+  - [OK] R-02: UI同期エラー時の抽選/強制発生/プリセット/保存抑止および進行中保存
+  - [OK] R-03: lab_meta / form の型・必須/任意項目構造検証と空form代替禁止
+- EV-1a 回帰テスト (scripts/events/tests/ev1a_test.gd): ALL 18/18 CASES PASSED (B-01〜R-05)
 
-3. 画面証跡（others/tests/gom_ev1b_event_lab_evidence/）
-- g01_1280x720_idle.png: G-01 1280x720相当 起動直後（待機状態・日本語・3カラム非重なり確認）
-- g01_1920x1080_idle.png: G-01 1920x1080相当 起動直後（待機状態・ボタン視認性・エラー通知帯固定）
-- g02_1_intro.png: G-02 状況表示画面（EVT_TRAVEL_EV1B_SHOWCASE、実在 res://ui/portraits/guide.png 表示、左パネルロック）
-- g02_2_choice.png: G-02 選択肢画面（長文＋長い選択肢折返し、missing_portraitフォールバック＋ログ警告記録）
-- g02_3_result.png: G-02 結果画面（実適用結果7種、選択連打後 applied_count=1 のみ計上）
-- g02_4_rejected.png: G-02 模擬効果拒否画面（「効果を適用できませんでした（試験）」＋理由＋「適用なし」、applied_count=0、チェックポイント保存済み）
+3. GUI・実操作検証区分（Linux Xvfb / Windows）
+- G-01 GUI起動・レイアウト・フォント・異常なし: [OK]
+  - others/tests/gom_ev1b_event_lab_evidence/g01_1280x720_idle.png
+  - others/tests/gom_ev1b_event_lab_evidence/g01_1920x1080_idle.png
+  - NotoSansJP-Regular.ttf・立ち絵読込でエラー0件
+- G-02 GUI実操作: [実施済み項目 OK / 未実施項目を以下で区別]
+  - 実施済み [OK]:
+    - 表示専用fixture (ev1b_presentation_fixture) の強制発生・立ち絵 (guide.png)・空話者・missing_portraitフォールバック・長文折返し・選択肢連打二重適用防止・7種効果表示 (g02_1_intro.png〜g02_3_result.png)
+    - 祭りなし通常抽選 NONE / 祭りあり+模擬拒否チェックでの抽選→拒否結果「適用なし」表示＋結果状態チェックポイント保存 (g02_4_rejected.png)
+    - 祭りなし状態での EVT_PERSONAL_FESTIVAL_RUMOR 強制発生拒否 ([force_event_ineligible] condition_false、g02_5_auto_report.png ログ内)
+    - EVT_TRAVEL_AUTO_REPORT 強制発生（introなしで即 result_pending 表示→閉じる）(g02_5_auto_report.png)
+    - 護衛なし (Preset_escort_off) での EVT_TRAVEL_ESCORT_CHECK 強制発生・Returnキーでのintro進行・選択肢1件のみ表示 (g02_6_escort_off_choice.png)
+    - 選択待ちでのチェックポイント「保存」→迂回路選択(+1日, applied=2)→「復元（巻戻し）」クリックで選択待ち (applied=1) へ巻戻し (g02_7_restore_checkpoint.png)
+  - 未実施（GUI手動操作としては未実施 / 代替確認済み）:
+    - GUI実クリックでの 護衛あり(escort_on) 2択との画面比較（C-01 自動検証で2択表示を確認済）
+    - GUI実クリックでの 診断トグル・詳細Context開閉・Tabキーのみでの全ウィジェット巡回（D-02/C-03 自動検証で確認済）
+- F-01 Windows 実機確認: [未実施]（責任者環境で別途実施）
+- 全件インポート(300s制限)再実行・長期経済試験・別VM再構築: [対象外]
+
+4. 境界監査（非変更対象）
+- scripts/events/*.gd（EV-1a本体）、scripts/events/tests/ev1a_test.gd、data/events/fixtures/ev1a_events.json、ui/*、scripts/world.gd、project.godot、既存セーブ、経済本体への変更なし。

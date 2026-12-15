@@ -1,20 +1,19 @@
-Guild of Merchants / EV-1b 作業進捗
-作成: 2026-12-15
-更新: 2026-12-15
-基準main: 279d875516b7d0dc3cbbe493cdf0f3791bf43c47（仕様時101cd51df + 並行PR #83 マージ後）
-ブランチ: docs/ev1b-event-lab-20261215
-PR: #85 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/85（既存PRで継続）
-仕様: others/specs/gom_ev1b_event_lab_spec_2026-12-15.txt
-検証票: others/tests/gom_ev1b_event_lab_test_2026-12-15.txt
-前工程: PR #81マージ済、others/tests/gom_ev1a_event_core_summary.txt
-成果物: others/tests/gom_ev1b_event_lab_summary.txt、gom_ev1b_event_lab_reproduce.md、gom_ev1b_event_lab_evidence/*.png（作成済）
-許可範囲: 新規 scenes/event_lab/、scripts/events/lab/、scripts/events/tests/ev1b_*、data/events/fixtures/ev1b/、上記成果物と本進捗。既存EV-1aコード・fixture・試験含む共有ファイルは変更禁止。
-状態: U0〜U4 実装・ヘッドレス自動検証・EV-1a回帰・Linux Xvfb GUI起動/実操作/PNG証跡・提出資料作成完了。レビュー待ち。
-U0 基準・環境: 完了（A-01 OK、Godot 4.3・EV-1a 18/18・Xvfb/OpenGL3・既存guide.png/NotoSansJP確認）
-U1 独立表示部品: 完了（B-01〜B-02 OK、EventPresentation・Formatter・ev1b_presentation_fixture + keep設定）
-U2 Labコントローラ/進行: 完了（C-01〜C-04 OK、通常/強制抽選・状態遷移・連打/入力排他・模擬効果拒否/停止復帰）
-U3 設定・チェックポイント: 完了（D-01〜D-03 OK、64bit seed・プリセット・任意項目省略・ログ200件・ネタバレ診断・チェックポイント保存復元）
-U4 総合・GUI・提出: 完了（E-01 9/9 OK、E-02 EV-1a 18/18 OK、E-03 非接続/quit-after 30 OK、G-01/G-02 1280x720 & 1920x1080 GUI実操作/PNG6枚取得確認、F-01完了）
-並行PR: #84 (OPEN), #51 (OPEN)
-既知制約: Windows実機画面未実施（対象外）、別VM再開未実測、全import 300sタイムアウト（再実行不要）、.godot/imported/未生成環境対策としてNotoSansJPをFontFile.load_dynamic_font、立ち絵をImage.load_from_file+ResourceLoaderフォールバックで読込。
-次回: 責任者レビュー待ち。EV-2未着手、main未マージ。
+EV-1b「Event Lab・独立イベントUI」作業進捗
+作業ブランチ: docs/ev1b-event-lab-20261215
+PR: #85 (https://github.com/endbreakgt-jpg/guild-of-merchants/pull/85)
+
+[完了] U0: 仕様書・EV-1a公開API・既存会話UI調査と境界確認
+[完了] U1: 独立EventPresentation UI・効果フォーマッタ・表示専用fixture実装 (B-01〜B-02)
+[完了] U2: EventLabController（状態機械・模擬拒否・任意Context・乱数隔離）実装 (C-01〜C-04, D-01〜D-02)
+[完了] U3: Event Lab 3ペイン画面・チェックポイント・ログ・ネタバレ診断実装 (D-03)
+[完了] U4: 初回検証（ev1b_test 9/9, ev1a_test 18/18, GUI起動/基本操作キャプチャ）
+[完了] レビュー指摘対応 (R-01〜R-04):
+  - R-01: restore_checkpoint における Runner/MockAdapter 整合・状態別記録・採番・seed・カタログ検証を追加・試験
+  - R-02: UI入力同期エラー時の抽選/強制発生/プリセット/idle時保存抑止および進行中保存を修正・試験
+  - R-03: form 13キー・型・任意構造検証および空 form 代替禁止を実装・試験
+  - R-04: Xvfb実GUIにて不足シナリオ（祭りなし強制拒否・自動報告・護衛なし1択+Return進行・チェックポイント復元）を追加検証し、実施/未実施を分離記録
+  - 最終回帰確認: ev1b_test.gd ALL 12/12 PASSED (EXIT=0) / ev1a_test.gd ALL 18/18 PASSED (EXIT=0)
+
+残課題・対象外:
+- Windows 実機確認（F-01）: 未実施（責任者環境で別途実施）
+- 全件インポート（300秒タイムアウト）・長期経済試験・EV-2着手: 対象外・禁止事項遵守
