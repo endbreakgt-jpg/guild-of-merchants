@@ -1,5 +1,5 @@
 Guild of Merchants / MR-5b-Bb-1 作業進捗
-2026-12-15 / 実装中
+2026-12-15 / Linux検証済・レビュー待ち
 基準main 7a70dd4477a564293a635dc194d6a46811a68688（PR82マージ済）
 branch docs/phase4c02c-mr5bbb1-road-shock-20261215
 仕様 others/specs/gom_phase4c02c_mr5bbb1_road_shock_spec_2026-12-15.txt
@@ -21,3 +21,12 @@ DLB 7438a68 0 25.789 304860 677377B 363eafc4d9be6afec59f1e351f978eeb4271fca6bed5
 B00 off10・DL/DLB各8・0.025初期＋10・監査有無26一致。時期・距離・発便・枠・到着改変を拒否
 A03 初回UIはdeferred辞書の未作成都市と空辞書の直接比較で停止。全都市の内容を空既定で照合し再試験。再現手順を収録
 B01 結果要約と引継案。封鎖をまたぐ実貨物の自然発生がないためA02専用4更新fixtureを追加
+ui2 0 110.08 463176 93B dfc74c19d8ca8c0b9312cdaddd38b76a0535656a28dfd621f975d858c73b4dcd RNG197902706
+cargo 0 10.828 273396 96B 98142b16d20df2a912e70648459595e1abbef901b239932f387e5bdc1b2dc6fa RNG197902706
+原本sourceは実行時のローカルコミット。GitHubとツリーSHAを照合。対応（左ローカル、右GitHub）
+S0 d62b58a 3acd2cda31b83ca29829e581ab7e6bd1ed15307c
+S1 bab1cec e2e4613992c5efd64173b9cc844a658045308f3e
+B00 7438a68 02e4fe077cd3587cfd65ad6b96ff3df512d837ea
+UI再試験 4bafac7 2a221c17faf933399a9422f3554b6a37424a93be
+cargo 432b8a3 66c0e71f13c82017bb529d67d4f638f5bdf5cfed
+U3 UI再試験・実貨物・二重納品拒否OK。Linux検証完了、Windows W01未実施、責任者レビュー待ち
