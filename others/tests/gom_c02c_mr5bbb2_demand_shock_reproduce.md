@@ -48,6 +48,8 @@ carrier_case DLB fastD 8 "$bg"
 python3 -B "${q}_regression.py" "$d" "$OLD"
 run_case ui "${q}_cases.gd" -- "$ale" "$scale"
 grep 'ale PASS' "$d/ui.log"
+run_case zero "${q}_zero.gd" -- "$ale" "$scale"
+grep "zero PASS" "$d/zero.log"
 ```
 
 OLD は S0/S1、verified/S0・S1、off・DL・DLB のPR83原本を使う。原本は巨大なためGit非登録。S0は指定SHAの原本を前提とする。新規取得時はPR83手順で同条件を再現し、時刻・実行SHAによって変わるファイルSHAの代わりに全日状態列SHA（60bfed79e4a573e65ffe9fdf4dc4d698df616da1da6aaffd70d60cea506e52e6）と設定を先に照合する。既存原本との照合と再取得を区別する。

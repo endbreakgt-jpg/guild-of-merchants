@@ -67,7 +67,7 @@ func get_price_projection(prices: Dictionary = {}) -> Dictionary:
         for pid in products:
             var units: float = row.quantities[pid] * products[pid].fulfillment_per_unit
             row.shares[pid] = units / total if total > 0.0 else 0.0
-    result.quantities.RE0003.PR007 += extra
+    _add(result.quantities, "RE0003", "PR007", extra)
     return result
 
 
