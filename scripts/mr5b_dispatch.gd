@@ -22,7 +22,7 @@ func payload(m, id: String) -> Dictionary:
         sizes[row.pid] = w.products[row.pid].size
         fresh[row.pid] = m.core._purpose_orders._demand.fresh(row.pid)
     var neighbors := {}
-    for dst in w.adj[a.city]:
+    for dst in m.neighbors(a.city):
         var fares := []
         for units in range(a.cap + 1):
             var fare: Dictionary = m.route(a.city, dst, units, id)
@@ -195,7 +195,7 @@ func _commit(m, a: Dictionary, trip: Dictionary, delivery: bool, fault: String) 
             return false
     elif a.enroute or m.active_id != a.id or trip.get("serial") != m.serial or trip.departure_day != w.day \
             or trip.src != a.city or trip.movement_id != sequence + 1 or last_move.get(a.id) == w.day \
-            or m.route(a.city, trip.dest, trip.load_used, a.id) != trip.fare:
+            or trip.fare.is_empty() or m.route(a.city, trip.dest, trip.load_used, a.id) != trip.fare:
         return false
     if not m.valid_funds(w._market_trial_funds()) or not core._validate_market(w.stock, w.price, w._market_trial_funds()).ok:
         return false
@@ -263,7 +263,10 @@ func _commit(m, a: Dictionary, trip: Dictionary, delivery: bool, fault: String) 
 func _offer(m, a: Dictionary, plan: Dictionary, rejected: Array) -> Dictionary:
     var src: String = a.city
     var dst: String = plan.dest
-    var days: int = m.route(src, dst, 0, a.id).days
+    var initial_fare: Dictionary = m.route(src, dst, 0, a.id)
+    if initial_fare.is_empty():
+        return {}
+    var days: int = initial_fare.days
     var budget := {}
     var jobs := []
     var units := 0

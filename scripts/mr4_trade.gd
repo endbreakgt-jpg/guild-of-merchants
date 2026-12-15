@@ -518,7 +518,7 @@ func route(origin: String, dest: String, load_used: int, id := "YOU") -> Diction
         return {}
     if id in HOMES and (w.cities[dest].province != w.cities[HOMES[id]].province or w.cities[origin].province != w.cities[dest].province):
         return {}
-    if load_used < 0 or load_used > merchant.cap or not dest in w.adj.get(origin, []):
+    if load_used < 0 or load_used > merchant.cap or not dest in neighbors(origin):
         return {}
     var factors := roads.tax_privileges(w.key_items, merchant.key_items)
     for road in w.routes:
@@ -587,13 +587,36 @@ func advance(detail := false, fault := "", audit := false) -> Dictionary:
         return {}
     var core_fault := "" if competing and fault == "npc" else fault
     var prepared_inputs := {}
-    var next: Dictionary = core.prepare(w.day + 1, w.stock, w.price, w._market_trial_funds(), {}, detail, core_fault, null, audit, prepared_inputs)
+    var revision: Variant = null
+    var next_roads := roads
+    var next_adj := _adj
+    var target := closure_for(w.day + 1)
+    if target != closed_edges:
+        revision = target
+        var cfg: Dictionary = core._regional_settings
+        next_roads = Roads.new()
+        if not next_roads.configure(cfg.cities, cfg.roads, cfg.costs, target):
+            stopped = "街道更新失敗"
+            busy = false
+            return {}
+        next_adj = w.adj.duplicate(true)
+        for road in cfg.roads:
+            if road.route_id in target:
+                next_adj[road.from].erase(road.to)
+                next_adj[road.to].erase(road.from)
+    var next: Dictionary = core.prepare(w.day + 1, w.stock, w.price, w._market_trial_funds(),
+        {}, detail, core_fault, revision, audit, prepared_inputs, _shock_enabled)
     if not next.ok or not core_fault.is_empty():
         _day_inputs = {}
         stopped = next.get("error", "commit failed")
         busy = false
         return {}
     w._adopt_market_day(next)
+    if revision != null:
+        roads = next_roads
+        _adj = next_adj
+        closed_edges = target
+        background.closed_edges = target
     _freeze()
     _day_inputs = prepared_inputs
     var arrived := _arrive(w.player)
@@ -647,7 +670,7 @@ func _payload(id: String) -> Dictionary:
     var sizes := {}
     for row in local.rows.values():
         sizes[row.pid] = w.products[row.pid].size
-    for dest in w.adj[actor.city]:
+    for dest in neighbors(actor.city):
         var fees := route(actor.city, dest, 0, id)
         if fees.is_empty():
             continue
