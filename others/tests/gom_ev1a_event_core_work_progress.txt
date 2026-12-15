@@ -1,5 +1,6 @@
 Guild of Merchants / EV-1a 作業進捗
 作成: 2026-12-14
+更新: 2026-12-15
 基準main: 06e49bba841f1e65e9205d78faf18deb6912c1c6
 ブランチ: docs/ev1a-event-core-20261214
 PR: #81 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/81（既存PRで継続）
@@ -7,11 +8,15 @@ PR: #81 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/81（既存PR�
 仕様: others/specs/gom_ev1a_event_core_spec_2026-12-14.txt
 検証票: others/tests/gom_ev1a_event_core_test_2026-12-14.txt
 前工程: PR #80（マージ済）、others/tests/gom_ev0_event_audit_summary.txt
-成果物: others/tests/gom_ev1a_event_core_summary.txt、others/tests/gom_ev1a_event_core_reproduce.md（未作成）
+成果物: others/tests/gom_ev1a_event_core_summary.txt、others/tests/gom_ev1a_event_core_reproduce.md（作成済）
 許可範囲: scripts/events/、data/events/ の新規独立実装・試験fixture・README・専用CSV import設定、上記成果物、本進捗のみ。既存共有ファイル禁止。
-状態: 設計・依頼文書作成済み、実装未着手。
-U0〜U5: 未着手
-A-01〜02 / B-01〜03 / C-01〜04 / D-01〜03 / E-01〜03 / F-01〜03: 未実施
-並行PR: #77/#51（開始時再確認）
-既知制約: ENV-0/EV-0参照。Godot新規VM再構築・完全import未確認、Linux GUI OpenGL、既存import副次差分注意。
-次回: 指定ブランチ取得、U0から開始。単位ごとに試験・進捗・commit/push、head照合。EV-1b着手およびmainマージ禁止。
+状態: U0〜U5 実装・自動検証・成果物作成完了。レビュー待ち。
+U0 環境・境界: 完了（Godot 4.3確認、並行PR #77/#51確認、ベースラインimport 300sタイムアウト確認・副次差分個別復元）
+U1 カタログ: 完了（B-01〜B-03 OK、A-02はkeep設定確認・全importタイムアウト制約を記録）
+U2 条件/抽選: 完了（C-01〜C-04 OK）
+U3 進行/効果: 完了（D-01〜D-03 OK）
+U4 保存/復元: 完了（E-01〜E-03 OK）
+U5 総合/提出: 完了（F-01〜F-03 OK、`ev1a_test.gd` EXIT=0 全13件合格、`--quit-after 30` EXIT=0）
+並行PR: #77 (OPEN 6b307aee), #51 (OPEN 1323a112)
+既知制約: A-02完全import 300sタイムアウト、別セッション新規VM再構築未実測、Windows画面対象外、JSONオブジェクト内重複キーはGodot標準JSONパーサー仕様。
+次回: 責任者レビュー待ち。EV-1b未着手、main未マージ。
