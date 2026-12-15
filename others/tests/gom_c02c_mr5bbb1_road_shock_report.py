@@ -9,7 +9,10 @@ from gom_c02c_mr5bbb1_road_shock_check import check,read,moves
 from gom_c02c_mr5b1_opportunities import opportunities,sizes
 from gom_c02c_mr5bba_scale_trace import trace,summarize,save
 
-raw,out = map(Path,sys.argv[1:])
+ale_run = sys.argv[3:] == ['--ale']
+if ale_run:
+    from gom_c02c_mr5bbb2_demand_shock_check import check
+raw,out = map(Path,sys.argv[1:3])
 check(raw)
 out.mkdir(exist_ok=True)
 focus = ['RE0001','RE0002','RE0004']
@@ -39,7 +42,11 @@ def timing(label,frames):
          projected_days=sum(sum(f['projection'].values()) for f in frames))
 
 
-for name in ['S0','S1']:
+if ale_run:
+    periods[1] = ('shock',134,144)
+    focus = ['RE0003','RE0009','RE0024']
+
+for name in ['S0','S2' if ale_run else 'S1']:
     path = raw/(name+'.jsonl')
     h,rows = read(path)
     daily = defaultdict(Counter)
