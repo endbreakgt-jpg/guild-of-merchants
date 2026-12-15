@@ -22,6 +22,7 @@ var _day_inputs := {}
 const HOMES := {"NPC02": "RE0002", "NPC04": "RE0010", "NPC06": "RE0017"}
 const Carrier = preload("res://scripts/mr5b_policy.gd")
 var background
+var relay
 var dispatch := preload("res://scripts/mr5b_dispatch.gd").new()
 var areas := {}
 var homes := HOMES.duplicate()
@@ -72,7 +73,7 @@ func closure_for(day: int) -> Array:
     return []
 
 
-func start(world: World, factor := 2, shock := false, ale := false) -> bool:
+func start(world: World, factor := 2, shock := false, ale := false, relay_mode := false) -> bool:
     if w != null or world._mr4_owner == null or world.get_parent() != world._mr4_owner \
             or not world._mr4_scene(world._mr4_owner) or world._market_trial == null:
         return false
@@ -83,6 +84,12 @@ func start(world: World, factor := 2, shock := false, ale := false) -> bool:
         return false
     if ale and (shock or factor != 1 or w._mr4_owner.competition != "carrier_v1" or w._mr4_owner.background != "background_v1"):
         return false
+    if relay_mode:
+        if shock or ale or w._mr4_owner.competition != "carrier_v1":
+            return false
+        relay = preload("res://scripts/mr5b_relay.gd").new()
+        if not relay.configure(w):
+            return false
     _shock_enabled = shock
     _adj = w.adj
     core = w._market_trial
