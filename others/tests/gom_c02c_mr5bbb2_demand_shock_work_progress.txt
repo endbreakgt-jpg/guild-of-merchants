@@ -1,0 +1,10 @@
+Guild of Merchants / MR-5b-Bb-2 作業進捗
+2026-12-15 / 設計文書のみ・実装未着手
+文書基準main 101cd51dfaff56c1faba306dfc161d916e8c6dc2
+branch docs/phase4c02c-mr5bbb2-demand-shock-20261215
+依存PR83 head a8870a7ff78f3ccdb5d249a9f4cb1fb3e3d938d1（レビュー済・文書作成時未マージ）。責任者がマージ後、本ブランチへ最新mainをmergeして実装基準SHAを記録。依存未解決時はコード作業を開始しない。
+仕様 others/specs/gom_phase4c02c_mr5bbb2_demand_shock_spec_2026-12-15.txt
+検証 others/tests/gom_phase4c02c_mr5bbb2_demand_shock_test_2026-12-15.txt
+前工程 others/tests/gom_c02c_mr5bbb1_road_shock_summary.txt / reproduce.md / work_progress.txt
+U0〜U3未着手、A01〜03/B00〜02/W01未実施。S2 Pilton/エールの価格反応後希望量3倍、134〜143消費/注文予測、144通常、背景0.025、封鎖off、Day119→164。S0はPR83平時45日原本を可能な限り再利用。対象固定、未来の流行を予知させない。既存代替・資金・価格・生産式を維持。正式イベント/ランダム抽選/同時外乱/長期試験は対象外。
+次回依存確認→U0から。実行コード/マスター/EV班ファイルの変更なし。共通引継/索引は責任者集約。mainマージは責任者。
