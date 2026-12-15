@@ -1,0 +1,9 @@
+Guild of Merchants / MR-5b-2a 作業進捗
+2026-12-15 / 設計文書のみ・実装未着手
+基準main b1d04f6b938b09e522f8da629be6bc9ee3a00741（PR84マージ済）
+branch docs/phase4c02c-mr5b2a-relay-foundation-20261215
+仕様 others/specs/gom_phase4c02c_mr5b2a_relay_foundation_spec_2026-12-15.txt
+検証 others/tests/gom_phase4c02c_mr5b2a_relay_foundation_test_2026-12-15.txt
+前工程 others/tests/gom_c02c_mr5bbb2_demand_shock_summary.txt、MR5b-1/B/Ba/Bb-1、旧3c-1/3c-2 warehouse/relay結果。
+U0〜U3未着手、A01〜05/B00〜01/W01未実施、自然長期比較対象外。
+次回U0 状態・マスター・起動境界から。担当2人/1倉庫/最大5辺、全費用先確保、基本報酬担当ごと、保管5日、延長は暫定元負担者、将来の保証主体分離。自律受注なし。全国共通ギルド資金・保証は2e、州口座なし。実行コード/マスター/EV班変更なし。各単位ごと証拠・SHAを記録、共有引継・索引追記案を責任者集約。mainマージは責任者。
