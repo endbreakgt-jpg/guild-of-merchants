@@ -7,3 +7,4 @@ branch docs/phase4c02c-mr5bbb1-road-shock-20261215
 前工程 others/tests/gom_c02c_mr5bba_scale_summary.txt / reproduce.md / work_progress.txt
 U0 日程・起動条件・開放隣接の境界。PR82のDLBa原本が環境にないためS0は45日のみ再取得。
 U1 開閉日のみ相場・注文候補・移動経路を更新。商圏固定、背景剰余保持、画面・全主体の経路制限。
+U2 観測原本に行動日・採択日の経路、構造・状態指紋、参照価格と供給元を記録。
