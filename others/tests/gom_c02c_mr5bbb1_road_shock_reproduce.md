@@ -44,6 +44,8 @@ carrier_case DL fastD 8
 carrier_case DLB fastD 8 "$bg"
 run_case ui "${q}_ui.gd" -- "$shock" "$scale"
 grep 'UI PASS' "$d/ui.log"
+run_case cargo "${q}_cargo.gd" -- "$scale"
+grep "cargo PASS" "$d/cargo.log"
 # PERF は MR-5a-P new-A.jsonl、BB は MR-5b-B DL.jsonl と DLB.jsonl の保管先
 python3 -B "${q}_regression.py" "$d" "$PERF" "$BB"
 ```
