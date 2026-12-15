@@ -296,6 +296,11 @@ static func _resolve(w, ref: Array, staged: Dictionary) -> Array:
                 if ref == actor(npc):
                     return [npc, "cash"]
         "escrow":
+            if ref[1].begins_with("mr5b2a:"):
+                var owner = w.get("_mr4_owner")
+                if owner == null or not w._mr4_scene(owner) or owner.world != w or owner.market == null or owner.market.relay == null:
+                    return []
+                return owner.market.relay.binding(ref,staged.get("mr5b2a",{}))
             if ref[1].begins_with("mr5bb:") and ref[2] == "goods":
                 var key: String = ref[1].trim_prefix("mr5bb:")
                 if staged.get("background", {}).has(key):

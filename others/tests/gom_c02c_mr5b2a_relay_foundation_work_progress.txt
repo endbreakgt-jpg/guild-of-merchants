@@ -6,3 +6,4 @@ branch docs/phase4c02c-mr5b2a-relay-foundation-20261215
 検証 others/tests/gom_phase4c02c_mr5b2a_relay_foundation_test_2026-12-15.txt
 前工程 others/tests/gom_c02c_mr5bbb2_demand_shock_summary.txt、MR5b-1/B/Ba/Bb-1、旧3c-1/3c-2 warehouse/relay結果。
 U0 MR4起動限定・外乱排他・旧倉庫定義照合、独立台帳と予約/占有照会。次は見積
+U1 実注文照合・4口確保・初辺出発と担当占有。Day119 NPC03→NPC09 エール実受注・94700G照合OK RNG197902706

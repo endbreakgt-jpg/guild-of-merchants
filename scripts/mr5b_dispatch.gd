@@ -83,8 +83,12 @@ func escrow(m) -> float:
     var total := 0.0
     var seen := {}
     var receipts: Dictionary = m.core._purpose_book.reservations
+    if m.relay != null:
+        total += m.relay.escrow(m,receipts,seen)
+        if not is_finite(total):
+            return NAN
     for a in m.w.traders:
-        if not m.areas.has(a.id):
+        if not m.areas.has(a.id) or (m.relay != null and not m.relay.assignment(a.id).is_empty()):
             continue
         if not a.cargo.is_empty() or a.enroute != a.has("carrier_job"):
             return NAN
@@ -188,6 +192,8 @@ func _market(m, trip: Dictionary, delivery: bool, fault: String, reference := fa
 func _commit(m, a: Dictionary, trip: Dictionary, delivery: bool, fault: String) -> bool:
     var w: World = m.w
     var core = m.core
+    if m.relay != null and not m.relay.assignment(a.id).is_empty():
+        return false
     if not m.areas.has(a.id) or not is_same(a, m._actor(a.id)) or trip.get("actor") != a.id:
         return false
     if delivery:

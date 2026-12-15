@@ -169,7 +169,7 @@ func used(id := "YOU") -> int:
     var merchant := _actor(id)
     if merchant.is_empty():
         return -1
-    var n := 0
+    var n: int = relay.load_for(id) if relay != null else 0
     for p in merchant.cargo:
         n += w.products[p].size * merchant.cargo[p]
     return n
@@ -791,7 +791,11 @@ func _morning(fault: String) -> bool:
         var entry := {"actor": active_id, "intel": {}, "rejected": [], "reduced": [], "no_buyer": false}
         var start_time := Time.get_ticks_usec()
         busy = false
-        var ok := dispatch.act(self, active_id, entry) if areas.has(active_id) else _act(active_id, entry)
+        var ok := true
+        if relay != null and not relay.assignment(active_id).is_empty():
+            entry.reason = "relay"
+        else:
+            ok = dispatch.act(self, active_id, entry) if areas.has(active_id) else _act(active_id, entry)
         busy = true
         entry.usec = Time.get_ticks_usec() - start_time
         decisions.append(entry)
