@@ -29,6 +29,36 @@ var auto_enabled: bool:
         return _auto_enabled
 var _npc_phase := false
 var _turns := {}
+var _auto_candidate := {}
+const RelayPolicy = preload("res://scripts/mr5b_relay_policy.gd")
+
+
+func try_auto(id: String, entry: Dictionary, fault: String) -> bool:
+    if not auto_turn(id):
+        return false
+    var started := Time.get_ticks_usec()
+    var data := RelayPolicy.payload(self,id)
+    var selection := RelayPolicy.choose(data)
+    var detail := {"counts":selection.counts,"candidates":selection.candidates.size(),
+        "attempts":0,"usec_search":Time.get_ticks_usec()-started,"rejected":{}}
+    entry["relay"] = detail
+    started = Time.get_ticks_usec()
+    for candidate in selection.candidates:
+        _auto_candidate = candidate
+        var result: Dictionary = relay.try_candidate(self,candidate,fault)
+        _auto_candidate = {}
+        detail.attempts += 1
+        if result.ok:
+            detail["accepted"] = result
+            detail["usec_quote"] = Time.get_ticks_usec()-started
+            entry.reason = "relay_accepted"
+            return true
+        RelayPolicy.count(detail.rejected,result.reason)
+        if result.get("fatal",false):
+            return false
+    detail["usec_quote"] = Time.get_ticks_usec()-started
+    return true
+
 
 
 func auto_turn(id: String) -> bool:

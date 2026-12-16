@@ -315,6 +315,12 @@ func act(m, id: String, entry: Dictionary, fault := "") -> bool:
     for c in data.neighbors:
         var d: Dictionary = data.neighbors[c]
         entry.intel[c] = [d.source, d.observed, d.received]
+    if m.auto_enabled and (not plan.has("dest") or plan.cart.is_empty()):
+        if not m.try_auto(id,entry,fault):
+            return false
+        if entry.reason == "relay_accepted":
+            inquiries[id] = day
+            return true
     if not plan.has("dest"):
         return true
     var start := Time.get_ticks_usec()
@@ -323,6 +329,8 @@ func act(m, id: String, entry: Dictionary, fault := "") -> bool:
     var trip := _offer(m, a, plan, entry.rejected)
     if trip.is_empty():
         entry.reason = "declined"
+        if m.auto_enabled and not plan.cart.is_empty():
+            return m.try_auto(id,entry,fault)
         return true
     if fault == "quote" or stamp != m.stamp(id) or not _commit(m, a, trip, false, fault):
         return false
