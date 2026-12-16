@@ -1,5 +1,5 @@
 Guild of Merchants MR-5b-2b / PR87 / 2026-12-16
-基準main f7d685333b668349bcd176882d4387710d6fad1f（PR86マージ済）。作業ブランチのみ更新、main未マージ。
+基準main f7d685333b668349bcd176882d4387710d6fad1f（PR86マージ済）。作業ブランチのみ更新、main未マージ。末尾「レビュー対応 R1」が最新（Godot4.3追加検証済、過去の4.3未実施表記は当初実装時の記録）。
 実装: --mr5b2a=relay_v1 + --mr5b2b=auto_v1（MR4 carrier_v1専用、既定off）。既存直送が成立しない手番から、localと受信済遠隔公開情報を分離した候補探索へ接続。後半の空荷最短日数経路、5積載辺、予定保管5日以内、安定順位。現地照合で注文ID/発行日/価格・観測数量/商圏・実残高・担当・容量・serialを検証。両担当+両初辺+4pocket+現物+用途予約+倉庫を同時採択し、通常移動、回送・早着待機・保管・遅着・ETA再投影・報酬/納品へ接続。親ID順の処理。既存係数とマスター維持。自律受注以外の旧モードは分岐隔離。
 変更はMR専用 scripts/mr4_trade.gd, mr4_sandbox.gd, mr5b_dispatch.gd, mr5b_relay.gd, mr5b_relay_policy.gd（新規）と本工程試験・資料のみ。共有引継/索引、World、data、EV、正式イベント、保存、海路、保証等は変更なし。
 
@@ -33,3 +33,16 @@ master 933683b35c050e91ac1baa835e1fe789861f1e585e74f263869b191490375607
 追加局所: direct atomic 6件、background cases A01〜04、MR4通常売買cases（ヘッドレス）PASS。modefinal auto+背景0.05 起動、Pilton参考試算（09→08→06→02→01→03）積載4/3日・旅費14.225/10.8G、NPC01はRE0001→02空荷2日3.8G、10個購入起点175.93+33+25.5+3=237.43>198で不成立。自然成立を強制しない。
 B-01 追加比較: 基準mainと現在の既定off、各8日 Day119→127。背景off+2a、背景0.05+2a、旧利益型A/Dの4条件全て初期・全日digest・完走footer/次RNG一致。4.7.2、120日追加なし。
 最終追加: 公開情報source/受信日/観測日・正ID・発行日境界の不正な入力を除外。純粋policy fixture再実行PASS。自然21日はこの追加防御の前のコードであり、正規の受信報告は変更対象外。回帰比較は追加防御後のコードで実施。4.3互換確認と未実施ケースが残るためDraftを維持。
+
+【レビュー対応 R1 / A-07、2026-12-16】
+レビュー: PR#87 review 6365162463、対象head 630ca0623ff7563127c227669c944442ab5e8dbb。修正コードコミット db632e2c2862ae80377f4d48441766d45b07b904。
+前段の4.3未実施は当時の実装担当環境。レビュー側が公式4.3 Linuxで当該headの自然21日 auto/off、mode/policy、blocked/multi/competitionと独立checkerに合格、4.7.2最終head再走も全日状態同値と確認。レビュー側の全archive importは担当外の既存CSV再importエラーで異常終了。Windows未実施。
+修正: _forecast_autoは保管料未払中に親ETAをnullとする。_rentは自律契約の未払有無が変化したとき、同一候補で_retimeを使い親/receipt/既存市場予測を再投影。後半readyの支払回復は従来通り同日_departureで残区間・引取可否を確認して確定。回送hub_etaは独立。既存2a制御には追加処理なし。倉庫課金・債権・決済・容量・報酬/商品代・旅費・係数変更なし。
+Godot4.3.stable.official.77dcf97d8 Linux（公式zip SHA512照合済み、レビュー実行コピーを複製。レビューhead archiveと修正前の全68 production GDScript、51 CSV、4 JSON完全一致、画像/フォント代替あり）。実データ・seed40401、背景off、人工Finance leg・局所隣接操作、正規自律受注。実行条件・コマンドはreproduce。
+R1-A debt_late OK: Day120受注、122次回送辺不通、124預入、130開通と未払発生。Day130 rear moving/hub_eta132、未払0.06G、親/receipt null、forecast unknown=1/予定0。Day132 hub到着後もDay133までnull、占有3維持。134支払復帰でETA137、Day137納品。課金10泊（前払0.30G、延長0.30G）。
+R1-B debt_early OK: Day130〜131未払、132支払復帰後も経路不通でnull、134開通→ETA139、136引取、139納品。課金12泊（前払0.30G、延長0.42G）。
+R1-C debt_moving OK: Day129開通 ETA134/hub_eta131、130未払発生→null。131回復は到着処理前のrentでETA134へ戻し、同日引取。両rentイベントscans=1、Day134納品。課金7泊（前払0.30G、延長0.12G）。
+3ケース全日の独立検算（総資金94700G、全口座/現物/予約/庫/割当/旅費、未払残高、ETA変更時の再投影、receiptの未知/予定分離）OK、次RNG197902706。受領分類は本番Forecast._receipts使用、別Python検算は実receiptから数量/offsetを独立計算。試験用操作は自然実績に含めない。
+自然原本再利用根拠: レビューの4.3 auto43 Day119→140全21日で親のarrears非空0件、全relay eventも非空0件、rentはDay134/135親44の2件のみでいずれも未払なし。変更は未払有無変化または未払非空に限定され、その条件は自然原本で成立せず、offは該当親無し。強化checkerでレビュー原本auto/off再検算OK。自然21日再実行は省略（自然結果4完納・契約CSV/採算係数変更なし）、従来の4.7.2原本CSV生成・改変拒否7/7も再確認。
+レビュー原本参照: auto43 sha256 1ef01d9307668651037e6a0668deb7c4227127c34a1c0ae46e473b00ddbd71df、off43 12de70a5e464dd0712ad107fe8f78cc9d8d3ed71c3c7f37083588e4002cd53ed、Godot4.3 geo a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55 / master 54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2（4.7.2とJSON表現差あり）。
+R1回帰 OK: 旧2a cases（故障/再試行、課金・未払0.04G→回復、Day134納品、局所/全再投影一致）; 2b blocked Day128、multi Day134/136、competition Day119、全独立checker合格。レビュー時の4.3原本（fixture43/multi43/competition43）と初期・全日digest、funds/stock/book/receipts/fleet/contracts/bg/capacity/events（sessionのみ除外）、footer次RNG完全一致。追加ETA改変（Day130親/receipt/forecastを数値135に揃えても不正）をcheckerが拒否。Windows実画面/全import、全遷移故障組合せ、履歴肥大計測は引き続き未実施。main未マージ、Draft維持。

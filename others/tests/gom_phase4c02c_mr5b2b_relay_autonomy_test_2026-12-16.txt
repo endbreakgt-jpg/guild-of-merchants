@@ -25,3 +25,9 @@ W-01 Windows実機（別記）
 Windows Godot4.3でMR4起動・待機/移動、停止メッセージや物流状況、保存拒否。未実施なら明記。Linux headlessと混同しない。
 
 成果物: others/tests/gom_c02c_mr5b2b_relay_autonomy_{summary,reproduce,work_progress}.txt、runner/checker、必要な小集計CSV。ケース別OK/NG/未実施/対象外、コードSHA、再現コマンド、原本hash、次乱数、差分、自然成立数、赤字と負荷、残課題を記録。2c採算評価・2d平時/エール外乱再評価・2eギルド資金/保証、120/720日、水運/海賊・プレイヤー委託・保存導入は対象外。共有引継/索引の追記案を報告。mainマージは責任者。
+
+A-07 レビュー追加: 回送遅延と保管料未払のETA（PR87 review 6365162463）
+R1-A debt_late: 回送次辺閉鎖Day122、預入124、開通130と同日に費用負担口座不足。回送hub到着見込132は保持、親/receipt ETAはnull、forecast scheduled=0/unknown=1。後半hub到着132後も未払中は倉庫占有・貨物/予約/確保金保持。資金回復134に引取、ETA137で完納。
+R1-B debt_early: 回復132が開通134より先。経路未確定の間null、開通後の再計算139で完納。
+R1-C debt_moving: 開通129でETA134、未払発生130でnull、回復131でETA134。両rentイベントの再投影scans=1、親/receipt/forecastが一致し完納134。
+全ケース: 人工Finance legの移転も含む独立収支・物量・未払金/課金・予約・容量・担当・ETA再投影の検算。2a制御の未払/正常復帰、2b閉鎖復帰/複数親/三者競合代表の回帰を併せて実行。自然原本にarrears発生なしなら差分実行条件を確認して21日再走省略可。採算係数変更なし、mainマージなし。

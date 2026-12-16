@@ -82,6 +82,8 @@ def audit_records(name,h,rows,footer):
     last_charged={}
     depot_days={}
     pickups={}
+    unpaid=Counter()
+    extension_paid=Counter()
     for row in rows:
         assert row['day'] in (prev['day'],prev['day']+1)
         other_activity(row,money)
@@ -123,6 +125,12 @@ def audit_records(name,h,rows,footer):
                 assert e['day']==last_charged.get(pid,depot_days[pid])+1
                 last_charged[pid]=e['day']
                 assert e['charged']==e['day']-depot_days[pid]
+                if e['charged']>5:
+                    unpaid[pid]+=p['load']*p['rate']
+                    paid=sum(n for a,b,n,k in e['legs'] if k=='relay_extension')
+                    unpaid[pid]-=paid
+                    extension_paid[pid]+=paid
+                eq(sum(debt['due'] for debt in e['arrears']),unpaid[pid])
             if event=='accept':
                 terms(p,h)
                 for k in ('goods','first','second','storage'):
@@ -165,6 +173,8 @@ def audit_records(name,h,rows,footer):
             for j in p['jobs']:
                 eq(j['spent'],travel_spent[k,j['actor']])
             eq(p['jobs'][1].get('empty_spent',0),empty_spent[k])
+            eq(sum(debt['due'] for debt in p['arrears']),unpaid[k])
+            eq(p['extra_paid'],extension_paid[k])
             if p['state']=='moving':
                 assert p['until']==schedules[k,'cargo']
                 if 'empty_path' in p['jobs'][1] and p['eta'] is not None:
