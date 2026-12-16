@@ -20,7 +20,9 @@ func play():
     w._adopt_market_day(step)
     m._freeze()
     var rear: Dictionary = m._actor("NPC09")
-    var same := args.has("same") or args.has("blocked")
+    var debt := args.has("debt_late") or args.has("debt_early") or args.has("debt_moving")
+    var blocked := args.has("blocked") or debt
+    var same := args.has("same") or blocked
     rear.city = "RE0015" if same else "RE0013"
     if same:
         # Limit artificial available depots to the actual target of the 4-day empty route.
@@ -83,23 +85,44 @@ func play():
         assert(p.jobs[0].days==p.jobs[1].empty_days and p.hub=="RE0012")
     write(frame().merged({"npc":m.npc_events,"arrivals":m.dispatch.arrivals,"decisions":m.decisions,
         "shipment":{"jobs":[]},"received":{"jobs":[]},"flows":{},"us":0,"morning":opening()}))
-    var end := w.day+12
+    var end := w.day+20 if debt else w.day+12
+    var reopen := 134 if args.has("debt_early") else (129 if args.has("debt_moving") else (130 if debt else 123))
+    var recover := 132 if args.has("debt_early") else (131 if args.has("debt_moving") else 134)
+    var transferred := 0.0
+    var finance = preload("res://scripts/finance_system.gd")
     while w.day < end:
-        if args.has("blocked") and w.day+1==122:
+        if blocked and w.day+1==122:
             var p = r.snapshot().values()[0]
             var path: Array = p.jobs[1].empty_path
             m._adj = w.adj.duplicate(true)
             m._adj[path[1]].erase(path[2])
             m._adj[path[2]].erase(path[1])
-        elif args.has("blocked") and w.day+1==123:
+        elif blocked and w.day+1==reopen:
             m._adj = w.adj
+        # Real double-entry transfer, not destruction/creation of funds.
+        var fixture_legs := []
+        if debt and w.day+1>=130 and w.day+1<recover:
+            var amount: float = w.city_private.RE0009
+            if amount>0:
+                fixture_legs.append(finance.leg(finance.private_account("RE0009"),finance.private_account("RE0001"),amount,"fixture"))
+                transferred += amount
+        elif debt and w.day+1==recover:
+            fixture_legs.append(finance.leg(finance.private_account("RE0001"),finance.private_account("RE0009"),transferred,"fixture"))
+        if not fixture_legs.is_empty():
+            var prepared := finance._prepare_settlement(w,fixture_legs,{},false,false,true)
+            assert(prepared.ok)
+            m._settle(prepared.writes)
         var step2: Dictionary = m.advance(false,"",true)
         assert(step2.get("ok",false) and m.valid_funds(w._market_trial_funds()))
-        if args.has("blocked") and w.day==122:
+        if blocked and w.day==122:
             var p = r.snapshot().values()[0]
             assert(p.eta==null and p.jobs[1].empty_wait=="route")
+        var forecast := {}
+        if debt:
+            forecast = check_debt(r.snapshot()[1],reopen,recover)
         write(frame().merged({"npc":m.npc_events,"arrivals":m.dispatch.arrivals,"flows":step2.flows,
-            "decisions":m.decisions,"shipment":{"jobs":[]},"received":{"jobs":[]},"morning":opening(),"us":0}))
+            "decisions":m.decisions,"shipment":{"jobs":[]},"received":{"jobs":[]},"morning":opening(),"us":0,
+            "fixture_legs":fixture_legs,"debt_forecast":forecast}))
         if r.snapshot().values()[0].state=="delivered":
             break
     assert(r.snapshot().values()[0].state=="delivered")
@@ -108,3 +131,44 @@ func play():
     out.close()
     scene.free()
     quit()
+
+
+# Inspect the actual reservation and the same receipt classifier used in the
+# production local supply projection; assert exact expected date, not just equality.
+func check_debt(p: Dictionary,reopen: int,recover: int) -> Dictionary:
+    var receipts: Dictionary = m.core._purpose_book.reservations
+    var rear: Dictionary = p.jobs[1]
+    var day: int = w.day
+    var delivery: int = maxi(reopen+2,recover)+3
+    if day>=130 and day<recover:
+        assert(not p.arrears.is_empty() and p.state=="stored" and p.slot=="occupied")
+        assert(p.eta==null)
+    if day>=recover:
+        assert(p.arrears.is_empty())
+    if day>=reopen:
+        assert(rear.hub_eta==reopen+2)
+    if day>=122 and (day<reopen or (day>=130 and day<recover)):
+        assert(p.eta==null)
+    elif day>=reopen:
+        var expected: int = delivery if day>=recover else reopen+2+3
+        assert(p.eta==expected)
+    # In this variant debt arises with an already-known ETA and clears before
+    # the arrival is processed. Both rent events must reproject the receipt.
+    if reopen==129 and day in [130,131]:
+        var rents: Array = m.relay.history().filter(func(e): return e.id==p.job_id and e.day==day and e.event=="rent")
+        assert(rents.size()==1 and rents[0].scans==1)
+        assert(rents[0].eta==p.eta and rents[0].receipt.eta==p.eta)
+    if p.state=="delivered":
+        assert(day==delivery and not receipts.has(str(p.job_id)))
+        return {}
+    var receipt: Dictionary = receipts[str(p.job_id)]
+    assert(receipt.eta==p.eta and receipt.remaining==p.quantity)
+    var forecast = preload("res://scripts/purpose_order_forecast.gd")._receipts(
+        [receipt],day,90,{p.purpose:[]})[p.purpose]
+    if p.eta==null:
+        assert(forecast.unknown==p.quantity and forecast.valid==0 and forecast.scheduled.is_empty())
+    else:
+        assert(forecast.unknown==0 and forecast.valid==p.quantity
+            and forecast.scheduled=={p.eta-day+1:p.quantity})
+    print("debt day ",day," eta ",p.eta," rear ",rear.empty_state," hub ",rear.hub_eta," arrears ",p.arrears.size())
+    return forecast

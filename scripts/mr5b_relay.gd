@@ -428,6 +428,7 @@ func _rent(m, p: Dictionary, fault: String) -> bool:
         return false
     if p.state != "stored" or p.last_charge + 1 != m.w.day:
         return false
+    var was_unpaid: bool = not p.arrears.is_empty()
     var amount: float = p.load*p.rate
     var legs := []
     var depot := F.private_account(p.hub)
@@ -453,7 +454,19 @@ func _rent(m, p: Dictionary, fault: String) -> bool:
             p.arrears.pop_front()
     p.charged += 1
     p.last_charge = m.w.day
-    return _publish(m,p,"rent",legs,{},fault)
+    var next := {}
+    # A rear arrival estimate is not a final delivery promise while rent is unpaid.
+    # Reproject in the same candidate as rent; leave 2a control unchanged.
+    # When the rear is ready, debt recovery is followed by _departure, which
+    # checks the pickup/first loaded edge and publishes its actual ETA.
+    if p.jobs[1].has("empty_path") and was_unpaid != (not p.arrears.is_empty()):
+        if not p.arrears.is_empty() or p.jobs[1].empty_state != "ready":
+            var eta = _forecast_auto(m,p)
+            if p.eta != eta:
+                next = _retime(m,p,eta)
+                if next.is_empty():
+                    return false
+    return _publish(m,p,"rent",legs,next,fault)
 
 
 func _retime(m, p: Dictionary, eta: Variant) -> Dictionary:
@@ -592,7 +605,7 @@ func _empty_arrival(m,p: Dictionary,fault: String) -> bool:
 # Recompute against actual remaining edges. Already departed edges retain their arrival date.
 func _forecast_auto(m,p: Dictionary) -> Variant:
     var rear: Dictionary = p.jobs[1]
-    if rear.hub_eta == null:
+    if not p.arrears.is_empty() or rear.hub_eta == null:
         return null
     var h: int = m.w.day
     if p.leg == 0:

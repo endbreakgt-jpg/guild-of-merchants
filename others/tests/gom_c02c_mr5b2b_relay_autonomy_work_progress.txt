@@ -62,3 +62,8 @@ gom-A 0 16.12 266676 10850 e2a9094716844382cb3c8ff41b934e96979562bde1d785b7b6006
 gom-base-D 0 18.025 270508 21595 41ee0bc41a9a433b30434358c29080f9951553ce8671c8ea99b198b5f5474204
 gom-D 0 13.894 270832 21578 88285fa966c3547fbf33e3d1f5a495050b9f8cc4555e9b6752422d615b21d972
 次工程2cへ採算観測を渡す。未実施の4.3/Windows、全遷移故障組合せ、履歴肥大化計測はsummaryに明記。main未マージ。
+
+レビュー対応 R1（2026-12-16、基準head 630ca0623ff7563127c227669c944442ab5e8dbb、PR87 review 6365162463）
+レビューで4.3 Linux の21日自然試験・局所代表互換合格、未払時ETA不備1件。修正範囲 mr5b_relay.gd の _forecast_auto/_rent および本工程fixture/checker/資料。既定off、2a制御、費用係数、マスター不変。
+公式4.3.stable.official.77dcf97d8 Linux（レビュー環境のコピー、zip SHA512一致）、PR archiveの全68 production GDScript・51 data CSV・4 data JSONと修正前コピー一致。代替画像/フォント有。構文・起動・受注→回送→未払復帰を実行。
+R1-A (debt_late) OK: Day130未払1件でrear moving/hub ETA132、親とreceipt ETA=null。Day132 rear ready/未払3件、Day133未払4件の間null保持。Day134復帰→ETA137、Day137完納。独立検算合格、次RNG197902706。試験時間63.847秒、RSS345116KiB。R1-B/Cと2a/2b代表回帰継続中。mainマージなし/Draft維持。

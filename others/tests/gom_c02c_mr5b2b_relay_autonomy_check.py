@@ -90,6 +90,7 @@ def audit_records(name,h,rows,footer):
         for items in row['flows'].values():
             for product,f in items.items():
                 goods[product]+=sum(f[k] for k in CREATED)-sum(f[k] for k in CONSUMED)
+        previous_eta={k:p['eta'] for k,p in prev['contracts'].items()}
         for e in row['events'][len(prev['events']):]:
             assert e['day']==row['day']
             p=row['contracts'][str(e['id'])]
@@ -107,7 +108,14 @@ def audit_records(name,h,rows,footer):
             for key,value in e['cash'].items():
                 eq(value,pockets[key])
             event=e['event']
+            if 'empty_path' in p['jobs'][1] and e['arrears']:
+                assert e['eta'] is None and e['receipt']['eta'] is None
             pid=str(e['id'])
+            # All ETA transitions of an accepted parent go through one replan,
+            # and the event's receipt snapshot is the one committed with it.
+            if pid in previous_eta and e['eta']!=previous_eta[pid]:
+                assert e['scans']>=1 and e['receipt']['eta']==e['eta']
+            previous_eta[pid]=e['eta']
             counts_by[pid,event]+=1
             if event in ('accept','deposit','pickup','deliver'):
                 assert counts_by[pid,event]==1
@@ -193,6 +201,19 @@ def audit_records(name,h,rows,footer):
                     assert a['enroute']==(p['state']=='moving')
                     if a['enroute']:
                         assert a['dest']==p['edges'][p['index']]['dest'] and a['arrival_day']==p['until']
+            if 'empty_path' in p['jobs'][1]:
+                receipt=row['receipts'][k]
+                assert receipt['eta']==p['eta']
+                if p['arrears']:
+                    assert p['state']=='stored' and p['eta'] is None
+                if p['state']=='stored' and p['eta'] is not None:
+                    assert p['eta']==max(row['day'],p['jobs'][1]['hub_eta'])+p['jobs'][1]['days']
+                if row.get('debt_forecast') and k=='1':
+                    forecast=row['debt_forecast']
+                    expected={} if p['eta'] is None else {str(p['eta']-row['day']+1):p['quantity']}
+                    assert forecast['scheduled']==expected
+                    assert forecast['unknown']==(p['quantity'] if p['eta'] is None else 0)
+                    assert forecast['valid']==(0 if p['eta'] is None else p['quantity'])
             if p['state']=='stored':
                 assert p['holder']==p['warehouse_id']
             else:
