@@ -8,6 +8,7 @@
 - [引継.txt](引継.txt)：現在の方針、実装状態、次タスク、注意点
 - [並行作業ルール.txt](並行作業ルール.txt)：別担当・別環境の作業境界、ブランチ・push・PR、初回環境確認（ENV-0）
 - [Guild of Merchants 憲法](00_Guild_of_Merchants_憲法_v1.0_2026-03-16.txt)：ゲーム設計上の最上位原則
+- [Godot 4.3 共通環境構築](../tools/godot/README.md)：使用版確認、Linux公式取得・キャッシュ、Windows既存環境、代替検証時の手順
 - このREADME：資料の分類・参照先
 
 ## 用途別ディレクトリ
