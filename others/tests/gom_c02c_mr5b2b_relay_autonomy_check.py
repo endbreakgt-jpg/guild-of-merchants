@@ -32,19 +32,19 @@ def terms(p,h):
     for i,(a,b) in enumerate(zip(path,path[1:])):
         price_edge(p['edges'][i],a,b,units,h['areas'][p['jobs'][0 if i<cut else 1]['actor']])
     rear=p['jobs'][1]
-    empty=rear['empty_path']
+    empty=rear.get('empty_path',[p['hub']])
     assert len(set(empty))==len(empty) and empty[-1]==p['hub']
     for i,(a,b) in enumerate(zip(empty,empty[1:])):
-        price_edge(rear['empty_edges'][i],a,b,0,h['areas'][rear['actor']])
-    assert rear['empty_days']==sum(r['days'] for r in rear['empty_edges'])
-    eq(rear['empty_estimate'],sum(r['total'] for r in rear['empty_edges']))
+        price_edge(rear.get('empty_edges',[])[i],a,b,0,h['areas'][rear['actor']])
+    assert rear.get('empty_days',0)==sum(r['days'] for r in rear.get('empty_edges',[]))
+    eq(rear.get('empty_estimate',0),sum(r['total'] for r in rear.get('empty_edges',[])))
     for i,j in enumerate(p['jobs']):
         edges=p['edges'][j['start']:j['end']]
         assert j['days']==sum(r['days'] for r in edges)
         eq(j['estimate'],sum(r['total'] for r in edges))
         eq(p['price'][['first','second'][i]],3+.25*units*j['days'])
-    assert rear['empty_days']<=p['jobs'][0]['days']+5
-    assert p['estimated']==p['day']+max(p['jobs'][0]['days'],rear['empty_days'])+rear['days']
+    assert rear.get('empty_days',0)<=p['jobs'][0]['days']+5
+    assert p['estimated']==p['day']+max(p['jobs'][0]['days'],rear.get('empty_days',0))+rear['days']
     eq(p['price']['goods'],p['ask']*p['quantity'])
     eq(p['price']['storage'],units*float(hubs[p['hub']]['rate'])*5)
     costs=sum(p['price'][k] for k in ('first','second','storage'))
@@ -54,6 +54,8 @@ def terms(p,h):
         assert p['payer']==p['cost_payer'] and p['price']['goods']+costs<=p['bid']*p['quantity']+1e-9
     else:
         assert p['cost_payer']==['city_private',p['src'],''] and p['price']['goods']>costs
+    if 'observation' not in p:
+        return
     obs=p['observation']
     assert obs['received']<=p['day'] and 0<=p['day']-obs['observed']<14
     assert (obs['buy_id'],obs['sell_id'])==(p['buy_id'],p['sell_id'])
@@ -62,6 +64,10 @@ def terms(p,h):
 
 def audit(file):
     h,*rows,footer=map(json.loads,file.open())
+    return audit_records(file.name,h,rows,footer)
+
+
+def audit_records(name,h,rows,footer):
     assert footer['complete'] and footer['day']==rows[-1]['day'] and footer['rng']==197902706
     money=accounts(h['initial'])
     goods=physical(h['initial'])
@@ -69,9 +75,18 @@ def audit(file):
     counts=Counter()
     timings=[]
     ledgers={}
+    schedules={}
+    counts_by=Counter()
+    travel_spent=Counter()
+    empty_spent=Counter()
+    last_charged={}
+    depot_days={}
+    pickups={}
     for row in rows:
         assert row['day'] in (prev['day'],prev['day']+1)
         other_activity(row,money)
+        for a,b,n,_ in row.get('fixture_legs',[]):
+            transfer(money,a,b,n)
         for items in row['flows'].values():
             for product,f in items.items():
                 goods[product]+=sum(f[k] for k in CREATED)-sum(f[k] for k in CONSUMED)
@@ -92,6 +107,14 @@ def audit(file):
             for key,value in e['cash'].items():
                 eq(value,pockets[key])
             event=e['event']
+            pid=str(e['id'])
+            counts_by[pid,event]+=1
+            if event in ('accept','deposit','pickup','deliver'):
+                assert counts_by[pid,event]==1
+            if event=='rent':
+                assert e['day']==last_charged.get(pid,depot_days[pid])+1
+                last_charged[pid]=e['day']
+                assert e['charged']==e['day']-depot_days[pid]
             if event=='accept':
                 terms(p,h)
                 for k in ('goods','first','second','storage'):
@@ -100,14 +123,28 @@ def audit(file):
                 actor=p['jobs'][0 if e['index']<p['jobs'][0]['end'] else 1]['actor']
                 fare=p['edges'][e['index']]
                 eq(sum(n for a,b,n,k in e['legs'] if a[:2]==['npc',actor] and k.startswith('mr4_')),fare['total'])
-            if event=='empty_depart' or (event=='accept' and p['jobs'][1]['empty_edges']):
+                schedules[pid,'cargo']=e['day']+fare['days']
+                travel_spent[pid,actor]+=fare['total']
+            if event=='empty_depart' or (event=='accept' and p['jobs'][1].get('empty_edges',[])):
                 j=p['jobs'][1]
                 fare=j['empty_edges'][e['rear_index']]
                 eq(sum(n for a,b,n,k in e['legs'] if a[:2]==['npc',j['actor']] and k.startswith('relay_reposition')),fare['total'])
+                schedules[pid,'empty']=e['day']+fare['days']
+                empty_spent[pid]+=fare['total']
+            if event in ('arrive','deposit','deliver'):
+                assert schedules.pop((pid,'cargo'))==e['day']
+            if event=='empty_arrive':
+                assert schedules.pop((pid,'empty'))==e['day']
             if event=='deposit':
+                depot_days[pid]=e['day']
                 eq(pockets['first'],0)
                 assert e['holder']==p['warehouse_id'] and e['slot']=='occupied'
+            if event=='pickup':
+                pickups[pid]=e['day']
+                assert e['charged']==e['day']-depot_days[pid]
+                eq(sum(n for a,b,n,k in e['legs'] if k=='relay_refund'),p['refund'])
             if event=='deliver':
+                eq(sum(n for a,b,n,k in e['legs'] if k=='relay_goods'),p['price']['goods'])
                 assert e['holder']=='' and e['slot']=='released'
                 eq(sum(pockets.values()),0)
             counts[event]+=1
@@ -117,6 +154,17 @@ def audit(file):
         for k,p in row['contracts'].items():
             for pocket,n in p['cash'].items():
                 eq(ledgers[k][pocket],n)
+            for j in p['jobs']:
+                eq(j['spent'],travel_spent[k,j['actor']])
+            eq(p['jobs'][1].get('empty_spent',0),empty_spent[k])
+            if p['state']=='moving':
+                assert p['until']==schedules[k,'cargo']
+                if 'empty_path' in p['jobs'][1] and p['eta'] is not None:
+                    if p['leg']==0:
+                        hday=p['until']+sum(e['days'] for e in p['edges'][p['index']+1:p['jobs'][0]['end']])
+                        assert p['eta']==max(hday,p['jobs'][1]['hub_eta'])+p['jobs'][1]['days']
+                    else:
+                        assert p['eta']==p['until']+sum(e['days'] for e in p['edges'][p['index']+1:])
             if p['slot']!='released':
                 caps[p['hub']]+=p['load']
             if p['state']=='delivered':
@@ -130,7 +178,9 @@ def audit(file):
                 seen.add(actor)
                 a=fleet[actor]
                 assert p['load']<=a['cap'] and not a['cargo'] and 'carrier_job' not in a
-                if p['leg']==0 and i==1:
+                if p['leg']==0 and i==1 and 'empty_path' not in j:
+                    assert a['city']==p['hub'] and not a['enroute']
+                elif p['leg']==0 and i==1:
                     assert a['city']==j['empty_path'][j['empty_index']]
                     moving=j['empty_state']=='moving'
                     assert a['enroute']==moving
@@ -147,6 +197,9 @@ def audit(file):
                 assert p['holder']==p['warehouse_id']
             else:
                 assert p['holder']==p['jobs'][p['leg']]['actor']
+        assert row['capacity']['used']==sum(p['load'] for p in row['contracts'].values() if p['hub']=='RE0012' and p['slot']=='occupied')
+        assert row['capacity']['reserved']==sum(p['load'] for p in row['contracts'].values() if p['hub']=='RE0012' and p['slot']=='reserved')
+        assert row['capacity']['free']==row['capacity']['limit']-caps['RE0012']>=0
         for hub,cap in caps.items():
             assert cap<=int(hubs[hub]['capacity'])
         actual=physical(row)
@@ -156,7 +209,7 @@ def audit(file):
             eq(value,money[key])
         timings.append(row['us'])
         prev=row
-    print(file.name,'OK',footer,'events',dict(counts),'median/max us',median(timings),max(timings))
+    print(name,'OK',footer,'events',dict(counts),'median/max us',median(timings),max(timings))
     return h,rows,footer
 
 
@@ -164,6 +217,6 @@ if __name__=='__main__':
     for f in sys.argv[1:]:
         h,rows,footer=audit(Path(f))
         for k,p in rows[-1]['contracts'].items():
-            print(k,p['pid'],p['quantity'],p['request']['path'],p['jobs'][1]['empty_path'],
+            print(k,p['pid'],p['quantity'],p['request']['path'],p['jobs'][1].get('empty_path',[p['hub']]),
                   p['day'],p['estimated'],p.get('delivered'),p['state'],
                   [round(p['price'][key]-j['spent']-j.get('empty_spent',0),3) for key,j in zip(['first','second'],p['jobs'])])

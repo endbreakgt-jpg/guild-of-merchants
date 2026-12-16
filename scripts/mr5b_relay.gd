@@ -276,7 +276,14 @@ func _publish(m, p: Dictionary, event: String, legs: Array, next: Dictionary, fa
         "wait":p.get("wait",""),"cash":p.cash.duplicate(),"charged":p.charged,"arrears":p.arrears.duplicate(true),
         "receipt":core._purpose_book.reservations.get(str(p.job_id),{}).duplicate(),"legs":legs.duplicate(true),"scans":next.get("scans",0)})
     if second.has("empty_path"):
-        _events.back().merge({"rear":second.actor,"rear_state":second.empty_state,
+        var waiting := ""
+        if event=="empty_wait" or (p.leg==0 and second.empty_state=="ready" and p.state!="stored"):
+            waiting = second.actor
+        elif event=="wait":
+            waiting = second.actor if p.state=="stored" else id
+        _events.back().merge({"cargo_actor":p.holder if p.state in ["moving","stopped"] else "",
+            "leg_actor":id,"wait_actor":waiting,"extension_payer":p.extension_payer.duplicate(),
+            "rear":second.actor,"rear_state":second.empty_state,
             "rear_index":second.empty_index,"rear_wait":second.empty_wait,"rear_eta":second.hub_eta,
             "rear_spent":second.empty_spent,"payer":p.cost_payer.duplicate(),
             "actor":second.actor if event.begins_with("empty_") else id},true)
@@ -295,7 +302,7 @@ func accept(m, offer: Dictionary, fault := "") -> bool:
 
 
 func try_candidate(m, candidate: Dictionary, fault := "") -> Dictionary:
-    if not is_same(candidate,m._auto_candidate) or not m.auto_turn(m.active_id):
+    if not is_same(candidate,m._auto_candidate) or m._auto_serial != m.serial or not m.auto_turn(m.active_id):
         return {"ok":false,"reason":"authority","fatal":true}
     var request: Dictionary = candidate.request.duplicate(true)
     var book: Dictionary = m.core._purpose_book.open
@@ -321,7 +328,7 @@ func try_candidate(m, candidate: Dictionary, fault := "") -> Dictionary:
         p["observation"] = candidate.duplicate(true)
         if not _accept_parent(m,p,fault):
             return {"ok":false,"reason":"commit","fatal":true}
-        return {"ok":true,"id":p.job_id,"quantity":n}
+        return {"ok":true,"id":p.job_id,"quantity":n,"requested":candidate.request.quantity}
     return _reject(reason)
 
 

@@ -20,7 +20,13 @@ func play():
     w._adopt_market_day(step)
     m._freeze()
     var rear: Dictionary = m._actor("NPC09")
-    rear.city = "RE0013"
+    var same := args.has("same") or args.has("blocked")
+    rear.city = "RE0015" if same else "RE0013"
+    if same:
+        # Limit artificial available depots to the actual target of the 4-day empty route.
+        for city in r._depots:
+            if city != "RE0012":
+                r._depots[city].capacity = 0
     var reader = m.npc_intel.NPC03
     var report: Dictionary = reader._observe(w,"RE0014")
     report.observed_day = w.day-1
@@ -35,6 +41,30 @@ func play():
     print("fixture candidates ",selection.candidates.size()," ", selection.counts)
     if not selection.candidates.is_empty():
         print("best ",selection.candidates[0])
+    assert(not selection.candidates.is_empty())
+    var candidate: Dictionary = selection.candidates[0]
+    var signature := JSON.stringify(frame(),"",true,true)
+    assert(not r.try_candidate(m,candidate).ok)
+    m._auto_candidate = candidate
+    m._auto_serial = m.serial
+    assert(not r.try_candidate(m,candidate.duplicate(true)).ok)
+    m._auto_serial -= 1
+    assert(not r.try_candidate(m,candidate).ok)
+    m._auto_serial = m.serial
+    var price: float = m.core._regional_offers[candidate.request.buy].price
+    m.core._regional_offers[candidate.request.buy].price = price*0.5
+    assert(probe.choose(probe.payload(m,"NPC03")) == selection)
+    assert(r.try_candidate(m,candidate).reason=="bid")
+    m.core._regional_offers[candidate.request.buy].price = price
+    candidate.buy_id += 1
+    assert(r.try_candidate(m,candidate).reason=="stale")
+    candidate.buy_id -= 1
+    assert(JSON.stringify(frame(),"",true,true)==signature)
+    for fault in ["finance","goods","receipt","forecast","commit"]:
+        var denied = r.try_candidate(m,candidate,fault)
+        assert(not denied.ok and denied.fatal and JSON.stringify(frame(),"",true,true)==signature)
+    m._auto_candidate = {}
+    m._auto_serial = -1
     m._npc_phase = false
     m.active_id = ""
     m._turns = {}
@@ -48,12 +78,26 @@ func play():
     m.busy = false
     print("first decisions ",m.decisions.map(func(e): return [e.actor,e.reason,e.get("relay",{})]))
     assert(not r.snapshot().is_empty())
+    if same:
+        var p = r.snapshot().values()[0]
+        assert(p.jobs[0].days==p.jobs[1].empty_days and p.hub=="RE0012")
     write(frame().merged({"npc":m.npc_events,"arrivals":m.dispatch.arrivals,"decisions":m.decisions,
         "shipment":{"jobs":[]},"received":{"jobs":[]},"flows":{},"us":0,"morning":opening()}))
     var end := w.day+12
     while w.day < end:
+        if args.has("blocked") and w.day+1==122:
+            var p = r.snapshot().values()[0]
+            var path: Array = p.jobs[1].empty_path
+            m._adj = w.adj.duplicate(true)
+            m._adj[path[1]].erase(path[2])
+            m._adj[path[2]].erase(path[1])
+        elif args.has("blocked") and w.day+1==123:
+            m._adj = w.adj
         var step2: Dictionary = m.advance(false,"",true)
         assert(step2.get("ok",false) and m.valid_funds(w._market_trial_funds()))
+        if args.has("blocked") and w.day==122:
+            var p = r.snapshot().values()[0]
+            assert(p.eta==null and p.jobs[1].empty_wait=="route")
         write(frame().merged({"npc":m.npc_events,"arrivals":m.dispatch.arrivals,"flows":step2.flows,
             "decisions":m.decisions,"shipment":{"jobs":[]},"received":{"jobs":[]},"morning":opening(),"us":0}))
         if r.snapshot().values()[0].state=="delivered":
