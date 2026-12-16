@@ -15,7 +15,7 @@ U0 モード・手番権限入口実装（4.7.2局所PASS、4.3未実施） モ�
 U1 公開情報候補列挙実装（4.7.2純粋政策fixture PASS） 公開情報探索・回送到達計画・候補順位・正本照合
 U2 原子採択・回送・ETA接続実装（4.7.2人工早着完走・自然4件仮検算） 両担当/出発/予約/金融採択・回送と引継ぎ/ETA
 U3 複数親・独立監査・候補計測（4.7.2同倉庫2親・自然4件検算PASS、追加fixture継続中） 複数親競合・独立監査・観測/負荷
-U4 未着手 T1/T2検証、summary/reproduce/checkerと引継・索引案、レビュー提出
+U4 自然21日・局所・監査・旧2a T1/T2検証、summary/reproduce/checkerと引継・索引案、レビュー提出
 各単位の完了時に対象コードSHA、変更範囲、テスト結果・残課題・具体的再開点を記録してコミット。PR最新headを確認。
 
 検証状態（全て未実施）
@@ -40,3 +40,18 @@ U1: policy PASS 197902706。同日/5日遅着/6日拒否、14日期限、入力�
 
 U2: fixture3 Day120受注→122後半早着→124預入引取→127納品、背景off、17.828秒/296192KiB、RNG197902706、独立検算PASS。初回自然21日4件完納・資金物量一致、終了表示がfree後のためrunnerを修正し再走中。
 U3: multi 同一RE0012容量5、Day124 占有2+予約3、RE0008費用負担の両親延長・未払回復Day132、134/136完納、全日独立検算PASS。Day131の資金を0.05に制御する強化fixture multi2 再走中。自律候補のserial/同一オブジェクト境界強化、受注故障5箇所の人工fixtureで不変PASS。監査改変7/7拒否。自然off/auto21日完走・検算PASS。前工程基準の同条件8日digest一致、旧2a代表Day126独立検算PASS。追加同日回送・経路待機fixtureと監査なし比較はU4。
+
+U4 自然・人工完走と検算済み。列: run exit/sec/peakKiB rawBytes SHA256 RNG
+off 0 49.85 325752 8685747 09ffff1448a66a3b78896b32c68044ca6fc179cc9e138327b3dc546079d5cbf8 197902706
+auto2 0 54.503 329548 8963303 195a361ef777b775dea9dabedac4abb55bd06f11caca930fe51204a946b166b7 197902706
+fast 0 51.217 323240 1868980 14b8d31eeafc27a7122a9ef8f83ca9d505872be675fb79d8e33068549dde99bf 197902706
+baseline 0 21.517 291968 3413458 3b6f2439d4923181da8f8a4a6d2644c8909dee20a38ae7acdef960da29cee16d 197902706
+control 0 18.444 281064 3079525 a244b6572c6a33995555ee06fe546f2cce258bfb2a6579fdfae547f5ebf47d3e 197902706
+fixture3 0 17.828 296192 3181939 775a66d2742d63f6c83d72158ef4d1b757a77a67338814730334e0aaff7e7974 197902706
+same2 0 19.417 296656 3195041 f6cd837af78ffcc78177834618fed365b8eeadb44280a160bae1aa85d974cd8e 197902706
+blocked 0 20.479 301472 3610896 e544c10d7e8ccfe0a888107b88b668eaecb1abdc62d18ae29357f80175de61ef 197902706
+multi3 0 35.24 284004 6063332 8a7b26d26bb9c70dea31dc31ed475134e0b1645fb8aa20190f1299f1a82a4f74 197902706
+ale 0 6.827 260220 93 65845bdbfafe1df3c3051299da2a60d9cdf9a2197c2c3a237ac08c20c613d31e 197902706
+cargo 0 10.463 257208 98 57cdbf224abc9311e4da8eca8fe2f0877f9c973c8c0e18a67893dd15443cf890 197902706
+旧2a control・8日基準digest同値と21日監査同値PASS。same2/blocked/multi3全日独立検算PASS。追加回帰進行中。
+U4: 直送atomic/背景cases/売買cases合格、PR83/84局所回帰合格。modefinal auto+背景0.05/Pilton実辺例、前半4日・後半3日、後半空荷2日3.8G、前後積載旅費14.225/10.8Gを確認。report/summary/reproduce/比較script登録。残り既定offの背景off/0.05/利益型代表8日比較（同一4.7.2基準）実行中。

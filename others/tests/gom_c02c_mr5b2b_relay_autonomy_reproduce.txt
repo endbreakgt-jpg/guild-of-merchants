@@ -1,0 +1,35 @@
+MR-5b-2b / 2026-12-16
+リポジトリ直下。Godot 4.3が指定環境。実施環境はLinux Godot 4.7.2.stable.official.ed1daf0bf（4.3未取得）。Python3、-O不可。完全なcheckoutでインポートを済ませる。各runのXDGを分離、直列、rawはGit非登録。SCRIPT ERROR/完走印欠落/非0終了はNG。
+d=$(mktemp -d)
+q=others/tests/gom_c02c_mr5b2b_relay_autonomy
+run() {
+    n=$1
+    shift
+    XDG_DATA_HOME="$d/$n-data" XDG_CONFIG_HOME="$d/$n-conf" XDG_CACHE_HOME="$d/$n-cache" godot --headless --script "$@" >"$d/$n.log" 2>&1
+    cat "$d/$n.log"
+}
+run mode ${q}_mode.gd -- --mr5b2a=relay_v1 --mr5b2b=auto_v1
+run policy ${q}_policy.gd
+run fixture3 ${q}_fixture.gd -- "$d/fixture3.jsonl" --mr5b2a=relay_v1 --mr5b2b=auto_v1
+run same2 ${q}_fixture.gd -- "$d/same2.jsonl" same --mr5b2a=relay_v1 --mr5b2b=auto_v1
+run blocked ${q}_fixture.gd -- "$d/blocked.jsonl" blocked --mr5b2a=relay_v1 --mr5b2b=auto_v1
+run multi3 ${q}_multi.gd -- "$d/multi3.jsonl" --mr5b2a=relay_v1
+for pair in "off off" "auto2 auto_v1" "fast auto_v1"; do
+    read -r name mode <<<"$pair"
+    run "$name" ${q}_run.gd -- "$d/$name.jsonl" 21 --mr5bb=background_v1 --mr5bb-factor=0.025 --mr5b2a=relay_v1 --mr5b2b="$mode" "$name"
+done
+python3 -B ${q}_check.py "$d/off.jsonl" "$d/auto2.jsonl" "$d/fixture3.jsonl" "$d/same2.jsonl" "$d/blocked.jsonl" "$d/multi3.jsonl"
+python3 -B ${q}_report.py "$d" "$d/contracts.csv"
+diff "${q}_contracts.csv" "$d/contracts.csv"
+run control others/tests/gom_c02c_mr5b2a_relay_foundation_run.gd -- "$d/control.jsonl" --mr5bb=background_v1 --mr5bb-factor=0.025 --mr5b2a=relay_v1
+PYTHONPATH=others/tests python3 -c 'from pathlib import Path; import sys; from gom_c02c_mr5b2a_relay_foundation_check import check,read; check("normal",*read(Path(sys.argv[1])))' "$d/control.jsonl"
+run ale others/tests/gom_c02c_mr5bbb2_demand_shock_zero.gd -- --mr5bbb2=ale_v1 --mr5bb-factor=0.025
+run cargo others/tests/gom_c02c_mr5bbb1_road_shock_cargo.gd -- --mr5bb-factor=0.025
+run direct others/tests/gom_c02c_mr5b1_carrier_atomic.gd
+run trade others/tests/gom_c02c_mr4_player_trade_cases.gd
+run bg others/tests/gom_c02c_mr5bb_background_cases.gd
+基準main f7d685333b668349bcd176882d4387710d6fad1f（PR86）の別checkoutへ本工程runnerをコピー、headerのm.auto_enabledだけfalseに置換して8日実行（--mr5b2a=relay_v1 --mr5bb=background_v1 --mr5bb-factor=0.025）。baseline.jsonlとoff先頭8日のdigest、day、初期digest、次RNGの一致を確認。
+監査off fast.jsonlとauto2.jsonlの日次digest/親契約/完走footerを比較。時間・セッションID・監査行は比較外。
+Pythonのhashlibまたはsha256sumで原本hashを保存。report.pyは今回の自然runの契約IDを使用して7改変の拒否を確認する。別のエンジンやseedでIDが変わった場合は対象親を確認して対応ケースを選ぶ。
+python3 -B ${q}_parity.py "$d"
+modefinalはmodeと同じ起動引数に --mr5bb=background_v1 --mr5bb-factor=0.05 を追加。

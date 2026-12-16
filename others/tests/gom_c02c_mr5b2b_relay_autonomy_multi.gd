@@ -18,7 +18,6 @@ func play():
     m._actor("NPC08").city = "RE0012"
     r._depots.RE0012.capacity = 5
     out = FileAccess.open(args[0],FileAccess.WRITE)
-    write({"initial":frame(),"master":m.core._metadata,"areas":m.areas,"fixture":true,"seed":40401})
     var req1 := {"first":"NPC03","second":"NPC05","hub":"RE0012","path":["RE0008","RE0009","RE0010","RE0012","RE0013","RE0015"],
         "sell":"RE0008/free/PR028/sell","buy":"RE0015/household/PR028/buy","quantity":1,"origin":"sell"}
     var req2 := {"first":"NPC09","second":"NPC08","hub":"RE0012","path":["RE0008","RE0009","RE0010","RE0012","RE0024"],
@@ -26,14 +25,28 @@ func play():
     var first = r.quote(m,req1)
     var second = r.quote(m,req2)
     assert(first.ok and second.ok and first.load+second.load==5)
+    var duplicate := req2.merged({"path":req1.path,"sell":req1.sell,"buy":req1.buy},true)
+    assert(r.quote(m,duplicate).ok)
+    var excess: float = w.city_private.RE0008-maxf(first.price.costs,second.price.costs)-1.0
+    var artificial := [F.leg(F.private_account("RE0008"),F.private_account("RE0001"),excess,"fixture")]
+    var prepared := F._prepare_settlement(w,artificial,{},false,false,true)
+    assert(prepared.ok)
+    m._settle(prepared.writes)
+    write({"initial":frame(),"master":m.core._metadata,"areas":m.areas,"fixture":true,"seed":40401})
     assert(r.accept(m,first) and not r.accept(m,second))
+    assert(r.quote(m,duplicate).reason=="order")
+    assert(r.quote(m,req2).reason=="budget")
+    artificial = [F.leg(F.private_account("RE0001"),F.private_account("RE0008"),excess,"fixture")]
+    prepared = F._prepare_settlement(w,artificial,{},false,false,true)
+    assert(prepared.ok)
+    m._settle(prepared.writes)
     second = r.quote(m,req2)
     assert(second.ok)
     var checksum := JSON.stringify(frame(),"",true,true)
     assert(not r.accept(m,second,"finance") and JSON.stringify(frame(),"",true,true)==checksum)
     assert(r.accept(m,second) and r.capacity("RE0012").free==0)
     assert(not r.quote(m,req1).ok and not r.quote(m,req2).ok)
-    emit_row({},[])
+    emit_row({},artificial)
     var moved := 0.0
     while w.day<136:
         var next: Dictionary = m.core.prepare(w.day+1,w.stock,w.price,w._market_trial_funds(),{},false,"",null,true)
