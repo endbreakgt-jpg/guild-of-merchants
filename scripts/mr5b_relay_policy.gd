@@ -73,12 +73,14 @@ static func choose(data: Dictionary) -> Dictionary:
     var demand := {}
     for city in data.reports:
         var report: Dictionary = data.reports[city]
-        if report.rows.is_empty() or report.observed == null or report.received == null or data.day-report.observed >= 14:
+        if report.rows.is_empty() or not report.source in ["visit","weekly"] or report.observed == null or report.received == null \
+                or report.observed > report.received or report.received > data.day or data.day-report.observed >= 14:
             count(stats,"unknown_or_empty")
             continue
         for key in report.rows:
             var buy: Dictionary = report.rows[key]
-            if buy.side == "buy" and buy.registered and buy.qty > 0 and supply.has(buy.pid):
+            if buy.side == "buy" and buy.registered and buy.qty > 0 and buy.id > 0 \
+                    and buy.issued <= report.observed and supply.has(buy.pid):
                 demand.get_or_add(city,[]).append(key)
     if demand.is_empty():
         return {"candidates":candidates,"counts":stats}

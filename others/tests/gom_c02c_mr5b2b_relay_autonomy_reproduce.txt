@@ -31,5 +31,14 @@ run bg others/tests/gom_c02c_mr5bb_background_cases.gd
 基準main f7d685333b668349bcd176882d4387710d6fad1f（PR86）の別checkoutへ本工程runnerをコピー、headerのm.auto_enabledだけfalseに置換して8日実行（--mr5b2a=relay_v1 --mr5bb=background_v1 --mr5bb-factor=0.025）。baseline.jsonlとoff先頭8日のdigest、day、初期digest、次RNGの一致を確認。
 監査off fast.jsonlとauto2.jsonlの日次digest/親契約/完走footerを比較。時間・セッションID・監査行は比較外。
 Pythonのhashlibまたはsha256sumで原本hashを保存。report.pyは今回の自然runの契約IDを使用して7改変の拒否を確認する。別のエンジンやseedでIDが変わった場合は対象親を確認して対応ケースを選ぶ。
-python3 -B ${q}_parity.py "$d"
 modefinalはmodeと同じ起動引数に --mr5bb=background_v1 --mr5bb-factor=0.05 を追加。
+
+run competition ${q}_competition.gd -- "$d/competition.jsonl" --mr5b2a=relay_v1 --mr5bb=background_v1 --mr5bb-factor=0.025
+python3 -B ${q}_check.py "$d/competition.jsonl"
+追加8日回帰: 基準main checkoutに本runnerをコピー（m.auto_enabledのみfalseへ置換）、両checkoutで次を実行。nameは基準gom-base、作業gom。
+run "$name-nobg" ${q}_run.gd -- "$d/$name-nobg.jsonl" 8 fast --mr5b2a=relay_v1
+run "$name-bg05" ${q}_run.gd -- "$d/$name-bg05.jsonl" 8 fast --mr5b2a=relay_v1 --mr5bb=background_v1
+for mode in A D; do
+    run "$name-$mode" others/tests/gom_c02c_mr5ap_performance_run.gd -- "$mode" 8 "$d/$name-$mode.jsonl" "$name"
+done
+python3 -B ${q}_parity.py "$d"

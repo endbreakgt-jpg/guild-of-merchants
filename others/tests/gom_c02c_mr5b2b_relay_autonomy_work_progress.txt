@@ -1,10 +1,10 @@
 Guild of Merchants / MR-5b-2b 自律広域受注・中継計画 作業進捗
-2026-12-16 / 実装中
+2026-12-16 / 実装・利用可能環境での代表検証完了、4.3確認待ち
 PR #87 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/87（Draft）
 ブランチ: docs/phase4c02c-mr5b2b-relay-autonomy-20261216
 基準main: f7d685333b668349bcd176882d4387710d6fad1f（PR #86マージ済）
 文書作成時の直前head: 1f85535da1ba891abb41f26dd5f3d84444222e68（本進捗の追加前）
-最新headはPRで確認。検証対象コードSHA: 未確定（コード変更なし）。
+最新headはPRで確認。検証対象コードSHA・追加防御の差分はsummary参照。
 仕様: others/specs/gom_phase4c02c_mr5b2b_relay_autonomy_spec_2026-12-16.txt
 検証票: others/tests/gom_phase4c02c_mr5b2b_relay_autonomy_test_2026-12-16.txt
 参照: 2a summary/reproduce/work_progress、はじめに.txt、引継.txt、並行作業ルール.txt、economy_test_policy.txt。
@@ -14,25 +14,20 @@ PR #87 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/87（Draft）
 U0 モード・手番権限入口実装（4.7.2局所PASS、4.3未実施） モード・日次権限、2a制御互換、既存確定業務/直送優先
 U1 公開情報候補列挙実装（4.7.2純粋政策fixture PASS） 公開情報探索・回送到達計画・候補順位・正本照合
 U2 原子採択・回送・ETA接続実装（4.7.2人工早着完走・自然4件仮検算） 両担当/出発/予約/金融採択・回送と引継ぎ/ETA
-U3 複数親・独立監査・候補計測（4.7.2同倉庫2親・自然4件検算PASS、追加fixture継続中） 複数親競合・独立監査・観測/負荷
-U4 自然21日・局所・監査・旧2a T1/T2検証、summary/reproduce/checkerと引継・索引案、レビュー提出
+U3 複数親・独立監査・候補計測（4.7.2同倉庫2親・自然4件検算PASS、追加fixture完了） 複数親競合・独立監査・観測/負荷
+U4 自然21日・局所・監査・旧2a T1/T2代表検証、summary/reproduce/checkerと引継・索引案、Draftレビュー提出
 各単位の完了時に対象コードSHA、変更範囲、テスト結果・残課題・具体的再開点を記録してコミット。PR最新headを確認。
 
-検証状態（全て未実施）
-A-01 起動・旧モード
-A-02 市場情報・政策・候補
-A-03 計画・優先・権限
-A-04 自律受注と実履行
-A-05 複数親・同一資源競合
-A-06 原子性・監査
-B-01 旧回帰
-B-02 実経済 自律受注
-B-03 観測・負荷
-W-01 Windows実機
-実行条件、コマンド、OS/Godot、seed、開始/終了日・日数、設定、master/geo指紋、時間/RSS/出力サイズ/hash、終了状態/次乱数、独立検算と小集計: 実装・試験待ち。未実施をOKにしない。生原本のローカル保管だけで完了扱いしない。
+検証状態（Linux Godot4.7.2、全項目網羅ではない。未実施詳細はsummary）
+A-01〜06 代表局所・早着/同着/不通復帰・三者競合・受注故障・独立監査 PASS
+B-01 旧代表8日・旧2a制御・PR83/84局所 PASS
+B-02 自然21日 off/auto_v1 PASS、4親完納、独立監査PASS
+B-03 21日負荷・採算実測済、履歴肥大化の個別検証未実施
+W-01 Windows/Godot4.3未実施。指定Godot4.3が未取得のため完了保証せずDraft維持。
+原本のhash・条件・再現手順・集計は本資料末尾、summary、reproduce、contracts.csv。
 
 既知の課題: PR86では前半−1.885G/後半−0.735Gの赤字、後半倉庫所在のみ、複数親間債権と同一口座保管料の競合未検証。後半回送を含む実測を残し、係数調整はMR-5b-2c。履歴走査と日次負荷の実測も行う。自然成立0件は原因分析し、人工自律fixtureで機能成立を証明。海賊シナリオは水運接続後。mainマージなし。
-次回はPRと仕様・検証票・進捗・対象コードを確認しU0から開始する。
+次回はPR headとsummaryの未実施一覧を確認し、Godot4.3での局所・代表回帰から再開する。
 
 U0: mode PASS 197902706 (Godot 4.7.2 Linux、別環境のため4.3未実施)。後半の受付・実処理はU2で接続。Git CLI取得はTLSエラーのためGitHub APIで対象SHAのテキストを取得、画像・フォントはローカル試験用のみ代替。
 
@@ -55,3 +50,15 @@ ale 0 6.827 260220 93 65845bdbfafe1df3c3051299da2a60d9cdf9a2197c2c3a237ac08c20c6
 cargo 0 10.463 257208 98 57cdbf224abc9311e4da8eca8fe2f0877f9c973c8c0e18a67893dd15443cf890 197902706
 旧2a control・8日基準digest同値と21日監査同値PASS。same2/blocked/multi3全日独立検算PASS。追加回帰進行中。
 U4: 直送atomic/背景cases/売買cases合格、PR83/84局所回帰合格。modefinal auto+背景0.05/Pilton実辺例、前半4日・後半3日、後半空荷2日3.8G、前後積載旅費14.225/10.8Gを確認。report/summary/reproduce/比較script登録。残り既定offの背景off/0.05/利益型代表8日比較（同一4.7.2基準）実行中。
+
+U4最終: 三者競合 competition PASS（背景先行、直送・中継旧候補拒否、同日一重計上）、公開情報不正source/日付/IDの追加ガード policy PASS。旧モード追加4比較すべて8日digest/次RNG同値。下記は追加原本 metadata (exit/sec/peakKiB/bytes/SHA256)。
+competition 0 4.566 216960 119378 c0a4c5a74b0fce28b713eb02f48a66fa6647865c0eac42a864c82cff65d3ec40
+gom-base-nobg 0 19.873 285348 639008 967d79ae78036024e00b5a7ad6bb9ee761ae5759777be7914350619b28dfa4d3
+gom-nobg 0 16.247 285652 639008 967d79ae78036024e00b5a7ad6bb9ee761ae5759777be7914350619b28dfa4d3
+gom-base-bg05 0 18.238 284868 647308 394cd5d11dfefbe6438db50bdfe5ad365ac460837946f071141cdb7a01b6b946
+gom-bg05 0 18.905 285128 647308 394cd5d11dfefbe6438db50bdfe5ad365ac460837946f071141cdb7a01b6b946
+gom-base-A 0 13.901 266668 10851 cba258fdc72ff8b0d4a1413b55ef815a56c9367ed9dc6795cf08c6a1117d4176
+gom-A 0 16.12 266676 10850 e2a9094716844382cb3c8ff41b934e96979562bde1d785b7b6006e9dae664f40
+gom-base-D 0 18.025 270508 21595 41ee0bc41a9a433b30434358c29080f9951553ce8671c8ea99b198b5f5474204
+gom-D 0 13.894 270832 21578 88285fa966c3547fbf33e3d1f5a495050b9f8cc4555e9b6752422d615b21d972
+次工程2cへ採算観測を渡す。未実施の4.3/Windows、全遷移故障組合せ、履歴肥大化計測はsummaryに明記。main未マージ。

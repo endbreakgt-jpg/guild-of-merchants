@@ -27,5 +27,17 @@ func _initialize():
     data.actors.b.graph.r.h = edge
     data.reports.d.observed = 106
     assert(Policy.choose(data).candidates.is_empty())
+    data.reports.d.observed = 119
+    data.reports.d.received = 121
+    assert(Policy.choose(data).candidates.is_empty())
+    data.reports.d.received = 120
+    data.reports.d.source = "unknown"
+    assert(Policy.choose(data).candidates.is_empty())
+    data.reports.d.source = "weekly"
+    data.reports.d.rows["d/p"].registered = false
+    assert(Policy.choose(data).candidates.is_empty())
+    data.reports.d.rows["d/p"].registered = true
+    data.reports.d.rows["d/p"].qty = 0
+    assert(Policy.choose(data).candidates.is_empty())
     print("policy PASS ",expected)
     quit()
