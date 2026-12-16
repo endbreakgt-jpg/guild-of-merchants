@@ -1,0 +1,35 @@
+Guild of Merchants / MR-5b-2b 自律広域受注・中継計画 作業進捗
+2026-12-16 / 設計承認済・実装未着手
+PR #87 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/87（Draft）
+ブランチ: docs/phase4c02c-mr5b2b-relay-autonomy-20261216
+基準main: f7d685333b668349bcd176882d4387710d6fad1f（PR #86マージ済）
+文書作成時の直前head: 1f85535da1ba891abb41f26dd5f3d84444222e68（本進捗の追加前）
+最新headはPRで確認。検証対象コードSHA: 未確定（コード変更なし）。
+仕様: others/specs/gom_phase4c02c_mr5b2b_relay_autonomy_spec_2026-12-16.txt
+検証票: others/tests/gom_phase4c02c_mr5b2b_relay_autonomy_test_2026-12-16.txt
+参照: 2a summary/reproduce/work_progress、はじめに.txt、引継.txt、並行作業ルール.txt、economy_test_policy.txt。
+既存未マージPR #51（先行設計・実装待ち台帳）を確認。共有文書・他班/EV・通常World・data等に無断で変更しない。
+
+単位 / 状態 / 次作業
+U0 未着手 モード・日次権限、2a制御互換、既存確定業務/直送優先
+U1 未着手 公開情報探索・回送到達計画・候補順位・正本照合
+U2 未着手 両担当/出発/予約/金融採択・回送と引継ぎ/ETA
+U3 未着手 複数親競合・独立監査・観測/負荷
+U4 未着手 T1/T2検証、summary/reproduce/checkerと引継・索引案、レビュー提出
+各単位の完了時に対象コードSHA、変更範囲、テスト結果・残課題・具体的再開点を記録してコミット。PR最新headを確認。
+
+検証状態（全て未実施）
+A-01 起動・旧モード
+A-02 市場情報・政策・候補
+A-03 計画・優先・権限
+A-04 自律受注と実履行
+A-05 複数親・同一資源競合
+A-06 原子性・監査
+B-01 旧回帰
+B-02 実経済 自律受注
+B-03 観測・負荷
+W-01 Windows実機
+実行条件、コマンド、OS/Godot、seed、開始/終了日・日数、設定、master/geo指紋、時間/RSS/出力サイズ/hash、終了状態/次乱数、独立検算と小集計: 実装・試験待ち。未実施をOKにしない。生原本のローカル保管だけで完了扱いしない。
+
+既知の課題: PR86では前半−1.885G/後半−0.735Gの赤字、後半倉庫所在のみ、複数親間債権と同一口座保管料の競合未検証。後半回送を含む実測を残し、係数調整はMR-5b-2c。履歴走査と日次負荷の実測も行う。自然成立0件は原因分析し、人工自律fixtureで機能成立を証明。海賊シナリオは水運接続後。mainマージなし。
+次回はPRと仕様・検証票・進捗・対象コードを確認しU0から開始する。
