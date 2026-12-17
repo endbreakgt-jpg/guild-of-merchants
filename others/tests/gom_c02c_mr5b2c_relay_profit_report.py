@@ -19,6 +19,11 @@ for mode,file in zip('ABC',['ref89','pB','pC']):
     h,rows,end=audit(root/(file+'.jsonl'))
     assert len(rows)==21 and end['day']==140 and h['initial']['day']==119
     assert h.get('profit','off')==dict(A='off',B='guard_v1',C='floor_v1')[mode]
+    baseline=(h['master'],h['geo'],h['settings'],h['areas'],h['initial']['digest'])
+    if mode=='A':
+        original=baseline
+    assert baseline==original and h['seed']==40401 and float(h['scale'])==.025 and h['auto']
+    assert end['complete'] and end['rng']==197902706
     last=rows[-1]
     for (kind,owner),cash in accounts(last).items():
         balances.append(dict(mode=mode,kind=kind,owner=owner,cash=cash))
@@ -86,7 +91,16 @@ for mode,file in zip('ABC',['ref89','pB','pC']):
             sell_rows=sum(k.startswith(city+'/') and k.endswith('/sell') for k in last['book'])))
     nets=[sum(j['reward'] for j in t['jobs'])-t['fare']['total'] for t in delivered]
     ln=[j['net'] for j in legs if j['release']]
-    summary.append(dict(mode=mode,direct_started=len(direct),direct_done=len(delivered),jobs=len(jobs),qty=sum(j['quantity'] for j in jobs),
+    # Current local ask vs the preceding weekly observation delivered at day 134.
+    public=next(r['morning']['book'] for r in rows if r['day']==127)
+    spreads=[bid[2]-ask[2] for key,ask in last['book'].items()
+        if key.startswith(last['player']['city']+'/free/') and key.endswith('/sell')
+        for other,bid in public.items() if other.endswith('/'+key.split('/')[2]+'/buy')
+        and not other.startswith(last['player']['city']+'/') and bid[2]>ask[2]]
+    summary.append(dict(mode=mode,public_pairs=len(spreads),max_spread=max(spreads,default=0),
+        direct_goods=sum(j['goods'] for j in jobs),direct_rewards=sum(j['reward'] for j in jobs),
+        buyer_rewards=sum(j['reward'] for j in jobs if j['origin']=='buy'),
+        seller_rewards=sum(j['reward'] for j in jobs if j['origin']=='sell'),direct_started=len(direct),direct_done=len(delivered),jobs=len(jobs),qty=sum(j['quantity'] for j in jobs),
         capacity_days=sum(t['load_used']*t['fare']['days'] for t in delivered),direct_loss=sum(n<0 for n in nets),
         direct_min=min(nets,default=0),direct_median=median(nets) if nets else 0,direct_net=sum(nets),
         direct_daily=sum(nets)/max(1,sum(t['fare']['days'] for t in delivered)),relay_started=len(parents),relay_done=len(done),
@@ -99,6 +113,9 @@ for mode,file in zip('ABC',['ref89','pB','pC']):
         direct_loss_reject=sum(e.get('plan',{}).get('excluded',{}).get('loss',0) for e in plans),
         candidates=sum(e['candidates'] for e in relays),search_ms=sum(e['usec_search'] for e in relays)/1000,
         quote_ms=sum(e['usec_quote'] for e in relays)/1000,scans=sum(e['scans'] for e in last['events']),
+        peak_active=max(sum(p['state']!='delivered' for p in r['contracts'].values()) for r in rows),
+        projection_days=sum(sum(r['projection'].values()) for r in rows),
+        loss=reasons['loss'],floor_margin=reasons['floor_margin'],terms=reasons['terms'],
         median_ms=median(r['us'] for r in rows)/1000))
 for name,data in [('comparison',summary),('actor_summary',actors),('contracts',contracts),('cities',cities),('balances',balances)]:
     save(name,data)
