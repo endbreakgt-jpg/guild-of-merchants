@@ -23,3 +23,4 @@ U0 PR88 resolve_godot43.sh --check → Linux 4.3.stable.official.77dcf97d8、起
 U1 直送全便と広域各担当、数量縮小後の再照合、適格直送の次候補。4.3 cases PASS、実履行はU4。
 U2 0.25G×拘束日下限、価格上限・起点再評価、既存4pocket。4.3 cases PASS。
 U3 赤字・資金不足のみの誘導抑止、帰還と未訪問探索を維持。旧mode fixture guard_v1 PASS 197902706。
+U4-A PR87 auto43 SHA256照合一致、全21日強化checker OK 4親完納、197902706。4.3 Linux、PR87 R1未払なし。
