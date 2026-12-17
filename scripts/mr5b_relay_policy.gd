@@ -62,6 +62,15 @@ static func higher(a: Dictionary,b: Dictionary) -> bool:
     return a.tie < b.tie
 
 
+# The route tax is linear in load. Both snapshots use the driver's actual privileges.
+static func cost(graph: Dictionary,path: Array,units: int) -> float:
+    var total := 0.0
+    for i in range(path.size()-1):
+        var edge: Dictionary = graph[path[i]][path[i+1]]
+        total += edge.travel + units*edge.unit_tax + edge.toll
+    return total
+
+
 static func choose(data: Dictionary) -> Dictionary:
     var stats := {}
     var candidates := []
@@ -122,12 +131,19 @@ static func choose(data: Dictionary) -> Dictionary:
                         continue
                     for origin in ["buy","sell"]:
                         var chosen := 0
+                        var reason := "terms"
                         for n in range(ceiling,0,-1):
-                            if Relay.terms(origin,n,size,sell.price,buy.price,[first_days,second_days],depot.rate).ok:
+                            var price := Relay.terms(origin,n,size,sell.price,buy.price,[first_days,second_days],depot.rate)
+                            if data.get("mode","off")!="off" and price.ok:
+                                var travel := [cost(first.graph,left,n*size),
+                                    cost(peer.graph,right.slice(left.size()-1),n*size)+cost(peer.graph,empty,0)]
+                                price = preload("res://scripts/mr5b_profit_policy.gd").quote(data.mode,origin,price,buy.price*n,travel,[first_days,second_days],rd)
+                                reason = price.get("reason","terms")
+                            if price.ok:
                                 chosen = n
                                 break
                         if chosen == 0:
-                            count(stats,"terms")
+                            count(stats,reason)
                             continue
                         var request := {"first":data.first,"second":other,"hub":hub,"path":right,
                             "reposition":empty,"buy":key,"sell":sell_key,"quantity":chosen,"origin":origin}
@@ -165,10 +181,12 @@ static func payload(m,id: String) -> Dictionary:
             for dst in m.neighbors(city):
                 var fare: Dictionary = m.route(city,dst,0,actor)
                 if not fare.is_empty():
+                    if m.profit_mode!="off":
+                        fare["unit_tax"] = m.route(city,dst,1,actor).tax
                     graph.get_or_add(city,{})[dst] = fare
         actors[actor] = {"city":peer.city,"cap":peer.cap,"graph":graph}
     var depots := {}
     for city in m.relay._depots:
         depots[city] = {"free":m.relay.capacity(city).free,"rate":m.relay._depots[city].rate}
-    return {"day":m.w.day,"first":id,"src":a.city,"local":local,"sizes":sizes,"reports":reports,
+    return {"mode":m.profit_mode,"day":m.w.day,"first":id,"src":a.city,"local":local,"sizes":sizes,"reports":reports,
         "actors":actors,"depots":depots,"adjacent":m.w.adj[a.city].duplicate()}

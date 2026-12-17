@@ -184,6 +184,11 @@ func _quote(m, request: Dictionary, automatic: bool) -> Dictionary:
     var price := terms(request.origin,request.quantity,size,ask,bid,days,rate)
     if not price.ok:
         return _reject("margin")
+    if automatic and m.profit_mode!="off":
+        var travel_costs := [jobs[0].estimate,jobs[1].estimate+jobs[1].empty_estimate]
+        price = preload("res://scripts/mr5b_profit_policy.gd").quote(m.profit_mode,request.origin,price,bid*request.quantity,travel_costs,days,extra)
+        if not price.ok:
+            return _reject(price.reason)
     var payer: Array = b.payer if request.origin == "buy" else s.payer
     var buyer_due: float = price.goods + (price.costs if payer == b.payer else 0.0)
     if F.available(m.w,b.payer) < buyer_due or F.available(m.w,payer) < price.costs:
