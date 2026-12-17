@@ -1,6 +1,6 @@
 Guild of Merchants / MR-5b-2c 物流NPC採算・報酬・回送判断 作業進捗
 2026-12-17 / 設計承認済・実装待ち
-PR: 作成後記入（Draft）
+PR #89 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/89（Draft）
 ブランチ: docs/phase4c02c-mr5b2c-relay-profit-20261217
 基準main: 8810f835bb85afd7b7aa79d0854e7e81e76e4fd2（PR #87・88マージ済）
 最新head: PRで確認。各検証対象コードSHAを以下に記録。
