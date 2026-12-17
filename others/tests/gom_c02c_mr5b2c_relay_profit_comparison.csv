@@ -1,0 +1,4 @@
+mode,direct_started,direct_done,jobs,qty,capacity_days,direct_loss,direct_min,direct_median,direct_net,direct_daily,relay_started,relay_done,relay_qty,relay_capacity_days,relay_loss,relay_min,relay_net,bg_jobs,bg_qty,empty,empty_cost,carrier_cash,escrow,no_delivery,open14,household,industry,direct_loss_reject,candidates,search_ms,quote_ms,scans,median_ms
+A,18,14,23,46,340,0,0.105,3.3,94.6275,3.7851,4,4,7,192,4,-15.635,-2.335,44,44,27,92.6,1182.78,174.176988,3,378,434,428,0,94,195.018,432.834,12,2448.582
+B,25,21,34,61,440,0,0.085,2.315,125.425,3.484028,1,1,4,144,0,4.96,19.62,42,42,32,113.2,1213.3675,191.405824,3,370,425,435,3,1,260.529,116.56,3,2850.441
+C,22,18,28,55,394,0,0.085,2.4525,104.76,3.27375,3,3,6,174,0,0.5575,24.1775,43,43,29,101.8,1208.7075,183.176988,3,374,428,425,0,8,253.942,405.506,9,3211.279

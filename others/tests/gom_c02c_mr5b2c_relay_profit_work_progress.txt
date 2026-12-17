@@ -25,3 +25,4 @@ U2 0.25G×拘束日下限、価格上限・起点再評価、既存4pocket。4.3
 U3 赤字・資金不足のみの誘導抑止、帰還と未訪問探索を維持。旧mode fixture guard_v1 PASS 197902706。
 U4-A PR87 auto43 SHA256照合一致、全21日強化checker OK 4親完納、197902706。4.3 Linux、PR87 R1未払なし。
 U4-B 53e41515a30b95033822a0d871970b914cb7a903 guard_v1 Day119→140 1親完納、独立検算OK、RNG197902706 0 60.931 344600 e9618bcd732e98d8f53af33734aa4fece09047325d55a78b4f52ae2744aea773  ../run/pB.jsonl
+U4-C 53e41515a30b95033822a0d871970b914cb7a903 floor_v1 3親完納、独立検算OK RNG197902706 0 67.751 344644 e63a65ee418fba70dcf9d320668ba64ef3389f8803608ceecec0cab696aa6ba6  ../run/pC.jsonl
