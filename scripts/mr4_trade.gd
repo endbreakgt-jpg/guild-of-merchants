@@ -23,6 +23,63 @@ const HOMES := {"NPC02": "RE0002", "NPC04": "RE0010", "NPC06": "RE0017"}
 const Carrier = preload("res://scripts/mr5b_policy.gd")
 var background
 var relay
+var _auto_enabled := false
+var auto_enabled: bool:
+    get:
+        return _auto_enabled
+var _npc_phase := false
+var _turns := {}
+var _auto_candidate := {}
+var _auto_serial := -1
+const RelayPolicy = preload("res://scripts/mr5b_relay_policy.gd")
+
+
+func try_auto(id: String, entry: Dictionary, fault: String) -> bool:
+    if not auto_turn(id):
+        return false
+    var started := Time.get_ticks_usec()
+    _auto_serial = serial
+    var data := RelayPolicy.payload(self,id)
+    var selection := RelayPolicy.choose(data)
+    var detail := {"counts":selection.counts,"candidates":selection.candidates.size(),
+        "attempts":0,"usec_search":Time.get_ticks_usec()-started,"rejected":{}}
+    entry["relay"] = detail
+    if _auto_serial != serial:
+        return false
+    started = Time.get_ticks_usec()
+    for candidate in selection.candidates:
+        _auto_candidate = candidate
+        var result: Dictionary = relay.try_candidate(self,candidate,fault)
+        _auto_candidate = {}
+        detail.attempts += 1
+        if result.ok:
+            _auto_serial = -1
+            detail["accepted"] = result
+            detail["usec_quote"] = Time.get_ticks_usec()-started
+            entry.reason = "relay_accepted"
+            return true
+        RelayPolicy.count(detail.rejected,result.reason)
+        if result.get("fatal",false):
+            _auto_serial = -1
+            return false
+    _auto_serial = -1
+    detail["usec_quote"] = Time.get_ticks_usec()-started
+    return true
+
+
+
+func auto_turn(id: String) -> bool:
+    return auto_enabled and _npc_phase and active_id == id and areas.has(id) and ready() \
+        and _turns.get(id) == "active" and dispatch.last_move.get(id) != w.day
+
+
+func auto_partner(id: String) -> bool:
+    if not auto_enabled or not _npc_phase or not areas.has(id) or id == active_id or _turns.has(id) \
+            or dispatch.last_move.get(id) == w.day or dispatch.inquiries.get(id) == w.day:
+        return false
+    var a := _actor(id)
+    return not a.is_empty() and not a.enroute and a.cargo.is_empty() and relay.assignment(id).is_empty()
+
 var dispatch := preload("res://scripts/mr5b_dispatch.gd").new()
 var areas := {}
 var homes := HOMES.duplicate()
@@ -73,7 +130,7 @@ func closure_for(day: int) -> Array:
     return []
 
 
-func start(world: World, factor := 2, shock := false, ale := false, relay_mode := false) -> bool:
+func start(world: World, factor := 2, shock := false, ale := false, relay_mode := false, auto_mode := false) -> bool:
     if w != null or world._mr4_owner == null or world.get_parent() != world._mr4_owner \
             or not world._mr4_scene(world._mr4_owner) or world._market_trial == null:
         return false
@@ -84,6 +141,9 @@ func start(world: World, factor := 2, shock := false, ale := false, relay_mode :
         return false
     if ale and (shock or factor != 1 or w._mr4_owner.competition != "carrier_v1" or w._mr4_owner.background != "background_v1"):
         return false
+    if auto_mode and not relay_mode:
+        return false
+    _auto_enabled = auto_mode
     if relay_mode:
         if shock or ale or w._mr4_owner.competition != "carrier_v1":
             return false
@@ -790,8 +850,11 @@ func _morning(fault: String) -> bool:
             _arrive(npc)
         var reader = npc_intel[npc.id]
         reader.completed_day(reader.context(w, npc))
+    _npc_phase = true
+    _turns = {}
     for i in w.traders.size():
         active_id = w.traders[(w.day - 120 + i) % w.traders.size()].id
+        _turns[active_id] = "active"
         var entry := {"actor": active_id, "intel": {}, "rejected": [], "reduced": [], "no_buyer": false}
         var start_time := Time.get_ticks_usec()
         busy = false
@@ -803,10 +866,13 @@ func _morning(fault: String) -> bool:
         busy = true
         entry.usec = Time.get_ticks_usec() - start_time
         decisions.append(entry)
+        _turns[active_id] = entry.get("reason","unknown")
         active_id = ""
         if not ok or fault == "npc" or not valid_funds(w._market_trial_funds()):
             _day_inputs = {}
+            _npc_phase = false
             stopped = "NPC処理停止 Day %d %s" % [w.day, entry.actor]
             busy = false
             return false
+    _npc_phase = false
     return true

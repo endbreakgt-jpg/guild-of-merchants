@@ -1,0 +1,63 @@
+MR-5b-2b / 2026-12-16
+リポジトリ直下。Godot 4.3が指定環境。実施環境はLinux Godot 4.7.2.stable.official.ed1daf0bf（4.3未取得）。Python3、-O不可。完全なcheckoutでインポートを済ませる。各runのXDGを分離、直列、rawはGit非登録。SCRIPT ERROR/完走印欠落/非0終了はNG。
+d=$(mktemp -d)
+q=others/tests/gom_c02c_mr5b2b_relay_autonomy
+run() {
+    n=$1
+    shift
+    XDG_DATA_HOME="$d/$n-data" XDG_CONFIG_HOME="$d/$n-conf" XDG_CACHE_HOME="$d/$n-cache" godot --headless --script "$@" >"$d/$n.log" 2>&1
+    cat "$d/$n.log"
+}
+run mode ${q}_mode.gd -- --mr5b2a=relay_v1 --mr5b2b=auto_v1
+run policy ${q}_policy.gd
+run fixture3 ${q}_fixture.gd -- "$d/fixture3.jsonl" --mr5b2a=relay_v1 --mr5b2b=auto_v1
+run same2 ${q}_fixture.gd -- "$d/same2.jsonl" same --mr5b2a=relay_v1 --mr5b2b=auto_v1
+run blocked ${q}_fixture.gd -- "$d/blocked.jsonl" blocked --mr5b2a=relay_v1 --mr5b2b=auto_v1
+run multi3 ${q}_multi.gd -- "$d/multi3.jsonl" --mr5b2a=relay_v1
+for pair in "off off" "auto2 auto_v1" "fast auto_v1"; do
+    read -r name mode <<<"$pair"
+    run "$name" ${q}_run.gd -- "$d/$name.jsonl" 21 --mr5bb=background_v1 --mr5bb-factor=0.025 --mr5b2a=relay_v1 --mr5b2b="$mode" "$name"
+done
+python3 -B ${q}_check.py "$d/off.jsonl" "$d/auto2.jsonl" "$d/fixture3.jsonl" "$d/same2.jsonl" "$d/blocked.jsonl" "$d/multi3.jsonl"
+python3 -B ${q}_report.py "$d" "$d/contracts.csv"
+diff "${q}_contracts.csv" "$d/contracts.csv"
+run control others/tests/gom_c02c_mr5b2a_relay_foundation_run.gd -- "$d/control.jsonl" --mr5bb=background_v1 --mr5bb-factor=0.025 --mr5b2a=relay_v1
+PYTHONPATH=others/tests python3 -c 'from pathlib import Path; import sys; from gom_c02c_mr5b2a_relay_foundation_check import check,read; check("normal",*read(Path(sys.argv[1])))' "$d/control.jsonl"
+run ale others/tests/gom_c02c_mr5bbb2_demand_shock_zero.gd -- --mr5bbb2=ale_v1 --mr5bb-factor=0.025
+run cargo others/tests/gom_c02c_mr5bbb1_road_shock_cargo.gd -- --mr5bb-factor=0.025
+run direct others/tests/gom_c02c_mr5b1_carrier_atomic.gd
+run trade others/tests/gom_c02c_mr4_player_trade_cases.gd
+run bg others/tests/gom_c02c_mr5bb_background_cases.gd
+基準main f7d685333b668349bcd176882d4387710d6fad1f（PR86）の別checkoutへ本工程runnerをコピー、headerのm.auto_enabledだけfalseに置換して8日実行（--mr5b2a=relay_v1 --mr5bb=background_v1 --mr5bb-factor=0.025）。baseline.jsonlとoff先頭8日のdigest、day、初期digest、次RNGの一致を確認。
+監査off fast.jsonlとauto2.jsonlの日次digest/親契約/完走footerを比較。時間・セッションID・監査行は比較外。
+Pythonのhashlibまたはsha256sumで原本hashを保存。report.pyは今回の自然runの契約IDを使用して7改変の拒否を確認する。別のエンジンやseedでIDが変わった場合は対象親を確認して対応ケースを選ぶ。
+modefinalはmodeと同じ起動引数に --mr5bb=background_v1 --mr5bb-factor=0.05 を追加。
+
+run competition ${q}_competition.gd -- "$d/competition.jsonl" --mr5b2a=relay_v1 --mr5bb=background_v1 --mr5bb-factor=0.025
+python3 -B ${q}_check.py "$d/competition.jsonl"
+追加8日回帰: 基準main checkoutに本runnerをコピー（m.auto_enabledのみfalseへ置換）、両checkoutで次を実行。nameは基準gom-base、作業gom。
+run "$name-nobg" ${q}_run.gd -- "$d/$name-nobg.jsonl" 8 fast --mr5b2a=relay_v1
+run "$name-bg05" ${q}_run.gd -- "$d/$name-bg05.jsonl" 8 fast --mr5b2a=relay_v1 --mr5bb=background_v1
+for mode in A D; do
+    run "$name-$mode" others/tests/gom_c02c_mr5ap_performance_run.gd -- "$mode" 8 "$d/$name-$mode.jsonl" "$name"
+done
+python3 -B ${q}_parity.py "$d"
+
+PR87レビュー対応 R1（Godot4.3 Linux）
+レビューhead 630ca0623ff7563127c227669c944442ab5e8dbb、review 6365162463。
+Godot 4.3.stable.official.77dcf97d8、公式 Linux zip SHA512: fd52bb4ba8acc30ca5accd1c566d470ad7282f891ccc0995dfafabcf92bcf76280ce182bf9d80ebd885f3ed2165d01e1fc3f2928436b15498dfbd98656c2a45a。
+下記は前述run関数のgodotを4.3実行ファイルに置き換え、同じ分離XDGで実行する。
+for mode in debt_late debt_early debt_moving; do
+    run "$mode" ${q}_fixture.gd -- "$d/$mode.jsonl" "$mode" --mr5b2a=relay_v1 --mr5b2b=auto_v1
+done
+run fixblocked ${q}_fixture.gd -- "$d/fixblocked.jsonl" blocked --mr5b2a=relay_v1 --mr5b2b=auto_v1
+run fixcases2a others/tests/gom_c02c_mr5b2a_relay_foundation_cases.gd -- --mr5b2a=relay_v1
+run fixmulti ${q}_multi.gd -- "$d/fixmulti.jsonl" --mr5b2a=relay_v1
+run fixcompetition ${q}_competition.gd -- "$d/fixcompetition.jsonl" --mr5b2a=relay_v1 --mr5bb=background_v1 --mr5bb-factor=0.025
+python3 -B ${q}_check.py "$d/debt_late.jsonl" "$d/debt_early.jsonl" "$d/debt_moving.jsonl" "$d/fixblocked.jsonl" "$d/fixmulti.jsonl" "$d/fixcompetition.jsonl"
+人工条件: Day120親1 PR007 1個、RE0012倉庫、後半NPC09をRE0015に配置。Day122で局所隣接次辺を閉鎖、Day124預入。Day130から資金回復日前まで費用負担口座をFinanceの正規legでRE0001に移す。回復日に戻す。経済正本・総物量/総資金を保持し、fixture_legsも独立検算に含める。以降の自然採択は通常政策のまま。
+R1-A debt_late: 開通130、回復134、ETA null維持～133、Day134 ETA137→完納137。
+R1-B debt_early: 回復132、開通134、ETA null維持～133、Day134 ETA139→完納139。
+R1-C debt_moving: 開通129、ETA134、Day130未払発生→null、回復131でETA134→完納134。rentイベント双方が再投影scans=1。
+各日実receiptを同じ本番受領分類器 Forecast._receipts で予定/不明に分類し、独立checkerも予定日offset/数量、再投影イベント、親/receipt、保管料、全資金・物量を照合。未確定中の予定入荷0、回復時だけ数値に戻ることを確認。
+レビュー時の4.3原本が利用可能なら、fixblocked/fixture43、fixmulti/multi43、fixcompetition/competition43の初期および全日day/digest/funds/stock/book/receipts/fleet/contracts/bg/capacity/events（session除外）とfooterを比較。旧原本auto43の全日親arrearsと全event arrearsが空、off43親無しを確認し強化checkerで再検算。review原本はPR記載hash参照。
