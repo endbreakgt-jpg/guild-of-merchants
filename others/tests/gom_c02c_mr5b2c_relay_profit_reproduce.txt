@@ -1,0 +1,59 @@
+PR89 2026-12-17 Linux x86_64 4.3.stable.official.77dcf97d8
+本体53e41515a30b95033822a0d871970b914cb7a903、検証一式a18bf829cc69097ca32c6a91ef2cacc888c95193。
+PR88 tools/godot/README.mdに従いGODOT_BINを公式4.3に設定。プロジェクト直下。Python3.11+、assert有効。
+G=$(bash tools/godot/resolve_godot43.sh --check) || exit 1
+"$G" --version
+d=$(mktemp -d)
+function run_trial() {
+ local n=$1
+ shift
+ XDG_DATA_HOME="$d/$n-data" XDG_CONFIG_HOME="$d/$n-conf" XDG_CACHE_HOME="$d/$n-cache" "$G" --headless "$@"
+}
+AはPR87 630ca0623ff7563127c227669c944442ab5e8dbb auto43原本を$d/ref89.jsonlに置く。未払い0。原本なしでは旧run.gdで同条件21日を再生成し別hashとして比較、verifyの固定hash検査とは区別。
+以下のシェル部分を実行。
+set -e
+q=others/tests/gom_c02c_mr5b2c_relay_profit
+old=others/tests/gom_c02c_mr5b2b_relay_autonomy
+args=(--mr5b2a=relay_v1 --mr5b2b=auto_v1)
+for pair in 'B guard_v1 21' 'C floor_v1 21' 'A off 8' 'F floor_v1 21 fast'; do
+ read -r n mode days extra <<<"$pair"
+ run_trial p$n --script ${q}_run.gd -- "$d/p$n.jsonl" "$days" "${args[@]}" --mr5bb=background_v1 --mr5bb-factor=0.025 --mr5b2c="$mode" "$extra"
+done
+q=others/tests/gom_c02c_mr5b2c_relay_profit
+old=others/tests/gom_c02c_mr5b2b_relay_autonomy
+for mode in guard_v1 floor_v1; do
+ run_trial "art$mode" --script ${q}_fixture.gd -- "$d/art$mode.jsonl" --mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c="$mode"
+done
+run_trial r189 --script ${old}_fixture.gd -- "$d/r189.jsonl" debt_late --mr5b2a=relay_v1 --mr5b2b=auto_v1
+run_trial comp89 --script ${old}_competition.gd -- "$d/comp89.jsonl" --mr5b2a=relay_v1 --mr5bb=background_v1 --mr5bb-factor=0.025
+t=others/tests/gom_c02c
+run_trial atom89 --script ${t}_mr5b1_carrier_atomic.gd
+run_trial bg89 --script ${t}_mr5bb_background_cases.gd
+run_trial trade89 --script ${t}_mr4_player_trade_cases.gd
+run_trial ale89 --script ${t}_mr5bbb2_demand_shock_zero.gd -- --mr5bbb2=ale_v1 --mr5bb-factor=0.025
+run_trial road89 --script ${t}_mr5bbb1_road_shock_cargo.gd -- --mr5bb-factor=0.025
+run_trial pCases --script ${q}_cases.gd
+run_trial pDirect --script ${q}_direct.gd -- --mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=guard_v1 --mr5bb=background_v1 --mr5bb-factor=0.025
+python3 -B ${q}_check.py "$d"/{artguard_v1,artfloor_v1,r189,comp89}.jsonl
+python3 -B ${q}_report.py "$d" "$d/result"
+python3 -B ${q}_verify.py "$d"
+JSONL 2b frame + profit、日次、complete footer。seed40401 次197902706。集計0.763秒。58口座+確保金94700G、物量、予約、担当・倉庫、報酬・旅費照合。初期+8日off対A、C監査有無21日でday/digest/receipts/funds/capacity/events/contracts一致（session除外、時間・観測列対象外）。報酬・空荷・拘束・旅費・予約・現金の改変6/6検出。
+人工B/C Day124→133 PR010×3、遠隔変更、stale、finance/goods/receipt/forecast/commit非変異と再試行。直送Day123混載縮小拒否。R1未払中ETAなし→134精算→137完納。競合・直送atomic・背景・通常売買・需要zero・街道cargo OK。tradeclean89は検証用地図import後のtrade89再実行。
+原本非登録。run exit/秒/peakKiB bytes SHA256 初日 footer
+54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2 a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55
+ref89 旧原本・時刻未取得 8160968 1ef01d9307668651037e6a0668deb7c4227127c34a1c0ae46e473b00ddbd71df 119 {"complete":true,"day":140,"rng":197902706}
+pA 0 22.194 312472 3120515 6bb026756ad492b32ecd07e63421d37434c2799cb54ab059401171fd051bb65a 119 {"complete":true,"day":127,"rng":197902706}
+pB 0 60.931 344600 8000695 e9618bcd732e98d8f53af33734aa4fece09047325d55a78b4f52ae2744aea773 119 {"complete":true,"day":140,"rng":197902706}
+pC 0 67.751 344644 8099480 e63a65ee418fba70dcf9d320668ba64ef3389f8803608ceecec0cab696aa6ba6 119 {"complete":true,"day":140,"rng":197902706}
+pF 0 63.466 338724 1620042 21cef93f597dd5aaab5206f4e38817e20bee5106789c07a78ea78a1013f0211c 119 {"complete":true,"day":140,"rng":197902706}
+artguard_v1 0 37.63 321044 3523716 c4e2e2a813dba27acfa645d5b0bc573b054596c6a6456f43d797645b693cf004 124 {"complete":true,"day":133,"rng":197902706}
+artfloor_v1 0 39.685 321120 3523722 bd0bdff333b04a29a51733cfaa839d6a81dc22d3f6e540205fbe2a48533afe74 124 {"complete":true,"day":133,"rng":197902706}
+r189 0 64.243 345588 6736075 5c9e2df277c358ee7532221464dacfdf19565287508a96aeac867385b3d21316 120 {"complete":true,"day":137,"rng":197902706}
+comp89 0 4.303 233476 100040 3b34cb867fd12c3d901a242fcf2302ca7e4379f7b4ac983602d77c090086e2f1 119 {"complete":true,"day":119,"rng":197902706}
+pCases 0 3.198 209408
+pDirect 0 15.814 288832
+atom89 0 20.385 281172
+bg89 0 18.066 288804
+tradeclean89 0 6.81 272124
+ale89 0 6.419 276300
+road89 0 9.719 274252
