@@ -71,6 +71,20 @@ func _relay(args: PackedStringArray, road: String, ale: String) -> String:
     return mode
 
 
+func _profit(args: PackedStringArray,auto: String) -> String:
+    var mode := ""
+    for arg in args:
+        if arg.begins_with("--mr5b2c"):
+            if mode != "" or not arg in ["--mr5b2c=off","--mr5b2c=guard_v1","--mr5b2c=floor_v1"]:
+                return "invalid"
+            mode = arg.get_slice("=",1)
+    if mode in ["","off"]:
+        return "off"
+    if auto != "auto_v1" or competition != "carrier_v1":
+        return "invalid"
+    return mode
+
+
 func _auto(args: PackedStringArray, relay: String) -> String:
     var mode := ""
     for arg in args:
@@ -120,6 +134,11 @@ func _ready() -> void:
         startup_error = "invalid relay autonomy mode"
         $Status.text = startup_error
         return
+    var profit := _profit(OS.get_cmdline_user_args(),auto)
+    if profit == "invalid":
+        startup_error = "invalid carrier profit mode"
+        $Status.text = startup_error
+        return
     var candidate := World.new()
     candidate.name = "World"
     var selected := candidate.select_mr4_sandbox(self)
@@ -129,7 +148,7 @@ func _ready() -> void:
         selected = candidate.economy_profile_status()
     if selected.ok:
         market = preload("res://scripts/mr4_trade.gd").new()
-        if market.start(candidate, factor, shock == "rt01_v1", ale == "ale_v1", relay == "relay_v1", auto == "auto_v1"):
+        if market.start(candidate, factor, shock == "rt01_v1", ale == "ale_v1", relay == "relay_v1", auto == "auto_v1", profit):
             world = candidate
             $Status.hide()
             if render:
