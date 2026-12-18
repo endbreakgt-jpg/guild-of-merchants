@@ -78,10 +78,10 @@ static func terms(origin: String, n: int, size: int, ask: float, bid: float, day
 
 
 func quote(m, request: Dictionary) -> Dictionary:
-    return _quote(m,request,false)
+    return _quote(m,request,false,INF)
 
 
-func _quote(m, request: Dictionary, automatic: bool) -> Dictionary:
+func _quote(m, request: Dictionary, automatic: bool, observed_bid: float) -> Dictionary:
     if m.relay != self or not m.ready() or not m.valid_funds(m.w._market_trial_funds()):
         return _reject("session")
     if automatic:
@@ -180,6 +180,9 @@ func _quote(m, request: Dictionary, automatic: bool) -> Dictionary:
             "hub_eta":m.w.day+extra,"empty_until":0,"empty_wait_day":-1,"empty_wait":""})
     var ask: float = offers[request.sell].price
     var bid: float = offers[request.buy].price
+    if automatic and m.profit_mode!="off":
+        # A smaller lot must still fit the received unit price.
+        bid = minf(bid, observed_bid)
     var rate: float = _depots[hub].rate
     var price := terms(request.origin,request.quantity,size,ask,bid,days,rate)
     if not price.ok:
@@ -324,7 +327,7 @@ func try_candidate(m, candidate: Dictionary, fault := "") -> Dictionary:
     var reason := "quantity"
     for n in range(limit,0,-1):
         request.quantity = n
-        var p := _quote(m,request,true)
+        var p := _quote(m,request,true,candidate.bid)
         if not p.ok:
             reason = p.reason
             if reason in ["authority","session"]:

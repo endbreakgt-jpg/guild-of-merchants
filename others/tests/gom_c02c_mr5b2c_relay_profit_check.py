@@ -67,6 +67,16 @@ def terms(p,h):
         assert p['payer']==p['cost_payer'] and p['price']['goods']+costs<=p['bid']*p['quantity']+1e-9
     else:
         assert p['cost_payer']==['city_private',p['src'],''] and p['price']['goods']>costs
+    if h.get("profit","off")!="off":
+        obs=p["observation"]
+        eq(p["ask"],obs["ask"])
+        assert obs["bid"]<=p["bid"]+1e-9
+        assert p["request"]["origin"]==obs["request"]["origin"]
+        assert 0<p["quantity"]==p["request"]["quantity"]<=obs["request"]["quantity"]
+        due=p["price"]["goods"]
+        if p["request"]["origin"]=="buy":
+            due+=costs
+        assert due<=obs["bid"]*p["quantity"]+1e-9
     if 'observation' not in p:
         return
     obs=p['observation']

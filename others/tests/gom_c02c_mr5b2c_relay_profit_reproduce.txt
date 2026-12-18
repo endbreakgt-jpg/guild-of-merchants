@@ -57,3 +57,10 @@ bg89 0 18.066 288804
 tradeclean89 0 6.81 272124
 ale89 0 6.419 276300
 road89 0 9.719 274252
+
+R1 2026-12-18 上記Linux公式4.3・分離XDG、修正後relay.gd blob 7a4706a9e55819404d1add9c76bb1eafd794bca9。人工市場Day124、同じrun_trial、q、d設定。
+for mode in floor_v1 guard_v1 off; do
+ run_trial cap89$mode --script ${q}_r1.gd -- "$d/cap89$mode.json" --mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=$mode
+done
+python3 -B ${q}_r1.py "$d"
+全てexit0 R1 PASS。秒/peakKiBは順に12.796/273064、16.167/272592、13.368/272416。購入親のJSONはsessionを含む局所検算用、off出力なし。観測bid/ask・候補/確定数量改変を両方式で検出。既存原本は上記report/verifyで再検算。旧原本bidは当時の現在値として観測上限を別途検査。
