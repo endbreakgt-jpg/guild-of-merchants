@@ -9,6 +9,7 @@
 - [並行作業ルール.txt](並行作業ルール.txt)：別担当・別環境の作業境界、担当と統合の境界
 - [作業環境構築手順](specs/作業環境構築手順.txt)（ENV-0、Git操作、提出票）／[復旧・競合対応](specs/作業環境トラブル対応.txt)
 - [エージェント向け入口](../AGENTS.md)／[圧縮前の引継](archive/引継_2026-12-18_before_ENV.txt)（履歴専用）
+- [経済CSVの部分集計と中継照合](../tools/economy_summary/README.md)（読取専用、試験判定は個別検証票）
 - [Guild of Merchants 憲法](00_Guild_of_Merchants_憲法_v1.0_2026-03-16.txt)：ゲーム設計上の最上位原則
 - [Godot 4.3 共通環境構築](../tools/godot/README.md)：使用版確認、Linux公式取得・キャッシュ、Windows既存環境、代替検証時の手順
 - このREADME：資料の分類・参照先

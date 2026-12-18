@@ -1,6 +1,6 @@
 【文書情報】
 文書名: Guild of Merchants 開発開始・引継運用ルール
-最終更新: 2026-12-16
+最終更新: 2026-12-18
 文字コード: UTF-8（BOMなしを推奨）
 対象: Godot 4.3 / GDScript / GitHub
 リポジトリ: https://github.com/endbreakgt-jpg/guild-of-merchants
