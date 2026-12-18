@@ -9,3 +9,4 @@ U0 A-01 OK baseline.py。#91 B guard_v1、seed40401。needs 3窓和と通算1335
 D1/2 output・industryは区間合計、D3/4 supply・cities・feesは日内在庫と手番が不明、D5 houseは日別対応なし、D6 offersは既知商機のみ、D7 accountsは決済別なし。原本非登録、作業領域にも60日Bなし。次はBのみ価格内訳付き再観測。Cはsummary参照のみ。A02以降未実施。
 U1 A-02/03 OK。共通4.3公式、旧新8日一致。B60日一回 Day179 complete exit0 rng197902706、全日独立検算・#91 B17表時間除外一致。runner/short/audit、原本hashは再現票参照。次U2。
 U2 runner ff935723b6549f423dc30115730c18f15e88bed0。D1～5 supply.py、balance/works/chains/living/access/markets/moves/stages。B01 OK、B02～04一部未検証（複合境界・手番帰属・用途別許容量）。換算純生産1109.5234、在庫純増395.6748。次U3。
+U3 同一原本。price.py/carrier.py、prices/player/carrier/budget/cash。C01 OK、C02～04は実績と静的部分検証（候補全件の正規再見積なし）。P4でも生活注文の単日予算縮小0。次U4 再現・境界・制約を提出。
