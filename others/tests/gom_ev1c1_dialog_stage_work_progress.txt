@@ -15,12 +15,15 @@ PR: #90 (https://github.com/endbreakgt-jpg/guild-of-merchants/pull/90)
     - ev1a_events.json: 87eed7ed6e113b8ee58ab440b215804e6fd34e40daef7bf42a24e8283e64cdf0
     - ev1b_presentation_fixture.json: 41336bbcf13adce6a801576f23766f3401cf0fc24d0b5fa6b0b22299fd160386
   - PR #89 (MR-5b-2c) との差分重複なし（A-01, A-02 OK）
-[進行中] U1 CSV拡張・独立stage解決/単体（B-01〜B-04）
-[未着手] U2 EventPresentation描画/警告/レイアウト（C-01〜C-05）
+[完了] U1 CSV拡張・独立stage解決/単体（B-01〜B-04）
+  - 新設: scripts/events/event_dialog_stage.gd（画像パス/CLEAR/active_side検証・seq昇順解決・label空列検証）
+  - 拡張: scripts/events/event_catalog.gd（5列/9列自動判定・混在許可・stage付与・旧互換保持）
+  - 検証: ev1c1_test.gd B-01〜B-04 ALL 4/4 PASSED (EXIT=0) / ev1b 12/12 / ev1a 18/18 (0 SCRIPT ERROR)
+[進行中] U2 EventPresentation描画/警告/レイアウト（C-01〜C-05）
 [未着手] U3 Lab接続/専用fixture/チェックポイント（D-01〜D-03）
 [未着手] U4 GUI/局所全回帰/成果物（E-01〜E-03,F-01〜F-03）
-テスト: A-01, A-02 OK（ベースラインコードSHA 35d9db20d23f559085e9836af7a3436796c07fb5）。B-01〜F-03未実施。
+テスト: A-01, A-02, B-01〜B-04 OK（検証済みコードは本コミットに含む）。C-01〜F-03未実施。
 Windows実機: 未実施（責任者試遊）。本編接続・全件importの反復・経済長期試験・EV-2は対象外。
-並行: PR #89 (mr4/mr5b) との差分重複なしを再確認済み。
-次: scripts/events/event_dialog_stage.gd 作成・scripts/events/event_catalog.gd 拡張・ev1c1_test.gd B-01〜B-04 実装と検証。
+並行: PR #89 (mr4/mr5b) との差分重複なし。
+次: scripts/events/lab/event_presentation.gd のステージ描画（背景/左右立ち絵/active_side減光/警告/snapshot拡張）と C-01〜C-05 検証。
 mainマージ: 未実施（責任者判断）。EV-1c-2は本編接続の詳細承認後に別工程。
