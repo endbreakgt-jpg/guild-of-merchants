@@ -19,11 +19,14 @@ PR: #90 (https://github.com/endbreakgt-jpg/guild-of-merchants/pull/90)
   - 新設: scripts/events/event_dialog_stage.gd（画像パス/CLEAR/active_side検証・seq昇順解決・label空列検証）
   - 拡張: scripts/events/event_catalog.gd（5列/9列自動判定・混在許可・stage付与・旧互換保持）
   - 検証: ev1c1_test.gd B-01〜B-04 ALL 4/4 PASSED (EXIT=0) / ev1b 12/12 / ev1a 18/18 (0 SCRIPT ERROR)
-[進行中] U2 EventPresentation描画/警告/レイアウト（C-01〜C-05）
-[未着手] U3 Lab接続/専用fixture/チェックポイント（D-01〜D-03）
+[完了] U2 EventPresentation描画/警告/レイアウト（C-01〜C-05）
+  - 拡張: scripts/events/lab/event_presentation.gd（背景cover+中央クロップ / 左右立ち絵contain+下辺揃え+透明空き枠 / active_side=left,right,noneの色・0.60減光 / 安全画像読込+stage_image_warning重複抑止 / snapshot拡張 / 旧5列完全互換・切替残像なし / 拒否・各phaseリセット）
+  - 配置: data/events/fixtures/ev1c1/art/（試験用仮立ち絵2種・背景2種・C-03用非画像PNG 1点）
+  - 検証: ev1c1_test.gd B-01〜B-04, C-01〜C-05 ALL 9/9 PASSED (EXIT=0) / ev1b 12/12 / ev1a 18/18 (0 SCRIPT ERROR)
+[進行中] U3 Lab接続/専用fixture/チェックポイント（D-01〜D-03）
 [未着手] U4 GUI/局所全回帰/成果物（E-01〜E-03,F-01〜F-03）
-テスト: A-01, A-02, B-01〜B-04 OK（検証済みコードは本コミットに含む）。C-01〜F-03未実施。
+テスト: A-01, A-02, B-01〜B-04, C-01〜C-05 OK（検証済みコードは本コミットに含む）。D-01〜F-03未実施。
 Windows実機: 未実施（責任者試遊）。本編接続・全件importの反復・経済長期試験・EV-2は対象外。
 並行: PR #89 (mr4/mr5b) との差分重複なし。
-次: scripts/events/lab/event_presentation.gd のステージ描画（背景/左右立ち絵/active_side減光/警告/snapshot拡張）と C-01〜C-05 検証。
+次: data/events/fixtures/ev1c1/ 専用fixture (ev1c1_stage_fixture.json + 9列/5列CSV + .import)・Event Labプリセット/警告接続・D-01〜D-03検証。
 mainマージ: 未実施（責任者判断）。EV-1c-2は本編接続の詳細承認後に別工程。

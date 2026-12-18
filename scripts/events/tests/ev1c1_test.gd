@@ -10,12 +10,14 @@ const Runner = preload("res://scripts/events/event_runner.gd")
 const MockAdapter = preload("res://scripts/events/event_mock_adapter.gd")
 const DialogStage = preload("res://scripts/events/event_dialog_stage.gd")
 const ControllerScript = preload("res://scripts/events/lab/event_lab_controller.gd")
+const PresScene = preload("res://scenes/event_lab/event_presentation.tscn")
 
 const EXPECTED_EV1A_DIGEST := "87eed7ed6e113b8ee58ab440b215804e6fd34e40daef7bf42a24e8283e64cdf0"
 const EXPECTED_EV1B_DIGEST := "41336bbcf13adce6a801576f23766f3401cf0fc24d0b5fa6b0b22299fd160386"
 
 const EXPECTED_CASE_IDS := [
     "B-01", "B-02", "B-03", "B-04",
+    "C-01", "C-02", "C-03", "C-04", "C-05",
 ]
 
 var _results: Array = []
@@ -23,15 +25,21 @@ var _failures: Array[String] = []
 var _case_completed: bool = false
 
 
-func _init() -> void:
-    _run_all()
+func _initialize() -> void:
+    await _run_all()
 
 
 func _run_all() -> void:
-    _run_case("B-01", _test_b01_legacy_compat_and_digest)
-    _run_case("B-02", _test_b02_stage_csv_parse_and_resolution)
-    _run_case("B-03", _test_b03_csv_and_stage_anomalies)
-    _run_case("B-04", _test_b04_view_immutability_and_digest_guard)
+    await process_frame
+    await _run_case("B-01", _test_b01_legacy_compat_and_digest)
+    await _run_case("B-02", _test_b02_stage_csv_parse_and_resolution)
+    await _run_case("B-03", _test_b03_csv_and_stage_anomalies)
+    await _run_case("B-04", _test_b04_view_immutability_and_digest_guard)
+    await _run_case("C-01", _test_c01_legacy_render_and_switch_clean)
+    await _run_case("C-02", _test_c02_stage_render_aspect_and_modulate)
+    await _run_case("C-03", _test_c03_stage_missing_broken_and_warning_dedup)
+    await _run_case("C-04", _test_c04_no_side_effects_on_state_or_view)
+    await _run_case("C-05", _test_c05_clear_phases_and_rejected_reset)
 
     var executed_ids: Array[String] = []
     for r in _results:
@@ -55,14 +63,14 @@ func _run_all() -> void:
 
 
 func _run_case(id: String, fn: Callable) -> void:
-    var outcome := _execute_case_callable(id, fn)
+    var outcome := await _execute_case_callable(id, fn)
     _results.append({"id": id, "status": outcome.status, "detail": outcome.detail})
 
 
 func _execute_case_callable(id: String, fn: Callable, record_failures: bool = true) -> Dictionary:
     var before_cnt := _failures.size()
     _case_completed = false
-    fn.call()
+    await fn.call()
     if not _case_completed:
         var abort_msg := "%s: test aborted before completion" % id
         if record_failures:
@@ -411,4 +419,366 @@ func _test_b04_view_immutability_and_digest_guard() -> void:
     var rej: Dictionary = ctrl.restore_checkpoint(cp_a)
     _assert(not rej.ok and rej.code == "checkpoint_catalog_mismatch", "B-04: old digest checkpoint must be rejected: %s" % str(rej))
 
+    _mark_done()
+
+
+func _spawn_pres(size_vec: Vector2 = Vector2(960, 720)) -> Control:
+    var host := Control.new()
+    host.position = Vector2.ZERO
+    host.size = size_vec
+    root.add_child(host)
+    var pres := PresScene.instantiate() as Control
+    host.add_child(pres)
+    return pres
+
+
+func _cleanup_node(n: Node) -> void:
+    if n != null and is_instance_valid(n):
+        var p := n.get_parent()
+        var target: Node = p if (p != null and p != root) else n
+        if target.get_parent() != null:
+            target.get_parent().remove_child(target)
+        target.free()
+
+
+func _test_c01_legacy_render_and_switch_clean() -> void:
+    var pres := _spawn_pres(Vector2(1000, 760))
+    var warnings: Array = []
+    pres.portrait_warning.connect(func(path: String, reason: String): warnings.append({"path": path, "reason": reason}))
+
+    # Legacy direct view with existing guide.png, missing portrait, and empty portrait
+    var legacy_view := {
+        "phase": "intro_pending",
+        "instance_id": "inst_leg_1",
+        "event_id": "EVT_LEG",
+        "category": "travel",
+        "intro_lines": [
+            {"seq": 10, "speaker": "案内人", "text": "旧形式表示", "portrait": "res://ui/portraits/guide.png"},
+            {"seq": 20, "speaker": "案内人", "text": "未存在フォールバック", "portrait": "res://ui/portraits/nonexistent.png"},
+            {"seq": 30, "speaker": "", "text": "空portrait", "portrait": ""},
+        ],
+    }
+
+    pres.present_view(legacy_view, 0)
+    var s0: Dictionary = pres.get_rendered_snapshot()
+    _assert(s0["visible"] and s0["portrait_visible"] and s0["portrait_has_texture"], "C-01: legacy guide.png should render")
+    _assert(not s0["portrait_fallback_visible"] and not s0["stage"]["enabled"], "C-01: legacy mode must disable stage")
+
+    pres.present_view(legacy_view, 1)
+    var s1: Dictionary = pres.get_rendered_snapshot()
+    _assert(not s1["portrait_visible"] and not s1["portrait_has_texture"] and s1["portrait_fallback_visible"], "C-01: legacy missing portrait fallback failed")
+    _assert(warnings.size() == 1 and warnings[0]["path"] == "res://ui/portraits/nonexistent.png", "C-01: legacy portrait_warning failed")
+
+    pres.present_view(legacy_view, 2)
+    var s2: Dictionary = pres.get_rendered_snapshot()
+    _assert(not s2["portrait_visible"] and not s2["portrait_fallback_visible"], "C-01: empty legacy portrait must hide frame/fallback")
+
+    # Legacy Runner -> Stage -> Legacy -> Stage switching must leave ZERO afterimage
+    var stage_view := {
+        "phase": "intro_pending",
+        "instance_id": "inst_stg_1",
+        "event_id": "EVT_STG",
+        "category": "travel",
+        "intro_lines": [
+            {
+                "seq": 10, "speaker": "マルク", "text": "新形式", "portrait": "",
+                "stage": {
+                    "left": "res://data/events/fixtures/ev1c1/art/chara_left_merchant.png",
+                    "right": "res://data/events/fixtures/ev1c1/art/chara_right_escort.png",
+                    "background": "res://data/events/fixtures/ev1c1/art/bg_highway_day.png",
+                    "active_side": "left",
+                },
+            }
+        ],
+    }
+
+    pres.present_view(stage_view, 0)
+    var st_snap: Dictionary = pres.get_rendered_snapshot()
+    _assert(st_snap["stage"]["enabled"] and st_snap["stage"]["background"]["has_texture"], "C-01: stage switch failed")
+    _assert(not st_snap["portrait_visible"] and not st_snap["portrait_has_texture"], "C-01: legacy portrait leaked into stage")
+
+    # Switch back to legacy line 0
+    pres.present_view(legacy_view, 0)
+    var back_leg: Dictionary = pres.get_rendered_snapshot()
+    _assert(not back_leg["stage"]["enabled"], "C-01: stage remained enabled on legacy view")
+    _assert(not back_leg["stage"]["background"]["visible"] and not back_leg["stage"]["background"]["has_texture"], "C-01: stage bg leaked into legacy")
+    _assert(not back_leg["stage"]["left"]["visible"] and not back_leg["stage"]["left"]["has_texture"], "C-01: stage left leaked into legacy")
+    _assert(not back_leg["stage"]["right"]["visible"] and not back_leg["stage"]["right"]["has_texture"], "C-01: stage right leaked into legacy")
+    _assert(back_leg["portrait_visible"] and back_leg["portrait_has_texture"], "C-01: legacy guide.png failed after stage")
+
+    # Switch back to stage again
+    pres.present_view(stage_view, 0)
+    var st_again: Dictionary = pres.get_rendered_snapshot()
+    _assert(st_again["stage"]["enabled"] and not st_again["portrait_visible"] and not st_again["portrait_has_texture"], "C-01: legacy portrait leaked on re-enter stage")
+
+    _cleanup_node(pres)
+    _mark_done()
+
+
+func _test_c02_stage_render_aspect_and_modulate() -> void:
+    var pres := _spawn_pres(Vector2(1180, 960))
+    var left_img := "res://data/events/fixtures/ev1c1/art/chara_left_merchant.png"
+    var right_img := "res://data/events/fixtures/ev1c1/art/chara_right_escort.png"
+    var bg1 := "res://data/events/fixtures/ev1c1/art/bg_highway_day.png"
+    var bg2 := "res://data/events/fixtures/ev1c1/art/bg_town_dusk.png"
+
+    var view := {
+        "phase": "intro_pending",
+        "instance_id": "inst_c02",
+        "event_id": "EVT_C02",
+        "category": "travel",
+        "intro_lines": [
+            {"seq": 10, "speaker": "マルク", "text": "左発言", "portrait": "", "stage": {"left": left_img, "right": right_img, "background": bg1, "active_side": "left"}},
+            {"seq": 20, "speaker": "護衛", "text": "右発言", "portrait": "", "stage": {"left": left_img, "right": right_img, "background": bg1, "active_side": "right"}},
+            {"seq": 30, "speaker": "", "text": "地の文", "portrait": "", "stage": {"left": left_img, "right": right_img, "background": bg1, "active_side": "none"}},
+            {"seq": 40, "speaker": "マルク", "text": "右退場・背景差替", "portrait": "", "stage": {"left": left_img, "right": "", "background": bg2, "active_side": "left"}},
+            {"seq": 50, "speaker": "", "text": "背景消去・両なし", "portrait": "", "stage": {"left": "", "right": "", "background": "", "active_side": "none"}},
+        ],
+    }
+
+    var active_col := Color(1.0, 1.0, 1.0, 1.0)
+    var dim_col := Color(0.60, 0.60, 0.60, 1.0)
+
+    # Line 0: active_side = left -> left bright, right dimmed, background shown, legacy portrait hidden
+    pres.present_view(view, 0)
+    await process_frame
+    await process_frame
+    var s0: Dictionary = pres.get_rendered_snapshot()
+    _assert(s0["stage"]["enabled"] and s0["stage"]["active_side"] == "left", "C-02: line 0 stage active_side failed")
+    _assert(s0["stage"]["background"]["visible"] and s0["stage"]["background"]["has_texture"] and s0["stage"]["background"]["path"] == bg1, "C-02: line 0 bg failed")
+    _assert(s0["stage"]["left"]["visible"] and s0["stage"]["left"]["has_texture"] and s0["stage"]["right"]["visible"] and s0["stage"]["right"]["has_texture"], "C-02: both portraits must render")
+    _assert(s0["stage"]["left"]["modulate"] == active_col and s0["stage"]["right"]["modulate"] == dim_col, "C-02: line 0 modulate mismatch")
+    _assert(not s0["portrait_visible"] and not s0["portrait_has_texture"], "C-02: legacy portrait must not double-draw")
+
+    # Verify aspect ratio preservation, non-upscale, bottom alignment, and non-overlapping left/right positions on real nodes
+    var left_node: TextureRect = pres.find_child("LeftPortrait", true, false)
+    var right_node: TextureRect = pres.find_child("RightPortrait", true, false)
+    var left_slot: Control = pres.find_child("LeftSlot", true, false)
+    var right_slot: Control = pres.find_child("RightSlot", true, false)
+    var tex_sz: Vector2 = left_node.texture.get_size()
+    var expected_ratio: float = tex_sz.x / tex_sz.y
+    var actual_ratio: float = left_node.size.x / left_node.size.y
+    _assert(absf(expected_ratio - actual_ratio) < 0.02, "C-02: left portrait aspect distorted (%f vs %f)" % [expected_ratio, actual_ratio])
+    _assert(left_node.size.x <= tex_sz.x + 0.5 and left_node.size.y <= tex_sz.y + 0.5, "C-02: portrait upscaled beyond source size")
+    _assert(absf((left_node.position.y + left_node.size.y) - left_slot.size.y) < 1.0, "C-02: left portrait not bottom-aligned")
+    _assert(absf((right_node.position.y + right_node.size.y) - right_slot.size.y) < 1.0, "C-02: right portrait not bottom-aligned")
+    _assert(left_slot.global_position.x + left_slot.size.x <= right_slot.global_position.x + 1.0, "C-02: left and right slots overlap")
+
+    # Line 1: active_side = right -> left dimmed, right bright
+    pres.present_view(view, 1)
+    var s1: Dictionary = pres.get_rendered_snapshot()
+    _assert(s1["stage"]["left"]["modulate"] == dim_col and s1["stage"]["right"]["modulate"] == active_col, "C-02: line 1 modulate mismatch")
+
+    # Line 2: active_side = none, empty speaker -> both bright, speaker cleared
+    pres.present_view(view, 2)
+    var s2: Dictionary = pres.get_rendered_snapshot()
+    _assert(s2["speaker"] == "" and s2["stage"]["active_side"] == "none", "C-02: line 2 speaker/active_side mismatch")
+    _assert(s2["stage"]["left"]["modulate"] == active_col and s2["stage"]["right"]["modulate"] == active_col, "C-02: line 2 none modulate mismatch")
+
+    # Line 3: right cleared (transparent empty slot, no fallback), bg replaced, left active
+    pres.present_view(view, 3)
+    var s3: Dictionary = pres.get_rendered_snapshot()
+    _assert(s3["stage"]["left"]["visible"] and s3["stage"]["left"]["has_texture"], "C-02: line 3 left missing")
+    _assert(not s3["stage"]["right"]["visible"] and not s3["stage"]["right"]["has_texture"] and not s3["stage"]["right"]["fallback_visible"], "C-02: line 3 empty right must stay transparent without fallback")
+    _assert(s3["stage"]["background"]["path"] == bg2 and s3["stage"]["background"]["has_texture"], "C-02: line 3 bg replace failed")
+
+    # Line 4: all cleared -> no images, no fallback
+    pres.present_view(view, 4)
+    var s4: Dictionary = pres.get_rendered_snapshot()
+    _assert(not s4["stage"]["background"]["visible"] and not s4["stage"]["background"]["fallback"], "C-02: line 4 cleared bg mismatch")
+    _assert(not s4["stage"]["left"]["visible"] and not s4["stage"]["left"]["fallback_visible"], "C-02: line 4 cleared left mismatch")
+    _assert(not s4["stage"]["right"]["visible"] and not s4["stage"]["right"]["fallback_visible"], "C-02: line 4 cleared right mismatch")
+
+    _cleanup_node(pres)
+    _mark_done()
+
+
+func _test_c03_stage_missing_broken_and_warning_dedup() -> void:
+    var pres := _spawn_pres(Vector2(1000, 720))
+    var warnings: Array = []
+    pres.stage_image_warning.connect(func(slot: String, path: String, reason: String):
+        warnings.append({"slot": slot, "path": path, "reason": reason})
+    )
+
+    var ok_left := "res://data/events/fixtures/ev1c1/art/chara_left_merchant.png"
+    var ok_bg := "res://data/events/fixtures/ev1c1/art/bg_highway_day.png"
+    var broken_png := "res://data/events/fixtures/ev1c1/art/broken_fake_image.png"
+    var missing_left := "res://data/events/fixtures/ev1c1/art/missing_left.png"
+    var missing_bg := "res://data/events/fixtures/ev1c1/art/missing_bg.png"
+
+    var view := {
+        "phase": "intro_pending",
+        "instance_id": "inst_c03",
+        "event_id": "EVT_C03",
+        "category": "travel",
+        "intro_lines": [
+            {"seq": 10, "speaker": "商人", "text": "正常表示", "portrait": "", "stage": {"left": ok_left, "right": "", "background": ok_bg, "active_side": "left"}},
+            {"seq": 20, "speaker": "護衛", "text": "全スロット失敗", "portrait": "", "stage": {"left": missing_left, "right": broken_png, "background": missing_bg, "active_side": "right"}},
+            {"seq": 30, "speaker": "", "text": "空スロット正常化", "portrait": "", "stage": {"left": "", "right": "", "background": "", "active_side": "none"}},
+            {"seq": 40, "speaker": "危険", "text": "不正拡張子直接入力防御", "portrait": "", "stage": {"left": "http://bad.example/x.png", "right": "res://scripts/events/event_runner.gd", "background": "", "active_side": "none"}},
+        ],
+    }
+
+    # Line 0: Valid load -> 0 warnings
+    pres.present_view(view, 0)
+    _assert(warnings.is_empty(), "C-03: valid images should emit 0 warnings")
+
+    # Line 1: Missing left + broken right + missing bg -> previous textures MUST be cleared, fallbacks shown, 3 distinct slot warnings emitted
+    pres.present_view(view, 1)
+    var s1: Dictionary = pres.get_rendered_snapshot()
+    _assert(not s1["stage"]["left"]["visible"] and not s1["stage"]["left"]["has_texture"] and s1["stage"]["left"]["fallback_visible"], "C-03: left fallback expected")
+    _assert(not s1["stage"]["right"]["visible"] and not s1["stage"]["right"]["has_texture"] and s1["stage"]["right"]["fallback_visible"], "C-03: broken right fallback expected")
+    _assert(not s1["stage"]["background"]["visible"] and not s1["stage"]["background"]["has_texture"] and s1["stage"]["background"]["fallback"], "C-03: missing bg must revert to base with fallback flag")
+    _assert(s1["speaker"] == "護衛" and s1["body"] == "全スロット失敗", "C-03: dialogue text must stay intact when images fail")
+    _assert(warnings.size() == 3, "C-03: expected 3 warnings (bg/left/right), got %d (%s)" % [warnings.size(), str(warnings)])
+
+    # Verify each slot warning carries distinct slot & reason
+    var warned_slots := {}
+    for w in warnings:
+        warned_slots[String(w["slot"])] = w
+    _assert(warned_slots.has("background") and warned_slots["background"]["reason"] == "resource_not_found", "C-03: missing bg warning mismatch")
+    _assert(warned_slots.has("left") and warned_slots["left"]["reason"] == "resource_not_found", "C-03: missing left warning mismatch")
+    _assert(warned_slots.has("right") and warned_slots["right"]["reason"] == "not_texture2d", "C-03: broken right warning mismatch")
+
+    # Re-rendering identical state and resizing must NOT spam warnings
+    pres.present_view(view, 1)
+    (pres.get_parent() as Control).size = Vector2(1200, 800)
+    pres._layout_stage_portraits()
+    _assert(warnings.size() == 3, "C-03: repeated render/resize must not spam stage warnings")
+
+    # Line 2: Clear to empty -> no fallbacks
+    pres.present_view(view, 2)
+    var s2: Dictionary = pres.get_rendered_snapshot()
+    _assert(not s2["stage"]["left"]["fallback_visible"] and not s2["stage"]["right"]["fallback_visible"] and not s2["stage"]["background"]["fallback"], "C-03: empty slots must clear fallbacks")
+
+    # Line 3: Direct unsafe URL/non-image script path -> blocked by path guard without loading script
+    var before_w := warnings.size()
+    pres.present_view(view, 3)
+    var s3: Dictionary = pres.get_rendered_snapshot()
+    _assert(s3["stage"]["left"]["fallback_visible"] and s3["stage"]["right"]["fallback_visible"], "C-03: unsafe paths must fallback cleanly")
+    _assert(warnings.size() == before_w + 2, "C-03: unsafe paths should warn twice (left & right)")
+
+    _cleanup_node(pres)
+    _mark_done()
+
+
+func _test_c04_no_side_effects_on_state_or_view() -> void:
+    var p := "res://data/events/fixtures/dialogs/stage_c04.csv"
+    var raw := _minimal_event_raw()
+    raw["dialog_files"] = [p]
+    var h9 := "id,seq,speaker,text,portrait,portrait_left,portrait_right,active_side,background\n"
+    var csv_txt := h9
+    csv_txt += "evt_intro,10,マルク,1行目,,res://data/events/fixtures/ev1c1/art/chara_left_merchant.png,,left,res://data/events/fixtures/ev1c1/art/bg_highway_day.png\n"
+    csv_txt += "evt_intro,20,護衛,2行目,,,res://data/events/fixtures/ev1c1/art/chara_right_escort.png,right,\n"
+    csv_txt += "evt_lbl1,10,,進む,,,,,\n"
+    csv_txt += "evt_res1,10,,確定結果,,CLEAR,CLEAR,none,CLEAR\n"
+
+    var cat_r := Catalog.load_from_raw(raw, {p: csv_txt}, "mem_c04")
+    _assert(cat_r.ok, "C-04: catalog load failed")
+
+    var runner := Runner.new()
+    var mock := MockAdapter.new()
+    _assert(runner.setup(cat_r.catalog, 11111, 22222).ok, "C-04: runner setup failed")
+    _assert(runner.begin("trig_c04", "travel", {"day": 10, "scope_id": "r1"}, 0, null).ok, "C-04: begin failed")
+
+    var snap_runner_0: Dictionary = U.deep_copy(runner.export_state())
+    var snap_mock_0: Dictionary = U.deep_copy(mock.export_state())
+    var snap_rng_0: Dictionary = U.deep_copy(runner.get_debug_state()["rng"])
+
+    var pres := _spawn_pres(Vector2(1000, 720))
+    var gv := runner.get_view()
+    _assert(gv.ok, "C-04: get_view failed")
+    var view_copy: Dictionary = U.deep_copy(gv.view)
+
+    # Ensure unconfirmed result text/image/effects do NOT appear in intro or choice phases
+    pres.present_view(gv.view, 0)
+    var vs0: Dictionary = pres.get_rendered_snapshot()
+    _assert(not vs0["effects_visible"] and vs0["body"].find("確定結果") == -1, "C-04: result leaked during intro")
+    pres.present_view(gv.view, 1)
+    pres.present_view(gv.view, 0) # backward re-render
+    (pres.get_parent() as Control).size = Vector2(700, 500)
+    pres._layout_stage_portraits()
+    pres.clear_presentation()
+
+    _assert(U.deep_equal(gv.view, view_copy), "C-04: present_view mutated input view dictionary")
+    _assert(U.deep_equal(runner.export_state(), snap_runner_0), "C-04: rendering mutated Runner state")
+    _assert(U.deep_equal(mock.export_state(), snap_mock_0), "C-04: rendering mutated Mock state")
+    _assert(U.deep_equal(runner.get_debug_state()["rng"], snap_rng_0), "C-04: rendering mutated RNG")
+
+    # Confirm intro -> choice_pending must still hide result and effects
+    _assert(runner.confirm_intro().ok, "C-04: confirm_intro failed")
+    var gvc := runner.get_view()
+    pres.present_view(gvc.view, 0)
+    var vsc: Dictionary = pres.get_rendered_snapshot()
+    _assert(vsc["phase"] == "choice_pending" and not vsc["effects_visible"] and vsc["body"].find("確定結果") == -1, "C-04: result/effects leaked during choice_pending")
+
+    _cleanup_node(pres)
+    _mark_done()
+
+
+func _test_c05_clear_phases_and_rejected_reset() -> void:
+    var pres := _spawn_pres(Vector2(1000, 720))
+    var stage_view := {
+        "phase": "intro_pending",
+        "instance_id": "inst_c05",
+        "event_id": "EVT_C05",
+        "category": "travel",
+        "intro_lines": [
+            {
+                "seq": 10, "speaker": "商人", "text": "表示中", "portrait": "",
+                "stage": {
+                    "left": "res://data/events/fixtures/ev1c1/art/chara_left_merchant.png",
+                    "right": "res://data/events/fixtures/ev1c1/art/missing_right.png",
+                    "background": "res://data/events/fixtures/ev1c1/art/bg_highway_day.png",
+                    "active_side": "right",
+                },
+            }
+        ],
+    }
+
+    var assert_stage_reset := func(label: String) -> void:
+        var s: Dictionary = pres.get_rendered_snapshot()
+        _assert(not s["stage"]["enabled"], "C-05: %s did not reset stage.enabled" % label)
+        _assert(not s["stage"]["background"]["visible"] and not s["stage"]["background"]["has_texture"] and not s["stage"]["background"]["fallback"], "C-05: %s did not reset bg" % label)
+        _assert(not s["stage"]["left"]["visible"] and not s["stage"]["left"]["has_texture"] and not s["stage"]["left"]["fallback_visible"], "C-05: %s did not reset left" % label)
+        _assert(not s["stage"]["right"]["visible"] and not s["stage"]["right"]["has_texture"] and not s["stage"]["right"]["fallback_visible"], "C-05: %s did not reset right" % label)
+        _assert(not s["portrait_visible"] and not s["portrait_has_texture"] and not s["portrait_fallback_visible"], "C-05: %s did not reset legacy portrait" % label)
+
+    pres.present_view(stage_view, 0)
+    pres.clear_presentation()
+    _assert(not pres.visible, "C-05: clear_presentation should hide control")
+    assert_stage_reset.call("clear_presentation")
+
+    for ph in ["idle", "completed", "effect_pending", "unknown_phase_xyz"]:
+        pres.present_view(stage_view, 0)
+        pres.present_view({"phase": ph}, 0)
+        _assert(not pres.visible, "C-05: phase %s should hide control" % ph)
+        assert_stage_reset.call("phase_%s" % ph)
+
+    # Empty intro_lines -> visible window with cleared stage/portraits
+    pres.present_view(stage_view, 0)
+    pres.present_view({"phase": "intro_pending", "intro_lines": []}, 0)
+    _assert(pres.visible, "C-05: empty intro_lines stays visible for fallback action")
+    assert_stage_reset.call("empty_intro_lines")
+
+    # Rejected result -> must clear all stage visuals, display rejected body + "適用なし", action button enabled
+    pres.present_view(stage_view, 0)
+    var ack_fired := {"cnt": 0}
+    pres.result_ack_requested.connect(func(): ack_fired["cnt"] += 1)
+    pres.present_view({
+        "phase": "result_pending",
+        "instance_id": "inst_c05",
+        "effect_status": "rejected",
+        "reason": "mock_rejected",
+        "result_lines": [{"seq": 10, "speaker": "不正", "text": "出てはいけない成功文", "portrait": "", "stage": stage_view["intro_lines"][0]["stage"]}],
+    }, 0)
+    var rej_snap: Dictionary = pres.get_rendered_snapshot()
+    assert_stage_reset.call("rejected_result")
+    _assert(rej_snap["body"].find("効果を適用できませんでした") >= 0 and rej_snap["body"].find("出てはいけない成功文") == -1, "C-05: rejected view showed wrong body")
+    _assert(rej_snap["effects_texts"] == ["・適用なし"], "C-05: rejected effects mismatch: %s" % str(rej_snap["effects_texts"]))
+    _assert(rej_snap["action_visible"] and not rej_snap["action_disabled"], "C-05: rejected close button should be active")
+    pres.trigger_primary_action()
+    _assert(ack_fired["cnt"] == 1, "C-05: rejected close button did not fire result_ack_requested")
+
+    _cleanup_node(pres)
     _mark_done()
