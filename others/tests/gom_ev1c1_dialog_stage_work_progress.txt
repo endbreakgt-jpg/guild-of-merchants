@@ -1,0 +1,45 @@
+EV-1c-1「会話ステージ拡張（左右立ち絵・背景）」作業進捗
+2026-12-18
+作業ブランチ: docs/ev1c1-dialog-stage-20261218
+基準main: 8810f835bb85afd7b7aa79d0854e7e81e76e4fd2
+PR: #90 (https://github.com/endbreakgt-jpg/guild-of-merchants/pull/90)
+前提: PR #85 マージ済み（merge SHA 2e22dbdc4d6378178f778d222020ab93ce5d975f）、EV-1a/EV-1b最終回帰18/18、12/12（前工程報告）。
+正本: others/specs/gom_ev1c1_dialog_stage_spec_2026-12-18.txt
+検証票: others/tests/gom_ev1c1_dialog_stage_test_2026-12-18.txt
+
+[完了] 設計承認・仕様/検証票の準備（コード変更なし）
+[完了] U0 基準/環境/既存APIと変更境界の確認
+  - Godot: 4.3.stable.official.77dcf97d8 (tools/godot/resolve_godot43.sh)
+  - ベースライン回帰: ev1b_test.gd ALL 12/12 PASSED (EXIT=0) / ev1a_test.gd ALL 18/18 PASSED (EXIT=0)
+  - 基準旧カタログ digest:
+    - ev1a_events.json: 87eed7ed6e113b8ee58ab440b215804e6fd34e40daef7bf42a24e8283e64cdf0
+    - ev1b_presentation_fixture.json: 41336bbcf13adce6a801576f23766f3401cf0fc24d0b5fa6b0b22299fd160386
+  - PR #89 (MR-5b-2c) との差分重複なし（A-01, A-02 OK）
+[完了] U1 CSV拡張・独立stage解決/単体（B-01〜B-04）
+  - 新設: scripts/events/event_dialog_stage.gd（画像パス/CLEAR/active_side検証・seq昇順解決・label空列検証）
+  - 拡張: scripts/events/event_catalog.gd（5列/9列自動判定・混在許可・stage付与・旧互換保持）
+  - 検証: ev1c1_test.gd B-01〜B-04 ALL 4/4 PASSED (EXIT=0) / ev1b 12/12 / ev1a 18/18 (0 SCRIPT ERROR)
+[完了] U2 EventPresentation描画/警告/レイアウト（C-01〜C-05）
+  - 拡張: scripts/events/lab/event_presentation.gd（背景cover+中央クロップ / 左右立ち絵contain+下辺揃え+透明空き枠 / active_side=left,right,noneの色・0.60減光 / 安全画像読込+stage_image_warning重複抑止 / snapshot拡張 / 旧5列完全互換・切替残像なし / 拒否・各phaseリセット）
+  - 配置: data/events/fixtures/ev1c1/art/（試験用仮立ち絵2種・背景2種・C-03用非画像PNG 1点）
+  - 検証: ev1c1_test.gd B-01〜B-04, C-01〜C-05 ALL 9/9 PASSED (EXIT=0) / ev1b 12/12 / ev1a 18/18 (0 SCRIPT ERROR)
+[完了] U3 Lab接続/専用fixture/チェックポイント（D-01〜D-03）
+  - 配置: data/events/fixtures/ev1c1/（ev1c1_stage_fixture.json, dialogs/ev1c1_stage_dialogs.csv + .import, ev1c1_legacy_compat.csv + .import, art/broken_fake_image.png.import）
+  - 接続: event_lab_controller.gd / event_lab.gd（第3プリセット、STAGE WARNログ記録、復元時プリセット同期）
+  - 修正: event_presentation.gd（phase戻し・復元時の効果欄/操作ボタン残存クリア修正、実ファイルデコード失敗時の安全not_texture2d処理）
+  - 検証: ev1c1_test.gd B-01〜D-03 ALL 12/12 PASSED (EXIT=0) / ev1b 12/12 / ev1a 18/18 (0 SCRIPT ERROR)
+[完了] U4 GUI/局所全回帰/成果物（E-01〜E-03, F-01〜F-03）
+  - GUI実操作: E-01 (1920x1080) / E-02 (1280x720) / E-03 (中間行復元・欠損フォールバック＋STAGE WARN・旧カタログ切替) OK、画面証跡 6枚を gom_ev1c1_dialog_stage_evidence/ に保存・目視確認済み
+  - 最終回帰: ev1c1_test.gd 12/12 (EXIT=0) / ev1b_test.gd 12/12 (EXIT=0) / ev1a_test.gd 18/18 (EXIT=0)、0 SCRIPT ERROR
+  - インポート・境界確認: 新規 CSV は importer="keep"、.translation 生成なし、EV-1a/1b テスト・fixture・本編ファイル変更ゼロ
+  - 文書更新: scripts/events/README.md、scripts/events/lab/README.md、gom_ev1c1_dialog_stage_summary.txt、gom_ev1c1_dialog_stage_reproduce.md
+[完了] EV-1c-1-R1 レビュー指摘対応
+  - R1-1: event_presentation.gd にて旧5列CSV portrait 向けの安全な SVG (`res://icon.svg` 等) / 既存 Texture2D (`.tres`/`.res` 等) 読込経路を復元し、`data/events/fixtures/ev1c1/art/test_gradient.tres` + `ev1c1_test.gd` C-01 にて回帰・C++エラー非発生を検証
+  - R1-2: `LeftFallback`/`RightFallback` を定寸同期 `Panel` 化し `_layout_fallback_boxes()` で左右高さ・Y座標・スロット収容を統一、`ev1c1_test.gd` C-03 で実ノード矩形とリサイズ追従を検証
+  - R1-3: Xvfb GUI 実操作で `choice_pending` / `result_pending` チェックポイント復元（適用件数不変）・模擬拒否・`1920x1080<->1280x720` 動的リサイズ・ホイールスクロール・揃った欠損枠・旧カタログ切替を実操作検証し証跡 3点 (`e02_1280x720_live_resize.png`, `e03_1920_result_restored.png`, `e03_1920_mock_reject.png`) を追加・`e03_1920_missing_and_restore.png` を更新
+  - 最終回帰: ev1c1_test.gd 12/12 / ev1b_test.gd 12/12 / ev1a_test.gd 18/18 (すべて EXIT=0、0 SCRIPT ERROR)
+テスト: A-01, A-02, B-01〜B-04, C-01〜C-05, D-01〜D-03, E-01〜E-03, F-01〜F-03 全OK（全件import・経済長期試験・本編接続は対象外）。
+Windows実機: 未実施（責任者試遊待ち）。
+並行: PR #89 (mr4/mr5b) との差分重複なし。
+次: 変更範囲・diff 監査後、最終コミット・Push・PR #90 反映報告（EV-1c-2/EV-2 は未着手）。
+mainマージ: 未実施（責任者判断待ち）。EV-1c-2 は本編接続の詳細承認後に別工程。

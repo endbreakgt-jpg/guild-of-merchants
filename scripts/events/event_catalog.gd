@@ -8,13 +8,19 @@ extends RefCounted
 const U = preload("res://scripts/events/event_util.gd")
 const CsvParser = preload("res://scripts/events/event_csv_parser.gd")
 const Cond = preload("res://scripts/events/event_conditions.gd")
+const DialogStage = preload("res://scripts/events/event_dialog_stage.gd")
 
 const SUPPORTED_SCHEMA_VERSION := 1
 const ALLOWED_CATEGORIES := ["travel", "personal"]
 const WEIGHT_MAX := 1000000
 const COOLDOWN_MAX := 3650
 const EFFECT_ABS_MAX := 1000000
-const CSV_HEADER := ["id", "seq", "speaker", "text", "portrait"]
+const CSV_HEADER_LEGACY := ["id", "seq", "speaker", "text", "portrait"]
+const CSV_HEADER := CSV_HEADER_LEGACY
+const CSV_HEADER_STAGE := [
+    "id", "seq", "speaker", "text", "portrait",
+    "portrait_left", "portrait_right", "active_side", "background"
+]
 
 
 static func load_from_json_file(json_path: String) -> Dictionary:
@@ -72,7 +78,8 @@ static func load_from_raw(data, csv_texts: Dictionary, source_label: String = "m
             return U.err("csv_not_found", "%s: dialog file not found: %s" % [source_label, p])
 
     # CSV全ファイル読込・検証
-    var dialogs := {} # id -> Array of {seq, speaker, text, portrait, file}
+    var dialogs := {} # id -> Array of {seq, speaker, text, portrait (, stage)}
+    var raw_stage_by_id := {} # id -> Array of raw stage records (9列形式のみ)
     var id_owner_file := {}
     for p in dfiles:
         var parsed := CsvParser.parse_text(csv_texts[p], p)
@@ -82,15 +89,21 @@ static func load_from_raw(data, csv_texts: Dictionary, source_label: String = "m
         if records.is_empty():
             return U.err("csv_empty", "%s: missing CSV header" % p)
         var header_cells: Array = records[0].cells
-        if header_cells != CSV_HEADER:
-            return U.err("csv_bad_header", "%s: header must be %s, got %s" % [p, str(CSV_HEADER), str(header_cells)])
+        var is_stage_csv := false
+        if header_cells == CSV_HEADER_LEGACY:
+            is_stage_csv = false
+        elif header_cells == CSV_HEADER_STAGE:
+            is_stage_csv = true
+        else:
+            return U.err("csv_bad_header", "%s: header must be %s or %s, got %s" % [p, str(CSV_HEADER_LEGACY), str(CSV_HEADER_STAGE), str(header_cells)])
+        var expected_cols := 9 if is_stage_csv else 5
         var seen_seq_in_file := {}
         for r_idx in range(1, records.size()):
             var rec: Dictionary = records[r_idx]
             var line_no: int = rec.line
             var cells: Array = rec.cells
-            if cells.size() != 5:
-                return U.err("csv_bad_column_count", "%s:%d: expected 5 columns, got %d" % [p, line_no, cells.size()])
+            if cells.size() != expected_cols:
+                return U.err("csv_bad_column_count", "%s:%d: expected %d columns, got %d" % [p, line_no, expected_cols, cells.size()])
             var did: String = cells[0]
             var seq_str: String = cells[1]
             var speaker: String = cells[2]
@@ -116,8 +129,16 @@ static func load_from_raw(data, csv_texts: Dictionary, source_label: String = "m
                 return U.err("csv_dev_forbidden", "%s:%d: speaker=DEV is forbidden" % [p, line_no])
             if text == "":
                 return U.err("csv_empty_text", "%s:%d: text must not be empty" % [p, line_no])
-            if portrait != "" and not portrait.begins_with("res://"):
-                return U.err("csv_bad_portrait", "%s:%d: portrait must be empty or res:// path" % [p, line_no])
+            if is_stage_csv:
+                var st_parse := DialogStage.parse_stage_raw_row(cells, seq, p, line_no)
+                if not st_parse.ok:
+                    return st_parse
+                if not raw_stage_by_id.has(did):
+                    raw_stage_by_id[did] = []
+                raw_stage_by_id[did].append(st_parse.raw_row)
+            else:
+                if portrait != "" and not portrait.begins_with("res://"):
+                    return U.err("csv_bad_portrait", "%s:%d: portrait must be empty or res:// path" % [p, line_no])
 
             if not dialogs.has(did):
                 dialogs[did] = []
@@ -128,10 +149,19 @@ static func load_from_raw(data, csv_texts: Dictionary, source_label: String = "m
                 "portrait": portrait,
             })
 
-    # seq整数昇順ソート
+    # seq整数昇順ソートおよび9列CSVの独立ステージ状態解決
     for did in dialogs.keys():
         var arr: Array = dialogs[did]
         arr.sort_custom(func(a, b): return a["seq"] < b["seq"])
+        if raw_stage_by_id.has(did):
+            var raw_arr: Array = raw_stage_by_id[did]
+            raw_arr.sort_custom(func(a, b): return a["seq"] < b["seq"])
+            var res_stage := DialogStage.resolve_dialog_stage_sequence(did, raw_arr)
+            if not res_stage.ok:
+                return res_stage
+            var stages: Array = res_stage.stages
+            for i in arr.size():
+                arr[i]["stage"] = stages[i]
 
     # events 配列検証
     var raw_events = data["events"]
@@ -143,7 +173,7 @@ static func load_from_raw(data, csv_texts: Dictionary, source_label: String = "m
 
     for e_idx in raw_events.size():
         var ev_raw = raw_events[e_idx]
-        var ev_res := _validate_event(ev_raw, e_idx, dialogs, referenced_dialogs)
+        var ev_res := _validate_event(ev_raw, e_idx, dialogs, referenced_dialogs, raw_stage_by_id)
         if not ev_res.ok:
             return ev_res
         var ev: Dictionary = ev_res.event
@@ -178,7 +208,7 @@ static func load_from_raw(data, csv_texts: Dictionary, source_label: String = "m
     })
 
 
-static func _validate_event(raw, idx: int, dialogs: Dictionary, referenced_dialogs: Dictionary) -> Dictionary:
+static func _validate_event(raw, idx: int, dialogs: Dictionary, referenced_dialogs: Dictionary, raw_stage_by_id: Dictionary = {}) -> Dictionary:
     var p := "events[%d]" % idx
     if typeof(raw) != TYPE_DICTIONARY:
         return U.err("event_invalid", "%s: must be an object" % p)
@@ -235,7 +265,7 @@ static func _validate_event(raw, idx: int, dialogs: Dictionary, referenced_dialo
     var choices: Array = []
     var seen_choices := {}
     for c_idx in raw_choices.size():
-        var cres := _validate_choice(raw_choices[c_idx], "%s.choices[%d]" % [p, c_idx], dialogs, referenced_dialogs)
+        var cres := _validate_choice(raw_choices[c_idx], "%s.choices[%d]" % [p, c_idx], dialogs, referenced_dialogs, raw_stage_by_id)
         if not cres.ok:
             return cres
         var ch: Dictionary = cres.choice
@@ -272,7 +302,7 @@ static func _validate_event(raw, idx: int, dialogs: Dictionary, referenced_dialo
     })
 
 
-static func _validate_choice(raw, path: String, dialogs: Dictionary, referenced_dialogs: Dictionary) -> Dictionary:
+static func _validate_choice(raw, path: String, dialogs: Dictionary, referenced_dialogs: Dictionary, raw_stage_by_id: Dictionary = {}) -> Dictionary:
     if typeof(raw) != TYPE_DICTIONARY:
         return U.err("choice_invalid", "%s: must be an object" % path)
     var ek := U.check_exact_keys(raw, ["id", "label_dialog_id", "conditions", "outcomes"])
@@ -291,6 +321,11 @@ static func _validate_choice(raw, path: String, dialogs: Dictionary, referenced_
         return U.err("label_not_single_line", "%s: label_dialog_id '%s' must have exactly 1 row, got %d" % [path, ldid, lrows.size()])
     if lrows[0]["speaker"] != "" or lrows[0]["portrait"] != "":
         return U.err("label_has_speaker_or_portrait", "%s: label_dialog_id '%s' must have empty speaker and portrait" % [path, ldid])
+    if raw_stage_by_id.has(ldid):
+        var l_raw: Array = raw_stage_by_id[ldid]
+        var l_st_res := DialogStage.validate_label_stage_fields_empty(l_raw[0], path, ldid)
+        if not l_st_res.ok:
+            return l_st_res
     referenced_dialogs[ldid] = true
 
     var cr := Cond.validate_condition(raw["conditions"], "%s.conditions" % path)
