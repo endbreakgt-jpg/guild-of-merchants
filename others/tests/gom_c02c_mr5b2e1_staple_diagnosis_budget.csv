@@ -1,4 +1,4 @@
-area,P,days,orders,qty,affordable,reduced,added,book,met,funded,short,unknown,need_cost,outside
+area,P,days,orders,qty,affordable,reduced,added,book,met,unit_cash_ok,unit_cash_short,unknown,need_cost,outside
 ALL,0,1440,4678,8646,8646,0,0.0,124624.7996021,820,617,0,3,9321.43682776,620
 ALL,1,1440,4678,8646,8646,0,16185.08886687,140809.88846897,820,617,0,3,10525.27233411,620
 ALL,2,1440,4678,8646,8646,0,43160.23697832,167785.03658042,820,617,0,3,12465.93561347,620

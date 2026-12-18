@@ -1,6 +1,6 @@
 """Generate daily evidence and check physical limits at consumption, without another Godot run."""
 from gom_c02c_mr5b2e1_staple_diagnosis_supply import load, save, city, K, eq, Counter, master
-from gom_c02c_mr5b2e1_staple_diagnosis_price import M, price, status, math
+from gom_c02c_mr5b2e1_staple_diagnosis_price import M, replacement
 
 h,rows=load()
 assert all(x['initial_flow']!='F' for x in master('economy_v1/products') if x['product_id'] in K)
@@ -30,11 +30,15 @@ for r in rows:
             # Every other product could be substituted until its permitted stock runs out.
         supply='full' if missing<=1e-9 else 'partial' if met>1e-9 else 'empty'
         wallet=r['funds']['private'][c]
-        bids=[(p,r['staple'][key]) for p in K if (key:=c+'/household/'+p+'/buy') in r['staple']]
+        bids={p:(r['book'][key][1],r['staple'][key]) for p in K if (key:=c+'/household/'+p+'/buy') in r['staple']}
+        exports=Counter()
+        for key,(_,n,_,_) in r['book'].items():
+            place,use,item,side=key.split('/')
+            if place!=c and side=='sell' and use=='free':
+                exports[item]+=n
         line=[d,c,supply,met,missing,free,wallet]
         for i,m in enumerate(M):
-            cost,pid=min(((math.ceil(max(0,missing-1e-9)/K[p])*price(v,m),p) for p,v in bids),default=(None,None))
-            s=status(missing,cost,wallet)
+            cost,pid,s,label=replacement(missing,bids,m,wallet,exports)
             cross[i,supply,s]+=1
             line.extend([pid if missing>1e-9 else None,cost if missing>1e-9 else None])
         if missing>1e-9:

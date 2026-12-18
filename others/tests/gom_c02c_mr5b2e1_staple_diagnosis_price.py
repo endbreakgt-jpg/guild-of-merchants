@@ -25,7 +25,21 @@ def status(need,cost,cash):
         return 'met'
     if cost is None:
         return 'unknown'
-    return 'funded' if cash>=cost else 'short'
+    return 'unit_cash_ok' if cash>=cost else 'unit_cash_short'
+
+def replacement(need,bids,m,wallet,exports):
+    options=[]
+    for p,(qty,v) in bids.items():
+        units=math.ceil(max(0,need-1e-9)/K[p])
+        options.append((units*price(v,m),p,units))
+    if need<=1e-9 or not options:
+        return None,None,status(need,None,wallet),'na'
+    cost,p,units=min(options)
+    order=bids[p][0]>=units
+    supply=exports.get(p,0)>=units
+    label={(True,True):'both_ok',(False,True):'order_low',
+           (True,False):'export_low',(False,False):'both_low'}[order,supply]
+    return cost,p,status(need,cost,wallet),label
 
 def player(rows,state):
     result=defaultdict(Counter)
@@ -135,9 +149,16 @@ def run():
     series=defaultdict(list)
     dates=defaultdict(list)
     results=defaultdict(Counter)
+    constraints=Counter()
     for r in rows:
         d=r['day']
+        listed=Counter()
+        for key,(_,n,_,_) in r['book'].items():
+            place,use,item,side=key.split('/')
+            if side=='sell' and use=='free':
+                listed[item]+=n
         for c,region in city.items():
+            exports={p:listed[p]-r['book'].get(f'{c}/free/{p}/sell',[0,0])[1] for p in K}
             bids={}
             need=gap(r,c)
             wallet=r['funds']['private'][c]
@@ -166,16 +187,17 @@ def run():
                     base=n
                     fixed=cost
                 # One exclusive replacement product, not one demand per live order.
-                best=min(((math.ceil((need-1e-9)/K[p])*price(v,m),p) for p,(_,v) in bids.items()),default=(None,None))
-                kind=status(need,best[0],wallet)
+                amount,pid,kind,label=replacement(need,bids,m,wallet,exports)
+                constraints[i,kind,label]+=1
                 for area in (c,region,'ALL'):
                     a=results[area,i]
                     a.update(dict(days=1,orders=len(orders),qty=sum(q for q,b in orders),affordable=n,
-                        reduced=int(n<base),added=cost-fixed,book=cost,need_cost=best[0] or 0))
+                        reduced=int(n<base),added=cost-fixed,book=cost,need_cost=amount or 0))
                     a[kind]+=1
                     if need>1e-9:
                         a['outside']+=any(any(key.endswith('/free/'+p+'/sell') and not key.startswith(c+'/') for key in r['staple']) for p in K)
-    cols='days orders qty affordable reduced added book met funded short unknown need_cost outside'
+    cols='days orders qty affordable reduced added book met unit_cash_ok unit_cash_short unknown need_cost outside'
+    save('constraints','P unit_price quantity city_days',[(*k,v) for k,v in sorted(constraints.items())])
     save('budget','area P '+cols,[(*k,*(a[x] for x in cols.split())) for k,a in sorted(results.items())])
     out=[]
     for c in city:

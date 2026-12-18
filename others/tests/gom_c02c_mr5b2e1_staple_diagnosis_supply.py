@@ -57,6 +57,15 @@ def holdings(r,p):
 def gap(r,c):
     return sum(t['current']['unmet'] for t in r['detail']['classes'][c+':DG01'].values())
 
+def balance(lo,hi,p,k,v,start,end):
+    produced=v['base_output']+v['processing_output']
+    used=v['processing_input']
+    other=sum(v[x+'_used'] for x in ('maintenance','supplement','public','business'))
+    eat=sum(v[x+'_used'] for x in ('current_normal','current_substitute','deferred_normal','deferred_substitute'))
+    net=produced-used-other
+    eq(sum(start)+net+v['correction']-eat,sum(end))
+    return (lo,hi,p,k,*start,v['rated'],v['rated_use'],produced,used,other,eat,*end,(v['rated']-v['rated_use'])*k,net*k,(sum(start)-sum(end))*k)
+
 def run():
     h,rows=load()
     state={r['day']:r for r in [h['initial']]+rows}
@@ -227,14 +236,9 @@ def run():
                 v.update(flows[d,p])
             start=holdings(state[lo-1],p)
             end=holdings(state[hi],p)
-            produced=v['base_output']+v['processing_output']
-            used=v['processing_input']
-            other=sum(v[x+'_used'] for x in ('maintenance','supplement','public','business'))
-            eat=sum(v[x+'_used'] for x in ('current_normal','current_substitute','deferred_normal','deferred_substitute'))
-            actual+=eat*k
-            net=produced-used-other
-            eq(sum(start)+net+v['correction']-eat,sum(end))
-            totals.append((lo,hi,p,k,*start,v['rated'],v['rated_use'],produced,used,other,eat,*end,(v['rated']-v['rated_use'])*k,net*k,(sum(start)-sum(end))*k))
+            row=balance(lo,hi,p,k,v,start,end)
+            totals.append(row)
+            actual+=row[13]*k
         eq(actual,sum(t['current']['normal']+t['current']['substituted'] for d in range(lo,hi+1) for c in city for t in state[d]['detail']['classes'][c+':DG01'].values()))
     save('balance','lo hi pid k town0 trader0 depot0 road0 rated rated_use produced input other eaten town1 trader1 depot1 road1 rated_eq net_eq draw_eq',totals)
 

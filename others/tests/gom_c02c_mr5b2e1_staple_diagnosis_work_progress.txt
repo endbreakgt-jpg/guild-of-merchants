@@ -11,3 +11,4 @@ U1 A-02/03 OK。共通4.3公式、旧新8日一致。B60日一回 Day179 complet
 U2 runner ff935723b6549f423dc30115730c18f15e88bed0。D1～5 supply.py、balance/works/chains/living/access/markets/moves/stages。B01 OK、B02～04一部未検証（複合境界・手番帰属・用途別許容量）。換算純生産1109.5234、在庫純増395.6748。次U3。
 U3 同一原本。price.py/carrier.py、prices/player/carrier/budget/cash。C01 OK、C02～04は実績と静的部分検証（候補全件の正規再見積なし）。P4でも生活注文の単日予算縮小0。次U4 再現・境界・制約を提出。
 U4 U3 de980de5008c788a7f5fb4ff5fa8d49da519e887からdetail/tests、16表照合、summary/schema/reproduce/checks登録。A01～03/B01/C01/D01 OK。B02～04/C02～04部分（checks参照）。D02専用差分、レビュー依頼。次は未観測項目の採否判断。係数変更・mainマージなし。
+R1 b8300dce581dd310f55c9256ff578aa6b3345790 / review 6411848671 3項目対応。原本hash一致、再走なし。B01～04/C02～04局所検算OK、17表、価格のみと数量制約を分離。自然手番・用途別許容量・実拒否・大麦7行の高値時は未達。必要観測はchecks末尾。次は再レビュー。main未マージ。

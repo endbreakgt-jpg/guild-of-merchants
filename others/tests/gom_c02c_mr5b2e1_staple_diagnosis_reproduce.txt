@@ -60,3 +60,15 @@ b017fe301170265c10c39c8f0d892cafb60a60d3ba88c16176c81d62c50e525e  data/economy_v
 e17024111e075343017bbed09b4d000a583b306222dcebfc1780817f6f84a883  data/economy_v1/household/demand_products.csv
 0a6d67f97d23db2cc89751c01a6feb3eee6d635c2a2ceb35bc8c4d5eb1e968ad  data/economy_v1/household/household_policy.csv
 79d71524b2b336927960dc7ee23ff88436d40221d5ceed4a8c4818c9c51f5ab4  data/cities.csv
+
+R1 b8300dce581dd310f55c9256ff578aa6b3345790のB91.jsonlを再利用。上記trial94の60日コマンドは再実行しない。既存d、G、zを使用し次の局所試験のみ実行。ログにERRORがないこともpanelで検査。Godotスクリプトは既存ヘッドレス用コピーに配置。
+local94() {
+ XDG_DATA_HOME="$d/r1-data" XDG_CONFIG_HOME="$d/r1-conf" XDG_CACHE_HOME="$d/r1-cache" "$G" --headless --script "$2.gd" -- "$d/local.json" 0 --mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=guard_v1 --mr5bb=background_v1 --mr5bb-factor=0.025 > "$d/$1.log" 2>&1
+}
+local94 mixed others/tests/gom_c02c_mr5b2c_relay_profit_direct
+local94 cart ${z}_mixed
+local94 quote ${z}_quote
+local94 r1 ${z}_r1
+python3 -B ${z}_panel.py "$d"
+python3 -B ${z}_tests.py
+集計は上記for phase以降を使用。原本が無い場合は局所試験まで。B原本SHA256 7fb8c1fa30a25702211431bad4ea902416aa9a9f9f9649af0c63380e8b355d39 照合済。
