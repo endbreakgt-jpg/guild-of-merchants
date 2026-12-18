@@ -1,0 +1,62 @@
+MR-5b-2e-1 #94 / Linux x86_64 Python 3.12.16、assert有効、リポジトリ直下
+基準main a77a530cc67b998ffa726929d724930282725274、開始e4687fa6e7f89c34e12fc1b5f3c098209e29cddc。runnerの版はU1、集計は各PRコミット参照。
+#91と同じヘッドレス用コピー（既存import cache・軽量素材、今回のscriptsを反映）。共通手順で既存公式バイナリをGODOT_BINに指定。通常版のインポート済み環境でも次を実施。B原本があれば再走せずauditから使用。C不要。
+
+G=$(bash tools/godot/resolve_godot43.sh --check) || exit 1
+"$G" --version # 4.3.stable.official.77dcf97d8
+d=$(mktemp -d)
+q=others/tests/gom_c02c_mr5b2d_logistics_evaluation
+z=others/tests/gom_c02c_mr5b2e1_staple_diagnosis
+python3 -B ${z}_baseline.py
+trial94() {
+ XDG_DATA_HOME="$d/$1-data" XDG_CONFIG_HOME="$d/$1-conf" XDG_CACHE_HOME="$d/$1-cache" "$G" --headless --script "${2}_run.gd" -- "$d/$1.jsonl" "$3" --mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=guard_v1 --mr5bb=background_v1 --mr5bb-factor=0.025
+}
+set -e
+trial94 old "$q" 8
+trial94 new "$z" 8
+python3 -B ${z}_short.py "$d"
+trial94 B91 "$z" 60
+python3 -B ${z}_audit.py "$d"
+python3 -B ${z}_tests.py
+for phase in supply price carrier detail; do
+ python3 -B ${z}_$phase.py "$d/B91.jsonl" "$d/one"
+ python3 -B ${z}_$phase.py "$d/B91.jsonl" "$d/two"
+done
+for file in "$d"/one_*.csv; do
+ suffix=${file##*/one_}
+ cmp "$file" "$d/two_$suffix"
+ cmp "$file" "${z}_$suffix"
+done
+
+旧新比較の除外 session/us/usec/usec_search/usec_quote/match_usec/elapsed と新stapleのみ。#91既存17表はaudit.pyの時間8列だけ除外。#89旧21日比較は#91実施済み、今回の再生成ではその呼出のみ除外（#91原ファイル不変）。原本hashは時間で変動する。判定は終了0、連続日、footer、独立検算、非時刻列一致。丸め前の絶対誤差<1e-7、CSVは小数8桁でn項の和と別丸め合計は(n+1)×5e-9以内。ID・整数は完全一致。
+対象SHA U1 ff935723b6549f423dc30115730c18f15e88bed0、U2 1ebfca5b60f3e45c33ee8c2e95673091c47064bd、U3 de980de5008c788a7f5fb4ff5fa8d49da519e887。detail/testsは提出コミット。旧新8日並行31.946/37.477秒（順不同）、B60日348.711秒、RSS未取得。旧新とBのbytes SHA256
+19873906 8a8d563185346c38c7103320243c7626d696b2eef235df3be66e2c6a136e891e
+20091179 5007d53e81bd67e747a6c9cfc68370f10a53d7a28c72a517ee897a7047746440
+以下 auditログ（#91登録表hash、B行末は秒）
+B91.jsonl OK {'complete': True, 'day': 179, 'rng': 197902706} events {'accept': 2, 'deposit': 2, 'pickup': 2, 'arrive': 3, 'depart': 3, 'deliver': 2} median/max us 4941263.0 8620467
+B 152424543 7fb8c1fa30a25702211431bad4ea902416aa9a9f9f9649af0c63380e8b355d39 6.484
+accounts d1f03b20b1594e2b82a9b5ee1fe0fa71fb8c75d3bf698499dd6492ec3fb27126
+areas 293809f8f571e568c636bc2fe2858485d191daa23cec701e2c880f44d7246c79
+cash 09ee59ff918bea4555f6c8957af722f600f1cdadb1bbf2558a56926b7e1aced2
+cities cf8b624ff903d9df5f02cca909ec7f254e9ed1597a07216fdfe0e6248ec2c31d
+comparison f3213f95ef0d4bf342ba146544fda3afc4553f0494af562b8c1c3b89713e2426
+daily a6060d9f9109667a0abbf72299425a43b71dd8c58548cbadb4933486eb6b5c6f
+fees 80e0fc56584af687862b107e5ab5711809bba84e1fa148531d8873f1db8a197e
+house b628575ceeab95d5f0b8a013df0197496f6d9d81fd00ae987a94c3f62ef11c48
+industry 6da8c745cbf7cfce6b61abcbad7aabcc4a920cda5a148352eedd591854e9d305
+ledger 2646116ba210b4c2281ee34144290883db712749b6e9634fc348689d950a7235
+legs be4e29668cf602faf7fc9e03ccacebf5640f8eeb6ea308005dd55e5de6becc1b
+needs 6a210dc3465cb137543dedad95811e6a3bf3cf154864648dbacf8ae6f135ebb1
+offers a05cc7ae219b8034b3aff8a373f9a4152d7b0778c7c49f270af49ccd99d7e4bc
+orders 33480b4b7518fec11fbca9ec9ccc19c681961d4085ad22b4936a641a3c9ccdd9
+output d3fe2b66170217512799dbc15d0efa79f1a1980264e929998fc1365a29af6149
+supply 128915cd5d69da2f6ced331873df45235d73e1b79d3ac6eef198e9d14e529cb0
+trips abb9a78917559545ad84c73890a75ad85bc91a9eb037e2a7f25cf5283e615020
+A03 OK
+b017fe301170265c10c39c8f0d892cafb60a60d3ba88c16176c81d62c50e525e  data/economy_v1/recipes.csv
+7f878753d36ea81ddc3dcd3131c7833ff22eb2c8cab3de86e72276e328ede2de  data/economy_v1/recipe_inputs.csv
+1ef65eeafd8c6856905cf5d95dcb4903cb80a96a2a9770e1c9ce3f515897d20a  data/economy_v1/grain_outputs.csv
+7f5c5cb8a0b8c270ea922be69d2bd725a62b28cbb4f918017e90101bc721dceb  data/economy_v1/products.csv
+e17024111e075343017bbed09b4d000a583b306222dcebfc1780817f6f84a883  data/economy_v1/household/demand_products.csv
+0a6d67f97d23db2cc89751c01a6feb3eee6d635c2a2ceb35bc8c4d5eb1e968ad  data/economy_v1/household/household_policy.csv
+79d71524b2b336927960dc7ee23ff88436d40221d5ceed4a8c4818c9c51f5ab4  data/cities.csv
