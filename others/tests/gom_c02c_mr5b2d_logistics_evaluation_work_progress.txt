@@ -11,7 +11,7 @@ PR: #91 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/91 / Draft
  U0 観測ランナー・独立検算・非変異局所試験 OK
  U1 B guard_v1 60日自然走行・検算 OK
  U2 C floor_v1 60日自然走行・検算 OK
- U3 各20日/60日・Day140照合、五軸比較・地区合算/配車診断 未着手
+ U3 各20日/60日・Day140照合、五軸比較・地区合算/配車診断 集計済
  U4 要約・再現・提出 未着手
  テスト A-01〜07 / B-01〜04 / C-01〜06 / D-01〜02: 未実施（実装担当の結果を個別に更新）
  既存PR89の局所/21日試験とR1結果は参照可、新規60日ではない。
@@ -29,3 +29,4 @@ U2 C Day119→179 60日 4.3 Linux XDG独立 本体PR89 R1 runner da3cea368f5fa49
 0 261.564 441528
 C91.jsonl OK {'complete': True, 'day': 179, 'rng': 197902706} events {'accept': 7, 'deposit': 7, 'pickup': 7, 'arrive': 9, 'depart': 9, 'deliver': 7, 'empty_arrive': 7, 'empty_depart': 3} median/max us 4033286.5 5320025
 C 151917308 f7569f751c95338d1cb3e13d259a6de0e59b6dfc9d5c6f1c4eeabdccada89bc3 4.899
+U3 C01–05 B/C各60日、3区間、21日照合、個人・地区・合算、実需要・商機の明細を作成。次は比較要約。
