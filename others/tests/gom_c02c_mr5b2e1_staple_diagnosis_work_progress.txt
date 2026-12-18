@@ -1,0 +1,11 @@
+Guild of Merchants / Phase 4-C-02c-1 MR-5b-2e-1 重要物資の供給不足診断
+2026-12-18　基準main a77a530cc67b998ffa726929d724930282725274
+PR #94 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/94
+作業ブランチ docs/phase4c02c-mr5b2e1-staple-diagnosis-20261218
+仕様 others/specs/gom_phase4c02c_mr5b2e1_staple_diagnosis_spec_2026-12-18.txt
+検証 others/tests/gom_phase4c02c_mr5b2e1_staple_diagnosis_test_2026-12-18.txt
+仕様・検証票登録済。直前head 1ebb2a187f6672d73dbb65bf20e762a1c39c2d27。最新headはPR参照。検証対象コードSHAは未定。
+U0 資料・欠落点確認 / U1 観測 / U2 D1～5 / U3 D6～7 / U4 提出　全て未着手
+A-01～03、B-01～04、C-01～04、D-01～02 未実施
+次はU0。#91 B原本の有無と既存集計の項目を照合。追加観測が必要ならU1でまとめる。既存本体の変更が必要な場合は理由と代替案を相談。
+各単位・条件終了時に対象SHA、実施ID、再現条件、結果・成果物、未確定事項、次の作業を更新し同じPRへ保存。共有文書は変更せず、マージは責任者。
