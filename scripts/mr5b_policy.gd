@@ -113,16 +113,27 @@ static func choose(data: Dictionary) -> Dictionary:
         var gap: int = report.gap
         if not cart.is_empty():
             var cost: float = report.fares[load_used].total
-            if cost <= data.cash:
+            if data.get("guard",false) and reward < cost:
+                rejected["loss"] = rejected.get("loss",0)+1
+                opportunity = false
+            elif cost <= data.cash:
                 score *= 1.0 + 0.5 * clampf((reward - cost) / maxf(1, maxf(reward, cost)), -1, 1)
                 score *= 1.2 if report.core else 1.0
                 score *= 1.0 + 0.2 * mini(gap, 14) / 14
                 trips.append({"dest": dst, "cart": cart, "score": score, "tie": dst, "reason": "loaded"})
             else:
                 rejected["cash"] = rejected.get("cash", 0) + 1
+                if data.get("guard",false):
+                    opportunity = false
         if report.core and (data.outer or gap >= 7 or opportunity) and report.fares[0].total <= data.cash:
             empty.append({"dest": dst, "cart": [], "score": int(opportunity) * 1000 + gap, "tie": dst,
                 "reason": "return" if data.outer else "explore"})
+    if data.get("guard",false) and not trips.is_empty():
+        trips.sort_custom(higher)
+        var best: Dictionary = trips.pop_front()
+        best["alternatives"] = trips
+        best["excluded"] = rejected
+        return best
     if trips.is_empty():
         trips = empty
     trips.sort_custom(higher)

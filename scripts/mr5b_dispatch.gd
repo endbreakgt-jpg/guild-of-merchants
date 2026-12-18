@@ -35,7 +35,7 @@ func payload(m, id: String) -> Dictionary:
         known.merge({"fares": fares, "core": area[dst] < 3,
             "gap": w.day - visits.get(id, {}).get(dst, w.day - 14)})
         neighbors[dst] = known
-    return {"local": local, "neighbors": neighbors, "cash": a.cash, "cap": a.cap,
+    return {"guard":m.profit_mode!="off","local": local, "neighbors": neighbors, "cash": a.cash, "cap": a.cap,
         "sizes": sizes, "fresh": fresh, "outer": area[a.city] == 3}
 
 
@@ -293,6 +293,9 @@ func _offer(m, a: Dictionary, plan: Dictionary, rejected: Array) -> Dictionary:
     var fare: Dictionary = m.route(src, dst, units, a.id)
     if fare.is_empty() or fare.total > a.cash:
         return {}
+    if m.profit_mode!="off" and not jobs.is_empty() and not preload("res://scripts/mr5b_profit_policy.gd").direct(jobs,fare.total):
+        rejected.append([dst,"loss"])
+        return {}
     return {"serial":m.serial, "actor":a.id, "src":src, "dest":dst, "departure_day":m.w.day, "eta":m.w.day + days,
         "movement_id":sequence + 1, "movement_kind":"mixed", "jobs":jobs, "fare":fare, "load_used":units}
 
@@ -327,6 +330,12 @@ func act(m, id: String, entry: Dictionary, fault := "") -> bool:
     if not plan.cart.is_empty():
         inquiries[id] = day
     var trip := _offer(m, a, plan, entry.rejected)
+    for alternative in plan.get("alternatives",[]):
+        if not trip.is_empty():
+            break
+        trip = _offer(m,a,alternative,entry.rejected)
+        if not trip.is_empty():
+            entry.plan = alternative
     if trip.is_empty():
         entry.reason = "declined"
         if m.auto_enabled and not plan.cart.is_empty():

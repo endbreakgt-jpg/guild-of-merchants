@@ -23,6 +23,10 @@ const HOMES := {"NPC02": "RE0002", "NPC04": "RE0010", "NPC06": "RE0017"}
 const Carrier = preload("res://scripts/mr5b_policy.gd")
 var background
 var relay
+var _profit := "off"
+var profit_mode: String:
+    get:
+        return _profit
 var _auto_enabled := false
 var auto_enabled: bool:
     get:
@@ -130,7 +134,7 @@ func closure_for(day: int) -> Array:
     return []
 
 
-func start(world: World, factor := 2, shock := false, ale := false, relay_mode := false, auto_mode := false) -> bool:
+func start(world: World, factor := 2, shock := false, ale := false, relay_mode := false, auto_mode := false, profit := "off") -> bool:
     if w != null or world._mr4_owner == null or world.get_parent() != world._mr4_owner \
             or not world._mr4_scene(world._mr4_owner) or world._market_trial == null:
         return false
@@ -143,6 +147,9 @@ func start(world: World, factor := 2, shock := false, ale := false, relay_mode :
         return false
     if auto_mode and not relay_mode:
         return false
+    if not profit in ["off","guard_v1","floor_v1"] or (profit!="off" and not auto_mode):
+        return false
+    _profit = profit
     _auto_enabled = auto_mode
     if relay_mode:
         if shock or ale or w._mr4_owner.competition != "carrier_v1":
