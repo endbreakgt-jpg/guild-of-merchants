@@ -48,11 +48,11 @@ var _stage_background: TextureRect
 var _stage_portraits_layer: Control
 var _left_slot: Control
 var _left_portrait: TextureRect
-var _left_fallback_box: PanelContainer
+var _left_fallback_box: Panel
 var _left_fallback_lbl: Label
 var _right_slot: Control
 var _right_portrait: TextureRect
-var _right_fallback_box: PanelContainer
+var _right_fallback_box: Panel
 var _right_fallback_lbl: Label
 
 # 旧5列互換用単一立ち絵ノード
@@ -435,7 +435,7 @@ func _apply_stage(stage: Dictionary) -> void:
 
 func _apply_stage_portrait_slot(slot: String, path: String, mod: Color) -> void:
     var rect: TextureRect = _left_portrait if slot == "left" else _right_portrait
-    var fb_box: PanelContainer = _left_fallback_box if slot == "left" else _right_fallback_box
+    var fb_box: Panel = _left_fallback_box if slot == "left" else _right_fallback_box
     var fb_lbl: Label = _left_fallback_lbl if slot == "left" else _right_fallback_lbl
 
     if slot == "left":
@@ -489,11 +489,12 @@ func _apply_stage_portrait_slot(slot: String, path: String, mod: Color) -> void:
 func _layout_stage_portraits() -> void:
     if not _stage_active:
         return
-    _layout_single_portrait(_left_slot, _left_portrait, _left_fallback_box)
-    _layout_single_portrait(_right_slot, _right_portrait, _right_fallback_box)
+    _layout_single_portrait(_left_slot, _left_portrait)
+    _layout_single_portrait(_right_slot, _right_portrait)
+    _layout_fallback_boxes()
 
 
-func _layout_single_portrait(slot_ctrl: Control, rect: TextureRect, fb_box: PanelContainer) -> void:
+func _layout_single_portrait(slot_ctrl: Control, rect: TextureRect) -> void:
     if slot_ctrl == null:
         return
     var slot_size: Vector2 = slot_ctrl.size
@@ -512,13 +513,51 @@ func _layout_single_portrait(slot_ctrl: Control, rect: TextureRect, fb_box: Pane
             rect.position = Vector2(pos_x, pos_y)
             rect.size = Vector2(draw_w, draw_h)
 
-    if fb_box.visible:
-        var fb_w: float = min(220.0, max(120.0, slot_size.x - 16.0))
-        fb_box.size = Vector2(fb_w, 88.0)
-        var min_sz: Vector2 = fb_box.get_combined_minimum_size()
-        var fb_h: float = clamp(max(88.0, min_sz.y), 64.0, max(64.0, slot_size.y - 16.0))
-        fb_box.size = Vector2(fb_w, fb_h)
-        fb_box.position = Vector2((slot_size.x - fb_w) * 0.5, max(8.0, (slot_size.y - fb_h) * 0.5))
+
+func _layout_fallback_boxes() -> void:
+    if _left_slot == null or _right_slot == null:
+        return
+    var left_sz: Vector2 = _left_slot.size
+    var right_sz: Vector2 = _right_slot.size
+    if left_sz.x <= 1.0 or left_sz.y <= 1.0 or right_sz.x <= 1.0 or right_sz.y <= 1.0:
+        return
+    if not _left_fallback_box.visible and not _right_fallback_box.visible:
+        return
+
+    var ref_w: float = min(left_sz.x, right_sz.x)
+    var ref_h: float = min(left_sz.y, right_sz.y)
+    var fb_w: float = clamp(ref_w * 0.52, 160.0, min(260.0, max(120.0, ref_w - 16.0)))
+    var inner_w: float = max(80.0, fb_w - 16.0)
+    var need_h: float = 84.0
+    if _left_fallback_box.visible:
+        need_h = max(need_h, _measure_fallback_text_height(_left_fallback_lbl, inner_w))
+    if _right_fallback_box.visible:
+        need_h = max(need_h, _measure_fallback_text_height(_right_fallback_lbl, inner_w))
+
+    var max_fb_h: float = max(64.0, min(148.0, ref_h - 16.0))
+    var fb_h: float = clamp(need_h, 64.0, max_fb_h)
+    var fb_y: float = max(8.0, (ref_h - fb_h) * 0.5)
+
+    if _left_fallback_box.visible:
+        _left_fallback_box.custom_minimum_size = Vector2.ZERO
+        _left_fallback_box.size = Vector2(fb_w, fb_h)
+        _left_fallback_box.position = Vector2((left_sz.x - fb_w) * 0.5, fb_y)
+    if _right_fallback_box.visible:
+        _right_fallback_box.custom_minimum_size = Vector2.ZERO
+        _right_fallback_box.size = Vector2(fb_w, fb_h)
+        _right_fallback_box.position = Vector2((right_sz.x - fb_w) * 0.5, fb_y)
+
+
+static func _measure_fallback_text_height(lbl: Label, inner_w: float) -> float:
+    if lbl == null:
+        return 84.0
+    var font: Font = lbl.get_theme_font("font")
+    var fsize: int = lbl.get_theme_font_size("font_size")
+    if font != null and fsize > 0:
+        var msz: Vector2 = font.get_multiline_string_size(lbl.text, HORIZONTAL_ALIGNMENT_CENTER, inner_w, fsize)
+        return msz.y + 24.0
+    var lines_cnt: int = max(2, lbl.text.split("\n").size())
+    return float(lines_cnt * 20 + 24)
 
 
 func _apply_legacy_portrait(path: String) -> void:
@@ -577,7 +616,7 @@ func _load_safe_texture(path: String, strict_stage_rule: bool) -> Dictionary:
         if not DialogStage.is_safe_stage_image_res_path(path):
             return {"ok": false, "texture": null, "reason": "invalid_stage_path"}
     else:
-        if not path.begins_with("res://") or path.find("..") >= 0 or path.find("\\") >= 0:
+        if not _is_safe_legacy_res_path(path):
             return {"ok": false, "texture": null, "reason": "invalid_scheme"}
 
     var exists_disk := FileAccess.file_exists(path)
@@ -587,22 +626,46 @@ func _load_safe_texture(path: String, strict_stage_rule: bool) -> Dictionary:
 
     var tex: Texture2D = null
     if exists_disk:
-        tex = _try_decode_image_file(path)
+        tex = _try_decode_image_file(path, not strict_stage_rule)
 
-    if tex == null and (not exists_disk) and exists_res:
+    if tex == null and exists_res:
         var lower := path.to_lower()
-        var is_img_ext := lower.ends_with(".png") or lower.ends_with(".webp") or lower.ends_with(".jpg") or lower.ends_with(".jpeg")
-        if not strict_stage_rule or is_img_ext:
-            var res: Resource = ResourceLoader.load(path, "Texture2D")
-            if res is Texture2D:
-                tex = res as Texture2D
+        var is_raw_bitmap_ext := lower.ends_with(".png") or lower.ends_with(".webp") or lower.ends_with(".jpg") or lower.ends_with(".jpeg")
+        if strict_stage_rule:
+            # 拡張ステージ: 許可拡張子かつディスク上の非画像破損ファイルでない場合のみ ResourceLoader を試行
+            if is_raw_bitmap_ext and not exists_disk:
+                var res_s: Resource = ResourceLoader.load(path, "Texture2D")
+                if res_s is Texture2D:
+                    tex = res_s as Texture2D
+        else:
+            # 旧5列互換: 安全な既存 Texture2D (.tres/.res/他Texture2Dリソース/インポート済アセット等) の読込経路を維持
+            # ただしディスク上に破損した生画像ファイル (.png/.webp/.jpg/.jpeg) がある場合は不要なC++エラーを回避
+            if (not exists_disk or not is_raw_bitmap_ext) and ResourceLoader.exists(path, "Texture2D"):
+                var res_l: Resource = ResourceLoader.load(path, "Texture2D")
+                if res_l is Texture2D:
+                    tex = res_l as Texture2D
 
     if tex != null:
         return {"ok": true, "texture": tex, "reason": ""}
     return {"ok": false, "texture": null, "reason": "not_texture2d"}
 
 
-static func _try_decode_image_file(path: String) -> Texture2D:
+static func _is_safe_legacy_res_path(path: String) -> bool:
+    if path == "" or path.strip_edges() != path:
+        return false
+    for i in path.length():
+        var code: int = path.unicode_at(i)
+        if code < 32 or code == 127:
+            return false
+    if not path.begins_with("res://") or path.find("..") >= 0 or path.find("\\") >= 0:
+        return false
+    var rel := path.substr(6)
+    if rel == "" or rel.begins_with("/") or rel.ends_with("/") or rel.find("//") >= 0:
+        return false
+    return true
+
+
+static func _try_decode_image_file(path: String, allow_extra_legacy_formats: bool = false) -> Texture2D:
     var f := FileAccess.open(path, FileAccess.READ)
     if f == null:
         return null
@@ -620,6 +683,18 @@ static func _try_decode_image_file(path: String) -> Texture2D:
         err = img.load_jpg_from_buffer(buf)
     elif buf.size() >= 12 and buf[0] == 0x52 and buf[1] == 0x49 and buf[2] == 0x46 and buf[3] == 0x46 and buf[8] == 0x57 and buf[9] == 0x45 and buf[10] == 0x42 and buf[11] == 0x50:
         err = img.load_webp_from_buffer(buf)
+    elif allow_extra_legacy_formats:
+        var lower := path.to_lower()
+        if lower.ends_with(".svg"):
+            var head_txt := buf.slice(0, min(buf.size(), 256)).get_string_from_utf8().to_lower()
+            if head_txt.find("<svg") >= 0 or head_txt.find("<?xml") >= 0:
+                err = img.load_svg_from_buffer(buf)
+        elif lower.ends_with(".bmp") and buf.size() >= 2 and buf[0] == 0x42 and buf[1] == 0x4D:
+            err = img.load_bmp_from_buffer(buf)
+        elif lower.ends_with(".tga"):
+            err = img.load_tga_from_buffer(buf)
+        else:
+            return null
     else:
         return null
 
@@ -779,19 +854,24 @@ func _ensure_ui() -> void:
     _left_portrait.visible = false
     _left_slot.add_child(_left_portrait)
 
-    _left_fallback_box = PanelContainer.new()
+    _left_fallback_box = Panel.new()
     _left_fallback_box.name = "LeftFallback"
     _left_fallback_box.add_theme_stylebox_override("panel", fbsb)
+    _left_fallback_box.clip_contents = true
     _left_fallback_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _left_fallback_box.visible = false
     _left_slot.add_child(_left_fallback_box)
 
     _left_fallback_lbl = Label.new()
+    _left_fallback_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+    _left_fallback_lbl.offset_left = 8.0
+    _left_fallback_lbl.offset_top = 6.0
+    _left_fallback_lbl.offset_right = -8.0
+    _left_fallback_lbl.offset_bottom = -6.0
     _left_fallback_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _left_fallback_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     _left_fallback_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-    _left_fallback_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _left_fallback_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    _left_fallback_lbl.clip_text = true
     _left_fallback_lbl.add_theme_font_size_override("font_size", 13)
     _left_fallback_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _left_fallback_box.add_child(_left_fallback_lbl)
@@ -815,19 +895,24 @@ func _ensure_ui() -> void:
     _right_portrait.visible = false
     _right_slot.add_child(_right_portrait)
 
-    _right_fallback_box = PanelContainer.new()
+    _right_fallback_box = Panel.new()
     _right_fallback_box.name = "RightFallback"
     _right_fallback_box.add_theme_stylebox_override("panel", fbsb)
+    _right_fallback_box.clip_contents = true
     _right_fallback_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _right_fallback_box.visible = false
     _right_slot.add_child(_right_fallback_box)
 
     _right_fallback_lbl = Label.new()
+    _right_fallback_lbl.set_anchors_preset(Control.PRESET_FULL_RECT)
+    _right_fallback_lbl.offset_left = 8.0
+    _right_fallback_lbl.offset_top = 6.0
+    _right_fallback_lbl.offset_right = -8.0
+    _right_fallback_lbl.offset_bottom = -6.0
     _right_fallback_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _right_fallback_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     _right_fallback_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
-    _right_fallback_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-    _right_fallback_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    _right_fallback_lbl.clip_text = true
     _right_fallback_lbl.add_theme_font_size_override("font_size", 13)
     _right_fallback_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _right_fallback_box.add_child(_right_fallback_lbl)

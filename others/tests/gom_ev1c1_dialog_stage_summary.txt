@@ -31,33 +31,39 @@ PR: #90 (https://github.com/endbreakgt-jpg/guild-of-merchants/pull/90)
 - B-04: OK — `stage` の前後往復表示一貫性、`Runner.get_view()` 返却辞書改変の非伝播、`stage` 列内容変更による `catalog_digest` 変化と旧チェックポイント復元拒否を確認。
 
 [C. 実表示・副作用 (U2: scripts/events/tests/ev1c1_test.gd, 実 EventPresentation ノード使用)]
-- C-01: OK — 旧5列 `EventPresentation` 表示（実在 `guide.png`・未存在旧フォールバック・次行空による非表示・旧 snapshot キー・`portrait_warning` 互換）および 新→旧→新切替時の残像ゼロを確認。
+- C-01: OK — 旧5列 `EventPresentation` 表示（実在 `guide.png`・未存在旧フォールバック・次行空による非表示・旧 snapshot キー・`portrait_warning` 互換）に加え、`res://icon.svg`（SVG）および `res://data/events/fixtures/ev1c1/art/test_gradient.tres`（`GradientTexture2D`）が旧5列カタログ/`EventPresentation` 双方で警告なく読み込まれ、非 `Texture2D` リソース（`.gd`）は C++ エラーなしで `not_texture2d` フォールバックすることを確認。新→旧→新切替時の残像ゼロを確認。
 - C-02: OK — 背景 (`STRETCH_KEEP_ASPECT_COVERED` + 中央クロップ)・左右透過立ち絵 (`LeftSlot` 0..0.485 / `RightSlot` 0.515..1.0、contain・非拡大・下辺揃え、空き枠透明)・`active_side=left/right/none/left` 実ノード `modulate`（通常 `Color(1,1,1,1)` / 減光 `Color(0.60,0.60,0.60,1)`）・画像維持/差替/片方退場/`CLEAR`/背景なし/画像なし/地の文・旧 `portrait` 二重描画なしを確認。
-- C-03: OK — 未存在画像・ヘッダ不正偽 PNG (`broken_fake_image.png`) を左右・背景各枠および同時欠損で再現し、前回画像消去・中立フォールバック表示・通常背景維持・`stage_image_warning(slot, path, reason)` 発行と同一状態再表示時の重複抑止・C++ エラー非発生（実ファイル非画像は `ResourceLoader` 回避で `not_texture2d` 返却）を確認。
+- C-03: OK — 未存在画像・ヘッダ不正偽 PNG (`broken_fake_image.png`) を左右・背景各枠および同時欠損で再現し、前回画像消去・中立フォールバック表示・通常背景維持・`stage_image_warning(slot, path, reason)` 発行と同一状態再表示時の重複抑止・C++ エラー非発生（実ファイル非画像は `ResourceLoader` 回避で `not_texture2d` 返却）を確認。さらに `LeftFallback`/`RightFallback`/`LeftSlot`/`RightSlot` 実ノード矩形を直接検証し、リサイズ前後を通じて定寸コンパクト配置（縦 <= 150px）・左右サイズ完全一致・左右 Y 座標一致 (`|ΔY| <= 1.0px`)・スロット内包・ラベル非はみ出しを確認。
 - C-04: OK — 連続表示/再表示/行スキップ/リサイズ/画像消去前後で `Runner.export_state()`・`Mock.export_state()`・RNG・採番・入力辞書が不変であり、未確定段階での結果文/結果画像/効果非露出を確認。
 - C-05: OK — `clear_presentation()`・`idle`・`completed`・`effect_pending`・行なし・未知 `phase`・模擬効果拒否時に全ステージ背景/立ち絵/色調変調を即座リセットし、拒否時は成功結果素材を出さず拒否理由・`"適用なし"`・閉じるボタンが動作することを確認。
 
 [D. Event Lab 統合・復元 (U3: scripts/events/tests/ev1c1_test.gd)]
 - D-01: OK — 第3プリセット（`res://data/events/fixtures/ev1c1/ev1c1_stage_fixture.json`）を含む3種プリセット切替・手入力・初期化・強制発生、`intro -> choice -> result -> completed`、`NONE`・選択あり/なし・結果のみ・模擬成功/拒否・7種効果と長文の表示操作を確認。
-- D-02: OK — `intro` 中間行・`choice`・`result` 中間/最終行・`idle`・`completed` を実 `EventLabController` チェックポイントへ保存→`JSON` 往復→新規セッション・別表示経由で復元し、行/画像パス/texture/fallback/`modulate`/話者/本文/選択肢/効果/ボタンの一致、同 seed 同結果再現、結果復元時の効果再適用なし、別カタログ/`digest`・不正行/フォーム復元拒否時の既存状態完全保持を確認。
+- D-02: OK — `intro` 中間行・`choice`・`result` 中間/最終行・`idle`・`completed` を実 `EventLabController` チェックポイントへ保存→`JSON` 往復→新規セッション・別表示経由で復元し、行/画像パス/texture/fallback/`modulate`/話者/本文/選択肢/効果/ボタンの一致、同 seed 同結果再現、結果復元時の効果再適用なし、別カタログ/`digest`・不正行/フォーム復元拒否時の既存状態完全保持を確認。EV-1b R-01〜R-03a は無改変再実行。
 - D-03: OK — 暗幕/立ち絵/背景/ESC キー入力で無償キャンセル・行進行しないこと、ボタン連打/キー長押し/同一フレーム重複発火ガード、進行中ロックおよび保存動作、既存シグナル干渉なしを確認。
 
-[E. GUI 実操作 (U4: Xvfb + OpenGL3)]
+[E. GUI 実操作 (U4 + EV-1c-1-R1 補完: Xvfb + OpenGL3)]
 - E-01 (1920x1080 実操作): OK
-  - `res://scenes/event_lab/event_lab.tscn --resolution 1920x1080` で実操作検証。第3プリセット選択、初期化、`EVT_EV1C1_STAGE_SHOWCASE` 強制発生、全6行の左右発言切替 (`left -> left -> right -> left+bg差替+right CLEAR -> none 地の文 -> 両登場 right`)、選択肢選択 (`ch_full_effects`)、結果2行（全7種効果一覧 + 背景 `CLEAR`）を実操作し、本文・選択肢・全7種効果リスト・操作ボタン・左右立ち絵の比率・重なり・欠けがないことを目視確認。
+  - `res://scenes/event_lab/event_lab.tscn --resolution 1920x1080` で実操作検証。第3プリセット選択、初期化、`EVT_EV1C1_STAGE_SHOWCASE` 強制発生、全6行の左右発言切替 (`left -> left -> right -> left+bg差替+right CLEAR -> none 地の文 -> 両登場 right`)、選択肢選択 (`ch_full_effects`)、結果2行（全7種効果一覧 + 背景 `CLEAR`）、および結果効果欄/右実行ログのホイールスクロール操作を実操作し、本文・選択肢・全7種効果リスト・操作ボタン・左右立ち絵の比率・重なり・欠けがないことを目視確認。
   - 証跡:
     - `others/tests/gom_ev1c1_dialog_stage_evidence/e01_1920_left_active.png` (1920x1080)
     - `others/tests/gom_ev1c1_dialog_stage_evidence/e01_1920_right_active.png` (1920x1080)
     - `others/tests/gom_ev1c1_dialog_stage_evidence/e01_1920_result_7effects.png` (1920x1080)
-- E-02 (1280x720 実操作): OK
-  - `--resolution 1280x720` で実操作検証。第3プリセット選択、`EVT_EV1C1_STAGE_SHOWCASE` の左右発言強調・選択肢・全7種効果結果画面まで完走し、最小解像度でも全7種効果・長文・ボタン・左右/上ペインが欠けず画像がパネル外へはみ出さないことを目視確認。
+- E-02 (1280x720 実操作 + 動的リサイズ): OK
+  - `--resolution 1280x720` 起動での全進行完走（左右発言強調・選択肢・全7種効果結果画面）に加え、`1920x1080` 実行中ウィンドウ（`EVT_EV1C1_STAGE_SHOWCASE` 表示中）を `xdotool windowsize` で `1280x720` へ動的リサイズ→長文 (`seq=30`) への進行と本文マウスホイールスクロール→`1920x1080` へ再リサイズ→選択肢・全7種効果完了まで実操作し、最小解像度・リサイズ前後とも欠けやパネル外はみ出しがないことを目視確認。
   - 証跡:
     - `others/tests/gom_ev1c1_dialog_stage_evidence/e02_1280x720_left_active.png` (1280x720)
+    - `others/tests/gom_ev1c1_dialog_stage_evidence/e02_1280x720_live_resize.png` (1280x720: 動的リサイズ直後・長文表示)
     - `others/tests/gom_ev1c1_dialog_stage_evidence/e02_1280x720_result_7effects.png` (1280x720)
-- E-03 (復元・欠損・旧カタログ切替 実操作): OK
-  - `intro_pending line=3` でチェックポイント保存→完了後に復元ボタン押下で `line=3`（案内人左＋夕暮れ背景＋右CLEAR）へ巻戻し確認。その後 `EVT_EV1C1_STAGE_SOLO_MISSING` を強制発生させ、未存在画像＋偽PNGによる左右フォールバック枠中央整列表示と `STAGE WARN [background/left/right]` ログ出力、進行継続を確認。最後に左パネルから `ev1a_events.json` プリセットへ戻して初期化・強制発生し、背景・左右立ち絵の残像およびエラーがないことを確認。
+- E-03 (復元・模擬拒否・欠損揃い枠・旧カタログ切替 実操作): OK
+  - `intro_pending line=3`・`choice_pending`（効果なし選択後の巻戻し）・`result_pending line=1`（完了後の巻戻しで模擬適用件数=1のまま二重加算なし）の3種チェックポイント復元を実操作ボタンで検証。
+  - 「模擬効果を一括拒否する」ON → `EVT_EV1C1_STAGE_SHOWCASE` 選択後に `"効果を適用できませんでした（試験）"`・`理由: mock_rejected`・`"適用なし"`・ステージクリア表示を実操作確認。
+  - `EVT_EV1C1_STAGE_SOLO_MISSING` で左右同寸法・同Y座標のコンパクト欠損フォールバック枠と `STAGE WARN [background/left/right]` ログ・右ログスクロール・進行継続を確認。
+  - 左パネルから `ev1a_events.json` プリセットへ戻して初期化し、残像およびエラーがないことを確認。
   - 証跡:
-    - `others/tests/gom_ev1c1_dialog_stage_evidence/e03_1920_missing_and_restore.png` (1920x1080)
+    - `others/tests/gom_ev1c1_dialog_stage_evidence/e03_1920_result_restored.png` (1920x1080: result復元＋choice復元ログ＋模擬適用件数不変)
+    - `others/tests/gom_ev1c1_dialog_stage_evidence/e03_1920_mock_reject.png` (1920x1080: 模擬拒否・ステージクリア)
+    - `others/tests/gom_ev1c1_dialog_stage_evidence/e03_1920_missing_and_restore.png` (1920x1080: 左右Y・寸法一致フォールバック枠＋欠損警告)
 - Windows 実機 GUI 確認: 未実施（仕様書 E-03 に従い責任者試遊待ち）。
 
 [F. 回帰・インポート・監査 (U4)]

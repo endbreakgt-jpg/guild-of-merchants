@@ -461,6 +461,9 @@ func _test_c01_legacy_render_and_switch_clean() -> void:
             {"seq": 10, "speaker": "案内人", "text": "旧形式表示", "portrait": "res://ui/portraits/guide.png"},
             {"seq": 20, "speaker": "案内人", "text": "未存在フォールバック", "portrait": "res://ui/portraits/nonexistent.png"},
             {"seq": 30, "speaker": "", "text": "空portrait", "portrait": ""},
+            {"seq": 40, "speaker": "案内人", "text": "SVG互換表示", "portrait": "res://icon.svg"},
+            {"seq": 50, "speaker": "案内人", "text": "Texture2Dリソース互換", "portrait": "res://data/events/fixtures/ev1c1/art/test_gradient.tres"},
+            {"seq": 60, "speaker": "案内人", "text": "非Texture2D資源拒否", "portrait": "res://scripts/events/event_util.gd"},
         ],
     }
 
@@ -477,6 +480,35 @@ func _test_c01_legacy_render_and_switch_clean() -> void:
     pres.present_view(legacy_view, 2)
     var s2: Dictionary = pres.get_rendered_snapshot()
     _assert(not s2["portrait_visible"] and not s2["portrait_fallback_visible"], "C-01: empty legacy portrait must hide frame/fallback")
+
+    # Legacy 5-col SVG & .tres Texture2D resource compatibility (R1 #1)
+    pres.present_view(legacy_view, 3)
+    var s_svg: Dictionary = pres.get_rendered_snapshot()
+    _assert(s_svg["portrait_visible"] and s_svg["portrait_has_texture"] and not s_svg["portrait_fallback_visible"], "C-01: legacy SVG res://icon.svg failed to render")
+    _assert(warnings.size() == 1, "C-01: SVG should not emit portrait_warning")
+
+    pres.present_view(legacy_view, 4)
+    var s_tres: Dictionary = pres.get_rendered_snapshot()
+    _assert(s_tres["portrait_visible"] and s_tres["portrait_has_texture"] and not s_tres["portrait_fallback_visible"], "C-01: legacy .tres Texture2D failed to render")
+    _assert(warnings.size() == 1, "C-01: .tres Texture2D should not emit portrait_warning")
+
+    pres.present_view(legacy_view, 5)
+    var s_gd: Dictionary = pres.get_rendered_snapshot()
+    _assert(not s_gd["portrait_visible"] and not s_gd["portrait_has_texture"] and s_gd["portrait_fallback_visible"], "C-01: non-Texture2D .gd should fallback cleanly")
+    _assert(warnings.size() == 2 and warnings[1]["reason"] == "not_texture2d", "C-01: non-Texture2D .gd should emit not_texture2d warning")
+
+    # Verify 5-column CSV catalog accepts SVG & .tres without narrowing rules
+    var leg_raw := _minimal_event_raw("evt_intro", "evt_lbl", "evt_res")
+    leg_raw["dialog_files"] = ["res://data/events/fixtures/dialogs/leg_extra.csv"]
+    var leg_cat := Catalog.load_from_raw(
+        leg_raw,
+        {
+            "res://data/events/fixtures/dialogs/leg_extra.csv": "id,seq,speaker,text,portrait\nevt_intro,10,案内人,SVG,res://icon.svg\nevt_intro,20,案内人,TRES,res://data/events/fixtures/ev1c1/art/test_gradient.tres\nevt_lbl,10,,進む,\nevt_res,10,案内人,完了,\n"
+        }
+    )
+    _assert(leg_cat.ok, "C-01: 5-col catalog with SVG/.tres should succeed: %s" % str(leg_cat))
+    _assert(leg_cat.catalog["dialogs"]["evt_intro"][0]["portrait"] == "res://icon.svg", "C-01: legacy SVG portrait string changed")
+    _assert(leg_cat.catalog["dialogs"]["evt_intro"][1]["portrait"] == "res://data/events/fixtures/ev1c1/art/test_gradient.tres", "C-01: legacy .tres portrait string changed")
 
     # Legacy Runner -> Stage -> Legacy -> Stage switching must leave ZERO afterimage
     var stage_view := {
@@ -647,8 +679,30 @@ func _test_c03_stage_missing_broken_and_warning_dedup() -> void:
 
     # Re-rendering identical state and resizing must NOT spam warnings
     pres.present_view(view, 1)
+    pres._layout_stage_portraits()
+    var left_slot: Control = pres.find_child("LeftSlot", true, false) as Control
+    var right_slot: Control = pres.find_child("RightSlot", true, false) as Control
+    var left_fb: Control = pres.find_child("LeftFallback", true, false) as Control
+    var right_fb: Control = pres.find_child("RightFallback", true, false) as Control
+    _assert(left_slot != null and right_slot != null and left_fb != null and right_fb != null, "C-03: stage fallback/slot nodes missing")
+    _assert(left_fb.visible and right_fb.visible, "C-03: both fallback panels should be visible")
+    _assert(left_fb.size.y >= 64.0 and left_fb.size.y <= 150.0, "C-03: left fallback height should be compact (got %s)" % str(left_fb.size))
+    _assert(right_fb.size.y >= 64.0 and right_fb.size.y <= 150.0, "C-03: right fallback height should be compact (got %s)" % str(right_fb.size))
+    _assert(abs(left_fb.size.x - right_fb.size.x) <= 1.0 and abs(left_fb.size.y - right_fb.size.y) <= 1.0, "C-03: left/right fallback sizes must match (L=%s R=%s)" % [str(left_fb.size), str(right_fb.size)])
+    _assert(abs(left_fb.global_position.y - right_fb.global_position.y) <= 1.0, "C-03: left/right fallback Y must align (Ly=%s Ry=%s)" % [str(left_fb.global_position.y), str(right_fb.global_position.y)])
+    _assert(left_slot.get_global_rect().encloses(left_fb.get_global_rect()), "C-03: left fallback escaped LeftSlot (%s vs %s)" % [str(left_fb.get_global_rect()), str(left_slot.get_global_rect())])
+    _assert(right_slot.get_global_rect().encloses(right_fb.get_global_rect()), "C-03: right fallback escaped RightSlot (%s vs %s)" % [str(right_fb.get_global_rect()), str(right_slot.get_global_rect())])
+    _assert(left_fb.get_global_rect().end.x < right_fb.get_global_rect().position.x, "C-03: left/right fallback boxes overlapped")
+    var left_lbl := left_fb.get_child(0) as Label
+    var right_lbl := right_fb.get_child(0) as Label
+    _assert(left_lbl.size.y <= left_fb.size.y and right_lbl.size.y <= right_fb.size.y, "C-03: fallback label overflowed box")
+
     (pres.get_parent() as Control).size = Vector2(1200, 800)
     pres._layout_stage_portraits()
+    _assert(abs(left_fb.global_position.y - right_fb.global_position.y) <= 1.0, "C-03: post-resize fallback Y misaligned")
+    _assert(abs(left_fb.size.y - right_fb.size.y) <= 1.0, "C-03: post-resize fallback height misaligned")
+    _assert(left_slot.get_global_rect().encloses(left_fb.get_global_rect()), "C-03: post-resize left fallback escaped LeftSlot")
+    _assert(right_slot.get_global_rect().encloses(right_fb.get_global_rect()), "C-03: post-resize right fallback escaped RightSlot")
     _assert(warnings.size() == 3, "C-03: repeated render/resize must not spam stage warnings")
 
     # Line 2: Clear to empty -> no fallbacks

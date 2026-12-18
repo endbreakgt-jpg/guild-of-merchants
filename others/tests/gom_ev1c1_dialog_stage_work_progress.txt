@@ -33,8 +33,13 @@ PR: #90 (https://github.com/endbreakgt-jpg/guild-of-merchants/pull/90)
   - 最終回帰: ev1c1_test.gd 12/12 (EXIT=0) / ev1b_test.gd 12/12 (EXIT=0) / ev1a_test.gd 18/18 (EXIT=0)、0 SCRIPT ERROR
   - インポート・境界確認: 新規 CSV は importer="keep"、.translation 生成なし、EV-1a/1b テスト・fixture・本編ファイル変更ゼロ
   - 文書更新: scripts/events/README.md、scripts/events/lab/README.md、gom_ev1c1_dialog_stage_summary.txt、gom_ev1c1_dialog_stage_reproduce.md
+[完了] EV-1c-1-R1 レビュー指摘対応
+  - R1-1: event_presentation.gd にて旧5列CSV portrait 向けの安全な SVG (`res://icon.svg` 等) / 既存 Texture2D (`.tres`/`.res` 等) 読込経路を復元し、`data/events/fixtures/ev1c1/art/test_gradient.tres` + `ev1c1_test.gd` C-01 にて回帰・C++エラー非発生を検証
+  - R1-2: `LeftFallback`/`RightFallback` を定寸同期 `Panel` 化し `_layout_fallback_boxes()` で左右高さ・Y座標・スロット収容を統一、`ev1c1_test.gd` C-03 で実ノード矩形とリサイズ追従を検証
+  - R1-3: Xvfb GUI 実操作で `choice_pending` / `result_pending` チェックポイント復元（適用件数不変）・模擬拒否・`1920x1080<->1280x720` 動的リサイズ・ホイールスクロール・揃った欠損枠・旧カタログ切替を実操作検証し証跡 3点 (`e02_1280x720_live_resize.png`, `e03_1920_result_restored.png`, `e03_1920_mock_reject.png`) を追加・`e03_1920_missing_and_restore.png` を更新
+  - 最終回帰: ev1c1_test.gd 12/12 / ev1b_test.gd 12/12 / ev1a_test.gd 18/18 (すべて EXIT=0、0 SCRIPT ERROR)
 テスト: A-01, A-02, B-01〜B-04, C-01〜C-05, D-01〜D-03, E-01〜E-03, F-01〜F-03 全OK（全件import・経済長期試験・本編接続は対象外）。
 Windows実機: 未実施（責任者試遊待ち）。
 並行: PR #89 (mr4/mr5b) との差分重複なし。
-次: 変更範囲・diff 監査後、最終コミット・Push・PR #90 提出・完了報告（EV-1c-2/EV-2 は未着手）。
+次: 変更範囲・diff 監査後、最終コミット・Push・PR #90 反映報告（EV-1c-2/EV-2 は未着手）。
 mainマージ: 未実施（責任者判断待ち）。EV-1c-2 は本編接続の詳細承認後に別工程。
