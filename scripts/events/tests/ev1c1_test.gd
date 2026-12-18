@@ -11,6 +11,7 @@ const MockAdapter = preload("res://scripts/events/event_mock_adapter.gd")
 const DialogStage = preload("res://scripts/events/event_dialog_stage.gd")
 const ControllerScript = preload("res://scripts/events/lab/event_lab_controller.gd")
 const PresScene = preload("res://scenes/event_lab/event_presentation.tscn")
+const LabScene = preload("res://scenes/event_lab/event_lab.tscn")
 
 const EXPECTED_EV1A_DIGEST := "87eed7ed6e113b8ee58ab440b215804e6fd34e40daef7bf42a24e8283e64cdf0"
 const EXPECTED_EV1B_DIGEST := "41336bbcf13adce6a801576f23766f3401cf0fc24d0b5fa6b0b22299fd160386"
@@ -18,6 +19,7 @@ const EXPECTED_EV1B_DIGEST := "41336bbcf13adce6a801576f23766f3401cf0fc24d0b5fa6b
 const EXPECTED_CASE_IDS := [
     "B-01", "B-02", "B-03", "B-04",
     "C-01", "C-02", "C-03", "C-04", "C-05",
+    "D-01", "D-02", "D-03",
 ]
 
 var _results: Array = []
@@ -40,6 +42,9 @@ func _run_all() -> void:
     await _run_case("C-03", _test_c03_stage_missing_broken_and_warning_dedup)
     await _run_case("C-04", _test_c04_no_side_effects_on_state_or_view)
     await _run_case("C-05", _test_c05_clear_phases_and_rejected_reset)
+    await _run_case("D-01", _test_d01_lab_stage_catalog_and_all_flows)
+    await _run_case("D-02", _test_d02_lab_stage_checkpoint_roundtrip)
+    await _run_case("D-03", _test_d03_input_guards_and_session_locks)
 
     var executed_ids: Array[String] = []
     for r in _results:
@@ -781,4 +786,337 @@ func _test_c05_clear_phases_and_rejected_reset() -> void:
     _assert(ack_fired["cnt"] == 1, "C-05: rejected close button did not fire result_ack_requested")
 
     _cleanup_node(pres)
+    _mark_done()
+
+
+func _spawn_lab(size_vec: Vector2 = Vector2(1280, 720)) -> Control:
+    var host := Control.new()
+    host.position = Vector2.ZERO
+    host.size = size_vec
+    root.add_child(host)
+    var lab := LabScene.instantiate() as Control
+    host.add_child(lab)
+    return lab
+
+
+func _test_d01_lab_stage_catalog_and_all_flows() -> void:
+    var lab := _spawn_lab(Vector2(1280, 720))
+    await process_frame
+    var ctrl: Object = lab.get_controller()
+    var pres: Control = lab.get_presentation()
+    var cat_opt: OptionButton = lab.find_child("CatalogPresetOption", true, false)
+    var cat_edit: LineEdit = lab.find_child("CatalogPathEdit", true, false)
+    var init_btn: Button = lab.find_child("InitSessionButton", true, false)
+    var force_opt: OptionButton = lab.find_child("ForceEventOption", true, false)
+    var force_btn: Button = lab.find_child("ForceButton", true, false)
+    var mock_chk: CheckBox = lab.find_child("MockRejectCheck", true, false)
+    var preset_fest_off: Button = lab.find_child("Preset_festival_off", true, false)
+    var preset_fest_on: Button = lab.find_child("Preset_festival_on", true, false)
+    var draw_btn: Button = lab.find_child("DrawButton", true, false)
+
+    # 1. Existing 2 presets + new EV-1c-1 preset switching + default preserved
+    _assert(cat_opt.item_count == 3, "D-01: expected 3 catalog presets")
+    _assert(cat_edit.text == ControllerScript.DEFAULT_CATALOG_PATH, "D-01: default catalog must stay ev1a_events.json")
+    cat_opt.selected = 1
+    cat_opt.item_selected.emit(1)
+    _assert(cat_edit.text == ControllerScript.SHOWCASE_CATALOG_PATH, "D-01: preset 1 path mismatch")
+    cat_opt.selected = 2
+    cat_opt.item_selected.emit(2)
+    _assert(cat_edit.text == ControllerScript.STAGE_CATALOG_PATH, "D-01: preset 2 path mismatch")
+    init_btn.pressed.emit()
+    await process_frame
+    _assert(ctrl.is_catalog_loaded() and ctrl.get_catalog_path() == ControllerScript.STAGE_CATALOG_PATH, "D-01: stage catalog init failed")
+
+    # Helper to select event in ForceEventOption by ID
+    var select_force_id := func(eid: String) -> void:
+        for i in force_opt.item_count:
+            if String(force_opt.get_item_metadata(i)) == eid:
+                force_opt.selected = i
+                return
+        _assert(false, "D-01: missing event id %s in ForceEventOption" % eid)
+
+    # 2. EVT_EV1C1_STAGE_SHOWCASE: 6 intro lines -> choice (inherits last intro stage) -> 7 effects result (2 lines) -> completed
+    select_force_id.call("EVT_EV1C1_STAGE_SHOWCASE")
+    force_btn.pressed.emit()
+    _assert(ctrl.get_phase() == "intro_pending", "D-01: showcase intro failed")
+    var snap0: Dictionary = pres.get_rendered_snapshot()
+    _assert(snap0["speaker"] == "商人マルク" and snap0["stage"]["background"]["path"].ends_with("bg_highway_day.png"), "D-01: seq 10 stage mismatch")
+    _assert(snap0["stage"]["active_side"] == "left" and snap0["stage"]["right"]["modulate"] == Color(0.60, 0.60, 0.60, 1.0), "D-01: seq 10 modulate mismatch")
+
+    # Advance through all 6 lines (seq 10->20->30->40->50->60)
+    for step_idx in 5:
+        pres.trigger_primary_action()
+    var snap_last_intro: Dictionary = pres.get_rendered_snapshot()
+    _assert(ctrl.get_cursor_line() == 5 and snap_last_intro["speaker"] == "護衛" and snap_last_intro["stage"]["active_side"] == "right", "D-01: seq 60 stage mismatch")
+
+    # Confirm intro -> choice_pending retains last intro line's stage visuals
+    pres.trigger_primary_action()
+    var snap_ch: Dictionary = pres.get_rendered_snapshot()
+    _assert(snap_ch["phase"] == "choice_pending" and snap_ch["choices_texts"].size() == 2, "D-01: choice phase failed")
+    _assert(snap_ch["stage"]["left"]["has_texture"] and snap_ch["stage"]["right"]["has_texture"] and snap_ch["stage"]["active_side"] == "right", "D-01: choice must retain last intro stage")
+    _assert(snap_ch["stage"]["background"]["path"].ends_with("bg_town_dusk.png"), "D-01: choice must retain bg_town_dusk.png")
+
+    # Select choice 0 -> result_pending seq 10 (independent result_id: left only + dusk bg) -> seq 20 (CLEAR bg + 7 effects) -> completed
+    pres.trigger_choice_by_index(0)
+    var snap_r0: Dictionary = pres.get_rendered_snapshot()
+    _assert(snap_r0["phase"] == "result_pending" and not snap_r0["effects_visible"], "D-01: result line 0 should hide effects until last line")
+    _assert(snap_r0["stage"]["left"]["has_texture"] and not snap_r0["stage"]["right"]["visible"] and snap_r0["stage"]["background"]["has_texture"], "D-01: result line 0 stage mismatch")
+    pres.trigger_primary_action()
+    var snap_r1: Dictionary = pres.get_rendered_snapshot()
+    _assert(snap_r1["effects_visible"] and snap_r1["effects_texts"].size() == 7, "D-01: expected 7 formatted effects on result final line")
+    _assert(not snap_r1["stage"]["background"]["visible"], "D-01: result line 1 CLEAR bg mismatch")
+    pres.trigger_primary_action()
+    _assert(ctrl.get_phase() == "completed" and not pres.visible, "D-01: showcase did not complete cleanly")
+
+    # 3. EVT_EV1C1_STAGE_SOLO_MISSING: missing/broken stage assets log STAGE WARN without halting + no-choice auto_outcomes
+    select_force_id.call("EVT_EV1C1_STAGE_SOLO_MISSING")
+    force_btn.pressed.emit()
+    pres.trigger_primary_action() # line 2 (missing/broken)
+    var snap_miss: Dictionary = pres.get_rendered_snapshot()
+    _assert(snap_miss["stage"]["left"]["fallback_visible"] and snap_miss["stage"]["right"]["fallback_visible"] and snap_miss["stage"]["background"]["fallback"], "D-01: missing/broken fallbacks failed")
+    var logs_joined := "\n".join(ctrl.get_logs())
+    _assert(logs_joined.find("STAGE WARN [left]:") >= 0 and logs_joined.find("STAGE WARN [right]:") >= 0 and logs_joined.find("STAGE WARN [background]:") >= 0, "D-01: missing STAGE WARN logs in controller")
+    pres.trigger_primary_action() # line 3 (CLEAR)
+    pres.trigger_primary_action() # confirm -> auto_outcome result
+    _assert(ctrl.get_phase() == "result_pending", "D-01: no-choice auto_outcome failed")
+    pres.trigger_primary_action()
+    _assert(ctrl.get_phase() == "completed", "D-01: missing scenario did not finish")
+
+    # 4. EVT_EV1C1_RESULT_ONLY_STAGE: intro_dialog_id == null -> immediate result -> CLEAR
+    select_force_id.call("EVT_EV1C1_RESULT_ONLY_STAGE")
+    force_btn.pressed.emit()
+    var snap_ro0: Dictionary = pres.get_rendered_snapshot()
+    _assert(snap_ro0["phase"] == "result_pending" and snap_ro0["stage"]["right"]["has_texture"] and snap_ro0["stage"]["background"]["has_texture"], "D-01: result-only line 0 failed")
+    pres.trigger_primary_action()
+    var snap_ro1: Dictionary = pres.get_rendered_snapshot()
+    _assert(not snap_ro1["stage"]["right"]["visible"] and not snap_ro1["stage"]["background"]["visible"], "D-01: result-only CLEAR failed")
+    pres.trigger_primary_action()
+    _assert(ctrl.get_phase() == "completed", "D-01: result-only did not complete")
+
+    # 5. Legacy 5-col inside same catalog + NONE personal draw + Mock reject clearing stage
+    preset_fest_off.pressed.emit()
+    draw_btn.pressed.emit()
+    _assert(ctrl.get_phase() == "completed" and String(ctrl.get_current_view().get("outcome", "")) == "none", "D-01: expected NONE draw with festival_off")
+
+    preset_fest_on.pressed.emit()
+    select_force_id.call("EVT_EV1C1_LEGACY_FIVE_COL")
+    force_btn.pressed.emit()
+    var snap_leg: Dictionary = pres.get_rendered_snapshot()
+    _assert(not snap_leg["stage"]["enabled"] and snap_leg["portrait_visible"] and snap_leg["portrait_has_texture"], "D-01: legacy event inside stage catalog failed")
+    pres.trigger_primary_action()
+    pres.trigger_primary_action() # choice
+    pres.trigger_choice_by_index(0)
+    pres.trigger_primary_action()
+
+    # 6. Mock reject clears stage and preserves close action
+    var preset_escort_on: Button = lab.find_child("Preset_escort_on", true, false)
+    preset_escort_on.pressed.emit()
+    mock_chk.button_pressed = true
+    select_force_id.call("EVT_EV1C1_STAGE_SHOWCASE")
+    force_btn.pressed.emit()
+    for step_idx in 6:
+        pres.trigger_primary_action()
+    pres.trigger_choice_by_index(0)
+    var snap_rej: Dictionary = pres.get_rendered_snapshot()
+    _assert(snap_rej["phase"] == "result_pending" and not snap_rej["stage"]["enabled"] and snap_rej["effects_texts"] == ["・適用なし"], "D-01: rejected mock must clear stage")
+    pres.trigger_primary_action()
+    _assert(ctrl.get_phase() == "completed", "D-01: rejected event did not close cleanly")
+
+    _cleanup_node(lab)
+    _mark_done()
+
+
+func _test_d02_lab_stage_checkpoint_roundtrip() -> void:
+    var lab := _spawn_lab(Vector2(1920, 1080))
+    await process_frame
+    var ctrl: Object = lab.get_controller()
+    var pres: Control = lab.get_presentation()
+    var cp_save_btn: Button = lab.find_child("CheckpointSaveButton", true, false)
+    var cp_restore_btn: Button = lab.find_child("CheckpointRestoreButton", true, false)
+
+    _assert(ctrl.initialize_session(ControllerScript.STAGE_CATALOG_PATH, "24680", "13579").ok, "D-02: init stage catalog failed")
+
+    # Save checkpoints across idle, intro mid-line (with CLEAR/bg replace), choice_pending, result mid-line, result final-line (CLEAR), and completed
+    cp_save_btn.pressed.emit()
+    var cp_idle: Dictionary = U.deep_copy(ctrl._checkpoint)
+
+    _assert(ctrl.trigger_forced("EVT_EV1C1_STAGE_SHOWCASE").ok, "D-02: trigger showcase failed")
+    # Advance to line 3 (seq 40: right CLEAR, left guide.png, bg town dusk, active_side=left)
+    ctrl.advance_or_confirm_intro()
+    ctrl.advance_or_confirm_intro()
+    ctrl.advance_or_confirm_intro()
+    var snap_intro_l3: Dictionary = pres.get_rendered_snapshot()
+    cp_save_btn.pressed.emit()
+    var cp_intro_l3: Dictionary = U.deep_copy(ctrl._checkpoint)
+
+    # Advance to choice_pending and save
+    ctrl.advance_or_confirm_intro()
+    ctrl.advance_or_confirm_intro()
+    ctrl.advance_or_confirm_intro()
+    var snap_choice: Dictionary = pres.get_rendered_snapshot()
+    cp_save_btn.pressed.emit()
+    var cp_choice: Dictionary = U.deep_copy(ctrl._checkpoint)
+
+    # Select choice 0 -> result line 0 and save
+    ctrl.select_choice("ch_full_effects")
+    var snap_res0: Dictionary = pres.get_rendered_snapshot()
+    var diag_res0: Dictionary = U.deep_copy(ctrl.get_spoiler_diagnostics())
+    cp_save_btn.pressed.emit()
+    var cp_res0: Dictionary = U.deep_copy(ctrl._checkpoint)
+
+    # Advance to result line 1 (bg CLEAR + 7 effects) and save
+    ctrl.advance_or_ack_result()
+    var snap_res1: Dictionary = pres.get_rendered_snapshot()
+    var diag_res1: Dictionary = U.deep_copy(ctrl.get_spoiler_diagnostics())
+    cp_save_btn.pressed.emit()
+    var cp_res1: Dictionary = U.deep_copy(ctrl._checkpoint)
+
+    # Ack -> completed and save
+    ctrl.advance_or_ack_result()
+    cp_save_btn.pressed.emit()
+    var cp_completed: Dictionary = U.deep_copy(ctrl._checkpoint)
+
+    # Now run a different event & seed session on a fresh controller, then restore each checkpoint via real restore path!
+    var ctrl2: Object = ControllerScript.new()
+    _assert(ctrl2.initialize_session(ControllerScript.STAGE_CATALOG_PATH, "24680", "13579").ok, "D-02: ctrl2 init failed")
+    _assert(ctrl2.trigger_forced("EVT_EV1C1_RESULT_ONLY_STAGE").ok, "D-02: ctrl2 diversion failed")
+    var pres2 := _spawn_pres(Vector2(1920, 1080))
+    await process_frame
+    var sync_pres2 := func() -> Dictionary:
+        pres2.present_view(ctrl2.get_current_view(), ctrl2.get_cursor_line())
+        return pres2.get_rendered_snapshot()
+    sync_pres2.call()
+
+    # Restore intro line 3 -> full snapshot equality!
+    _assert(ctrl2.restore_checkpoint(cp_intro_l3).ok, "D-02: restore cp_intro_l3 failed")
+    var rest_i3: Dictionary = sync_pres2.call()
+    _assert(U.deep_equal(rest_i3, snap_intro_l3), "D-02: restored intro_l3 snapshot mismatch")
+
+    # Restore result line 0 -> mock applied count/ledger identical (no re-apply!)
+    _assert(ctrl2.restore_checkpoint(cp_res0).ok, "D-02: restore cp_res0 failed")
+    var rest_r0: Dictionary = sync_pres2.call()
+    _assert(U.deep_equal(rest_r0, snap_res0), "D-02: restored res0 snapshot mismatch")
+    _assert(U.deep_equal(ctrl2.get_spoiler_diagnostics()["mock_state"], diag_res0["mock_state"]), "D-02: result restore mutated mock ledger")
+
+    # Restore result line 1 (bg CLEAR + 7 effects) -> exact match & applied_count unchanged
+    _assert(ctrl2.restore_checkpoint(cp_res1).ok, "D-02: restore cp_res1 failed")
+    var rest_r1: Dictionary = sync_pres2.call()
+    _assert(U.deep_equal(rest_r1, snap_res1), "D-02: restored res1 snapshot mismatch")
+    _assert(ctrl2.get_applied_count() == int(diag_res1["mock_state"]["applied_count"]), "D-02: applied_count changed on res1 restore")
+
+    # Restore idle / completed cleanly
+    _assert(ctrl2.restore_checkpoint(cp_idle).ok and ctrl2.get_phase() == "idle", "D-02: restore idle failed")
+    _assert(ctrl2.restore_checkpoint(cp_completed).ok and ctrl2.get_phase() == "completed", "D-02: restore completed failed")
+
+    # Restore choice_pending and choose ch_full_effects -> exact same result & applied effects as original seed!
+    _assert(ctrl2.restore_checkpoint(cp_choice).ok, "D-02: restore cp_choice failed")
+    _assert(U.deep_equal(sync_pres2.call(), snap_choice), "D-02: restored choice snapshot mismatch")
+    _assert(ctrl2.select_choice("ch_full_effects").ok, "D-02: select after restore failed")
+    _assert(U.deep_equal(sync_pres2.call(), snap_res0), "D-02: re-selected choice result diverged")
+
+    # Failed restores (wrong catalog, out-of-bounds cursor_line, null/bad form, bad digest) MUST preserve ctrl2 state, checkpoint & presentation!
+    ctrl._checkpoint = cp_intro_l3
+    cp_restore_btn.pressed.emit()
+    _assert(U.deep_equal(pres.get_rendered_snapshot(), snap_intro_l3), "D-02: UI CheckpointRestoreButton mismatch")
+
+    var anchor_diag: Dictionary = U.deep_copy(ctrl.get_spoiler_diagnostics())
+    var anchor_form: Dictionary = U.deep_copy(ctrl.get_form_state())
+    var anchor_snap: Dictionary = U.deep_copy(pres.get_rendered_snapshot())
+    var anchor_cp: Dictionary = U.deep_copy(ctrl._checkpoint)
+
+    var cp_oob: Dictionary = U.deep_copy(cp_intro_l3)
+    cp_oob["lab_meta"]["cursor_line"] = 99
+    var cp_wrong_cat: Dictionary = U.deep_copy(cp_intro_l3)
+    cp_wrong_cat["lab_meta"]["catalog_path"] = ControllerScript.DEFAULT_CATALOG_PATH
+    var cp_null_form: Dictionary = U.deep_copy(cp_intro_l3)
+    cp_null_form["lab_meta"]["form"] = null
+    var cp_bad_digest: Dictionary = U.deep_copy(cp_intro_l3)
+    cp_bad_digest["lab_meta"]["catalog_digest"] = "0000bad"
+
+    for bad_cp in [cp_oob, cp_wrong_cat, cp_null_form, cp_bad_digest]:
+        var rr: Dictionary = ctrl.restore_checkpoint(bad_cp)
+        _assert(not rr.ok, "D-02: bad checkpoint should fail")
+        _assert(U.deep_equal(ctrl.get_spoiler_diagnostics(), anchor_diag), "D-02: failed restore altered diagnostics")
+        _assert(U.deep_equal(ctrl.get_form_state(), anchor_form), "D-02: failed restore altered form")
+        _assert(U.deep_equal(ctrl._checkpoint, anchor_cp), "D-02: failed restore altered stored checkpoint")
+        _assert(U.deep_equal(pres.get_rendered_snapshot(), anchor_snap), "D-02: failed restore altered presentation")
+
+    _cleanup_node(pres2)
+    _cleanup_node(lab)
+    _mark_done()
+
+
+func _test_d03_input_guards_and_session_locks() -> void:
+    var lab := _spawn_lab(Vector2(1280, 720))
+    await process_frame
+    var ctrl: Object = lab.get_controller()
+    var pres: Control = lab.get_presentation()
+
+    _assert(ctrl.initialize_session(ControllerScript.STAGE_CATALOG_PATH, "12345", "67890").ok, "D-03: init failed")
+
+    # 1. All stage image/container nodes must ignore mouse input; dimmer must stop mouse input
+    var bg_clip: Control = pres.find_child("StageBackgroundClip", true, false)
+    var bg_rect: Control = pres.find_child("StageBackground", true, false)
+    var port_layer: Control = pres.find_child("StagePortraitsLayer", true, false)
+    var left_rect: Control = pres.find_child("LeftPortrait", true, false)
+    var right_rect: Control = pres.find_child("RightPortrait", true, false)
+    var dimmer: Control = pres.find_child("Dimmer", true, false)
+    for img_ctrl in [bg_clip, bg_rect, port_layer, left_rect, right_rect]:
+        _assert(img_ctrl.mouse_filter == Control.MOUSE_FILTER_IGNORE, "D-03: stage visual node %s must have MOUSE_FILTER_IGNORE" % img_ctrl.name)
+    _assert(dimmer.mouse_filter == Control.MOUSE_FILTER_STOP, "D-03: dimmer must block outside clicks")
+
+    # 2. Active-phase locks left settings while keeping CheckpointSaveButton enabled
+    var draw_btn: Button = lab.find_child("DrawButton", true, false)
+    var force_btn: Button = lab.find_child("ForceButton", true, false)
+    var day_edit: LineEdit = lab.find_child("DayEdit", true, false)
+    var cat_preset: OptionButton = lab.find_child("CatalogPresetOption", true, false)
+    var cp_save_btn: Button = lab.find_child("CheckpointSaveButton", true, false)
+
+    _assert(ctrl.trigger_forced("EVT_EV1C1_STAGE_SHOWCASE").ok, "D-03: force showcase failed")
+    _assert(draw_btn.disabled and force_btn.disabled and (not day_edit.editable) and cat_preset.disabled, "D-03: left controls must be locked during active event")
+    _assert(not cp_save_btn.disabled, "D-03: CheckpointSaveButton must stay enabled during active phase")
+    cp_save_btn.pressed.emit()
+    _assert(ctrl.has_checkpoint(), "D-03: saving checkpoint during active phase failed")
+
+    # 3. ESC (ui_cancel) and echo key must NOT advance or cancel the event
+    var esc_ev := InputEventAction.new()
+    esc_ev.action = "ui_cancel"
+    esc_ev.pressed = true
+    pres._unhandled_input(esc_ev)
+    _assert(ctrl.get_phase() == "intro_pending" and ctrl.get_cursor_line() == 0, "D-03: ESC must not advance or cancel")
+
+    var echo_ev := InputEventKey.new()
+    echo_ev.keycode = KEY_ENTER
+    echo_ev.pressed = true
+    echo_ev.echo = true
+    pres._unhandled_input(echo_ev)
+    _assert(ctrl.get_phase() == "intro_pending" and ctrl.get_cursor_line() == 0, "D-03: echo key must not advance")
+
+    # 4. Rapid double-press on standalone EventPresentation before re-render must emit ONCE
+    var p_guard := _spawn_pres(Vector2(800, 600))
+    var adv_cnt := {"n": 0}
+    p_guard.line_advance_requested.connect(func(_t, _idx): adv_cnt["n"] += 1)
+    p_guard.present_view(ctrl.get_current_view(), 0)
+    p_guard.trigger_primary_action()
+    p_guard.trigger_primary_action()
+    _assert(adv_cnt["n"] == 1, "D-03: _action_submitted latch failed to block double fire (%d)" % adv_cnt["n"])
+    _cleanup_node(p_guard)
+
+    # 5. Advancing intro line on Lab leaves Runner RNG/counter and Mock state untouched
+    var diag_before: Dictionary = U.deep_copy(ctrl.get_spoiler_diagnostics())
+    pres.trigger_primary_action()
+    _assert(ctrl.get_phase() == "intro_pending" and ctrl.get_cursor_line() == 1, "D-03: line advance to 1 failed")
+    var diag_after: Dictionary = ctrl.get_spoiler_diagnostics()
+    _assert(U.deep_equal(diag_after["runner_debug"], diag_before["runner_debug"]), "D-03: line advance altered runner_debug")
+    _assert(U.deep_equal(diag_after["mock_state"], diag_before["mock_state"]), "D-03: line advance altered mock_state")
+
+    # Advance to choice_pending and test double choice press
+    for i in 5:
+        pres.trigger_primary_action()
+    _assert(ctrl.get_phase() == "choice_pending", "D-03: expected choice_pending")
+    pres.trigger_choice_by_index(0)
+    pres.trigger_choice_by_index(0)
+    _assert(ctrl.get_phase() == "result_pending" and ctrl.get_applied_count() == 1, "D-03: double choice must apply effect exactly once")
+
+    _cleanup_node(lab)
     _mark_done()

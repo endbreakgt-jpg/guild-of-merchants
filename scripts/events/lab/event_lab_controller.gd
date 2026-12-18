@@ -16,6 +16,7 @@ const Runner = preload("res://scripts/events/event_runner.gd")
 
 const DEFAULT_CATALOG_PATH := "res://data/events/fixtures/ev1a_events.json"
 const SHOWCASE_CATALOG_PATH := "res://data/events/fixtures/ev1b/ev1b_presentation_fixture.json"
+const STAGE_CATALOG_PATH := "res://data/events/fixtures/ev1c1/ev1c1_stage_fixture.json"
 const MAX_LOGS := 200
 
 signal state_changed
@@ -884,6 +885,10 @@ func get_spoiler_diagnostics() -> Dictionary:
 
 func record_presentation_warning(path: String, reason: String) -> void:
     _append_log("PORTRAIT WARN: %s (%s)" % [path, reason])
+
+
+func record_stage_image_warning(slot: String, path: String, reason: String) -> void:
+    _append_log("STAGE WARN [%s]: %s (%s)" % [slot, path, reason])
 
 
 func _enter_halt(code: String, message: String) -> void:

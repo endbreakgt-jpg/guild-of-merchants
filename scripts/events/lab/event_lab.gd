@@ -86,6 +86,7 @@ func _connect_signals() -> void:
     _presentation.choice_selected.connect(_on_pres_choice_selected)
     _presentation.result_ack_requested.connect(_on_pres_result_ack)
     _presentation.portrait_warning.connect(_on_pres_portrait_warning)
+    _presentation.stage_image_warning.connect(_on_pres_stage_image_warning)
 
 
 func _on_error_reported(code: String, message: String) -> void:
@@ -119,6 +120,11 @@ func _on_pres_result_ack() -> void:
 
 func _on_pres_portrait_warning(path: String, reason: String) -> void:
     _controller.record_presentation_warning(path, reason)
+    _refresh_logs_only()
+
+
+func _on_pres_stage_image_warning(slot: String, path: String, reason: String) -> void:
+    _controller.record_stage_image_warning(slot, path, reason)
     _refresh_logs_only()
 
 
@@ -305,6 +311,8 @@ func _on_catalog_preset_selected(idx: int) -> void:
         _catalog_path_edit.text = ControllerScript.DEFAULT_CATALOG_PATH
     elif idx == 1:
         _catalog_path_edit.text = ControllerScript.SHOWCASE_CATALOG_PATH
+    elif idx == 2:
+        _catalog_path_edit.text = ControllerScript.STAGE_CATALOG_PATH
 
 
 func _on_init_session_pressed() -> void:
@@ -370,7 +378,14 @@ func _on_restore_checkpoint_pressed() -> void:
         var meta_cfg: Dictionary = _controller.get_mock_reject_config()
         var st: Dictionary = _controller.get_status_summary()
         _syncing_ui = true
-        _catalog_path_edit.text = String(st.get("catalog_path", ControllerScript.DEFAULT_CATALOG_PATH))
+        var rest_cat := String(st.get("catalog_path", ControllerScript.DEFAULT_CATALOG_PATH))
+        _catalog_path_edit.text = rest_cat
+        if rest_cat == ControllerScript.DEFAULT_CATALOG_PATH:
+            _catalog_preset_opt.selected = 0
+        elif rest_cat == ControllerScript.SHOWCASE_CATALOG_PATH:
+            _catalog_preset_opt.selected = 1
+        elif rest_cat == ControllerScript.STAGE_CATALOG_PATH:
+            _catalog_preset_opt.selected = 2
         _travel_seed_edit.text = String(st.get("travel_seed", "12345"))
         _personal_seed_edit.text = String(st.get("personal_seed", "67890"))
         _mock_reject_chk.button_pressed = bool(meta_cfg.get("enabled", false))
@@ -509,6 +524,7 @@ func _build_ui() -> void:
     _catalog_preset_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _catalog_preset_opt.add_item("既定: ev1a_events.json (4件)")
     _catalog_preset_opt.add_item("EV-1b表示: ev1b_presentation_fixture.json")
+    _catalog_preset_opt.add_item("EV-1c-1ステージ: ev1c1_stage_fixture.json")
     _catalog_preset_opt.item_selected.connect(_on_catalog_preset_selected)
     left_v.add_child(_catalog_preset_opt)
 

@@ -91,6 +91,10 @@ func clear_presentation() -> void:
     _window_panel.visible = false
     _clear_legacy_portrait()
     _clear_stage_visuals()
+    _clear_effects_box()
+    _action_button.visible = false
+    _action_button.disabled = true
+    _action_button.text = ""
     visible = false
 
 
@@ -114,6 +118,10 @@ func present_view(view: Dictionary, line_index: int = 0) -> void:
         _clear_legacy_portrait()
         _clear_stage_visuals()
         _clear_choices()
+        _clear_effects_box()
+        _action_button.visible = false
+        _action_button.disabled = true
+        _action_button.text = ""
         visible = false
         return
 
@@ -220,7 +228,7 @@ func _render_intro_pending() -> void:
     var lines: Array = _current_view.get("intro_lines", [])
     _clear_choices()
     _choices_scroll.visible = false
-    _effects_panel.visible = false
+    _clear_effects_box()
 
     if lines.is_empty():
         _phase_badge.text = "状況"
@@ -249,9 +257,10 @@ func _render_intro_pending() -> void:
 
 func _render_choice_pending() -> void:
     var intro_lines: Array = _current_view.get("intro_lines", [])
-    _effects_panel.visible = false
+    _clear_effects_box()
     _action_button.visible = false
     _action_button.disabled = true
+    _action_button.text = ""
 
     if not intro_lines.is_empty():
         var last_line: Dictionary = intro_lines[intro_lines.size() - 1]
@@ -326,7 +335,7 @@ func _render_result_pending() -> void:
     _action_button.visible = true
     _action_button.disabled = false
     if idx < lines.size() - 1:
-        _effects_panel.visible = false
+        _clear_effects_box()
         _action_button.text = "次へ (%d/%d)" % [idx + 1, lines.size()]
     else:
         _render_effects_box(Formatter.format_effects_list(applied_effects))
@@ -578,7 +587,7 @@ func _load_safe_texture(path: String, strict_stage_rule: bool) -> Dictionary:
     if exists_disk:
         tex = _try_decode_image_file(path)
 
-    if tex == null and exists_res:
+    if tex == null and (not exists_disk) and exists_res:
         var lower := path.to_lower()
         var is_img_ext := lower.ends_with(".png") or lower.ends_with(".webp") or lower.ends_with(".jpg") or lower.ends_with(".jpeg")
         if not strict_stage_rule or is_img_ext:
@@ -617,10 +626,15 @@ static func _try_decode_image_file(path: String) -> Texture2D:
     return null
 
 
-func _render_effects_box(items: Array[String]) -> void:
+func _clear_effects_box() -> void:
+    _effects_panel.visible = false
     for c in _effects_box.get_children():
         c.queue_free()
         _effects_box.remove_child(c)
+
+
+func _render_effects_box(items: Array[String]) -> void:
+    _clear_effects_box()
     for txt in items:
         var lbl := Label.new()
         lbl.text = "・" + txt
