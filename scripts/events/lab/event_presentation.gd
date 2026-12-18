@@ -513,10 +513,12 @@ func _layout_single_portrait(slot_ctrl: Control, rect: TextureRect, fb_box: Pane
             rect.size = Vector2(draw_w, draw_h)
 
     if fb_box.visible:
-        var fb_w: float = min(200.0, slot_size.x - 16.0)
-        var fb_h: float = min(84.0, slot_size.y - 16.0)
-        fb_box.position = Vector2((slot_size.x - fb_w) * 0.5, slot_size.y - fb_h - 8.0)
+        var fb_w: float = min(220.0, max(120.0, slot_size.x - 16.0))
+        fb_box.size = Vector2(fb_w, 88.0)
+        var min_sz: Vector2 = fb_box.get_combined_minimum_size()
+        var fb_h: float = clamp(max(88.0, min_sz.y), 64.0, max(64.0, slot_size.y - 16.0))
         fb_box.size = Vector2(fb_w, fb_h)
+        fb_box.position = Vector2((slot_size.x - fb_w) * 0.5, max(8.0, (slot_size.y - fb_h) * 0.5))
 
 
 func _apply_legacy_portrait(path: String) -> void:
@@ -787,7 +789,9 @@ func _ensure_ui() -> void:
     _left_fallback_lbl = Label.new()
     _left_fallback_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _left_fallback_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    _left_fallback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _left_fallback_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+    _left_fallback_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _left_fallback_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
     _left_fallback_lbl.add_theme_font_size_override("font_size", 13)
     _left_fallback_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _left_fallback_box.add_child(_left_fallback_lbl)
@@ -821,7 +825,9 @@ func _ensure_ui() -> void:
     _right_fallback_lbl = Label.new()
     _right_fallback_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     _right_fallback_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-    _right_fallback_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    _right_fallback_lbl.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+    _right_fallback_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _right_fallback_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
     _right_fallback_lbl.add_theme_font_size_override("font_size", 13)
     _right_fallback_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
     _right_fallback_box.add_child(_right_fallback_lbl)
@@ -910,6 +916,7 @@ func _ensure_ui() -> void:
     _body_text.selection_enabled = true
     _body_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
     _body_text.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    _body_text.size_flags_stretch_ratio = 0.65
     _body_text.custom_minimum_size = Vector2(0, 68)
     vbox.add_child(_body_text)
 
@@ -930,6 +937,8 @@ func _ensure_ui() -> void:
     _effects_panel = PanelContainer.new()
     _effects_panel.name = "EffectsPanel"
     _effects_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    _effects_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    _effects_panel.size_flags_stretch_ratio = 1.35
     _effects_panel.custom_minimum_size = Vector2(0, 118)
     _effects_panel.visible = false
     var esb := StyleBoxFlat.new()

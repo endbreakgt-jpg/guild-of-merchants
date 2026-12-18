@@ -34,21 +34,26 @@ DISPLAY=:99 godot --rendering-driver opengl3 --audio-driver Dummy --path . res:/
 - **入力メソッド**:
   - `present_view(view: Dictionary, line_index: int = 0) -> void`: `Runner.get_view().view` の辞書と表示行インデックスを受け取り描画する（`idle` / `completed` / `effect_pending` では自動で非表示）。内部で抽選・条件評価・効果適用・乱数消費を行わない。
   - `clear_presentation() -> void`: 表示を閉じて待機状態へ戻す。
-  - `get_rendered_snapshot() -> Dictionary`: 現在描画中の話者・本文・立ち絵表示有無・選択肢・効果欄・操作ボタン状態を返す（検証・参照用）。
+  - `get_rendered_snapshot() -> Dictionary`: 現在描画中の話者・本文・立ち絵表示有無・選択肢・効果欄・操作ボタン状態に加え、EV-1c-1 ステージ状態 `stage`（`active` / `active_side` / `background` / `left` / `right` の `{ path, loaded, fallback, modulate, visible }` 等）を返す（検証・参照用）。
 - **出力シグナル（操作意図のみ通知）**:
   - `line_advance_requested(target_phase: String, next_line_index: int)`: 複数行の `intro_pending` / `result_pending` で次の行へ進む要求。
   - `intro_confirm_requested`: 状況説明の最終行で「次へ」が押された（コントローラ側が `Runner.confirm_intro()` を呼ぶ）。
   - `choice_selected(choice_id: String)`: 有効選択肢ボタンが押された（コントローラ側が `Runner.choose(choice_id)` を呼ぶ）。
   - `result_ack_requested`: 結果表示（適用成功最終行または拒否時）で「閉じる / 確認」が押された（コントローラ側が `Runner.ack_result()` を呼ぶ）。
-  - `portrait_warning(path: String, reason: String)`: `portrait` パスが未存在または `Texture2D` でない場合の通知（描画は中立プレースホルダーで継続）。
+  - `portrait_warning(path: String, reason: String)`: 旧5列行で `portrait` パスが未存在または `Texture2D` でない場合の通知（描画は中立プレースホルダーで継続）。
+  - `stage_image_warning(slot: String, path: String, reason: String)`: EV-1c-1 拡張行で `background` / `left` / `right` 枠の画像読込に失敗した場合の通知（同一状態の再表示時は重複抑止し、欠損枠は中立フォールバックまたは標準背景で継続）。
+- **ステージ演出仕様（EV-1c-1）**:
+  - レイヤー順: 最背面暗幕（`Dimmer`）→ ステージ背景（`StageBackgroundClip`/`StageBackground`、中央クロップ＋全面覆い `STRETCH_KEEP_ASPECT_COVERED`）→ 左右立ち絵（`LeftSlot` 左半 0..0.485 / `RightSlot` 右半 0.515..1.0、縦横比維持・非拡大・下辺揃え、空き枠は透明）→ 旧5列用単独立ち絵（`LegacyPortraitHolder`、拡張行時は非表示で二重描画なし）→ 下部会話ウィンドウ。
+  - 発言者強調: `active_side == "left"` 時は左 `Color(1,1,1,1)` / 右 `Color(0.60,0.60,0.60,1)`、`active_side == "right"` 時は反転、`"none"`（地の文等）は両側通常色 `Color(1,1,1,1)`。
+  - `idle` / `completed` / `effect_pending` / 行なし / `effect_status == "rejected"` / `clear_presentation()` 時、および旧5列カタログへ戻した際は全ステージ背景・立ち絵・色調変調を即座にリセットし残像を残さない。
 - **入力ガード仕様**:
   - ボタン押下後に `_action_submitted` ラッチとボタン無効化を行い、再描画 (`present_view`) が完了するまで連打・重複接続・キーボード長押し・同一フレーム誤爆を遮断する。
-  - `ui_cancel`（ESC）および暗幕領域クリックによる無償キャンセル・再抽選は禁止。
+  - `ui_cancel`（ESC）・背景画像・左右立ち絵枠・暗幕領域クリックによる無償キャンセル・再抽選・行進行は禁止。
 
 ## Event Lab の操作・機能
 
 1. **カタログ選択とセッション初期化**:
-   - 初期カタログは `res://data/events/fixtures/ev1a_events.json`（4 イベント）。EV-1b 拡張表示試験用として `res://data/events/fixtures/ev1b/ev1b_presentation_fixture.json`（7 種全効果・実在画像 `res://ui/portraits/guide.png`・長文）を選択可能。
+   - 初期カタログは `res://data/events/fixtures/ev1a_events.json`（4 イベント）。EV-1b 拡張表示試験用として `res://data/events/fixtures/ev1b/ev1b_presentation_fixture.json`（7 種全効果・実在画像 `res://ui/portraits/guide.png`・長文）、EV-1c-1 会話ステージ拡張試験用として `res://data/events/fixtures/ev1c1/ev1c1_stage_fixture.json`（4 イベント・9列/5列混在・`data/events/fixtures/ev1c1/art/` 仮素材）を選択可能。
    - `travel_seed` / `personal_seed` は 64bit 十進整数文字列（`2^53` 超対応）。「新規セッション開始」を押すと `Runner` / `MockAdapter` / 履歴 / `trigger_id` 連番 / チェックポイントが一括初期化される（イベント進行中はロック）。
    - 外部エディタで CSV / JSON を修正した場合は「新規セッション開始」またはシーン再起動（F6）で再読込する（ホットリロードは対象外）。
 2. **条件プリセット・Context 検証**:
@@ -58,11 +63,11 @@ DISPLAY=:99 godot --rendering-driver opengl3 --audio-driver Dummy --path . res:/
    - `trigger_id` は `lab_trig_0001` からの非乱数連番で自動採番され、受理時のみ進む。
    - 「模擬効果を一括拒否する」設定は `begin` 時に固定され、進行中は変更不可。拒否時は成功台詞を出さず `"効果を適用できませんでした（試験）"`・`reason`・`"適用なし"` を表示し、論理適用件数も増えない。
 4. **ログ・診断（ネタバレあり）・試験チェックポイント**:
-   - 右パネルの実行ログは最新 200 件・コピー可能。「診断（ネタバレあり）」は初期非表示で、明示トグル時のみ `get_debug_state()` / `mock_state` を表示する（閲覧のみで状態変化なし）。
-   - 右上の試験チェックポイントはメモリ上に 1 スロット保持し、`intro_pending`（任意行カーソル含む）/ `choice_pending` / `result_pending` / `idle` / `completed` を `JSON` 往復可能構造で保存・復元できる。復元時は現在の試行と模擬台帳を巻き戻し、結果待ちの復元でも効果を再適用しない。
+   - 右パネルの実行ログは最新 200 件・コピー可能（`STAGE WARN [slot]: path (reason)` 含む）。「診断（ネタバレあり）」は初期非表示で、明示トグル時のみ `get_debug_state()` / `mock_state` を表示する（閲覧のみで状態変化なし）。
+   - 右上の試験チェックポイントはメモリ上に 1 スロット保持し、`intro_pending`（任意行カーソル含む）/ `choice_pending` / `result_pending` / `idle` / `completed` を `JSON` 往復可能構造で保存・復元できる。復元時はカタログ一致/プリセット選択同期・`stage` 表示・`active_side` 色調も保存時点と完全一致し、結果待ちの復元でも効果を再適用しない。
 
-## 既知制約・非対象
+## 既知制約・分割境界（EV-1c-2 との切り分け）
 
-- `.godot/imported/` が未構築の Linux 環境でも動作するよう、フォント（`NotoSansJP-Regular.ttf`）は `FontFile.load_dynamic_font()`、立ち絵は `Image.load_from_file()` + `ResourceLoader` フォールバックで読み込む。
+- `.godot/imported/` が未構築の Linux 環境でも動作するよう、フォント（`NotoSansJP-Regular.ttf`）は `FontFile.load_dynamic_font()`、画像はヘッダ検査付き `Image.load_from_file()` + `ResourceLoader` フォールバックで読み込む（ファイルが存在するが破損・非画像の場合は `ResourceLoader` を呼ばず安全に `not_texture2d` フォールバック）。
 - 既存 `ev1a_events.json` 内の `res://ui/portraits/hero_01.png` はリポジトリ未配置のため、Event Lab 上では中立フォールバック表示＋診断警告として扱う仕様。
-- 本編 `world.tscn` への統合、EV-2 移動ダイス演出、EV-3 日次抽選、EV-4 世界イベント、実経済決済、Windows 実機画面確認は本工程の対象外。
+- 本工程（EV-1c-1）は Event Lab / `EventPresentation` の独立ステージ表示拡張までとし、**EV-1c-2（本編会話システム `ui/Dialog.gd`・`data/dialogs.csv`・`DEV` 互換・本編への接続）**、および EV-2 移動ダイス演出・EV-3 日次抽選・EV-4 世界イベント・実経済決済・Windows 実機画面確認は本工程の対象外。
