@@ -1,0 +1,52 @@
+Guild of Merchants / EV-1c-1 会話ステージ拡張 検証手順
+2026-12-18 / Godot 4.3
+仕様: ../specs/gom_ev1c1_dialog_stage_spec_2026-12-18.txt
+ブランチ: docs/ev1c1-dialog-stage-20261218
+基準: 8810f835bb85afd7b7aa79d0854e7e81e76e4fd2
+既存保証: gom_ev1a_event_core_test_2026-12-14.txt、gom_ev1b_event_lab_test_2026-12-15.txt および両工程最終summary/progress。
+共通運用: ../はじめに.txt、../並行作業ルール.txt、tools/godot/README.md
+全件OK/NG/未実施/対象外、環境・対象SHA・期待/実測・コマンド・終了コード・再現を記録。結果が得られないものは未実施とする。
+
+A. 準備・境界（U0）
+A-01 最新main、基準SHA、PR #85マージ済、作業ブランチ/PR head、origin、公開差分、未コミット有無、並行PR #89と境界を確認。Godot 4.3の完全版を確認（Linux共通resolver推奨）。
+A-02 既存CSV/カタログロードとEvent Lab起動条件、EV-1a/1bの公開API/保存/旧画像実装を確認。ベースライン制約を記録。前工程の全import timeoutを反復しない。局所画像/CSV読込に必要な環境のみ準備。
+
+B. カタログ・CSV（U1、ev1c1_test.gd）
+B-01 旧形式の行辞書（seq/speaker/text/portraitのみ）・空白セル・digestの比較。基準旧CSV/JSONのdigestをU0のGodot実行または同一アルゴリズムの独立確認で記録し更新後一致。旧1a/1b fixtureを一切書き換えず5列形式の動作保持。
+B-02 新9列をBOM/LF/CRLF、日本語、引用符付きカンマ/二重引用符とともに読み、同一カタログに旧5列ファイルを併存。raw物理行順とseq昇順が異なる例、idの行の挟まり、空セル保持、左右差替、CLEAR、背景保持/変更/消去、各id初期空、同一ID始端/後半の解決済みstage値を実測。active_sideは行単位（空=none）、speaker名から推定しない。旧portraitの左補助指定とportrait_left明示優先（パス/ CLEAR）、右/背景保持の組合せを確認。
+B-03 不正CSV群: 未知/重複/欠落/入替ヘッダー、5/9列の列数不足/超過、同じid+seq重複/別ファイル同一ID、負seq、空text、DEV、不正引用、左/右/背景の不正パス（外部、user://、絶対、..、空セグメント、バックスラッシュ、制御文字、非画像拡張子）、無効CLEAR、active_side不正（大文字/空白を含む）、空枠left/right指定、旧portraitの不正パス。
+  正常行の後に不正行を置き、部分カタログを使わず拒否、理由と場所を出す。選択ラベルは各追加列のパス/ CLEAR/none等が非空なら個別に拒否、旧形式のspeaker/portrait/複数行拒否も保持。形式が正しい未存在画像はロード成功。Labセッション切替の不正カタログ拒否では既存どおり未読込/エラー状態となり、不正な部分カタログで実行できないこと（旧セッション保持は求めない）。
+B-04 stageを異なる行へ遡る/再表示しても同じ値、Runner.get_viewの辞書変更がカタログ/次回viewへ伝播しないこと。画像列変更・active_side変更でcatalog_digestが変わり、旧digestのチェックポイント復元拒否。従来JSON schema/保存schema/序列/抽選の仕様を変えない。
+
+C. 実表示・副作用（U2、実際のEventPresentationノードを使う）
+C-01 旧5列viewを直接およびRunner経由で描画。既存guide.pngがTexture2D表示、未存在時の旧fallback、次行portrait空でtexture/fallback/枠非表示、旧snapshot既存キー・警告が維持。新形式→旧形式→新形式でも残像なし。
+C-02 左/右と背景が同時表示。透過素材、左右の縦横比維持と非伸縮。active_side=left→right→none→leftで実ノードのmodulateを確認（左通常/右減光、逆、両通常）。画像維持/差替/片方退場/背景差替/CLEAR/背景なし/画像なし、空話者、画像が一枚だけ、地の文。新形式でlegacy portrait二重描画しない。
+C-03 新形式の画像未存在・読み込めない画像/非Texture2D（安全なテスト画像素材で実施）をスロットごと、複数同時に再現。以前の画像を消して所定fallback、背景は通常ベース、理由とslot/pathがログへ、同一状態を再表示して警告スパムなし。成功/欠損/空の順を含める。画像がない場合も入力・本文は正常。外部/非画像ロードを実行しない。
+C-04 連続表示/同一行の再表示/表示indexを飛ばす/リサイズ/画像削除表示でRunner.export_state, Mock.export_state, RNG/採番に差がない。描画部品への入力辞書も不変。選択前に未確定の結果文・結果画像・効果が出ない。
+C-05 clear_presentation、idle/completed/effect_pending、行なし/未知phase、効果拒否で全stageと色/texture/fallbackがリセット。成功結果素材の表示なし、拒否理由・適用なし・閉じる操作が動く。
+
+D. Event Lab統合・復元（U3）
+D-01 既存2種と新規のカタログプリセット切替、手入力、既定値維持、新規セッション開始後の強制発生。新fixtureでintro→choice（最後のintroの画像/色）→result（新IDの独立state、明示画像のみ）→completed。
+  選択あり/なし、結果のみ、NONE、模擬効果成功/拒否、7種効果と長文、選択ボタンと確認/閉じるの既存操作を確認。
+D-02 introの保持/clearを含む中間行、choice待ち、resultの保持/clearを含む中間行・最終行、idle/completedをそれぞれ本物のLabチェックポイントへ保存、JSON往復、新規Runner/Mockへ取り替える現行復元経路を利用し、別表示を経由して保存時の行/画像パス/texture/fallback/modulate/話者/本文/選択/効果/ボタンと完全一致。
+  choice復元→再選択は同seed同入力で同結果。結果復元時に効果再適用なし（回数/台帳/要求・receipt一致）。別カタログ/不正行index/不正フォーム/カタログdigest等の拒否時に現在Runner/Mock/乱数/フォーム/採番/表示/前保存保持。EV-1b R-01〜R-03aは無改変再実行。
+D-03 画像上/暗幕/ESCで無料キャンセル・行進行しない。連打、長押し、同一フレーム入力、選択直後のフォーカス・重複効果防止。進行中の設定排他/正常チェックポイント保存を保つ。新規表示のノードが既存signal/inputを妨害しない。
+
+E. GUI実操作（U4）
+E-01 1920x1080相当、E-02 1280x720相当の実ウィンドウを使用し、実クライアント寸法とレンダラを記録。各解像度で新fixtureの背景+両立ち絵、左右発言切替、ナレーション、片方退場、読みやすさ、比率、会話窓との重なり、長文/選択/結果効果欄のスクロール・確認を実操作で検証。
+  リサイズ中・リサイズ後に本文やボタンが見切れず、画像がパネル外へはみ出さず、右/左ペイン操作可能。最小解像度で長文/結果が欠けないこと。画像以外の装飾改修は最小限。
+E-03 checkpointの中間行/choice/result復元、模擬拒否、背景/立ち絵欠損、旧カタログへ戻す、終了後次試行。実際のUIボタン・キーボードで操作してheadless API直接呼出と区別する。
+  LinuxならXvfb + OpenGLで現行Labシーンを起動。証跡は左発言/右発言、選択または結果、欠損/1280x720の代表数枚程度（個人情報なし、過大画像禁止）。実施・未実施の組合せを記載。Windowsは責任者試遊、未報告は未実施とする。
+
+F. 回帰・提出（U4）
+F-01 Godot 4.3（Gは実測版の実行ファイル）:
+  "$G" --headless --path . --script res://scripts/events/tests/ev1c1_test.gd
+  "$G" --headless --path . --script res://scripts/events/tests/ev1b_test.gd
+  "$G" --headless --path . --script res://scripts/events/tests/ev1a_test.gd
+  新規B〜D全必須ID、旧12/12、旧18/18。各EXIT=0・終了まで到達・SCRIPT ERRORなし。失敗を隠すスクリプト/フィルタを使わず、局所試験は非0終了で判定。
+  旧ケース削除/期待値緩和/エラー抑制で合格させない。既存fixture/旧テスト無変更のdiffも検証。
+F-02 新規CSVの keep import 設定、.translation新規生成なし、画像リソースの安全な読込。局所importが可能なら確認。不可能なら理由と代替（実行時読込）を明記。全件import・長期経済試験・本編シナリオ接続は対象外。
+F-03 変更許可範囲監査、git diff --check、git status、mainとの差分/PR #89等の並行工程との重複を確認。成果: gom_ev1c1_dialog_stage_summary.txt（ID別実測）、
+  gom_ev1c1_dialog_stage_reproduce.md（起動、fixtureパス、実GUI再現、CSV制作例、既知制約）、gom_ev1c1_dialog_stage_work_progress.txt、
+  scripts/events/README.md と scripts/events/lab/README.md（旧/新形式、公開stage、警告/復元/分割境界）、画面証跡。push後リモートSHAとPR head一致確認。
+  main未マージ、EV-1c-2詳細設計・EV-2未着手。必要な本編移行/DEV互換の課題を申し送る。
