@@ -2,7 +2,7 @@ EV-1c-1「会話ステージ拡張（左右立ち絵・背景）」作業進捗
 2026-12-18
 作業ブランチ: docs/ev1c1-dialog-stage-20261218
 基準main: 8810f835bb85afd7b7aa79d0854e7e81e76e4fd2
-PR: 仕様登録時に作成予定（作成後番号を追記）
+PR: #90 (https://github.com/endbreakgt-jpg/guild-of-merchants/pull/90)
 前提: PR #85 マージ済み（merge SHA 2e22dbdc4d6378178f778d222020ab93ce5d975f）、EV-1a/EV-1b最終回帰18/18、12/12（前工程報告）。
 正本: others/specs/gom_ev1c1_dialog_stage_spec_2026-12-18.txt
 検証票: others/tests/gom_ev1c1_dialog_stage_test_2026-12-18.txt
