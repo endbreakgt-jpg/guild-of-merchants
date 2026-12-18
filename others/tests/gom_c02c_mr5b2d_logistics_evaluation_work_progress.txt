@@ -9,7 +9,7 @@ PR: #91 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/91 / Draft
 許可: others/tests/gom_c02c_mr5b2d_logistics_evaluation_* と本仕様・検証票のみ。既存ゲームスクリプト/データ/設定・共有文書・イベント関連に変更を加えない。並行PR #90は参照のみ、担当範囲の重複なし。次工程の共同配車/共通財布/ギルド保証は構想、未承認。
 状態:
  U0 観測ランナー・独立検算・非変異局所試験 OK
- U1 B guard_v1 60日自然走行・検算 未着手
+ U1 B guard_v1 60日自然走行・検算 OK
  U2 C floor_v1 60日自然走行・検算 未着手
  U3 各20日/60日・Day140照合、五軸比較・地区合算/配車診断 未着手
  U4 要約・再現・提出 未着手
@@ -21,3 +21,7 @@ PR: #91 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/91 / Draft
 未確定: B/C採用、報酬下限/規模、持続性、組織化、保証、外乱、長期試験。Windows実画面・全import・120/360/720日自然試験は対象外/未実施として報告。
 mainマージは責任者。共有引継/索引の更新案はまとめて報告。
 U0 A01–07 代表局所OK。4.3.stable.official.77dcf97d8 Linux C 8日旧/詳細正本一致、次197902706、2c R1 checker・改変2件。共同運用なし。
+U1 B Day119→179 60日 4.3 Linux XDG独立 本体PR89 R1 runner da3cea368f5fa49bb4502eb63164794bbbcff917 引数・指標はreproduceと比較CSV参照。前21日正本一致（R1 bid正規化）。exit/秒/peakKiB、検算、bytes/hash/集計秒
+0 287.471 439712
+B91.jsonl OK {'complete': True, 'day': 179, 'rng': 197902706} events {'accept': 2, 'deposit': 2, 'pickup': 2, 'arrive': 3, 'depart': 3, 'deliver': 2} median/max us 4185233.0 8373176
+B 150422490 ee0e9a7acedb0538563d813df7689e97b7313b5a80c47f417ee0039196578c82 5.376
