@@ -1,0 +1,9 @@
+Guild of Merchants / Phase 4-C-02c-1 MR-5b-2e-1a-1 主食発注・物流手番診断
+2026-12-19　基準main 310fa4441b83ba4985bb3bc48c561f28b6245f5f
+PR #95 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/95
+docs/phase4c02c-mr5b2e1a1-order-dispatch-20261219
+others/specs/gom_phase4c02c_mr5b2e1a1_order_dispatch_spec_2026-12-19.txt
+others/tests/gom_phase4c02c_mr5b2e1a1_order_dispatch_test_2026-12-19.txt
+仕様・検証票登録済。直前head fdfff5022b8924c68e16e2519c3c2154d5f989f6。最新headはPR参照。検証対象コードSHA未定。
+U0 資料照合、U1 観測と短期同値、U2 B60日、U3 診断、U4 提出は未着手。A-01～03/B-01～04/C-01～02/D-01～02未実施。
+次はU0 #94のP0集計と都市日キーを確認。U1で手番観測と欠測点を確認してから本走。各単位でコードSHA、実施ID、条件、結果の所在、未達、次の作業を更新し同一PRへ保存。代替枠の発動条件は未確定。mainマージは責任者。
