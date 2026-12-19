@@ -1,0 +1,8 @@
+PR95 schema 1　CSV UTF-8、金額G、数量は個、換算量はDG01。空欄は対象外又は欠測。start 0は通算、120/140/160は各20日。全体に通算を再加算しない。日末に次回調達を診断。消費→発行→入荷→NPC手番→日末の順。背景出荷は日次更新前。時刻はゲーム日。turnは0始まり。
+
+cases 不足都市日620。cohortは#94 P0、mainは排他的主分類。floor_gapはraw≧当日不足/kかつ整数注文が切上げ必要数未満、continued_lowerはraw自体が比較量未満の継続、drawnは発行時数量可。permittedは消費直前に使える6品換算、horizonは最短の予測終了日までの日数、projectedは同じ期間の各日予測不足和、open_gapは日末生活掲示全品を全量得た場合の当日不足残（配送・整数組合せを無視）。causesは分類別。multiはopen_gap≦1e-9、ongoingは4日以上。
+orders 最安品あり617日。id/issued初回発行、needは当日比較切上げ。lead/end日数、free/assigned用途割当前、localは予測地元分使用、firm確定入荷個数、late先行期間に使えない又はETA不明、used予測入荷使用、lead_gap/deficit先行/全期間不足、owned期末保有、raw純不足、trigger/smallフラグ、prior前回残、qty当日発行更新値、before手番0直前、reduction手番内減、booked当日追加予約残、close末。数量を日間累計しない。予測はlocal_supplyの実計算であり地元生産の保証ではない。
+groups 全国/圏/市、直前完了日までの希望正かつ不足>1e-9連続、ratio不足/希望、tiny不足率1%以下の不足日、low注文だけ不足、future各断面の予測不足合計（期間重複）。sub代替元先の換算量。flows発券を含む更新・納品・179末仕掛。利益型は都市への売却時のみ。中継主食はなし。生活と産業は別勘定。
+turns 物流担当全手番。moving、decision実結果、search直送探索、matches主食組、unknown隣接情報源unknown、partners中継後任適格数、paths主食の経路起点試行、relay_candidates/attempts全品。paths表は主食のみ。pairsは観測買い×現地登録売り。known公知個数、live手番直前、earlierは手番0との差、stageは選択過程で最後に観測した分類。capacityは残積載で条件不成立を含む。other_tripは正式照合に進まなかった採算候補。formalは照合順と提示上限、成約個数と報酬負担、照合後の仮予算。positionは代替便を含む照合順で手番内0始まり。
+reachは手番時点の主食生活買いと現地売りの組、観測なし/別ID/同ID。dispatchは不足最安品の他市発行売り数・隣接数、live手番で両方あり、seen旧情報含む認識数。coverageはno_searchを商圏対象人数、各自手番の静止人数、探索人数、両方残あり人数で細分。全情報による事後照合。異なる手番を同時点の在庫として合算不可。
+static 直送探索担当×隣接先。公知・現行両ID一致の生活主食を使い、買値は観測と現行の低い方、売数量も低い方、買い残も通常は低い方。最短予測期間のうち到着翌日以後の不足を合計。発行時の確定入荷は予測内、先行直送予約は利用可能日順に一度だけ充当。6品は代替上限100%、同品質、選好正。未提示品は不可。単品は候補の最安bid/k。通常は整数全列挙、数量緩和時は通常成立分を維持し共有残量内で再見積。共通在庫・両財布・容量・旅費・報酬・便採算は組内共有。single/current/relaxedは採算通過量。items等は却下案も含みreasonと併読。実際の選択・割当と独立した比較であり、別の組と合算しない。注文残を確定入荷とみなさない。
