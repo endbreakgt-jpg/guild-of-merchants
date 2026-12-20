@@ -3,8 +3,4 @@ Guild of Merchants / Phase 4-C-02c-1 MR-5b-2e-1a-2 物流NPCの営業回送・�
 PR #96 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/96
 docs/phase4c02c-mr5b2e1a2-carrier-position-20261220
 others/specs/gom_phase4c02c_mr5b2e1a2_carrier_position_spec_2026-12-20.txt
-others/tests/gom_phase4c02c_mr5b2e1a2_carrier_position_test_2026-12-20.txt
-直前head b928aa68065e444334c1949dac4525e71d1bc2a6。最新headはPR参照。検証対象コードSHA未定。
-仕様・検証票登録済。U0 設定・基準、U1 営業回送、U2 初期配置、U3 検証・比較準備、U4 提出は未着手。
-A-01、B-01～04、C-01、D-01～03、E-01 未実施。
-次はU0。#95の比較可能列と旧main回帰条件を確認。各単位でコードSHA、ID別結果・根拠、条件、既知の制約、次の作業を同一PRに保存。試験用順位と配置は未採用。60日効果比較は2e-1a-3、ギルド統制は別議論。mainマージは責任者。
+U0 設定追加。#95 Bの主食・物流・104キーは比較基準、回送見込は未取得。旧版c3e5fac（mainと同じ実装）120更新開始。A-01全条件起動は統合時。次U1。

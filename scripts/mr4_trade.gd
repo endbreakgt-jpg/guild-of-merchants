@@ -134,7 +134,11 @@ func closure_for(day: int) -> Array:
     return []
 
 
-func start(world: World, factor := 2, shock := false, ale := false, relay_mode := false, auto_mode := false, profit := "off") -> bool:
+var position_mode := "off"
+var position_observe := true
+
+
+func start(world: World, factor := 2, shock := false, ale := false, relay_mode := false, auto_mode := false, profit := "off", position := "off") -> bool:
     if w != null or world._mr4_owner == null or world.get_parent() != world._mr4_owner \
             or not world._mr4_scene(world._mr4_owner) or world._market_trial == null:
         return false
@@ -149,6 +153,11 @@ func start(world: World, factor := 2, shock := false, ale := false, relay_mode :
         return false
     if not profit in ["off","guard_v1","floor_v1"] or (profit!="off" and not auto_mode):
         return false
+    if not position in ["off", "reposition_v1", "placement_v1", "both_v1"]:
+        return false
+    if position != "off" and (profit != "guard_v1" or factor != 1 or w._mr4_owner.background != "background_v1"):
+        return false
+    position_mode = position
     _profit = profit
     _auto_enabled = auto_mode
     if relay_mode:
