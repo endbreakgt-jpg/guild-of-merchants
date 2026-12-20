@@ -324,6 +324,14 @@ func act(m, id: String, entry: Dictionary, fault := "") -> bool:
         if entry.reason == "relay_accepted":
             inquiries[id] = day
             return true
+        if m.position_mode in ["reposition_v1", "both_v1"]:
+            var search := preload("res://scripts/mr5b_position.gd").evaluate(m, id, data)
+            if m.position_observe:
+                entry["position"] = search
+            if not search.best.is_empty():
+                plan = {"dest": search.best.y, "cart": [], "reason": "reposition"}
+                entry.plan = plan
+                entry.reason = plan.reason
     if not plan.has("dest"):
         return true
     var start := Time.get_ticks_usec()

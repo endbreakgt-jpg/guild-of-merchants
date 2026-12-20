@@ -1,0 +1,21 @@
+Guild of Merchants / Phase 4-C-02c-1 MR-5b-2e-1a-2 物流NPCの営業回送・初期配置
+2026-12-20　設計承認済　基準main ff149530bbc5e5d6f96ae387d2ab33e57e7ab9d2（#95統合済）
+PR #96 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/96
+docs/phase4c02c-mr5b2e1a2-carrier-position-20261220
+others/specs/gom_phase4c02c_mr5b2e1a2_carrier_position_spec_2026-12-20.txt
+U0 設定追加。#95 Bの主食・物流・104キーは比較基準、回送見込は未取得。旧版c3e5fac（mainと同じ実装）120更新開始。A-01全条件起動は統合時。次U1。
+U1 直送choose再利用、本人の既知情報のみ、空荷決済を既存経路へ。reposition_v1 1更新PASS。B-01～04は統合版で固定試験予定。U0 d2f8499。次U2。
+U2 U1=d2917f8。初回訪問前に定格表でcityのみ変更。R2起動時01/03/05/07/08/09=04/24/14/19/10/22、重複なし。全候補の独立再算出はC-01で実施。次U3、120日新offと短期実行中。
+U3 前半 実装b29e3b290d422b39ec6770081c21baf41a89e5b4、旧c3e5fac。A-01 起動4条件と省略・拒否11 OK。B-01 固定日当1/2・除外・混載 OK。B-02～04 本人報告から実回送、finance失敗/再判断成功、追加境界確認中。C-01 R2=R3全得点、R0=R1、相違fleet/launch/digestのみ OK。D-01 seed40401 8更新 R0/R1/R2/R3各exit0、#91 audit OK、次197902706。R1計測有無一致（時刻/セッション/position除外）。D-02進行中。次D-03。
+U3 続き 短期検算dbdee7a。B-03 待機・探索・帰還、Day127中継と翌確定手番、正式拒否・混載優先 OK。B-04 実便の到着前消滅と照合時の値下げ/残量ゼロでstale/price/protection、実混載復元OK。他者受注は残量を人工変更。D-01 detail=falseでも共通状態一致。D-03 再生成一致、負例4件検出、#95 SHAと初期＋8更新一致。短期のみ、次D-02完了確認とU4。
+a5df6583e1c0a8718b2c1a8feeee7d097fa82089f3a211504fce50a5e73d7e53  R0.jsonl
+b7154f9859a0026346ba83808c84cbf800d7c15adcf39a361ac78557fcbd6745  R1.jsonl
+7f5956016bfeaacc2c16ec8f471a6d33fdfeabf39319171b8f5264a1b835643f  R2.jsonl
+e82a403789dce72991b9cc514f5105bc7fc3241e0770bffc0271a7a11c0837b1  R3.jsonl
+cb300e226372e406bdbc5cb1cbb0402da93cee659d4e81be6156a4165b27fe66  quiet.jsonl
+3ef29a60b5b5c9e25001b945e953e5d44346e213b9a71de605cc42a11d0bc399  detail.jsonl
+a08c2ee1a19c0d48d202caa692972dc3c4cfc7c9c84d91bbfa74a6770561db54  R1.jsonl.obs
+D-02旧 c3e5fac=ff14953実装、#91 runner引数120。Day239 exit0・次197902706、293出発、中継4受注3完了。auditと道路からのETA/到着時確保解除検算OK。301739927 bytes SHA256 b0aa86c2e64ee435222541481ce552315dc0c97607d6379939ea8e1c13003a9a。次は新off検算と全日比較。
+B-04追加 race.gd 実際の先行受注383/456/457後に他便積載、重複なし。対象b29e3b2。初回は競合せず、限定報告で競合を生成。市場のみ進める局所例に統一。
+D-02新 b29e3b2 明示off 120更新Day239 exit0・次197902706。301739888 bytes SHA256 dc876b80db9ab274b5a2c4644115fcb8da088c50766d809a1ef8ff7a316c9cc9。旧版と全日一致。両方#91 audit・追加ETA検算OK（検算c1c7610）。D-03 #95全不足との差集合を追加、再生成/負例再確認OK。次U4。
+U4 E-01 完了。実装b29e3b2・計測dbdee7a・到着競合とETA c1c7610・集計81e0a0c・辞書順反転再確認と提出は最終head。詳細はsummary/reproduce、全47候補starts、実回送moves、短期short。60日比較、正式採用、T3/T4、Windows画面、通常セーブは未実施。次は責任者レビュー。

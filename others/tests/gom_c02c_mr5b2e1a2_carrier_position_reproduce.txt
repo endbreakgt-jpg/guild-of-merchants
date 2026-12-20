@@ -1,0 +1,74 @@
+PR96　再現手順　Linux x86_64 / bash / Python3.12（assert有効）
+ゲーム実装 b29e3b290d422b39ec6770081c21baf41a89e5b4、短期計測dbdee7a、集計05ebe93、検算補強は同PR最終版。
+旧 ff149530bbc5e5d6f96ae387d2ab33e57e7ab9d2。実行元c3e5fac6a6cdfa52c4a86b880e93afdff83067b5は基準との差が設計・検証票・進捗の3文書のみ。
+実測は#95と同じ軽量素材とimport済cacheの一時コピーに各scriptsを展開。テスト追加分も反映。コミット作成前に走行開始した作業ファイルを含むため末尾のSHAで実装を照合。通常セーブを流用しない。
+以下は同等のimport済みプロジェクトのルートから。原本が残る場合は走行を省き検算へ。120更新は旧/新off各1回。次工程の比較を実行しない。
+
+set -eu
+G=$(bash tools/godot/resolve_godot43.sh)
+"$G" --version
+d=$(mktemp -d)
+z=others/tests/gom_c02c_mr5b2e1a2_carrier_position
+q=others/tests/gom_c02c_mr5b2d_logistics_evaluation
+for name in base current probe; do cp -a . "$d/$name"; done
+rm -rf "$d/base/scripts"
+git archive ff149530bbc5e5d6f96ae387d2ab33e57e7ab9d2 scripts | tar -x -C "$d/base"
+python3 -B ${z}_inject.py "$d/probe" > "$d/inject.log"
+trial96() (
+    cd "$d/$1"
+    label=$2
+    runner=$3
+    count=$4
+    shift 4
+    export XDG_DATA_HOME="$d/$label-data" XDG_CONFIG_HOME="$d/$label-conf" XDG_CACHE_HOME="$d/$label-cache"
+    "$G" --headless --script "$runner.gd" -- "$d/$label.jsonl" "$count" --mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=guard_v1 --mr5bb=background_v1 --mr5bb-factor=0.025 "$@" > "$d/$label.log" 2>&1
+    grep PASS "$d/$label.log"
+    if grep ERROR "$d/$label.log"; then exit 1; fi
+)
+bash ${z}_reject.sh "$d/current" "$d"
+trial96 current local ${z}_local 0 --mr5b2e1a2=reposition_v1
+trial96 current arrival ${z}_arrival 0 --mr5b2e1a2=reposition_v1
+trial96 current race ${z}_race 0 --mr5b2e1a2=both_v1
+trial96 current fallback ${z}_priority 0 --mr5b2e1a2=reposition_v1 fallback
+trial96 current priority ${z}_priority 0 --mr5b2e1a2=off
+trial96 current R0 ${z}_run 8
+trial96 probe R1 ${z}_run 8 --mr5b2e1a2=reposition_v1
+trial96 current R2 ${z}_run 8 --mr5b2e1a2=placement_v1
+trial96 current R3 ${z}_run 8 --mr5b2e1a2=both_v1
+trial96 current quiet ${z}_run 8 --mr5b2e1a2=reposition_v1 --quiet-position
+trial96 current detail others/tests/gom_c02c_mr5b2b_relay_autonomy_run 8 --mr5b2e1a2=reposition_v1
+trial96 base old ${q}_run 120
+trial96 current new ${q}_run 120 --mr5b2e1a2=off
+
+python3 -B ${z}_check.py "$d" short
+python3 -B ${z}_check.py "$d" regression
+mkdir -p "$d/a"
+python3 -B ${z}_report.py "$d" "$d/a" 8 R0 R1 R2 R3
+python3 -B ${z}_verify.py "$d"
+# #95検算済み原本と同じ場所の.obsがあれば verify.py の末尾に B91.jsonl の絶対パスを追加。
+python3 -B ${z}_tables.py "$d/a" "$d/out"
+sha256sum "$d"/*.jsonl "$d"/*.obs
+
+#95の元injectは変更しない。新injectはコピー上のみ、ファイルSHA照合・アンカー1件・観測挿入除去復元を確認する。仮想便だけにマーカーを入れ旧政策の観測を抑止。非計測側にはマーカーなし。下記はコピーの挿入後hash。mr5b_positionは末尾marked virtualが計測版。
+mr4_sandbox 0 01c5a3eea52322f62e908f6478bcbad7e050aded5396e25bff03d9c60522e670
+mr5b_position_start 0 9bc9415b975754b00541a16c1256e9d75b290a0bab2beb14ccd0e3c006dd7f3c
+mr5b_position 0 332e99ed6f22f8bfe9f8a7ad0b3799cb5b376279026504e74f45326bd8e20d22
+economy_market_trial 2 900a15f67de71c5c898ecc1b95cf4251fe2cd47d16c5bc08bddad7d50b24b739
+purpose_orders 3 aabc270fe8898a46b923d9f5d8af0c3f163be4afaeef5c235b9f49e37ad22853
+mr4_trade 3 6ef576f3d31ed33ca63d76c6775cbbd225a78c901757cdbf1e15f8daa7c05a37
+mr5b_dispatch 3 2729ad0ded1b249c61d5efcff56c986d4557af909bc8c90ba0f01e823235c3f6
+mr5b_policy 4 7cf4d92058509e3801724eef317103d39e2436be870f0ec23d7e79486c788d18
+mr5b_relay_policy 1 cee8fb1704ed5469fcd3550877ee8fddb5fa85de1bdbe6d0642d035360d73cbd
+mr5b_relay 1 3361e96a57be1e07f8836fd10da2a7adb3ce246fa2ad856d0ef8b10f689e26ea
+marked virtual 6e115d0aebd39861d9ab5de807ffcd47ef2b7ee95791b40e6d8b60bef9a9da71
+
+共通 master fingerprint 54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2
+geo a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55
+#91 schema1。初期＋全日＋footerでsession,us,usec,usec_search,usec_quote,match_usec,elapsedのみ除外しJSON値を許容差なしで照合。計測有無はさらにposition、detail=false比較はdetail,staple,launch,schema,homes,profitを除外。#95比較はlaunch除外。独立金額検算は#91継承（絶対差1e-7未満）。
+短期原本バイト数 R0 20257757 / R1 20264664＋obs 4322185 / R2 20257006 / R3 20274136 / quiet 20258923 / detail 3123780。hashは進捗末尾。短期5本並行の最長約99秒、detail別約39秒。ピークRSS未取得。旧新版ともフルimport未実施。実行コピーとリポジトリのdata差は無関係なevents/fixtures/ev1c1のみ。
+実装5ファイル SHA256
+01c5a3eea52322f62e908f6478bcbad7e050aded5396e25bff03d9c60522e670  scripts/mr4_sandbox.gd
+4aa8e0e81daabe7fdaba822fda8b2480f346c4dfa0809601b7ce6c1e86d4fe4b  scripts/mr4_trade.gd
+567cbe094c89e3f56828fac793e4e242527fc438b575dca9bc07ea277f6e9022  scripts/mr5b_dispatch.gd
+332e99ed6f22f8bfe9f8a7ad0b3799cb5b376279026504e74f45326bd8e20d22  scripts/mr5b_position.gd
+9bc9415b975754b00541a16c1256e9d75b290a0bab2beb14ccd0e3c006dd7f3c  scripts/mr5b_position_start.gd
