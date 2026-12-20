@@ -134,6 +134,7 @@ func closure_for(day: int) -> Array:
     return []
 
 
+var placement := {}
 var position_mode := "off"
 var position_observe := true
 
@@ -194,11 +195,15 @@ func start(world: World, factor := 2, shock := false, ale := false, relay_mode :
         for id in ids:
             homes[id] = HOMES.get(id, Carrier.HOMES.get(id))
         intel.show_issued = true
+    var starts := homes.duplicate()
+    if position in ["placement_v1", "both_v1"]:
+        placement = preload("res://scripts/mr5b_position_start.gd").select_starts(areas, w.adj, core.get_nominal())
+        starts.merge(placement.starts, true)
     if competing:
         for id in homes:
             if not areas.has(id):
                 npc_lots[id] = {}
-            w.traders.append({"id": id, "city": homes[id], "cash": 200.0, "cap": 30,
+            w.traders.append({"id": id, "city": starts[id], "cash": 200.0, "cap": 30,
                 "cargo": {}, "key_items": {}, "enroute": false, "dest": "",
                 "arrival_day": 0, "last_arrival_day": 119})
     for npc in w.traders:
