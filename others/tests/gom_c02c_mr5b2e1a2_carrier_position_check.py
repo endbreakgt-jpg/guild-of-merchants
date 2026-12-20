@@ -73,9 +73,50 @@ def placement(h,mode):
     return scores,result
 
 
+def transport(rows):
+    """Rebuild physical arrival schedules from starts and road master."""
+    durations={r['route_id']:r['days'] for r in roads}
+    active={}
+    background={}
+    for row in rows:
+        day=row['day']
+        expected={i:t for i,t in active.items() if t['eta']==day}
+        assert len(row['arrivals'])==len(expected)
+        for event in row['arrivals']:
+            i=event['actor']
+            old=active.pop(i)
+            assert old==expected[i]
+            paid=[dict(j,reserved_goods=0,reserved_reward=0) for j in old['jobs']]
+            assert event['trip']==dict(old,jobs=paid)
+        for event in row['npc']:
+            if 'trip' not in event:
+                continue
+            t=event['trip']
+            i=t['actor']
+            assert i not in active and t['departure_day']==day and i==event['actor']
+            assert t['eta']==day+durations[t['fare']['edge']]
+            assert all(j['eta']==t['eta'] and j['actor']==i for j in t['jobs'])
+            active[i]=t
+        assert {a['id']:a['carrier_job'] for a in row['fleet'] if 'carrier_job' in a}==active
+        for a in row['fleet']:
+            if a['id'] in active:
+                t=active[a['id']]
+                assert a['enroute'] and (a['city'],a['dest'],a['arrival_day'])==(t['src'],t['dest'],t['eta'])
+        for job in row['shipment']['jobs']:
+            key=str(job['job_id'])
+            assert key not in background and job['departure_day']==day-1
+            assert job['eta']==day-1+durations[job['route']]
+            background[key]=job
+        for job in row['received']['jobs']:
+            old=background.pop(str(job['job_id']))
+            assert old['eta']==day and all(old[k]==job[k] for k in ('src','dest','quantity','pid','goods'))
+        assert row['bg']==background and all(j['eta']>day for j in background.values())
+
+
 def check(file,n,mode=None):
     h,rows,f=audit(file)
     days(rows,n)
+    transport(rows)
     assert h['initial']['day']==119 and h['profit']=='guard_v1' and h['auto'] and float(h['scale'])==.025
     assert h['seed']==40401 and h['homes']==HOMES
     ids=[a['id'] for a in h['initial']['fleet']]
