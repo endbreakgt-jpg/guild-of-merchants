@@ -4,3 +4,4 @@ PR #96 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/96
 docs/phase4c02c-mr5b2e1a2-carrier-position-20261220
 others/specs/gom_phase4c02c_mr5b2e1a2_carrier_position_spec_2026-12-20.txt
 U0 設定追加。#95 Bの主食・物流・104キーは比較基準、回送見込は未取得。旧版c3e5fac（mainと同じ実装）120更新開始。A-01全条件起動は統合時。次U1。
+U1 直送choose再利用、本人の既知情報のみ、空荷決済を既存経路へ。reposition_v1 1更新PASS。B-01～04は統合版で固定試験予定。U0 d2f8499。次U2。
