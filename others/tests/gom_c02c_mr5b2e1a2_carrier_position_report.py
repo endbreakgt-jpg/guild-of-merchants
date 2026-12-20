@@ -9,6 +9,8 @@ from gom_c02c_mr5b2d_logistics_evaluation_check import opportunity,household,inp
 source=Path(__file__).with_name('gom_c02c_mr5b2e1a1_order_dispatch_cases.csv')
 fixed={(int(r['day']),r['city']) for r in csv.DictReader(source.open()) if r['cohort']=='order_low'}
 assert len(fixed)==104
+prior_short={(int(r["day"]),r["city"]) for r in csv.DictReader(source.open())}
+assert len(prior_short)==620
 
 
 def gap(ds,lo,hi):
@@ -44,6 +46,9 @@ def summarize(h,rows):
             streak[city]=streak[city]+1 if short else 0
             c.update(wanted=want,unmet=miss,short=int(short),fixed=int(baseline),
                      fixed_short=int(baseline and short),outside_short=int(not baseline and short))
+            if d<=179:
+                c["new_short"]+=int(short and (d,city) not in prior_short)
+                c["resolved"]+=int(not short and (d,city) in prior_short)
             c['max_run']=max(c['max_run'],streak[city])
             demand.append([d,city,int(baseline),want,miss,streak[city]])
         for recipe in detail['industry']['recipes'].values():

@@ -24,7 +24,7 @@ for label in ('R0','R1','R2','R3'):
     for p in data['periods']:
         x=dict(mode=label,lo=p['lo'],hi=p['hi'])
         for k in ('eligible paths evaluated none_known partial no_match price reward capacity cash loss '
-                  'adopted fallback empty empty_cost loaded mixed wanted unmet short fixed fixed_short outside_short '
+                  'adopted fallback empty empty_cost loaded mixed wanted unmet short fixed fixed_short outside_short new_short resolved '
                   'max_run input_short known offers').split():
             x[k]=round(p['counts'].get(k,0),7)
         for key,v in p['conversion']['reposition'].items():
