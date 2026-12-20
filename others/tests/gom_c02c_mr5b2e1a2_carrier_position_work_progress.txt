@@ -18,3 +18,4 @@ a08c2ee1a19c0d48d202caa692972dc3c4cfc7c9c84d91bbfa74a6770561db54  R1.jsonl.obs
 D-02旧 c3e5fac=ff14953実装、#91 runner引数120。Day239 exit0・次197902706、293出発、中継4受注3完了。auditと道路からのETA/到着時確保解除検算OK。301739927 bytes SHA256 b0aa86c2e64ee435222541481ce552315dc0c97607d6379939ea8e1c13003a9a。次は新off検算と全日比較。
 B-04追加 race.gd 実際の先行受注383/456/457後に他便積載、重複なし。対象b29e3b2。初回は競合せず、限定報告で競合を生成。市場のみ進める局所例に統一。
 D-02新 b29e3b2 明示off 120更新Day239 exit0・次197902706。301739888 bytes SHA256 dc876b80db9ab274b5a2c4644115fcb8da088c50766d809a1ef8ff7a316c9cc9。旧版と全日一致。両方#91 audit・追加ETA検算OK（検算c1c7610）。D-03 #95全不足との差集合を追加、再生成/負例再確認OK。次U4。
+U4 E-01 完了。実装b29e3b2・計測dbdee7a・到着競合とETA c1c7610・集計81e0a0c・辞書順反転再確認と提出は最終head。詳細はsummary/reproduce、全47候補starts、実回送moves、短期short。60日比較、正式採用、T3/T4、Windows画面、通常セーブは未実施。次は責任者レビュー。

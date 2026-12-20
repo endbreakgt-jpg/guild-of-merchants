@@ -98,6 +98,13 @@ func play():
     w.city_private[z] = 0
     m.npc_intel.NPC03._visits[z] = report
     assert(P.evaluate(m,id,data)==result)
+    var keys = data.neighbors.keys()
+    keys.reverse()
+    var reversed := {}
+    for city in keys:
+        reversed[city] = data.neighbors[city]
+    data.neighbors = reversed
+    assert(P.evaluate(m,id,data)==result)
     w.city_private[z] = remote
     assert(not m.dispatch.act(m,id,entry(),"finance"))
     assert(not a.enroute and a.cash==200 and w._market_trial_funds()==balance and m.npc_events.is_empty())
