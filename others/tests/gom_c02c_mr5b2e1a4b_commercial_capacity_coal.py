@@ -63,7 +63,7 @@ def coal(e,turns,rows,out):
                         stat['net']+=quote[2]
                         stat['days']+=quote[1]
                         stat['deficit']+=max(0,-quote[2])
-                    if (d in [126,130,134,155,172] and id in ['NPC05','NPC06'] and key==IRON) or (v==0 and quote):
+                    if (d in [126,130,134,155,172] and id in ['NPC05','NPC06'] and key==IRON) or (v==0 and quote) or (key==IRON and v!=7 and quote):
                         examples.append(dict(day=d,id=id,src=src,buy=key,bid=book[key][0],sid=sale[0],
                             open_qty=book[key][1],city=a[0],seen=int(seen),v=v,reasons=' '.join(sorted(reasons)),
                             q=quote and quote[0],days=quote and quote[1],net=quote and quote[2],cost=quote and quote[3],
