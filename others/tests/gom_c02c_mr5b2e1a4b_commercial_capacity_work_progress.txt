@@ -2,10 +2,7 @@ MR-5b-2e-1a-4b 作業進捗　2026-12-21
 基準main be069b7d2fb02e690bc986567dd10a8e142f8cbe
 仕様 others/specs/gom_phase4c02c_mr5b2e1a4b_commercial_capacity_spec_2026-12-21.txt
 検証 others/tests/gom_phase4c02c_mr5b2e1a4b_commercial_capacity_test_2026-12-21.txt
-設計・検証票登録。実装と試験は未着手。
-U0 未着手　#99原本と観測範囲の照合
-U1 未着手　正規見積と仮想条件の局所検証
-U2 未着手　商人の負荷と木炭制約
-U3 未着手　対象外候補の供給リスク
-U4 未着手　再現確認と5aへの引継ぎ
 各Uで対象SHA、実施範囲、検算、未達、次作業を更新。
+PR100 docs/phase4c02c-mr5b2e1a4b-commercial-capacity-20261221 元d03a8a946ebdbf7b6329431d79498c6deb66a894
+U0 #99 9d5c595から本体・運用差分なし。R1、board、obsは#99 checksのSHA256と一致。#96 schema1、#99と同じmaster/geo。初期119＋60更新、手番前morning、手番後fleet/decisions、出荷直前boardとslots、入出荷・中継履歴は再利用。背景出荷119～178→翌日更新・到着→9人交替手番。本人の他市認識、手番別保護後売却限度・利用可能資金、後続担当可否が欠けるため隔離観測。閉鎖なし。
+見積 #99約355秒＋短期約40秒。540手番、重点27枠を含む出荷日だけ追加。主対象は2起点×540×8、棄却理由を記録。試験コピーのみ、観測有無同値後1回、仮想別走行なし。次U1正規見積検算。
