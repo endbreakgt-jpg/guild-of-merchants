@@ -157,6 +157,13 @@ func _ready() -> void:
         startup_error = "invalid carrier position mode"
         $Status.text = startup_error
         return
+    var freight := preload("res://scripts/mr5b_infra_config.gd").mode(OS.get_cmdline_user_args())
+    if freight != "legacy" and (freight == "invalid" or competition != "carrier_v1" or background != "background_v1" \
+            or factor != 1 or shock == "rt01_v1" or ale == "ale_v1" or relay != "relay_v1" \
+            or auto != "auto_v1" or profit != "guard_v1" or position_mode != "reposition_v1"):
+        startup_error = "invalid infrastructure configuration"
+        $Status.text = startup_error
+        return
     var candidate := World.new()
     candidate.name = "World"
     var selected := candidate.select_mr4_sandbox(self)
@@ -166,7 +173,7 @@ func _ready() -> void:
         selected = candidate.economy_profile_status()
     if selected.ok:
         market = preload("res://scripts/mr4_trade.gd").new()
-        if market.start(candidate, factor, shock == "rt01_v1", ale == "ale_v1", relay == "relay_v1", auto == "auto_v1", profit, position_mode):
+        if market.start(candidate, factor, shock == "rt01_v1", ale == "ale_v1", relay == "relay_v1", auto == "auto_v1", profit, position_mode, freight):
             world = candidate
             $Status.hide()
             if render:

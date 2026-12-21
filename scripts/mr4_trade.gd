@@ -139,7 +139,7 @@ var position_mode := "off"
 var position_observe := true
 
 
-func start(world: World, factor := 2, shock := false, ale := false, relay_mode := false, auto_mode := false, profit := "off", position := "off") -> bool:
+func start(world: World, factor := 2, shock := false, ale := false, relay_mode := false, auto_mode := false, profit := "off", position := "off", freight := "legacy") -> bool:
     if w != null or world._mr4_owner == null or world.get_parent() != world._mr4_owner \
             or not world._mr4_scene(world._mr4_owner) or world._market_trial == null:
         return false
@@ -157,6 +157,8 @@ func start(world: World, factor := 2, shock := false, ale := false, relay_mode :
     if not position in ["off", "reposition_v1", "placement_v1", "both_v1"]:
         return false
     if position != "off" and (profit != "guard_v1" or factor != 1 or w._mr4_owner.background != "background_v1"):
+        return false
+    if freight != "legacy" and (not freight in ["adjacent8", "infra8"] or position != "reposition_v1" or shock or ale):
         return false
     position_mode = position
     _profit = profit
@@ -184,7 +186,14 @@ func start(world: World, factor := 2, shock := false, ale := false, relay_mode :
     competing = w._mr4_owner.competition != "off"
     if w._mr4_owner.competition == "carrier_v1":
         if w._mr4_owner.background == "background_v1":
-            background = preload("res://scripts/mr5bb_background.gd").new()
+            if freight == "infra8":
+                background = load("res://scripts/mr5b_infra.gd").new()
+            else:
+                background = preload("res://scripts/mr5bb_background.gd").new()
+            if freight != "legacy":
+                background.goods_filter = preload("res://scripts/mr5b_infra_config.gd").goods(w.products)
+                if background.goods_filter.is_empty():
+                    return false
             if not background.configure(w, factor):
                 return false
         areas = Carrier.areas(w.adj)
