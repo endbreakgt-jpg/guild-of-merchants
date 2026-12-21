@@ -9,3 +9,4 @@ SHA256
 e56569a4a702639133df88fec039c81457afb81d6a3b04524a1be2bddba3470d  plain.jsonl
 b9ec619c353094f5e598e983a6f1eb7e0ab414e74965f7b9e9a0502854c98162  traced.jsonl
 d2ed408b2da3b100679098ab99dcca4a3a7bcd125c23ef3c48d5cfe30ff61310  traced.jsonl.obs
+U4 OK verify.pyで11表再生成、CSV全バイト一致。動的条件比較、T3/T4、通常ゲーム・Windows画面は対象外。
