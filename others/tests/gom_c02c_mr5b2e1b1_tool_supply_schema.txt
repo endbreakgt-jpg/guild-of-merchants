@@ -1,0 +1,9 @@
+PR98　数値は計算後に小数9桁まで、個・G・日・%を使用。lo/hi両端を含む20日窓と通算を加算しない。空欄は分母なし、観測外または非対象。
+rated　日量=base×scale×suit×tech×share/100。siteの末尾番号はレシピ。inputsは原料日量。鉱山と製鉄・鍛冶を分ける。
+balance　全国の期首＋国内産出＋域外実入荷＋補正−原料投入−維持−その他消費−域外流出＝期末。MR4の当該条件はcore.prepareに外部入荷辞書なし、域外流出処理なし。incomingゼロを照合。import_pctは国内産出＋域外入荷が正の場合のみ算出。港設定から推定しない。town/merchant/depot/roadは都市・商人保有・中継保管・輸送中。0接尾は期首。reservedは倉庫＋輸送中の内数。direct/relay/backgroundは国内到着のみ、中継は最終納品一回。merchant_pick/saleは利益商人の引取/販売を別々に示し足さない。
+routes　RE0016の在庫・流入・用途。sourcesは出所を直接追える直送/中継/背景のみ。iron_deliveryは製鉄用途の納品。iron_buy_daysは手番前に製鉄買いがある日、pairedは同品別都市売り併存。配車・採算を意味しない。
+recipes　工程×日×原料。targetは設備反映後の産出希望、wantは原料希望、shortは希望−割当、unusedは割当−使用。bindingは最小割当比が1未満の品（同率併記）。同じ在庫の再割当を含む。複数原料行で産出を重複加算しない。sitesは工程集計、maintenance_days_qtyは延べ未充足、同一鍛冶の2行は設備共通。
+food　主食6品の当日希望と通常・代替使用、未充足は#94換算。buy_linesは消費後・NPC手番前の生活買い行日、sell_elsewhereは他市売り併存行日。納品は生活用途のみ、当日消費への寄与は断定しない。
+timeline　各穀物生産地日。start=0は周期前。維持直前のfree/assignedは市内自由在庫と当該用途専用分。availableは利用許可、other_allowanceは他の維持用途への許可合計。competingは必要量に対して許可不足かつ同市他用途へ許可あり。因果ではない。newは期限到来時だけの新規必要、needは当日の必要残、expiredは前周期の失効、remainは使用後。cyclesのexpired_nextは次周期に接続できる場合のみ。未開始のrequiredは規格値。
+発注は維持後のlocal_supply予測。rawは予測不足から期末所有を控除、smallは延長90日での小口判定量、previousは前注文ID、firmは予測に使用した入荷、qtyは発注意向。sell_id/ask/unitsは発行時のRE0016売り。cashは日末民間残高。toolsは生産地日と期間集計。belowは整数未満、waitは再発注点待ち、coveredは現地充足扱い。shortは維持未充足日、stock_zeroはそのうち自由＋割当在庫ゼロ、overlapはshortとbelow重複。repeatedは残不足の延べ量。sellerは他市に売りあり、ask_onlyは日末残高が提示単価以上の参考件数で支払保証ではない。
+sensitivity　L以外固定。rated/base/delta/net_fixed/wantedは主食換算、ratio_pctは希望量比。mines　ratedは定格、observed_outputは実産出固定で主鉱山のみ除く。reference_needはそれぞれ製鉄定格需要と実使用。gapは各基準の供給差の不足側、vs_rated_gapは定格需要との不足。期首在庫・国内移送・輸入は加えない。
