@@ -1,0 +1,5 @@
+day,id,sell,buy,purpose,available,units,peer,accepted
+123,NPC05,132,470,RE0016/industry:RE0016:IRON/PR053/buy,21,3,NPC07,1
+123,NPC05,132,528,RE0015/household/PR053/buy,21,1,,0
+123,NPC05,132,529,RE0015/industry:RE0015:TIN/PR053/buy,21,6,,0
+123,NPC05,132,472,RE0016/industry:RE0016:TIN/PR053/buy,21,7,NPC07,0

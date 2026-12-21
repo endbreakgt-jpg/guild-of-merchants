@@ -1,0 +1,178 @@
+day,id,src,buy,bid,sid,open_qty,city,seen,v,reasons,q,days,net,cost,peer,path,decision,selected,direct_departed
+126,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,0,info,,,,,,,loaded,0,0
+126,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,1,area peer,,,,,,,loaded,0,0
+126,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,2,info,,,,,,,loaded,0,0
+126,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,3,info,,,,,,,loaded,0,0
+126,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,4,info,,,,,,,loaded,0,0
+126,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,5,info,,,,,,,loaded,0,0
+126,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,6,info,,,,,,,loaded,0,0
+126,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,7,peer,,,,,,,loaded,0,0
+126,NPC05,RE0014,RE0015/household/PR053/buy,528,132,1,RE0014,1,0,,1,1,2.1125,2.1375,,RE0014 RE0015,loaded,0,0
+126,NPC05,RE0014,RE0015/industry:RE0015:TIN/PR053/buy,529,132,7,RE0014,1,0,,6,1,7.175,3.325,,RE0014 RE0015,loaded,1,1
+126,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0014,0,0,info position route,,,,,,,loaded,0,0
+126,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0014,0,1,position route,,,,,,,loaded,0,0
+126,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0014,0,2,info route,,,,,,,loaded,0,0
+126,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0014,0,3,info position route,,,,,,,loaded,0,0
+126,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0014,0,4,info position route,,,,,,,loaded,0,0
+126,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0014,0,5,info position route,,,,,,,loaded,0,0
+126,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0014,0,6,info position route,,,,,,,loaded,0,0
+126,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0014,0,7,route,,,,,,,loaded,0,0
+126,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,0,busy info position route,,,,,,,transit,0,0
+126,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,1,busy position route,,,,,,,transit,0,0
+126,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,2,busy info route,,,,,,,transit,0,0
+126,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,3,info position route,,,,,,,transit,0,0
+126,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,4,busy info position route,,,,,,,transit,0,0
+126,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,5,busy info position route,,,,,,,transit,0,0
+126,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,6,busy info position route,,,,,,,transit,0,0
+126,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,7,route,,,,,,,transit,0,0
+126,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0013,1,0,busy info position route,,,,,,,transit,0,0
+126,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0013,1,1,busy position route,,,,,,,transit,0,0
+126,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0013,1,2,busy info route,,,,,,,transit,0,0
+126,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0013,1,3,info position route,,,,,,,transit,0,0
+126,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0013,1,4,busy info position route,,,,,,,transit,0,0
+126,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0013,1,5,busy info position route,,,,,,,transit,0,0
+126,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0013,1,6,busy info position route,,,,,,,transit,0,0
+126,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0013,1,7,route,,,,,,,transit,0,0
+128,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,1,,3,2,6.375,7.125,NPC07,RE0014 RE0015 RE0016,loaded,0,0
+128,NPC05,RE0014,RE0015/household/PR053/buy,528,132,1,RE0014,1,0,,1,1,2.1125,2.1375,,RE0014 RE0015,loaded,1,1
+128,NPC05,RE0014,RE0015/industry:RE0015:TIN/PR053/buy,529,132,1,RE0014,1,0,,1,1,2.1125,2.1375,,RE0014 RE0015,loaded,0,0
+130,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,0,info,,,,,,,loaded,0,0
+130,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,1,area loss peer peer_area terms,,,,,,,loaded,0,0
+130,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,2,info,,,,,,,loaded,0,0
+130,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,3,info,,,,,,,loaded,0,0
+130,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,4,info,,,,,,,loaded,0,0
+130,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,5,info,,,,,,,loaded,0,0
+130,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,6,info,,,,,,,loaded,0,0
+130,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,0,7,,3,4,2.575,10.925,NPC07,RE0014 RE0015 RE0016,loaded,0,0
+130,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0014,0,0,info position route,,,,,,,loaded,0,0
+130,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0014,0,1,position route,,,,,,,loaded,0,0
+130,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0014,0,2,info route,,,,,,,loaded,0,0
+130,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0014,0,3,info position route,,,,,,,loaded,0,0
+130,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0014,0,4,info position route,,,,,,,loaded,0,0
+130,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0014,0,5,info position route,,,,,,,loaded,0,0
+130,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0014,0,6,info position route,,,,,,,loaded,0,0
+130,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0014,0,7,route,,,,,,,loaded,0,0
+130,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,0,position route stale,,,,,,,explore,0,0
+130,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,1,position route,,,,,,,explore,0,0
+130,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,2,route stale,,,,,,,explore,0,0
+130,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,3,position route stale,,,,,,,explore,0,0
+130,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,4,position route stale,,,,,,,explore,0,0
+130,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,5,position route stale,,,,,,,explore,0,0
+130,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,6,position route stale,,,,,,,explore,0,0
+130,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,7,route,,,,,,,explore,0,0
+130,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0013,1,0,position route,,,,,,,explore,0,0
+130,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0013,1,1,position route,,,,,,,explore,0,0
+130,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0013,1,2,route,,,,,,,explore,0,0
+130,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0013,1,3,position route,,,,,,,explore,0,0
+130,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0013,1,4,position route,,,,,,,explore,0,0
+130,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0013,1,5,position route,,,,,,,explore,0,0
+130,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0013,1,6,position route,,,,,,,explore,0,0
+130,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0013,1,7,route,,,,,,,explore,0,0
+134,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,2,RE0013,1,0,busy position stale,,,,,,,relay,0,0
+134,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,2,RE0013,1,1,busy position,,,,,,,relay,0,0
+134,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,2,RE0013,1,2,busy stale,,,,,,,relay,0,0
+134,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,2,RE0013,1,3,position stale,,,,,,,relay,0,0
+134,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,2,RE0013,1,4,busy position stale,,,,,,,relay,0,0
+134,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,2,RE0013,1,5,busy position stale,,,,,,,relay,0,0
+134,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,2,RE0013,1,6,busy position stale,,,,,,,relay,0,0
+134,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,2,RE0013,1,7,contract,,,,,,,relay,0,0
+134,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,2,RE0013,1,0,busy position route,,,,,,,relay,0,0
+134,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,2,RE0013,1,1,busy position route,,,,,,,relay,0,0
+134,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,2,RE0013,1,2,busy route,,,,,,,relay,0,0
+134,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,2,RE0013,1,3,position route,,,,,,,relay,0,0
+134,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,2,RE0013,1,4,busy position route,,,,,,,relay,0,0
+134,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,2,RE0013,1,5,busy position route,,,,,,,relay,0,0
+134,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,2,RE0013,1,6,busy position route,,,,,,,relay,0,0
+134,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,2,RE0013,1,7,route,,,,,,,relay,0,0
+134,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0016,1,0,capacity info position route stale,,,,,,,explore,0,0
+134,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0016,1,1,capacity position route,,,,,,,explore,0,0
+134,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0016,1,2,capacity info route stale,,,,,,,explore,0,0
+134,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0016,1,3,capacity info position route stale,,,,,,,explore,0,0
+134,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0016,1,4,info position route stale,,,,,,,explore,0,0
+134,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0016,1,5,capacity info position route stale,,,,,,,explore,0,0
+134,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0016,1,6,capacity info position route stale,,,,,,,explore,0,0
+134,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0016,1,7,route,,,,,,,explore,0,0
+134,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0016,1,0,capacity info position route,,,,,,,explore,0,0
+134,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0016,1,1,capacity position route,,,,,,,explore,0,0
+134,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0016,1,2,capacity info route,,,,,,,explore,0,0
+134,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0016,1,3,capacity info position route,,,,,,,explore,0,0
+134,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0016,1,4,info position route,,,,,,,explore,0,0
+134,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0016,1,5,capacity info position route,,,,,,,explore,0,0
+134,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0016,1,6,capacity info position route,,,,,,,explore,0,0
+134,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0016,1,7,route,,,,,,,explore,0,0
+155,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0019,1,0,busy position,,,,,,,transit,0,0
+155,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0019,1,1,busy position,,,,,,,transit,0,0
+155,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0019,1,2,busy,,,,,,,transit,0,0
+155,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0019,1,3,position,,,,,,,transit,0,0
+155,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0019,1,4,busy position,,,,,,,transit,0,0
+155,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0019,1,5,busy position,,,,,,,transit,0,0
+155,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0019,1,6,busy position,,,,,,,transit,0,0
+155,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0019,1,7,,3,4,2.575,10.925,NPC07,RE0014 RE0015 RE0016,transit,0,0
+155,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0019,1,0,busy position route stale,,,,,,,transit,0,0
+155,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0019,1,1,busy position route,,,,,,,transit,0,0
+155,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0019,1,2,busy route stale,,,,,,,transit,0,0
+155,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0019,1,3,position route stale,,,,,,,transit,0,0
+155,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0019,1,4,busy position route stale,,,,,,,transit,0,0
+155,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0019,1,5,busy position route stale,,,,,,,transit,0,0
+155,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0019,1,6,busy position route stale,,,,,,,transit,0,0
+155,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0019,1,7,route,,,,,,,transit,0,0
+155,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0020,1,0,position route,,,,,,,explore,0,0
+155,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0020,1,1,position route,,,,,,,explore,0,0
+155,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0020,1,2,route,,,,,,,explore,0,0
+155,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0020,1,3,position route,,,,,,,explore,0,0
+155,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0020,1,4,position route,,,,,,,explore,0,0
+155,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0020,1,5,position route,,,,,,,explore,0,0
+155,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0020,1,6,position route,,,,,,,explore,0,0
+155,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0020,1,7,route,,,,,,,explore,0,0
+155,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0020,1,0,position route stale,,,,,,,explore,0,0
+155,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0020,1,1,position route,,,,,,,explore,0,0
+155,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0020,1,2,route stale,,,,,,,explore,0,0
+155,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0020,1,3,position route stale,,,,,,,explore,0,0
+155,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0020,1,4,position route stale,,,,,,,explore,0,0
+155,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0020,1,5,position route stale,,,,,,,explore,0,0
+155,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0020,1,6,position route stale,,,,,,,explore,0,0
+155,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0020,1,7,route,,,,,,,explore,0,0
+171,NPC05,RE0014,RE0015/household/PR053/buy,800,132,1,RE0014,1,0,,1,1,2.1125,2.1375,,RE0014 RE0015,loaded,0,0
+171,NPC05,RE0014,RE0015/industry:RE0015:TIN/PR053/buy,708,132,1,RE0014,1,0,,1,1,2.1125,2.1375,,RE0014 RE0015,loaded,1,1
+171,NPC07,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0015,1,2,,3,2,6.375,7.125,NPC05,RE0014 RE0015 RE0016,loaded,0,0
+171,NPC09,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0009,1,2,,3,2,6.375,7.125,NPC05,RE0014 RE0015 RE0016,loaded,0,0
+172,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0015,1,0,position,,,,,,,loaded,0,0
+172,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0015,1,1,position,,,,,,,loaded,0,0
+172,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0015,1,2,,3,2,6.375,7.125,NPC07,RE0014 RE0015 RE0016,loaded,0,0
+172,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0015,1,3,position,,,,,,,loaded,0,0
+172,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0015,1,4,position,,,,,,,loaded,0,0
+172,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0015,1,5,position,,,,,,,loaded,0,0
+172,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0015,1,6,position,,,,,,,loaded,0,0
+172,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0015,1,7,,3,2,6.375,7.125,NPC07,RE0014 RE0015 RE0016,loaded,0,0
+172,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0015,1,0,position route stale,,,,,,,loaded,0,0
+172,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0015,1,1,position route,,,,,,,loaded,0,0
+172,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0015,1,2,route stale,,,,,,,loaded,0,0
+172,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0015,1,3,position route stale,,,,,,,loaded,0,0
+172,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0015,1,4,position route stale,,,,,,,loaded,0,0
+172,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0015,1,5,position route stale,,,,,,,loaded,0,0
+172,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0015,1,6,position route stale,,,,,,,loaded,0,0
+172,NPC05,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0015,1,7,route,,,,,,,loaded,0,0
+172,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0020,1,0,position route,,,,,,,explore,0,0
+172,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0020,1,1,position route,,,,,,,explore,0,0
+172,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0020,1,2,route,,,,,,,explore,0,0
+172,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0020,1,3,position route,,,,,,,explore,0,0
+172,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0020,1,4,position route,,,,,,,explore,0,0
+172,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0020,1,5,position route,,,,,,,explore,0,0
+172,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0020,1,6,position route,,,,,,,explore,0,0
+172,NPC06,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0020,1,7,route,,,,,,,explore,0,0
+172,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0020,1,0,position route stale,,,,,,,explore,0,0
+172,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0020,1,1,position route,,,,,,,explore,0,0
+172,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0020,1,2,route stale,,,,,,,explore,0,0
+172,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0020,1,3,position route stale,,,,,,,explore,0,0
+172,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0020,1,4,position route stale,,,,,,,explore,0,0
+172,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0020,1,5,position route stale,,,,,,,explore,0,0
+172,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0020,1,6,position route stale,,,,,,,explore,0,0
+172,NPC06,RE0001,RE0016/industry:RE0016:IRON/PR053/buy,470,3,3,RE0020,1,7,route,,,,,,,explore,0,0
+172,NPC09,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0008,1,2,,3,2,8.275,5.225,NPC05,RE0014 RE0015 RE0016,return,0,0
+173,NPC09,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0009,1,2,,3,2,8.275,5.225,NPC07,RE0014 RE0015 RE0016,loaded,0,0
+174,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0015,1,2,,3,2,6.375,7.125,NPC07,RE0014 RE0015 RE0016,reposition,0,0
+175,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,1,3,,3,2,6.375,7.125,NPC07,RE0014 RE0015 RE0016,loaded,0,0
+175,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0014,1,6,,3,7,-3.125,16.625,NPC09,RE0014 RE0015 RE0016,loaded,0,0
+178,NPC05,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0013,1,2,,3,2,6.375,7.125,NPC07,RE0014 RE0015 RE0016,wait,0,0
+179,NPC07,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0015,1,2,,3,3,4.475,9.025,NPC05,RE0014 RE0015 RE0016,loaded,0,0
+179,NPC09,RE0014,RE0016/industry:RE0016:IRON/PR053/buy,470,132,3,RE0012,1,2,,3,3,4.475,9.025,NPC05,RE0014 RE0015 RE0016,loaded,0,0
