@@ -1,0 +1,29 @@
+PR97 Linux x86_64 Godot 4.3.stable.official.77dcf97d8 公式ZIP SHA512確認。Python3 assert有効。走行元2d58547630f3015b99f81e100e1b54dc60e52952、基準main 2a52bd521829ba8f56032ae605b2ded3993c3c21。
+#96 runner schema1＋launch、同じ実装5ファイル、追加観測なし。#96 reproduce末尾SHAをsha256sum -cで確認。#96 D02 旧版対off 120日全日＋次乱数同値を継承。今回の60更新はT2/T3代替ではない。
+#95 B91.jsonl 7e6447ff3002eb34c42544c9a1e7e8bf1935133ca52a848c1c1f1cabc7b4344b、obs cee7d7ff1e1153e4d0599161fc6a4d13aa33f9801c6a078ffd1ad341b94bb2f9 は過去登録値。今回はcases.csvと#95集計を対照、obs固有の発注時点は比較しない。
+全条件 seed40401 Day119 Durton待機500G/40、物流6＋利益3各200G。carrier_v1、外乱なし。先頭8日を#96 short.csv非時間列で比較、旧原本自体の全状態比較不可。session/us/usec/usec_search/usec_quote/match_usec/elapsedは実行依存。
+共通 master fingerprint 54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2
+geo a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55
+set -eu
+G=$(bash tools/godot/resolve_godot43.sh --check)
+cd ../r
+export XDG_DATA_HOME="$PWD/../$1-data" XDG_CONFIG_HOME="$PWD/../$1-config" XDG_CACHE_HOME="$PWD/../$1-cache"
+time "$G" --headless --script others/tests/gom_c02c_mr5b2e1a2_carrier_position_run.gd -- "$PWD/../$1.jsonl" 60 --mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=guard_v1 --mr5bb=background_v1 --mr5bb-factor=0.025 --mr5b2e1a2="$2" >../$1.log 2>&1
+
+上のset -euから始まる部分をリポジトリの隣のrun97として使用。作業コピーを隣のrへgit archive 2d58547 | tar -x -C ../rで展開。初回は共通手順 bash tools/godot/resolve_godot43.sh でGを確定し (cd ../r && "$G" --headless --import)。今回editor importはclass cache作成後にcowdata.hで異常終了。全import成功とはしない。既存cache上で各runnerの起動・ログ・footerを別途確認。試験コマンドはルートで実行。生原本が残る場合は再走不要。
+z=others/tests/gom_c02c_mr5b2e1a3_carrier_evaluation
+python3 -B ${z}_test.py
+bash ../run97 R0 off
+bash ../run97 R1 reposition_v1
+bash ../run97 R2 placement_v1
+for tag in R0 R1 R2; do python3 -B ${z}_audit.py .. "$tag"; done
+python3 -B ${z}_report.py .. ../out R0 R1 R2
+走行は分離XDGで重なった時間あり。走行条件に依存しない集計開発と並行し、R3判定は必ず全単独検算後。出力は隣のR番号.jsonl、.log、.json（中間）、out_*.csv。独立検算は#96 check経由で#91/#89 audit、transport、placementを使用。再計算にゲームは不要。PR headの集計コードを使用する。
+
+両単独検算後にgate.txtをa679e4cで先行登録。R3はこの判断でのみ実施。
+bash ../run97 R3 both_v1
+python3 -B ${z}_audit.py .. R3
+python3 -B ${z}_report.py .. ../out R0 R1 R2 R3
+python3 -B ${z}_production.py .. ../out R0 R1 R2 R3
+python3 -B others/tests/gom_c02c_mr5b2e1a1_order_dispatch_base.py ../R0.jsonl
+同じ原本から再出力する場合は../outを別名にして各CSVをcmp。同じ原本なら時刻列込みで一致。別走行のバイトhashは時間・session依存。Gitの登録対象は小集計と検証用コードのみ。既存の原本があれば調整せずaudit.pyから再利用する。
