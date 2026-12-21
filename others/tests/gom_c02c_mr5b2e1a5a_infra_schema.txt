@@ -1,0 +1,10 @@
+MR-5b-2e-1a-5b schema 1　seed40401、日付はゲーム内絶対日、金額G
+#96 carrier_position_run.gd のJSONLを継承。ヘッダinitialは119日、scaleは旧方式・限定方式が0.025、新方式がinfra8。旧・限定はファイル名と起動引数を必ず併記する。footerはcomplete/day/rng。詳細なしlightは初期frame、日次frame＋shipment/received、footerのみ。
+日次day=dはd-1出荷→日替りcore→d背景着→広域便→委託到着→既存NPC手番後。出荷・着荷を同一日扱いしない。背景処理で手番や乱数を追加しない。
+shipment.jobsは新規出荷、received.jobsは最終到着、bgは未着、receiptsは全方式の入荷予約。新方式はjob_idが整数1個ごとの予約、contractは同一出荷・売買組の先頭ID。個別ETAで枝分かれを表す。元注文の残数はbookで既に減算済み。
+path.cities/edges/lengths/daysは契約固定。indexは次の通過対象辺（0起点）、elapsedは通過済み日数で時計値ではない。entered/edge_etaは直近進入と辺着日、etaは最終予定。waitingはcities[index]で中継待機、wait_sinceは待機開始日、transitは移動中。遅延は出荷処理で予約を翌日方向へ繰り延べ、直後のcore.prepareで参照。期末の辺着は次回出荷前のため待機0日も含む。
+goodsは額面、reserved_goodsは未払商品代、feeは当初運賃、freightは運賃残。received.edgesは[予約,街道,始点,終点,始点還流,終点還流]。沿線民間への支払は商品代と別。中継で商品は市場に入らない。shipment.ticksは配分後残容量（1/8サイズ）。delayedはID→更新後ETA、resumedは再進入ID列。
+daily.csvはmode,dayで一意。usはrunnerの日次計測（frame採取等含む、行書出し前）、logistics_usは出荷と着荷の内部計時合計（入口検証等を除く）。単位μs。
+candidatesは配分前候補数（旧式で枠なしは空欄）、rebuildsは経路構築累計（初回含む）、replan_days/scansは背景物流の再予測延べ日数/走査数。sent/arrivedは新規出荷/最終受取個数、open_contractsは未完契約数、pendingは未着個数、waitingはうち中継待機個数、max_waitは現在の最長中継待ち、max_ageは未着の最長出荷後経過日。delayed/resumedは当日の延期・待機からの進入個数。
+held_goods/held_feeは期末確保残、seller/fareはその日の商品・運賃支払。capacity/funds/price/routeは候補作成時の第1辺・買い予算・採算・経路による除外組数、protectionは外販不可の売り注文数、supplyは売り候補なしの買い注文数。順位競合後の未配分は含まない。空欄は適用外または未記録。
+perf.csvは各8更新。p50は中央値、p95は昇順ceil(0.95n)番、maxは最大。その他は期間計、peak_は日次最大。hash.csvは登録対象外の原本バイト数とSHA256。計時値があるため別走行のhash一致は要求しない。

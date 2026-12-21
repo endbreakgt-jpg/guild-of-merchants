@@ -18,3 +18,4 @@ U3旧側 a6faafa6相当 R1省略 seed40401 old101 120。Day239完走 exit0 次19
 b3ae07fc3ef671c8da025a7df2e394e90d978ce87c3959c00aa2bcadb337adb3  ../old101.jsonl
 U3完了 新側7547d8b legacy R1 seed40401 new101 120。Day239 exit0 次197902706。audit.py new101 PASS。旧側と初期・全120更新・footer一致。次U4集計とレビュー準備。
 89d6bbcc32d2d557bba2b3ec18449ffeb4dbbeacbcbe0fcd8d0ddd86e673dc9e  ../new101.jsonl
+U4 f08c7bef基準。集計2回cmp一致。summary/checks/schema/reproduceと日次・性能表登録。U0～U4完了、次はPRレビュー。5c・調整・main統合なし。

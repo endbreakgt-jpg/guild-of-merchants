@@ -1,0 +1,32 @@
+MR-5b-2e-1a-5b 再現手順　Linux x86_64、Python 3.12.16（-O禁止）、Bash
+PR #101の本ディレクトリにある最終版を使用。リポジトリ直下から実行する。基準は#100統合a6faafa62f153ba47ad18942dae0c31b85e5e191。実測の旧側はこの基準とscripts・データ・対象runnerが同じ既存作業コピーを使用。新legacyは7547d8bの入口差分から起動、以後legacy用コード変更なし。新方式はe3d5a621のscriptsと同一。監査はa98c5512以降。XDGを分離。既存の4.3クラスキャッシュを利用。新規環境はtools/godot/README.mdに従い必要な場合のみ両方でimportする。
+
+set -eu
+z=others/tests/gom_c02c_mr5b2e1a5a_infra
+d=$(mktemp -d)
+G=$(bash tools/godot/resolve_godot43.sh)
+"$G" --version
+git worktree add --detach "$d/base" a6faafa62f153ba47ad18942dae0c31b85e5e191
+args=(--mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=guard_v1 --mr5bb=background_v1 --mr5bb-factor=0.025 --mr5b2e1a2=reposition_v1)
+(
+ export XDG_DATA_HOME="$d/test-data" XDG_CONFIG_HOME="$d/test-conf" XDG_CACHE_HOME="$d/test-cache"
+ "$G" --headless --script ${z}_unit.gd
+ "$G" --headless --script ${z}_transport.gd -- --mr5b2e1a5=infra8 --expect-reject
+ "$G" --headless --script ${z}_transport.gd -- "${args[@]}" --mr5b2e1a5=infra8 --mr5b2e1a5=legacy --expect-reject
+ "$G" --headless --script ${z}_transport.gd -- "${args[@]}" --mr5b2e1a5=infra8
+)
+bash ${z}_run.sh "$d" . omit101 8
+bash ${z}_run.sh "$d" . leg101 8 --mr5b2e1a5=legacy
+bash ${z}_run.sh "$d" . adj101 8 --mr5b2e1a5=adjacent8
+bash ${z}_run.sh "$d" . infra102 8 --mr5b2e1a5=infra8
+bash ${z}_run.sh "$d" . quiet102 8 --mr5b2e1a5=infra8 --infra-no-metrics
+bash ${z}_run.sh "$d" . light102 8 --mr5b2e1a5=infra8 --infra-no-metrics --infra-light --quiet-position
+python3 -B ${z}_audit.py "$d" short
+bash ${z}_run.sh "$d" "$d/base" old101 120
+bash ${z}_run.sh "$d" . new101 120 --mr5b2e1a5=legacy
+python3 -B ${z}_audit.py "$d" long
+python3 -B ${z}_report.py "$d" "$d/result"
+python3 -B ${z}_report.py "$d" "$d/repeat"
+for k in daily perf hash; do cmp "$d/result_${k}.csv" "$d/repeat_${k}.csv"; done
+
+実行ごとに正常終了、PASS表示、ERRORなしを確認。実測では旧側run.shに同引数の1b1_tool_supply_run.shを使用。T2は読取済の行から逐次比較し、終了後にold101とnew101を個別監査。longは同条件を一括実行。日次集計のrecords(path,mode,n)は期間を指定可能。新方式の独立検算はinfra(path,n)、旧式はlegacy(path,n)。本工程は8更新と旧互換120更新のみ。原本とキャッシュは登録しない。
