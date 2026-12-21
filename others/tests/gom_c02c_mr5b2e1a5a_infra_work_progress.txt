@@ -16,3 +16,5 @@ f6ef91ae30165f39659b356758d6152b76728578dd632b494bf7c8a2ab2f1823  ../quiet102.js
 22660ac02037b3b3d2c0cc3a87ae397fc073f354a217d5d1bb058d09938281b7  ../light102.jsonl
 U3旧側 a6faafa6相当 R1省略 seed40401 old101 120。Day239完走 exit0 次197902706。audit.py old101 PASS、広域引受6・納品5。追加T1は条件不足・重複起動拒否、過大出金・予約ID不一致の不変性、試験中save拒否PASS。新側全日照合待ち。
 b3ae07fc3ef671c8da025a7df2e394e90d978ce87c3959c00aa2bcadb337adb3  ../old101.jsonl
+U3完了 新側7547d8b legacy R1 seed40401 new101 120。Day239 exit0 次197902706。audit.py new101 PASS。旧側と初期・全120更新・footer一致。次U4集計とレビュー準備。
+89d6bbcc32d2d557bba2b3ec18449ffeb4dbbeacbcbe0fcd8d0ddd86e673dc9e  ../new101.jsonl
