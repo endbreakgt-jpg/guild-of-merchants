@@ -19,6 +19,14 @@ def pct(n,d):
 def summarize(label,data,base,tables):
     cells=grid(data['demand'],DAYS,city)
     daily=data['daily']
+    for x in daily:
+        d=x['day']
+        w,u=map(sum,zip(*(cells[d,c] for c in city)))
+        flows=total(x['agents'].values())
+        tables['daily'].append(dict(mode=label,day=d,wanted=w,unmet=u,fill=fill(w,u),net=sum(x['net'].values()),
+            severe=sum(1 for c in city if cells[d,c][0]>0 and fill(*cells[d,c])<50),
+            offers=len(x['known']),loaded=flows['loaded'],empty=flows['empty'],pickup=flows['pickup'],
+            delivered=sum(x['delivered'].values()),cash=flows['cash']))
     for (lo,hi),period in zip(windows,data['periods'],strict=True):
         assert (lo,hi)==(period['lo'],period['hi'])
         days=range(lo,hi+1)
@@ -50,6 +58,11 @@ def summarize(label,data,base,tables):
             add('changes',cohort=cohort,**comp)
             if cohort=='all':
                 close(comp['unmet_gain'],sum(base[k][1] for k in keys)-econ['unmet'])
+        if label=='R0':
+            ref=Path(__file__).with_name('gom_c02c_mr5b2e1_staple_diagnosis_balance.csv')
+            amounts=[float(r['net_eq']) for r in csv.DictReader(ref.open()) if (int(r['lo']),int(r['hi']))==(lo,hi)]
+            assert len(amounts)==6
+            close(econ['net'],sum(amounts))
         work=total(x['works'] for x in segment)
         offers=opportunities([x['known'] for x in segment])
         products=total(x['delivered'] for x in segment)
@@ -96,6 +109,16 @@ def export(folder,prefix,labels):
     base=grid(data['R0']['demand'],DAYS,city)
     for k,v in data.items():
         summarize(k,v,base,tables)
+    for label in labels:
+        for name,key in [('products','pid'),('cities','city')]:
+            for item in {r[key] for r in tables[name] if r['mode']==label}:
+                parts=[r for r in tables[name] if r['mode']==label and r[key]==item]
+                for field in (['qty'] if name=='products' else ['wanted','unmet','net','severe','unmet_gain']):
+                    close(sum(x[field] for x in parts[:-1]),parts[-1][field])
+        for row in (x for x in tables['economy'] if x['mode']==label):
+            subset=[r for r in tables['daily'] if r['mode']==label and row['lo']<=r['day']<=row['hi']]
+            for field in ('wanted','unmet','net','severe','loaded','empty','delivered'):
+                close(sum(x[field] for x in subset),row[field])
     for row in tables['economy']:
         if row['mode']=='R0':
             continue
