@@ -1,0 +1,8 @@
+実績　Day119初期と更新120～179。各20日両端含む。数量は個、日付はゲーム内日。空欄は該当なし。時系列は小数7桁、その他9桁まで。詳細な根拠はsystem、reuse参照。
+products マスター用途フラグ、基本価格÷サイズ。roads 出荷日でfirst～last、ra/rb実効ランク、slots発生、used全使用の内数bulkが8品。slots表は発生日だけの明細（起点/品/個数）、記載のない道日は枠0。窓の出荷日は更新日−1。
+daysPRxxx 商品都市別の60値は左から更新日120～179。空白区切り、値*Nは同値N日。buy/sellは更新後NPC手番前の掲示個数、pre_buy/pre_sellは前日背景選定直前。nearは当該品の隣接売り地点数、slotsはそのうち枠ありの道数。arrは4経路の納品、usedは当日消費・投入、stock日末総在庫、made当日産出、reserved入荷予約残。予約・保管・輸送中を再加算しない。到着前の生産消費はflows.openingで照合。入荷と同日使用を同一物と断定しない。
+statusは出荷時点の観測分類。no_order買いなし、no_sell他市売りなし、remote遠隔売りのみ（全市接続）、no_slot隣接売りあり枠なし、chosen同品同着地採択、other_jobは候補辺全枠が他案件、unknown未判定。価格や保護・予算で候補外の場合も含み、枠待ち確定・拒否理由ではない。
+cities 通算。ratedは設備補正前日量の和、hhは当期通常希望÷単位充足、rawは定格投入、maintenance/supplementsは規定日量、business/publicは倉庫容量÷300・道路次数・港レベル×各規定量÷周期。needはこれら需要の合計、netはrated−need。requestは投入・維持・補助の当日希望に生活・サービス分を加えた参考値（残の反復あり）。no_requestはそのゼロ日、local_coverは当日産出だけで同量以上の日であり実際の引当元は不明。input・maint_used・otherは加工・維持・残りの実使用、raw_gapは希望に対する原料未使用分。last_sellは最終手番前売り残、即時購入保証なし。shippedは背景出荷のみ。
+windowsは各20日。initial_buyは初期の買残。firstは窓内の初回買掲示、arrivalは以後の初納品（同日含む）、waitは差。銘柄・都市単位で注文ID単位の待ちではない。longestは買掲示中の最長無着荷、resumeは窓内既着後に買いあり無着荷を挟み買いのある日に再着、breaksは買いが途切れた回数、open_gapは右端連続無着荷。通算は窓をつなぎ再計算。需要なしと未発注はrequestを併読。
+events 背景sendとbackground、委託dispatchとdirect、広域relay最終着、利益商人pickupとmerchant。dayは更新日、depart実出発（商人は引取日）、endは予定または実着。idは方式内ID、商人はactor。商人の仕入と販売を同じ貨物に結び付けない。balanceのtown,npc,store,roadは都市、商人保有、中継保管、輸送中。流通の二重加算なし。
+静的　60日netから地元相殺後に短日数、発地・着地・街道列の順。reverse=1は同日数内のみ逆順。pathsは配分と同日数別経路、residualは相殺後と引当後の余り、distanceは所要日数別。loadsはCSV順・逆のサイズ負荷と合計、同負荷はID順。hubsは端点以外の通過負荷。負荷はサイズ×個数、売上・実績・容量ではない。現行の個数枠とは単位が異なる。
