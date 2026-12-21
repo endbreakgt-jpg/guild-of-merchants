@@ -1,0 +1,11 @@
+MR-5b-2e-1a-5a/5b インフラ物流進捗　2026-12-21
+基準main a6faafa62f153ba47ad18942dae0c31b85e5e191
+仕様 others/specs/gom_phase4c02c_mr5b2e1a5a_infra_spec_2026-12-21.txt
+検証 others/tests/gom_phase4c02c_mr5b2e1a5a_infra_test_2026-12-21.txt
+5a 設計登録。初期値は比較用で正式採用前。5b同PRで実装、5cは別工程。
+U0 未着手　呼出順・台帳・原本・設定確認から開始
+U1 未着手　容量・経路・配分
+U2 未着手　輸送・精算
+U3 未着手　短期・120日回帰・独立検算
+U4 未着手　観測・再現・レビュー準備
+各単位で実行SHA、検証結果、未達・再開点を更新。
