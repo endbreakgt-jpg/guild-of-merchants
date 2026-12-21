@@ -1,0 +1,9 @@
+U0/U1 公式4.3.stable.official.77dcf97d8 Linux headless。隔離コピー挿入・除去照合。初版短期は出荷日119を上書きし7断面で停止。修正版8断面、共通状態・次乱数197902706一致。plain 36.941秒、修正後traced 42.085秒。24都市・双方向30辺、重複孤立0、端点・ランク和・日数全日一致。端数跨ぎ、対向・異品、失効、封鎖と再開、買いなしの局所例PASS。
+U2 R1復元60更新1回、355.207秒、153050867 bytes、exit0 Day179、次197902706。中央値5.382秒/更新、最大9.823秒、RSS未取得。#97 audit経由で#96 check、全日94700G・物量・予約・保管・貨物・ETA・採算、広域3受注3完了OK。#97 daily60/cities96/products84/carriers28/position4/economy4/production208行を照合（数値差1e-7未満、時間列とR0依存のunmet_gain・changes・deltaは除外）。#98 11表全バイト一致、obsも旧hash一致。旧R1 JSON全列比較は不可。
+SHA256
+d14ba21c4541acd1a9800e3000b08e4f8f4acd32fe30574ee97626b0f5c0d9c2  ../R1.jsonl
+fd6d72eac285d98d73d897a9953ac0f4d14775a3bcebaa852e90e614d2b6214a  ../R1.jsonl.board
+4e4338c69ab50605fcf1b3832d51e45cfee0b4aade2ace7233a7d2372e803a20  ../R1.jsonl.obs
+出荷119～178 全1800辺日、一致175枠、未使用36。初期＋60更新、192市品・11520市品日。20日窓計と通算、全国在庫・予約、到着前物量を照合。日付欠落・重複・早着・二重着荷・使用超過の負例検出。
+U3 単一路10/8/6・受取10、途中需要ゼロ、分岐・合流・逆・同距離・切断・供給不足・サイズ混載PASS。混載人工例の期待値を24＋36＝60に訂正。全24²組でDijkstraとFloyd一致、全市品配分＋残、辺負荷日とOD負荷日一致。
+U4 21表を原本再読込から再生成、全バイト一致。Linux --headless --importはclass cache生成後Segmentation fault、import自体は失敗。通常・観測8更新と60更新は別プロセスで起動、終了・ログ・footerを確認。通常ゲーム、Windows画面、T2長期回帰、T3/T4、変更条件比較は今回対象外。
