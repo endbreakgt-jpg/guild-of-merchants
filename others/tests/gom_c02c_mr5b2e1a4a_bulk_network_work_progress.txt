@@ -2,10 +2,6 @@ MR-5b-2e-1a-4a 作業進捗　2026-12-21
 基準main 82c6188e364f0c33fedd3e923f72f9bef1a65a87
 仕様 others/specs/gom_phase4c02c_mr5b2e1a4a_bulk_network_spec_2026-12-21.txt
 検証 others/tests/gom_phase4c02c_mr5b2e1a4a_bulk_network_test_2026-12-21.txt
-設計・検証票登録。調査実行・実装未着手。
-U0 未着手　#97/#98 R1の再利用判定から開始
-U1 未着手　産業立地・街道・現行背景物流
-U2 未着手　流通経過・未着と再開・実績検算
-U3 未着手　地理的集中の静的試算
-U4 未着手　再現・総括・後続への引継ぎ
 末端到達を必須としない。各単位で実施結果・未達・次作業を更新。
+PR99 docs/phase4c02c-mr5b2e1a4a-bulk-network-20261221 走行元fd063e34808875413dc860a89d2eb91174e06b17
+U0 旧原本なし。共通指紋、過去hashと列別再利用はreuse.txt。公式4.3。選定直前の板を隔離記録。短期初版はDay119を120で上書きするため出荷日119起点に修正。次は8更新同値確認後R1復元、U1地理。
