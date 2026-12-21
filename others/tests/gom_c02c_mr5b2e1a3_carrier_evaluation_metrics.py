@@ -1,6 +1,6 @@
 """MR-5b-2e-1a-3. Pure functions for daily and windowed observations."""
 from collections import Counter
-from math import isclose,isfinite
+from math import isfinite
 
 
 def close(x,y):

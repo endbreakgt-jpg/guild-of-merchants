@@ -9,3 +9,13 @@ G=$(bash tools/godot/resolve_godot43.sh --check)
 cd ../r
 export XDG_DATA_HOME="$PWD/../$1-data" XDG_CONFIG_HOME="$PWD/../$1-config" XDG_CACHE_HOME="$PWD/../$1-cache"
 time "$G" --headless --script others/tests/gom_c02c_mr5b2e1a2_carrier_position_run.gd -- "$PWD/../$1.jsonl" 60 --mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=guard_v1 --mr5bb=background_v1 --mr5bb-factor=0.025 --mr5b2e1a2="$2" >../$1.log 2>&1
+
+上のset -euから始まる部分をリポジトリの隣のrun97として使用。作業コピーを隣のrへgit archive 2d58547 | tar -x -C ../rで展開。初回は共通手順 bash tools/godot/resolve_godot43.sh でGを確定し (cd ../r && "$G" --headless --import)。今回editor importはclass cache作成後にcowdata.hで異常終了。全import成功とはしない。既存cache上で各runnerの起動・ログ・footerを別途確認。試験コマンドはルートで実行。生原本が残る場合は再走不要。
+z=others/tests/gom_c02c_mr5b2e1a3_carrier_evaluation
+python3 -B ${z}_test.py
+bash ../run97 R0 off
+bash ../run97 R1 reposition_v1
+bash ../run97 R2 placement_v1
+for tag in R0 R1 R2; do python3 -B ${z}_audit.py .. "$tag"; done
+python3 -B ${z}_report.py .. ../out R0 R1 R2
+走行は分離XDGで重なった時間あり。走行条件に依存しない集計開発と並行し、R3判定は必ず全単独検算後。出力は隣のR番号.jsonl、.log、.json（中間）、out_*.csv。独立検算は#96 check経由で#91/#89 audit、transport、placementを使用。再計算にゲームは不要。PR headの集計コードを使用する。
