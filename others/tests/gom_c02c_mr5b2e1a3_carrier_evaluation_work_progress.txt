@@ -2,10 +2,4 @@ MR-5b-2e-1a-3 作業進捗　2026-12-21
 基準main 2a52bd521829ba8f56032ae605b2ded3993c3c21
 仕様 others/specs/gom_phase4c02c_mr5b2e1a3_carrier_evaluation_spec_2026-12-21.txt
 検証 others/tests/gom_phase4c02c_mr5b2e1a3_carrier_evaluation_test_2026-12-21.txt
-設計・検証票登録。実装、走行、判定は未着手。
-U0 未着手　#95原本の入手可否・R0再利用判定から開始
-U1 未着手　共通集計と局所試験
-U2 未着手　R1と独立検算
-U3 未着手　R2と独立検算、R3実施判断
-U4 未着手　条件付きR3、比較総括と再現確認
-各単位で対象SHA・実行条件・成果物・検算・未達・次作業を更新する。
+U0 走行元2d58547630f3015b99f81e100e1b54dc60e52952。#95原本・obsは一時領域整理後に残存せず。既存集計は620不足と固定104に再利用。日次50%連続、候補同一性、移動容量日が不足するためR0のみ1回復元開始。#96実装5ファイルSHA一致、T2再利用。次U1、照合結果は条件別に追記。初回editor importはcache生成後異常終了、headless runnerは起動。
