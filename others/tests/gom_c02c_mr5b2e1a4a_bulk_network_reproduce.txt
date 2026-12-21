@@ -1,0 +1,18 @@
+PR99 Linux x86_64、Python3.12（assert有効）。実行元fd063e34808875413dc860a89d2eb91174e06b17、対象ブランチ最新の試験コード。共通手順で公式ZIP SHA512照合。#97/#98との対応はreuse・checks。再現のためだけの長期再走は不要。
+原本ありならR1.jsonl、同.obs、同.board、R1.logを同じ隔離ディレクトリdに置き、下段から。過去の#97原本単独にはboardなし。
+今回の復元手順（原本欠落時のみ、リポジトリ直下。60日復元は今回実施済み）
+set -eu
+z=others/tests/gom_c02c_mr5b2e1a4a_bulk_network
+q=others/tests/gom_c02c_mr5b2e1a3_carrier_evaluation
+d=$(mktemp -d)
+G=$(bash tools/godot/resolve_godot43.sh)
+"$G" --version
+mkdir "$d/r"
+git archive fd063e34808875413dc860a89d2eb91174e06b17 | tar -x -C "$d/r"
+(cd "$d/r" && timeout 90 "$G" --headless --import) || { echo "import失敗。class cache生成の有無を確認"; test -s "$d/r/.godot/global_script_class_cache.cfg"; }
+bash ${z}_run.sh "$d"
+# 既存通常版短期原本がある今回のみ、初版7断面での停止後、隔離コピーのmr5bb_background.gdを元に戻し、修正probeから再開。通常8更新は再利用。最終版は新規dで通し実行できる構成。run末尾で次のauditも実施。
+python3 -B ${q}_audit.py "$d" R1
+python3 -B ${z}_build.py "$d/R1.jsonl" "$d/out"
+for f in "$d"/out_*.csv; do cmp "$f" "$z${f#"$d/out"}"; done
+buildは既存hash連携・非時刻照合・負例・集計・別ディレクトリへの再生成と比較を行う。登録は小集計のみ。生ログ・キャッシュ・エンジンは対象外。

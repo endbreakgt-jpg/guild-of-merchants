@@ -6,3 +6,4 @@ cities 通算。ratedは設備補正前日量の和、hhは当期通常希望÷�
 windowsは各20日。initial_buyは初期の買残。firstは窓内の初回買掲示、arrivalは以後の初納品（同日含む）、waitは差。銘柄・都市単位で注文ID単位の待ちではない。longestは買掲示中の最長無着荷、resumeは窓内既着後に買いあり無着荷を挟み買いのある日に再着、breaksは買いが途切れた回数、open_gapは右端連続無着荷。通算は窓をつなぎ再計算。需要なしと未発注はrequestを併読。
 events 背景sendとbackground、委託dispatchとdirect、広域relay最終着、利益商人pickupとmerchant。dayは更新日、depart実出発（商人は引取日）、endは予定または実着。idは方式内ID、商人はactor。商人の仕入と販売を同じ貨物に結び付けない。balanceのtown,npc,store,roadは都市、商人保有、中継保管、輸送中。流通の二重加算なし。
 静的　60日netから地元相殺後に短日数、発地・着地・街道列の順。reverse=1は同日数内のみ逆順。pathsは配分と同日数別経路、residualは相殺後と引当後の余り、distanceは所要日数別。loadsはCSV順・逆のサイズ負荷と合計、同負荷はID順。hubsは端点以外の通過負荷。負荷はサイズ×個数、売上・実績・容量ではない。現行の個数枠とは単位が異なる。
+sources 実産出のある他都市/最短日数、実着の出荷元/数量/地理最短日数（実所要はevents）、商人着荷別。missing_orderは当日希望あり手番前買いなし、exhaustedは希望あり日末在庫ゼロ。消費完了でもゼロになり得る。
