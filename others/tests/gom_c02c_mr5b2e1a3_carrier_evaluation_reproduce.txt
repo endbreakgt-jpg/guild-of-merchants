@@ -19,3 +19,11 @@ bash ../run97 R2 placement_v1
 for tag in R0 R1 R2; do python3 -B ${z}_audit.py .. "$tag"; done
 python3 -B ${z}_report.py .. ../out R0 R1 R2
 走行は分離XDGで重なった時間あり。走行条件に依存しない集計開発と並行し、R3判定は必ず全単独検算後。出力は隣のR番号.jsonl、.log、.json（中間）、out_*.csv。独立検算は#96 check経由で#91/#89 audit、transport、placementを使用。再計算にゲームは不要。PR headの集計コードを使用する。
+
+両単独検算後にgate.txtをa679e4cで先行登録。R3はこの判断でのみ実施。
+bash ../run97 R3 both_v1
+python3 -B ${z}_audit.py .. R3
+python3 -B ${z}_report.py .. ../out R0 R1 R2 R3
+python3 -B ${z}_production.py .. ../out R0 R1 R2 R3
+python3 -B others/tests/gom_c02c_mr5b2e1a1_order_dispatch_base.py ../R0.jsonl
+同じ原本から再出力する場合は../outを別名にして各CSVをcmp。同じ原本なら時刻列込みで一致。別走行のバイトhashは時間・session依存。Gitの登録対象は小集計と検証用コードのみ。既存の原本があれば調整せずaudit.pyから再利用する。
