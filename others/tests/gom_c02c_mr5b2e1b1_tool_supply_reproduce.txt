@@ -1,0 +1,22 @@
+PR98　Linux x86_64 / Python3.12 assert有効。基準main d3eccb87ea08f2d040089876757e001bc08fad66、実行元dcb7a011d41fcfaa49826d2c7393bb71eaf9e65f、隔離観測7df429f。#97のimport済み隔離コピーを再利用しscripts一致を確認。公式4.3.stable.official.77dcf97d8 ZIP SHA512確認、XDG分離。schema #96 launch＋#91。master 54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2、geo a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55。
+原本は非登録。#97走行元2d58547630f3015b99f81e100e1b54dc60e52952 R1.jsonlを../R1.jsonlに置く。過去原本を使い、既存観測ファイルがあれば再走しない。通常版と計測版をそれぞれ別の場所に準備。R0は#97集計のみ。60更新1回は不足列の採取に限定。
+set -eu
+z=others/tests/gom_c02c_mr5b2e1b1_tool_supply
+d=$(mktemp -d)
+bash tools/godot/resolve_godot43.sh
+cp -a . "$d/normal"
+cp -a . "$d/probe"
+python3 -B ${z}_inject.py "$d/probe"
+bash ${z}_run.sh "$d" "$d/normal" plain 8
+bash ${z}_run.sh "$d" "$d/probe" traced 8
+PYTHONPATH=others/tests python3 -B -c 'from gom_c02c_mr5b2e1a2_carrier_position_check import *;d=Path(sys.argv[1]);compare(d/"plain.jsonl",d/"traced.jsonl",8)' "$d"
+bash ${z}_run.sh "$d" "$d/probe" R1 60
+python3 -B ${z}_supply.py ../R1.jsonl "$d/out"
+python3 -B ${z}_routes.py ../R1.jsonl "$d/out"
+python3 -B ${z}_static.py ../R1.jsonl "$d/out"
+python3 -B ${z}_trace.py ../R1.jsonl "$d/R1.jsonl" "$d/out"
+比較は#96 compareを使用。全JSONからsession,us,usec,usec_search,usec_quote,match_usec,elapsedのみ除外し初期・全日・次乱数を照合。原本SHA固定のため原本消失時に新しい原本を旧版と同一扱いしない。再現時は同版R1を新規原本として別途監査し、既存集計との比較を先に行う。追加観測は日次維持直前・発注算定・板生成時。生産予測の仮想状態には挿入しない。追加前2ファイルSHAと挿入除去復元をinjectで確認。追加後SHA256
+production_system de14aac97038b5a6d276e8b99e20c54b87382ab082637d006d1b6e128bbba4d2
+purpose_orders cf569c83becb8e5ba5f724f77ded3f4c8315ee596cc21b1e2b78c047db5977e2
+python3 -B ${z}_verify.py ../R1.jsonl "$d/R1.jsonl.obs" "$d/out"
+verifyは原本から作り直したCSVを保存版とバイト比較。Git登録版との比較には最後の引数に "$z" を指定。
