@@ -14,3 +14,5 @@ d63806db8211419c7b13016ad6cf2491c947474f7b85b29d0198f22d5c0ba7c1  ../adj101.json
 7e9eb6dc12d3fe95a8ef70c9136404286f1b12441c2aef1b26b4b15ad74d2690  ../infra102.jsonl
 f6ef91ae30165f39659b356758d6152b76728578dd632b494bf7c8a2ab2f1823  ../quiet102.jsonl
 22660ac02037b3b3d2c0cc3a87ae397fc073f354a217d5d1bb058d09938281b7  ../light102.jsonl
+U3旧側 a6faafa6相当 R1省略 seed40401 old101 120。Day239完走 exit0 次197902706。audit.py old101 PASS、広域引受6・納品5。追加T1は条件不足・重複起動拒否、過大出金・予約ID不一致の不変性、試験中save拒否PASS。新側全日照合待ち。
+b3ae07fc3ef671c8da025a7df2e394e90d978ce87c3959c00aa2bcadb337adb3  ../old101.jsonl

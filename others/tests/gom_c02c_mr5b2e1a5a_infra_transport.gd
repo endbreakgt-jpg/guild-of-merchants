@@ -85,6 +85,12 @@ func run():
     scene.render = false
     scene.competition = "carrier_v1"
     root.add_child(scene)
+    if OS.get_cmdline_user_args().has("--expect-reject"):
+        assert(scene.startup_error=="invalid infrastructure configuration" and scene.market==null)
+        scene.free()
+        print("U2 PASS rejected")
+        quit()
+        return
     var m = scene.market
     var b = m.background
     assert(b is Infra)
@@ -97,8 +103,7 @@ func run():
     before = snapshot(m)
     assert(not b.process(m,true) and before==snapshot(m))
     var pending = b.cargo.duplicate(true)
-    var event := {"day":124,"jobs":[],"edges":[],"delayed":{},"resumed":[],"ticks":b.ticks.duplicate()}
-    event.day = 123
+    var event := {"day":123,"jobs":[],"edges":[],"delayed":{},"resumed":[],"ticks":b.ticks.duplicate()}
     b.resume_waiting(pending,event)
     event.day = 124
     var legs := []
@@ -106,7 +111,15 @@ func run():
     assert(not event.jobs.is_empty())
     for fault in ["finance","receipt","forecast"]:
         assert(b._prepare(m,event,pending,legs,true,fault,false).is_empty() and before==snapshot(m))
+    var overdraw := legs.duplicate()
+    overdraw.append(Infra.Finance.leg(Infra.Finance.private_account("RE0001"),
+        Infra.Finance.private_account("RE0002"),1e9,"test"))
+    assert(b._prepare(m,event,pending,overdraw,true,"",false).is_empty() and before==snapshot(m))
+    var bad = event.duplicate(true)
+    bad.jobs[0].buy_id += 1
+    assert(b._prepare(m,bad,pending,legs,true,"",false).is_empty() and before==snapshot(m))
     assert(m.valid_funds(m.w._market_trial_funds()))
+    assert(not m.w.save_to_slot(1) and m.w.get_slot_summary(1).status=="unsupported")
     b.closed_edges = ["RT06"]
     assert(m.advance(true,"",true).ok)
     assert(b.shipment.delayed.has("2") and b.cargo["2"].state=="waiting")
