@@ -45,7 +45,7 @@ def summarize(label,data,base,tables):
             net=sum(x['net'][c] for x in segment)
             econ.update(wanted=w,unmet=u,net=net,severe=sum(flags),below70=int(rate is not None and rate<70),
                         over7=int(best>7))
-            econ['longest']=max(econ['longest'],best)
+            econ['severe_run']=max(econ['severe_run'],best)
             add('cities',city=c,wanted=w,unmet=u,fill=rate,net=net,severe=sum(flags),start_run=left,
                 longest=best,end_run=right,gap=period['delivery_gap'][c],
                 unmet_gain=sum(base[d,c][1] for d in days)-u)
