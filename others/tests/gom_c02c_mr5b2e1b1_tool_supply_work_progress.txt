@@ -2,10 +2,4 @@ MR-5b-2e-1b-1 作業進捗　2026-12-21
 基準main d3eccb87ea08f2d040089876757e001bc08fad66
 仕様 others/specs/gom_phase4c02c_mr5b2e1b1_tool_supply_spec_2026-12-21.txt
 検証 others/tests/gom_phase4c02c_mr5b2e1b1_tool_supply_test_2026-12-21.txt
-設計・検証票登録。実装・試験未着手。
-U0 未着手　#97原本と観測可能列の確認から再開
-U1 未着手　定格・局所試験
-U2 未着手　供給経路・独立検算
-U3 未着手　維持材下限と主鉱山停止の静的比較
-U4 未着手　再現確認・総括
-各Uで対象SHA、実施結果、未達・次作業を更新。
+U0 走行元dcb7a011d41fcfaa49826d2c7393bb71eaf9e65f。#97 R1原本SHA256 0cfbe0d60ac3e216981f15e70fdd7f8cc2b33f6f81f6cda56a88d50ee599881b 照合OK。主食収支・工程別割当・輸送・日末注文あり、工具発注前raw/整数化前後・維持割当なし。既存原本とR0集計を使用し不足列だけ隔離コピーで補う。scripts差分なし確認、公式4.3。次U1 観測前後8更新と局所試験。
