@@ -3,3 +3,4 @@ MR-5b-2e-1b-1 作業進捗　2026-12-21
 仕様 others/specs/gom_phase4c02c_mr5b2e1b1_tool_supply_spec_2026-12-21.txt
 検証 others/tests/gom_phase4c02c_mr5b2e1b1_tool_supply_test_2026-12-21.txt
 U0 走行元dcb7a011d41fcfaa49826d2c7393bb71eaf9e65f。#97 R1原本SHA256 0cfbe0d60ac3e216981f15e70fdd7f8cc2b33f6f81f6cda56a88d50ee599881b 照合OK。主食収支・工程別割当・輸送・日末注文あり、工具発注前raw/整数化前後・維持割当なし。既存原本とR0集計を使用し不足列だけ隔離コピーで補う。scripts差分なし確認、公式4.3。次U1 観測前後8更新と局所試験。
+U1 隔離観測7df429f、#96 compareで8更新全共通状態同値・次197902706、両exit0。R1だけ60更新開始。定格0.65+0.26=0.91、製鉄0.30に投入0.90/0.30、鍛冶80/20。局所人工例と負例PASS。次U2全日照合、受注前後と制約の分離。
