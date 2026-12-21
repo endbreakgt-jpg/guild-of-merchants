@@ -8,3 +8,8 @@ R2.jsonl OK {'complete': True, 'day': 179, 'rng': 197902706} events {'accept': 4
 PASS 152750566 b520abf79b1bf7d8daa27cf5308c7c398a32331137230ac7bb9242ce1250965d
 real	0m10.193s
 autonomy PASS 179
+R1 走行元2d58547、監査badfc88、Godot4.3、Day119→179 60更新、seed40401
+R1.jsonl OK {'complete': True, 'day': 179, 'rng': 197902706} events {'accept': 3, 'arrive': 8, 'empty_arrive': 1, 'depart': 8, 'deposit': 3, 'pickup': 3, 'deliver': 3} median/max us 5200873.5 10018384
+PASS 153050676 0cfbe0d60ac3e216981f15e70fdd7f8cc2b33f6f81f6cda56a88d50ee599881b
+real	0m6.458s
+autonomy PASS 179
