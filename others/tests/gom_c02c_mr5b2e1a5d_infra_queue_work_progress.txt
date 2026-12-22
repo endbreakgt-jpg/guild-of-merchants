@@ -39,3 +39,8 @@ old101.jsonl 307754327 253a2d3bb67410c1bf6d7695b660b16a3172d096b62d7e9464453d3f5
 new101.jsonl 307754388 943ebc428dc77a4df09e345eaf18ee27db271b563761770f8dd04422961d17e2 58beef3c561a8079b2dc3901f9aa7bed466cfb9a3229ec8b936f9a5350d029de
 quiet 20311500 40c18a738f11d2c81d6de3090dc72f2e646d48ed365bcf9c2a10af1120486d81
 light 1027191 22660ac02037b3b3d2c0cc3a87ae397fc073f354a217d5d1bb058d09938281b7
+
+U4 I5 本体・runner 933ebae、監査a58ba9f。Godot4.3公式、seed40401、Day119→179、終了0、ERRORなし、実時間280.611秒。全行監査PASS。label bytes sha256 digest rngと集計：
+I5 156157675 2deb004303e8169e811ff1ce984048cd7cd04e28a32ea38b9e0990c86ffd1e4a 13156f306ff051fddf0bcb7e31318ad60a2d6359e4b1d24038a00a2ff8377bf9 197902706
+PASS I5 {'sent': 284, 'arrived': 203, 'delayed': 1949, 'pairs_passed': 5, 'pass_entries': 3, 'late_pairs': 0, 'held_edges': 128, 'morning': 58, 'bid': 57, 'iron_sent': 2}
+284出荷203着、期末未着81。閾値以降追越0。次U4再生成と総括。
