@@ -63,3 +63,6 @@ EV-1bのB-01は実素材追加による既存NG。別途、欠損専用fixture�
 - R1-4 検証資料の判定修正: `gom_ev1c2_dialog_integration_summary.txt` と `gom_ev1c2_dialog_integration_reproduce.md` を更新し、API検証/実GUI検証/保存可否/実保存復元/未実施（Windows実機）/対象外（長期経済試験）/既存NG（EV-1b B-01）を厳密に区別。
 - 境界: `scripts/map_layer.gd`, `scripts/world.gd`, `ui/back/WorldMap.png`, `ev1b_test.gd` 等の禁止領域・共有MAPコードは未変更。影響のない合格済み試験の一括再実行は未実施。
 次: 責任者レビュー・Windows実機試遊待ち（main未マージ）。
+
+2026-12-22 R1再レビュー 合格・責任者マージ推奨（対象 a3adb723e820c88eb90136d4e2c4bd62eba839b0）
+前回レビュー以降は証跡PNG3点・文書3点のみ。画像と実測記録を照合し、D-01 GUI3周、E-01 地図注入下の自然終了・旧会話復帰、E-02 別プロセス復元を受理。レビュー側の再実行なし。Linux標準経路の地図読込とEV-1b B-01の欠損素材前提は別途対応。Windows実機未実施。EV-2未着手。
