@@ -23,6 +23,8 @@ func _initialize() -> void:
 
 func _run_all() -> void:
     await _run_case("B-02", _test_b02_flip_h_and_forbid_list)
+    await _run_case("C-01", _test_c01_legacy_and_mixed_csv_resolution)
+    await _run_case("C-02", _test_c02_mid_seq_start_and_injected_system)
 
     print("=== EV-1c-2 TEST SUMMARY ===")
     print("PASSED=%d/%d FAILED=%d" % [_passed_count, _case_count, _failures.size()])
@@ -153,3 +155,194 @@ func _test_b02_flip_h_and_forbid_list() -> void:
 
     _cleanup_node(pres.get_parent())
     _mark_done()
+
+
+func _make_player_with_mock_dialog(csv_file_path: String) -> Dictionary:
+    var root_n := Control.new()
+    root.add_child(root_n)
+    var dlg: Panel = DialogScript.new()
+    dlg.name = "Dialog"
+    # Provide expected @onready children so Dialog._ready() works cleanly
+    var vb := VBoxContainer.new()
+    vb.name = "VBoxContainer"
+    var nm := Label.new()
+    nm.name = "Name"
+    var ct := RichTextLabel.new()
+    ct.name = "Content"
+    vb.add_child(nm)
+    vb.add_child(ct)
+    dlg.add_child(vb)
+    var nx := TextureRect.new()
+    nx.name = "Next"
+    dlg.add_child(nx)
+    var tm := Timer.new()
+    tm.name = "TextDelay"
+    dlg.add_child(tm)
+    var pr := TextureRect.new()
+    pr.name = "Portrait"
+    dlg.add_child(pr)
+    root_n.add_child(dlg)
+
+    var dp: Node = DialogPlayerScript.new()
+    dp.name = "DialogPlayer"
+    dp.set("csv_path", csv_file_path)
+    dp.set("dialog_ui_path", dlg.get_path())
+    root_n.add_child(dp)
+
+    return {"root": root_n, "dlg": dlg, "dp": dp}
+
+
+func _write_temp_file(path: String, content: String) -> void:
+    var f := FileAccess.open(path, FileAccess.WRITE)
+    f.store_string(content)
+    f.close()
+
+
+func _test_c01_legacy_and_mixed_csv_resolution() -> void:
+    # 1. Pure 5-col CSV
+    var p5 := "/tmp/ev1c2_c01_5col.csv"
+    _write_temp_file(p5, "\n".join([
+        "id,seq,speaker,text,portrait",
+        "leg_a,10,マルク,1行目,res://ui/portraits/hero_01.png",
+        "leg_a,20,システム,2行目,",
+    ]))
+    var ctx5 := _make_player_with_mock_dialog(p5)
+    await process_frame
+    var dp5 = ctx5["dp"]
+    _assert(not dp5.call("is_stage_mode_id", "leg_a"), "C-01: 5-col ID must be legacy mode")
+    _assert((dp5.call("get_resolved_stage_for_seq", "leg_a", 10) as Dictionary).is_empty(), "C-01: legacy ID must return empty stage")
+    _assert(dp5.call("play", "leg_a"), "C-01: play 5-col failed")
+    _assert(ctx5["dlg"].get("is_dialog_mode") == true, "C-01: dialog should be active")
+    _cleanup_node(ctx5["root"])
+
+    # 2. 9-col CSV mixing unmigrated ID, extended ID (with CLEAR & ID boundary), and mixed portrait diagnostic
+    var p9 := "/tmp/ev1c2_c01_9col.csv"
+    var f_img := "res://ui/portraits/father_01.png"
+    var h_img := "res://ui/portraits/hero_01.png"
+    var bg := "res://ui/back/room_01.png"
+    _write_temp_file(p9, "\n".join([
+        "id,seq,speaker,text,portrait,portrait_left,portrait_right,active_side,background",
+        "old_id,5,マルク,旧1,res://ui/portraits/hero_01.png,,,,",
+        "old_id,10,マルク,旧2（空で消去）,,,,,",
+        "ext_id,10,マルク,拡張1,,%s,%s,left,%s" % [h_img, f_img, bg],
+        "ext_id,20,父親,混在テスト,res://ui/portraits/father_01.png,,,right,",
+        "ext_id,30,システム,クリアテスト,,CLEAR,,none,CLEAR",
+        "next_id,5,父親,別ID境界,,,%s,right," % f_img,
+    ]))
+    var ctx9 := _make_player_with_mock_dialog(p9)
+    await process_frame
+    var dp9 = ctx9["dp"]
+    _assert(not dp9.call("is_stage_mode_id", "old_id"), "C-01: unmigrated 9-col ID with 4 empty cols must stay legacy mode")
+    _assert(dp9.call("is_stage_mode_id", "ext_id"), "C-01: ext_id must be stage mode")
+    _assert(dp9.call("is_stage_mode_id", "next_id"), "C-01: next_id must be stage mode")
+    # Diagnostic recorded for mixed legacy portrait on ext_id#20
+    var diags: Array = dp9.get("stage_diagnostics")
+    var found_mixed := false
+    for d in diags:
+        if String(d).find("mixed legacy portrait") >= 0 and String(d).find("ext_id#20") >= 0:
+            found_mixed = true
+    _assert(found_mixed, "C-01: expected mixed legacy portrait diagnostic on ext_id#20, got %s" % str(diags))
+
+    var s10: Dictionary = dp9.call("get_resolved_stage_for_seq", "ext_id", 10)
+    _assert(s10["left"] == h_img and s10["right"] == f_img and s10["background"] == bg and s10["active_side"] == "left", "C-01: ext_id#10 mismatch: %s" % str(s10))
+    var s20: Dictionary = dp9.call("get_resolved_stage_for_seq", "ext_id", 20)
+    _assert(s20["left"] == h_img and s20["right"] == f_img and s20["background"] == bg and s20["active_side"] == "right", "C-01: ext_id#20 inherit mismatch: %s" % str(s20))
+    var s30: Dictionary = dp9.call("get_resolved_stage_for_seq", "ext_id", 30)
+    _assert(s30["left"] == "" and s30["right"] == f_img and s30["background"] == "" and s30["active_side"] == "none", "C-01: ext_id#30 CLEAR mismatch: %s" % str(s30))
+    var sn5: Dictionary = dp9.call("get_resolved_stage_for_seq", "next_id", 5)
+    _assert(sn5["left"] == "" and sn5["right"] == f_img and sn5["background"] == "" and sn5["active_side"] == "right", "C-01: next_id must NOT inherit ext_id stage")
+
+    # Also check legacy old_id#5 -> #10 clears portrait
+    _assert(dp9.call("play", "old_id"), "C-01: play old_id failed")
+    var p_node: TextureRect = ctx9["dlg"].find_child("Portrait", true, false)
+    if p_node != null:
+        _assert(dp9.get("_last_displayed_portrait") == "res://ui/portraits/hero_01.png", "C-01: old_id#5 portrait not applied")
+    ctx9["dp"].call("_on_dialog_advanced", 1)
+    _assert(dp9.get("_last_displayed_portrait") == "", "C-01: old_id#10 empty portrait must clear")
+
+    _cleanup_node(ctx9["root"])
+    _mark_done()
+
+
+func _test_c02_mid_seq_start_and_injected_system() -> void:
+    var p := "/tmp/ev1c2_c02.csv"
+    var f_img := "res://ui/portraits/father_01.png"
+    var h_img := "res://ui/portraits/hero_01.png"
+    var bg := "res://ui/back/room_01.png"
+    _write_temp_file(p, "\n".join([
+        "id,seq,speaker,text,portrait,portrait_left,portrait_right,active_side,background",
+        "p_test,5,父親,開始,,,%s,right,%s" % [f_img, bg],
+        "p_test,10,マルク,左登場,,%s,,left," % h_img,
+        "p_test,15,父親,右強調,,,,right,",
+        "p_test,56,DEV,beat,,,,,",
+        "p_test,62,システム,入手,,,,none,",
+        "p_test,110,父親,最後,,,,right,",
+        "p_test,111,DEV,story_map_travel RE0001 RE0003,,,,,",
+    ]))
+    var ctx := _make_player_with_mock_dialog(p)
+    await process_frame
+    var dp = ctx["dp"]
+    var dlg = ctx["dlg"]
+
+    var events: Array = []
+    dp.line_started.connect(func(id: String, seq: int, row: Dictionary):
+        events.append({"id": id, "seq": seq, "sp": String(row.get("speaker", ""))})
+    )
+
+    # 1. Start mid-conversation at seq=15 -> must inherit hero/father/room and NOT fire past DEV
+    _assert(dp.call("play_from_seq", "p_test", 15), "C-02: play_from_seq 15 failed")
+    await process_frame
+    var st15: Dictionary = dp.get("_last_displayed_stage")
+    _assert(st15["left"] == h_img and st15["right"] == f_img and st15["background"] == bg and st15["active_side"] == "right", "C-02: seq15 stage mismatch: %s" % str(st15))
+
+    # 2. Inject 2 consecutive system messages while at seq=15!
+    dp.call("show_system_message", "通知1")
+    dp.call("show_system_message", "通知2")
+    var ev_count_before: int = events.size()
+    # Advance to injected 通知1 (visible index 1)
+    dlg.current_index = 1
+    dlg.advanced.emit(1)
+    await process_frame
+    var t_lines: Array = dlg.get("text_to_display")
+    _assert(t_lines[1] == "通知1" and t_lines[2] == "通知2", "C-02: consecutive system message order mismatch: %s" % str(t_lines))
+    _assert(events.size() == ev_count_before, "C-02: injected system row 1 must not emit line_started")
+    _assert(dlg.character_name.text == "システム", "C-02: injected system speaker mismatch")
+    # Advance to injected 通知2 (visible index 2)
+    dlg.current_index = 2
+    dlg.advanced.emit(2)
+    await process_frame
+    _assert(events.size() == ev_count_before, "C-02: injected system row 2 must not emit line_started")
+    # Advance to next script row (seq=62, visible index 3) -> MUST fire DEV seq=56 once, then line_started seq=62
+    dlg.current_index = 3
+    dlg.advanced.emit(3)
+    await process_frame
+    var found_56 := 0
+    var found_62 := 0
+    for ev in events:
+        if ev["seq"] == 56: found_56 += 1
+        if ev["seq"] == 62: found_62 += 1
+    _assert(found_56 == 1 and found_62 == 1, "C-02: expected DEV56=1 and line62=1, got %s" % str(events))
+
+    # 3. Start at seq=62 -> NO past DEV56 replay, stage kept with active_side=none!
+    dlg.stop_dialog()
+    events.clear()
+    _assert(dp.call("play_from_seq", "p_test", 62), "C-02: play_from_seq 62 failed")
+    await process_frame
+    var st62: Dictionary = dp.get("_last_displayed_stage")
+    _assert(st62["left"] == h_img and st62["right"] == f_img and st62["background"] == bg and st62["active_side"] == "none", "C-02: seq62 stage mismatch: %s" % str(st62))
+    for ev in events:
+        _assert(ev["seq"] != 56, "C-02: past DEV 56 must NOT replay when starting at seq=62")
+
+    # 4. Start at seq=110 -> NO past DEV56 replay, stage kept with active_side=right!
+    dlg.stop_dialog()
+    events.clear()
+    _assert(dp.call("play_from_seq", "p_test", 110), "C-02: play_from_seq 110 failed")
+    await process_frame
+    var st110: Dictionary = dp.get("_last_displayed_stage")
+    _assert(st110["left"] == h_img and st110["right"] == f_img and st110["background"] == bg and st110["active_side"] == "right", "C-02: seq110 stage mismatch: %s" % str(st110))
+    for ev in events:
+        _assert(ev["seq"] != 56, "C-02: past DEV 56 must NOT replay when starting at seq=110")
+
+    _cleanup_node(ctx["root"])
+    _mark_done()
+
