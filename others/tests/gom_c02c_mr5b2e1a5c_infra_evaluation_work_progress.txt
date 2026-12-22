@@ -1,0 +1,11 @@
+MR-5b-2e-1a-5c 作業進捗　2026-12-22
+基準main ab76259aa43dd4a2f9155679e57102d45b2c2078
+仕様 others/specs/gom_phase4c02c_mr5b2e1a5c_infra_evaluation_spec_2026-12-22.txt
+検証 others/tests/gom_phase4c02c_mr5b2e1a5c_infra_evaluation_test_2026-12-22.txt
+設計登録。実装・走行未着手。
+U0 原本と観測列の照合から開始
+U1 局所試験とI0
+U2 I1
+U3 I2と出荷時払い静的比較
+U4 比較総括・再現
+各Uで対象SHA・実績・検算・残課題・次作業を更新。
