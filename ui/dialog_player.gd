@@ -490,13 +490,14 @@ func _emit_pending_dev(from_script_index: int, to_script_index: int) -> void:
     if to_script_index < from_script_index:
         return
 
+    var emit_id: String = _active_id
     for si in range(from_script_index, to_script_index + 1):
         var r: Dictionary = _active_script_rows[si]
         var sp: String = String(r.get("speaker", r.get("char", "")))
         if sp != "DEV":
             continue
         var seq: int = int(r.get("seq", 0))
-        line_started.emit(_active_id, seq, r)
+        line_started.emit(emit_id, seq, r)
 
 func get_next_non_dev_seq(id: String, after_seq: int) -> int:
     # DEV行の次に来る「表示される行」の seq を返す。

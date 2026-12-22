@@ -29,4 +29,14 @@ EV-1c-2 PR #103 docs/ev1c2-dialog-integration-20261222
 [完了] U3 D-01(API) `ui/Dialog.gd` 共通 `DialogStageView` 接続
   - 改修: `ui/Dialog.gd`（共通 `DialogStageView` へ表示委譲、`window_top=0.72`、`top_level=true`/`z_index=1020`、`InputBlocker` `z_index=998`、入力多重取得なし、旧シーン子ノード非表示・互換プロパティ同期、`set_stage`/`clear_stage`/`suspend_for_overlay`/`resume_from_overlay`/`get_stage_view`/`get_stage_snapshot` 追加、`show_lines`単独通知クリア、`stop_dialog`全消去、`stop_dialog_keep_blocker`暗幕+ステージ維持・窓退避、`NextBadge`表示）
   - 検証: `ev1c2_test.gd` B-02/C-01/C-02/D-01-api ALL 4/4 PASSED (EXIT=0)、旧 `load(hero_01.png)` エラー解消確認
-次: U4（`data/dialogs.csv` の9列化・`prologue_1`のみ移行・全先頭4列＋未移行portrait機械照合、E-01/E-02/D-01 実GUI Xvfb検証・スクリーンショット証跡保存）。mainマージは責任者。
+[完了] U4 E-01/E-02 `data/dialogs.csv` 9列化（`prologue_1`のみ移行）・実GUI検証
+  - 移行: `data/dialogs.csv` 全体9列化（全302データ行の先頭4列 byte 一致、未移行276行は末尾4空欄追加のみ、`prologue_1` 26行のみ移行・`portrait`空・`seq=5`右父親+部屋、`seq=10`左マルク、マルク`left`/父親`right`、`seq=62`システム`none`、DEV行空欄）
+  - 修正: `ui/dialog_player.gd` `_emit_pending_dev()` にて同期 `stop_dialog_keep_blocker()` による `_active_id` 空化を防ぐ `emit_id` ローカル退避を追加
+  - 検証: `ev1c2_test.gd` B-02/C-01/C-02/D-01-api/E-01/E-02 ALL 6/6 PASSED (`EXIT=0`)
+  - Linux Xvfb OpenGL3 GUI 証跡 8点 (`others/tests/gom_ev1c2_dialog_integration_evidence/`): `seq=5`, `seq=10` (1920x1080/1280x720リサイズ), `seq=15`, `seq=62`, MAP演出退避, 背景なし都市透過, Event Lab共通表示＋右反転を目視確認
+[完了] U5 F-01 最終回帰・境界監査・文書更新
+  - 回帰: `ev1c2_test.gd` 6/6 (`EXIT=0`) / `ev1c1_test.gd` 12/12 (`EXIT=0`) / `ev1a_test.gd` 18/18 (`EXIT=0`) / `ev1b_test.gd` 11/12（基準と完全一致の既存NG `B-01: missing hero_01.png` のみ）
+  - 境界・衛生: 禁止領域変更ゼロ、`.translation` 新規生成なし、`git diff --check` クリーン（`ev1c2_test.gd` 末尾空行修正）
+  - 文書: `gom_ev1c2_dialog_integration_summary.txt`、`gom_ev1c2_dialog_integration_reproduce.md`、`scripts/events/lab/README.md` 更新
+テスト: A-01, B-01(基準同等), B-02, C-01, C-02, D-01(Linux GUI+API), E-01, E-02(保存再起動は未実施), F-01 OK。Windows実機未実施。長期経済試験対象外。
+次: 責任者レビュー・Windows実機試遊待ち（main未マージ、EV-2未着手）。

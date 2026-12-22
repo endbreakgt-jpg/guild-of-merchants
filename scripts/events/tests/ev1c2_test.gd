@@ -26,6 +26,8 @@ func _run_all() -> void:
     await _run_case("C-01", _test_c01_legacy_and_mixed_csv_resolution)
     await _run_case("C-02", _test_c02_mid_seq_start_and_injected_system)
     await _run_case("D-01-api", _test_d01_dialog_cycles_and_overlay)
+    await _run_case("E-01", _test_e01_world_prologue1_end_to_end)
+    await _run_case("E-02", _test_e02_save_busy_and_legacy_afterimage)
 
     print("=== EV-1c-2 TEST SUMMARY ===")
     print("PASSED=%d/%d FAILED=%d" % [_passed_count, _case_count, _failures.size()])
@@ -404,3 +406,159 @@ func _test_d01_dialog_cycles_and_overlay() -> void:
     _mark_done()
 
 
+func _test_e01_world_prologue1_end_to_end() -> void:
+    var w_scene: PackedScene = load("res://scenes/world.tscn")
+    var w := w_scene.instantiate()
+    root.add_child(w)
+    await process_frame
+    await process_frame
+
+    var dp: Node = w.find_child("DialogPlayer", true, false)
+    var dlg: Panel = w.find_child("Dialog", true, false)
+    var st: Node = w.find_child("Story", true, false)
+    var hud: Node = w.find_child("GameHUD", true, false)
+    _assert(dp != null and dlg != null and st != null and hud != null, "E-01: world nodes missing")
+    _assert(dp.call("is_stage_mode_id", "prologue_1") == true, "E-01: prologue_1 must be stage mode")
+    _assert(dp.call("is_stage_mode_id", "prologue_5") == false, "E-01: prologue_5 must remain legacy mode")
+    _assert(dp.call("is_stage_mode_id", "tuto_intro") == false, "E-01: tuto_intro must remain legacy mode")
+    _assert((dp.get("stage_diagnostics") as Array).is_empty(), "E-01: data/dialogs.csv produced stage diagnostics: %s" % str(dp.get("stage_diagnostics")))
+
+    var dev_counts := {56: 0, 61: 0, 111: 0}
+    dp.line_started.connect(func(id: String, seq: int, row: Dictionary):
+        if String(row.get("speaker", "")) == "DEV":
+            print("[E-01 DEV] id='%s' seq=%d txt='%s'" % [id, seq, String(row.get("text", ""))])
+            if id == "prologue_1":
+                dev_counts[seq] = int(dev_counts.get(seq, 0)) + 1
+    )
+
+    var f_img := "res://ui/portraits/father_01.png"
+    var h_img := "res://ui/portraits/hero_01.png"
+    var room := "res://ui/back/room_01.png"
+    var bright := Color(1.0, 1.0, 1.0, 1.0)
+    var dim := Color(0.60, 0.60, 0.60, 1.0)
+
+    dlg.set("debug_skip_delay", true)
+    st.call("start_prologue")
+    await process_frame
+    await process_frame
+
+    # seq=5: right only (father, flip_h=true), room bg, right active
+    var s5: Dictionary = dlg.call("get_stage_snapshot")
+    _assert(s5["enabled"] and s5["background"]["path"] == room and s5["background"]["has_texture"], "E-01: seq5 room bg missing")
+    _assert(not s5["left"]["visible"] and s5["right"]["visible"] and s5["right"]["path"] == f_img and s5["right"]["flip_h"] == true, "E-01: seq5 right portrait mismatch: %s" % str(s5))
+    _assert(s5["right"]["modulate"] == bright and s5["active_side"] == "right", "E-01: seq5 active_side mismatch")
+
+    # Helper to advance Dialog one visible row
+    var advance_one := func():
+        dlg.current_index += 1
+        dlg.advanced.emit(dlg.current_index)
+
+    # seq=10: both portraits, left active, right dimmed
+    advance_one.call()
+    await process_frame
+    var s10: Dictionary = dlg.call("get_stage_snapshot")
+    _assert(s10["left"]["visible"] and s10["left"]["path"] == h_img and s10["left"]["flip_h"] == false and s10["left"]["modulate"] == bright, "E-01: seq10 left mismatch: %s" % str(s10))
+    _assert(s10["right"]["visible"] and s10["right"]["path"] == f_img and s10["right"]["flip_h"] == true and s10["right"]["modulate"] == dim, "E-01: seq10 right mismatch: %s" % str(s10))
+
+    # seq=15: right active, left dimmed
+    advance_one.call()
+    await process_frame
+    var s15: Dictionary = dlg.call("get_stage_snapshot")
+    _assert(s15["left"]["modulate"] == dim and s15["right"]["modulate"] == bright and s15["active_side"] == "right", "E-01: seq15 modulate mismatch")
+
+    # seq=20: kept
+    advance_one.call()
+    await process_frame
+    var s20: Dictionary = dlg.call("get_stage_snapshot")
+    _assert(s20["background"]["path"] == room and s20["left"]["path"] == h_img and s20["right"]["path"] == f_img and s20["active_side"] == "right", "E-01: seq20 inherit mismatch")
+
+    # Advance through seq=25,30,35,40,45,50,55 -> then trigger DEV 56 beat!
+    for _i in range(7):
+        advance_one.call()
+        await process_frame
+    # Currently at seq=55 -> advance triggers DEV 56 beat (pause 0.2s, resume at seq=60!)
+    advance_one.call()
+    await process_frame
+    _assert(dev_counts[56] == 1, "E-01: DEV 56 beat expected 1, got %d" % dev_counts[56])
+    # Wait for 0.2s beat timer to resume at seq=60
+    await create_timer(0.35).timeout
+    await process_frame
+    _assert(dlg.get("is_dialog_mode") == true, "E-01: story did not resume after beat")
+    var s60: Dictionary = dlg.call("get_stage_snapshot")
+    _assert(s60["background"]["path"] == room and s60["left"]["path"] == h_img and s60["right"]["path"] == f_img and s60["active_side"] == "right", "E-01: seq60 post-beat stage mismatch: %s" % str(s60))
+    _assert(dev_counts[56] == 1, "E-01: DEV 56 re-fired after beat resume")
+
+    # Advance seq=60 -> triggers DEV 61 note, displays seq=62 システム (active_side=none, both bright!)
+    advance_one.call()
+    await process_frame
+    await process_frame
+    var s62: Dictionary = dlg.call("get_stage_snapshot")
+    _assert(dev_counts[61] == 1, "E-01: DEV 61 note expected 1, got %d" % dev_counts[61])
+    _assert(s62["active_side"] == "none" and s62["left"]["modulate"] == bright and s62["right"]["modulate"] == bright and s62["background"]["path"] == room, "E-01: seq62 system none mismatch: %s" % str(s62))
+
+    # Remaining visible rows from seq=62: 65,70,75,80,85,90,95,100,105,110 (10 rows), then past 110 -> DEV 111!
+    for _j in range(10):
+        advance_one.call()
+        await process_frame
+    var s110: Dictionary = dlg.call("get_stage_snapshot")
+    _assert(s110["active_side"] == "right" and s110["right"]["modulate"] == bright and s110["left"]["modulate"] == dim, "E-01: seq110 mismatch")
+
+    # Advance past seq=110 triggers DEV 111 story_map_travel and stop_dialog()!
+    advance_one.call()
+    if dlg.get("is_dialog_mode") == true:
+        dlg.stop_dialog()
+    await process_frame
+    await process_frame
+    await process_frame
+    _assert(dev_counts[111] == 1, "E-01: DEV 111 story_map_travel expected 1, got %d" % dev_counts[111])
+    var s_map: Dictionary = dlg.call("get_stage_snapshot")
+    _assert(not s_map["enabled"] and not s_map["background"]["visible"] and not s_map["left"]["visible"] and not s_map["right"]["visible"], "E-01: room & portraits must clear on story_map_travel")
+    _assert(dlg.get("is_dialog_mode") == false, "E-01: dialog input must be freed during MAP travel")
+    _assert(hud.call("is_story_map_travel_active") == true, "E-01: GameHUD story_map_travel should be active")
+
+    # Finish map travel to verify clean state
+    hud.call("_finish_story_map_travel", true)
+    await process_frame
+    await process_frame
+    # Verify follow-up legacy dialog prologue_5 has ZERO room/stage residue
+    _assert(dp.call("is_stage_mode_id", "prologue_5") == false, "E-01: prologue_5 should be legacy")
+    var s_p5: Dictionary = dlg.call("get_stage_snapshot")
+    _assert(not s_p5["enabled"] and not s_p5["background"]["visible"], "E-01: prologue_5 leaked stage background")
+
+    dlg.stop_dialog()
+    w.free()
+    _mark_done()
+
+
+func _test_e02_save_busy_and_legacy_afterimage() -> void:
+    var w_scene: PackedScene = load("res://scenes/world.tscn")
+    var w := w_scene.instantiate()
+    root.add_child(w)
+    await process_frame
+    await process_frame
+
+    var dp: Node = w.find_child("DialogPlayer", true, false)
+    var dlg: Panel = w.find_child("Dialog", true, false)
+    var st: Node = w.find_child("Story", true, false)
+
+    _assert(w.call("_save_boundary_safe") == true, "E-02: idle world should allow save")
+    _assert(dp.call("play_from_seq", "prologue_1", 15), "E-02: play_from_seq 15 failed")
+    await process_frame
+    _assert(dp.call("save_busy") == true and w.call("_save_boundary_safe") == false, "E-02: active dialog must block save")
+    # No background case check via direct stage set -> city/MAP stays visible behind transparent background
+    dlg.call("set_stage", {"left": "res://ui/portraits/hero_01.png", "right": "", "background": "", "active_side": "left"})
+    var s_nobg: Dictionary = dlg.call("get_stage_snapshot")
+    _assert(not s_nobg["background"]["visible"] and s_nobg["left"]["visible"], "E-02: no-bg stage must keep city/MAP uncovered")
+
+    dlg.stop_dialog()
+    await process_frame
+    _assert(dp.call("save_busy") == false and st.call("save_busy") == false and w.call("_save_boundary_safe") == true, "E-02: stopped dialog should allow save again")
+
+    # Standalone notification after dialog end has no lingering portraits/bg
+    dp.call("show_system_message", "保存完了テスト")
+    var s_after: Dictionary = dlg.call("get_stage_snapshot")
+    _assert(not s_after["enabled"] and not s_after["background"]["visible"] and not s_after["left"]["visible"] and not s_after["right"]["visible"], "E-02: standalone notification leaked stage")
+    dlg.stop_dialog()
+
+    w.free()
+    _mark_done()
