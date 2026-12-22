@@ -2,12 +2,12 @@ MR-5b-2e-1a-5d 作業進捗　2026-12-22
 基準main c0bd30c0272ef9951164b93bda13fb7aff6b9703
 仕様 others/specs/gom_phase4c02c_mr5b2e1a5d_infra_queue_spec_2026-12-22.txt
 検証 others/tests/gom_phase4c02c_mr5b2e1a5d_infra_queue_test_2026-12-22.txt
-設計と検証票を登録。実装・試験未着手。
-U0 未着手　#102 R1原本と製鉄用途の出荷断面確認
-U1 未着手　試験モード、観測、局所試験
-U2 未着手　同値、回帰、I2基準照合
-U3 未着手　I3/I4、I5実施判断
-U4 未着手　条件付きI5、再現、総括
+以下は設計登録時の開始状態。最新状況と結果は末尾参照。
+U0 計画　#102 R1原本と製鉄用途の出荷断面確認
+U1 計画　試験モード、観測、局所試験
+U2 計画　同値、回帰、I2基準照合
+U3 計画　I3/I4、I5実施判断
+U4 計画　条件付きI5、再現、総括
 各単位の対象SHA、実績、未達、再開点を更新。
 
 U0 4fb28e55e7c30dd78ddaa3d9caaf13d2cb2a3031。基準c0bd30cから設計3文書のみ、690d4b4とscripts/data同一。#102 R1の4.3公式版I2（154160303 bytes、c2b47b3593cac23f173b2492cd74ab67cf5d584eedf3921c362c524eba86572b）実在・照合。旧FAIL不使用。
@@ -44,3 +44,6 @@ U4 I5 本体・runner 933ebae、監査a58ba9f。Godot4.3公式、seed40401、Day
 I5 156157675 2deb004303e8169e811ff1ce984048cd7cd04e28a32ea38b9e0990c86ffd1e4a 13156f306ff051fddf0bcb7e31318ad60a2d6359e4b1d24038a00a2ff8377bf9 197902706
 PASS I5 {'sent': 284, 'arrived': 203, 'delayed': 1949, 'pairs_passed': 5, 'pass_entries': 3, 'late_pairs': 0, 'held_edges': 128, 'morning': 58, 'bid': 57, 'iron_sent': 2}
 284出荷203着、期末未着81。閾値以降追越0。次U4再生成と総括。
+
+U4 総括　c14e7e2基準。全方式の先頭8更新・全日監査、T2、集計再生成38件一致。I5温存128辺日、7日以上追越0、未着81、未決済561.33G。
+比較総括と再現手順登録。U0～U4完了。丸め時の順位復元制約はchecks参照。正式採用保留、レビュー待ち、mainへ統合しない。
