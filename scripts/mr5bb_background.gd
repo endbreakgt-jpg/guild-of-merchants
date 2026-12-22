@@ -6,6 +6,7 @@ var closed_edges := []
 var ticks := {}
 var last_day := 118
 var cargo := {}
+var goods_filter := {}
 
 
 var _factor := 2
@@ -62,7 +63,7 @@ func select_jobs(m, slots: Dictionary) -> Dictionary:
     var buyers := {}
     for key in orders:
         var o: Dictionary = orders[key]
-        if o.side == "buy":
+        if o.side == "buy" and (goods_filter.is_empty() or goods_filter.has(o.pid)):
             buyers.get_or_add(o.city, []).append(key)
     for id in slots:
         if id in closed_edges or not roads.has(id):
