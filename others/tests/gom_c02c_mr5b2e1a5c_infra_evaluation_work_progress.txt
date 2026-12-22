@@ -11,3 +11,9 @@ U4 比較総括・再現
 各Uで対象SHA・実績・検算・残課題・次作業を更新。
 
 U0 dccd75af3f722b52eca912024ee3574a2b18d26e。ab76259との差は3文書のみ。#101 hash.csv new101（307754661 bytes、89d6bbcc…）検算済だがJSONLなし。dailyには口座・需要・個票なし。#99/100原本もなくI0 legacyを60更新1回復元。I1 adjacent8/I2 infra8各60。先頭照合用に#101の8更新原本も同じrun.shで復元。追加観測なし。4.3公式、schema・手番・引数は5a_schemaと5a_run.sh継承、各label別/tmp/infra60。次U1。
+
+U1 対象1a38fe5（本体ab76259同一）。legacy 255.235秒。局所分割18→12→0・二重/欠落/予約異常PASS。I1/I2別XDG並行走行中。次I1監査。
+/tmp/infra60/I0.jsonl 119初期＋60更新、正常終了。#101監査・先頭8共通列・次乱数・商品預託照合PASS。先頭乱数は別8日footer。末尾digest・次乱数、bytes・SHA256は以下。
+I0.jsonl 153050494 ed7a570eb964d413518b495471c557cd92ee2f55cdb5a5e0ca2bc5e08ad648b8
+leg101.jsonl 20264604 dd28bd2171a4a14c2895aab556c356299922fa477b9b584c931201c5b8f4bdf8
+PASS I0 d1601c2ef2e161687d2b93e5f077fd86869f5be7a92fc723a9ddf11df3e9d53d 197902706 {'mode': 'legacy', 'updates': 60, 'us_p50': 4035584.0, 'us_p95': 4813319, 'us_max': 5466336, 'logistics_us_p50': 238048.0, 'logistics_us_p95': 725401, 'logistics_us_max': 1211501, 'sent': 139, 'arrived': 134, 'seller': 1887.3777819105958, 'fare': 0, 'delayed': 0, 'resumed': 0, 'peak_pending': 11, 'peak_open_contracts': 11, 'peak_waiting': 0, 'peak_max_wait': 0, 'peak_max_age': 2, 'peak_candidates': 52, 'peak_rebuilds': None}
