@@ -9,3 +9,5 @@ U2 I1
 U3 I2と出荷時払い静的比較
 U4 比較総括・再現
 各Uで対象SHA・実績・検算・残課題・次作業を更新。
+
+U0 dccd75af3f722b52eca912024ee3574a2b18d26e。ab76259との差は3文書のみ。#101 hash.csv new101（307754661 bytes、89d6bbcc…）検算済だがJSONLなし。dailyには口座・需要・個票なし。#99/100原本もなくI0 legacyを60更新1回復元。I1 adjacent8/I2 infra8各60。先頭照合用に#101の8更新原本も同じrun.shで復元。追加観測なし。4.3公式、schema・手番・引数は5a_schemaと5a_run.sh継承、各label別/tmp/infra60。次U1。
