@@ -1,0 +1,12 @@
+MR-5b-2e-1a-5d-2　進捗　2026-12-22
+基準main 7f06935e68c31c13466115318bce682b4ea9f788
+作業 docs/phase4c02c-mr5b2e1a5d2-infra-origin-20261222
+仕様 others/specs/gom_phase4c02c_mr5b2e1a5d2_infra_origin_spec_2026-12-22.txt
+検証 others/tests/gom_phase4c02c_mr5b2e1a5d2_infra_origin_test_2026-12-22.txt
+設計承認済み。仕様登録完了。実装・検証未着手。再開点 U0。
+U0 未着手　環境・原本確認
+U1 未着手　産地別枠と局所試験
+U2 未着手　回帰・計測非干渉
+U3 未着手　I5比較、I6/I7走行、I8条件判定
+U4 未着手　独立監査、集計、採用候補、レビュー準備
+各単位で実施内容、証跡、未達、次の再開点を更新。正式採用・主要街道補正は未決定。
