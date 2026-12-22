@@ -2,6 +2,18 @@ EV-1c-2 PR #103 docs/ev1c2-dialog-integration-20261222
 基準main / 調査対象 533ec7380fc213121129539e43b6c6e4e9017799
 仕様 others/specs/gom_ev1c2_dialog_integration_spec_2026-12-22.txt
 検証 others/tests/gom_ev1c2_dialog_integration_test_2026-12-22.txt
-設計登録済。GitHub上で仮素材3点を目視、台本参照を照合。両者ほぼ正面。実機表示は未確認。
-実装対象SHA・実測・証跡なし。A-01/B-01/B-02/C-01/C-02/D-01/E-01/E-02/F-01 全て未実施。既知の実測NGなし。
-次はU0。最新headと並行PRを確認後、Godot 4.3で基準記録→U1表示共通化→U2台本→U3本編UI→U4部分移行→U5監査。各単位で本票更新。mainマージは責任者。
+[完了] U0 A-01 基準確認・担当境界・素材確認 (基準head 0889a95ca547692d6b65593486e5f5a0c25705fe / main 533ec7380fc213121129539e43b6c6e4e9017799)
+  - Godot 4.3: 4.3.stable.official.77dcf97d8 (`tools/godot/resolve_godot43.sh`)
+  - 並行PR確認: #102 (MR-5b-2e-1a-5c) は経済評価文書3点のみで変更領域の重複なし
+  - AGENTS.md / はじめに.txt / 引継.txt / 並行作業ルール.txt 確認済
+  - 素材3点実測（いずれも .import 未配置のため実行時安全読込で対応）:
+    - res://ui/portraits/father_01.png: 1200x1200 mode=P(transparency) RGBA alpha=0..255 (Godot alpha=2) disk=true res=false
+    - res://ui/portraits/hero_01.png: 1200x1200 mode=P(transparency) RGBA alpha=0..255 (Godot alpha=2) disk=true res=false
+    - res://ui/back/room_01.png: 1344x896 mode=P(opaque) RGBA alpha=255..255 (Godot alpha=0) disk=true res=false
+  - data/dialogs.csv: 全303データ行が厳密5列（カンマ/引用符含む行0件）、9ID (`event_fair_city`, `prologue_1`, `prologue_10`, `prologue_15`, `prologue_5`, `tuto_01`, `tuto_02`, `tuto_03`, `tuto_intro`)、`prologue_1` 全26行（DEV: seq56 `beat`, seq61 `note`, seq111 `story_map_travel RE0001 RE0003`、システム: seq62）を記録
+  - 既知ベースライン事象（未変更・範囲外）:
+    - world.tscn 起動時 `ERROR: Resource file not found: res://ui/back/Worldmap.png`（ディスクは `WorldMap.png`）および終了時 ObjectDB/Resource leak 1件
+    - `ev1b_test.gd`: 11/12、`B-01: missing hero_01.png should fallback cleanly` は main 533ec73 での `res://ui/portraits/hero_01.png` 実素材追加により基準時点から既存NG（`ev1b_test.gd` は改変禁止のため基準同等として比較）
+    - `ev1a_test.gd`: 18/18 PASSED / `ev1c1_test.gd`: 12/12 PASSED
+  - テスト状況: A-01 OK。B-01/B-02/C-01/C-02/D-01/E-01/E-02/F-01 未実施。
+次: U1（共通表示部品 `scripts/events/ui/dialog_stage_view.gd` 抽出、`flip_h` 自動右反転＋正規化パス反転禁止一覧、`event_presentation.gd` からの利用切替、B-01/B-02 検証）。mainマージは責任者。
