@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bklk6ce18clmo"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5a_profit_npc_120/city.city.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.province.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.inputs.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.sell.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.buy.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.output.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5a_profit_npc_120/city.csv"
+dest_files=["res://others/tests/gom_c02c_mr5a_profit_npc_120/city.city.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.province.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.inputs.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.sell.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.buy.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.output.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/city.delivery.translation"]
+
+[params]
+
+compress=true
+delimiter=0

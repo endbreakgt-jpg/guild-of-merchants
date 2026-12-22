@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dljwskgktyrgx"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5bb_background_120/lifetimes.purpose.translation", "res://others/tests/gom_c02c_mr5bb_background_120/lifetimes.status.translation", "res://others/tests/gom_c02c_mr5bb_background_120/lifetimes.age.translation", "res://others/tests/gom_c02c_mr5bb_background_120/lifetimes.orders.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5bb_background_120/lifetimes.csv"
+dest_files=["res://others/tests/gom_c02c_mr5bb_background_120/lifetimes.purpose.translation", "res://others/tests/gom_c02c_mr5bb_background_120/lifetimes.status.translation", "res://others/tests/gom_c02c_mr5bb_background_120/lifetimes.age.translation", "res://others/tests/gom_c02c_mr5bb_background_120/lifetimes.orders.translation"]
+
+[params]
+
+compress=true
+delimiter=0

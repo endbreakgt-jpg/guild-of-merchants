@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://crx7jscb1gxwh"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5b1_carrier_120/daily.day.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/daily.us.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/daily.npc.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/daily.starts.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/daily.jobs.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/daily.arrivals.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/daily.queries.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/daily.local.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/daily.local.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5b1_carrier_120/daily.csv"
+dest_files=["res://others/tests/gom_c02c_mr5b1_carrier_120/daily.day.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/daily.us.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/daily.npc.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/daily.starts.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/daily.jobs.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/daily.arrivals.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/daily.queries.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/daily.local.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/daily.local.translation"]
+
+[params]
+
+compress=true
+delimiter=0

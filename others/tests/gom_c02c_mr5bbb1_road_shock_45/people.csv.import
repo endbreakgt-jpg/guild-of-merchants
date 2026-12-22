@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://ynllcdj7w555"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5bbb1_road_shock_45/people.period.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/people.actor.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/people.income.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/people.cash.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/people.cost.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/people.sell.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/people.buy.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5bbb1_road_shock_45/people.csv"
+dest_files=["res://others/tests/gom_c02c_mr5bbb1_road_shock_45/people.period.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/people.actor.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/people.income.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/people.cash.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/people.cost.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/people.sell.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/people.buy.translation"]
+
+[params]
+
+compress=true
+delimiter=0

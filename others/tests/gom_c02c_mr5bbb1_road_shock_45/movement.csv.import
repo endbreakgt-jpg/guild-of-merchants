@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://c8jxwvgjol7"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.day.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.actor.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.edge.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.src.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.dest.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.eta.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.via4.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.cargo.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.csv"
+dest_files=["res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.day.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.actor.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.edge.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.src.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.dest.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.eta.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.via4.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/movement.cargo.translation"]
+
+[params]
+
+compress=true
+delimiter=0

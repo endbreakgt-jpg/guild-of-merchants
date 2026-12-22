@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://ccrycfcd3odp6"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5bba_scale_120/player.period.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.moves.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.empty.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.travel.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.road.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.toll.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.purchases.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.paid.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.sales.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.gross.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.sale.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.sold.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.realized.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.closing.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.closing.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.idle.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5bba_scale_120/player.csv"
+dest_files=["res://others/tests/gom_c02c_mr5bba_scale_120/player.period.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.moves.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.empty.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.travel.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.road.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.toll.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.purchases.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.paid.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.sales.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.gross.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.sale.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.sold.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.realized.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.closing.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.closing.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/player.idle.translation"]
+
+[params]
+
+compress=true
+delimiter=0

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://xwkmr1shwlmo"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5a_profit_npc_120/daily_cost.npc.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/daily_cost.days.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/daily_cost.median.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/daily_cost.max.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5a_profit_npc_120/daily_cost.csv"
+dest_files=["res://others/tests/gom_c02c_mr5a_profit_npc_120/daily_cost.npc.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/daily_cost.days.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/daily_cost.median.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/daily_cost.max.translation"]
+
+[params]
+
+compress=true
+delimiter=0

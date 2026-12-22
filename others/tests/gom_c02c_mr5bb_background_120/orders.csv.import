@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://biji5e48p7a5x"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5bb_background_120/orders.purpose.translation", "res://others/tests/gom_c02c_mr5bb_background_120/orders.mean.translation", "res://others/tests/gom_c02c_mr5bb_background_120/orders.mean.translation", "res://others/tests/gom_c02c_mr5bb_background_120/orders.rows.translation", "res://others/tests/gom_c02c_mr5bb_background_120/orders.units.translation", "res://others/tests/gom_c02c_mr5bb_background_120/orders.price.translation", "res://others/tests/gom_c02c_mr5bb_background_120/orders.age.translation", "res://others/tests/gom_c02c_mr5bb_background_120/orders.aged14.translation", "res://others/tests/gom_c02c_mr5bb_background_120/orders.max.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5bb_background_120/orders.csv"
+dest_files=["res://others/tests/gom_c02c_mr5bb_background_120/orders.purpose.translation", "res://others/tests/gom_c02c_mr5bb_background_120/orders.mean.translation", "res://others/tests/gom_c02c_mr5bb_background_120/orders.mean.translation", "res://others/tests/gom_c02c_mr5bb_background_120/orders.rows.translation", "res://others/tests/gom_c02c_mr5bb_background_120/orders.units.translation", "res://others/tests/gom_c02c_mr5bb_background_120/orders.price.translation", "res://others/tests/gom_c02c_mr5bb_background_120/orders.age.translation", "res://others/tests/gom_c02c_mr5bb_background_120/orders.aged14.translation", "res://others/tests/gom_c02c_mr5bb_background_120/orders.max.translation"]
+
+[params]
+
+compress=true
+delimiter=0
