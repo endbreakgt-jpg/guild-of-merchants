@@ -1,0 +1,31 @@
+PR #102の本ファイルと同じcommitでリポジトリ直下から実行。既存4.3クラスキャッシュ使用。新規はtools/godot/README.md参照。
+実測の保存先は/tmp/infra60。label別-data/-conf/-cache、label.jsonlと.log。起動引数は5a_run.shに固定、
+末尾のみ下記。R1営業回送・無外乱・seed40401。I0/I1はscale 0.025共通なのでlabelと引数で識別する。
+原本が残っていれば走行を繰り返さず集計へ。以下は原本消失時の復元用。失敗を正常扱いしない。
+
+set -eu
+export XDG_CACHE_HOME=/workspace/.gom/cache
+G=$(bash tools/godot/resolve_godot43.sh)
+"$G" --version
+a=others/tests/gom_c02c_mr5b2e1a5a_infra
+p=others/tests/gom_c02c_mr5b2e1a5c_infra_evaluation
+d=$(mktemp -d)
+for pair in leg101:legacy adj101:adjacent8 infra102:infra8; do
+  bash ${a}_run.sh "$d" . "${pair%:*}" 8 --mr5b2e1a5="${pair#*:}"
+done
+bash ${a}_run.sh "$d" . I0 60 --mr5b2e1a5=legacy
+bash ${a}_run.sh "$d" . I1 60 --mr5b2e1a5=adjacent8
+bash ${a}_run.sh "$d" . I2 60 --mr5b2e1a5=infra8
+
+I2で上記既知エラーにより停止。ログとfooterを確認後、診断用に同じシェルで以下を個別実行。
+python3 -B ${p}_audit.py test
+python3 -B ${p}_audit.py "$d" I0
+python3 -B ${p}_audit.py "$d" I1
+python3 -B ${p}_audit.py "$d" I2
+既知1件の場合のみLEDGER PASS後に終了2。未知のエラー・未完・監査失敗なら比較しない。
+
+python3 -B ${p}_build.py "$d"
+sha256sum ${p}_*.csv ${p}_coal.svg > "$d/repeat.sha"
+python3 -B ${p}_build.py "$d"
+sha256sum -c "$d/repeat.sha"
+実測はI0と8日版群、I1/I2を一部並行。再現順で計時値は変わる。原本hash・サイズ・終端はwork_progress参照。

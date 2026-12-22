@@ -103,12 +103,14 @@ def verify(folder,label):
     mode,ref = MODES[label]
     file = folder/(label+'.jsonl')
     short = folder/(ref+'.jsonl')
+    failed=False
     for path,n in [(file,60),(short,8)]:
         log = path.with_suffix('.log').read_text()
         errors=[line for line in log.splitlines() if 'ERROR' in line]
         if label=='I2' and path==file and errors:
             assert errors==["SCRIPT ERROR: Invalid access to property or key '84' on a base object of type 'Dictionary'."]
             assert 'at: _supplied (res://scripts/mr5b_infra.gd:88)' in log
+            failed=True
             print('RUNTIME FAIL I2 Day143',errors)
         else:
             assert not errors
@@ -124,6 +126,15 @@ def verify(folder,label):
     assert h['master']['fingerprint']=='54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2'
     assert h['geo']=='a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55'
     rows=(audit.infra if label=='I2' else audit.legacy)(file,60)
+    if failed:
+        # Verify the actual delivery and intersection with active infrastructure bids.
+        r=rows[143-120]
+        assert r['contracts']['84']['delivered']==143
+        keys={r['contracts']['84']['buy']}
+        keys.update(j['buy'] for j in r['received']['jobs'])
+        keys.update(j['buy'] for a in r['arrivals'] for j in a['trip']['jobs'])
+        keys.update(e['key'] for e in r['npc'] if e.get('side')=='buy')
+        assert not any(k in r['book'] and k.split('/')[2] in audit.goods for k in keys)
     daily=list(report.records(file,mode,60))
     with Path(report.__file__.replace('_report.py','_daily.csv')).open() as f:
         saved=[x for x in csv.DictReader(f) if x['mode']==mode]
@@ -150,6 +161,8 @@ def verify(folder,label):
             print(path.name,path.stat().st_size,hashlib.file_digest(f,'sha256').hexdigest())
     print('LEDGER PASS',label,rows[-1]['digest'],197902706,report.summary(daily))
     save(label+'_daily',daily)
+    if failed:
+        raise SystemExit(2)  # ledger is usable for diagnosis only
 
 
 if __name__=='__main__':

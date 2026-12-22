@@ -1,0 +1,259 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 1650" font-family="sans-serif">
+<rect width="980" height="1650" fill="#f6f8fa"/>
+<defs><marker id="a" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="#08786e"/></marker></defs>
+<g transform="translate(0 0)"><text x="24" y="32" font-size="22">I0 · legacy　木炭の最終着荷 120–179日</text>
+<text x="24" y="60" font-size="15">都市番号　発 / 通過 / 着（個）　緑は確認済経路のみ　橙は経路不明の着荷を含む</text>
+<path d="M119.625 302.875L169.0 441.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M119.625 302.875L82.125 429.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M169.0 441.75L82.125 429.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M119.625 302.875L192.75 356.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M82.125 429.875L116.0 480.25" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M192.75 356.75L246.625 346.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M169.0 441.75L226.625 460.25" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M226.625 460.25L314.375 422.625" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M314.375 422.625L361.875 440.0" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M361.875 440.0L435.0 393.375" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M435.0 393.375L556.625 381.5" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M556.625 381.5L557.5 312.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M557.5 312.875L627.0 271.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M627.0 271.75L649.0 234.25" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M649.0 234.25L713.875 210.5" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M713.875 210.5L729.375 139.125" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M729.375 139.125L808.0 97.125" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M808.0 97.125L906.75 172.125" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M906.75 172.125L862.0 269.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M862.0 269.875L789.75 419.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M789.75 419.875L730.0 396.5" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M730.0 396.5L711.125 495.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M711.125 495.75L526.5 469.25" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M526.5 469.25L556.625 381.5" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M556.625 381.5L660.0 356.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M660.0 356.75L627.0 271.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M649.0 234.25L660.0 356.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M713.875 210.5L862.0 269.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M435.0 393.375L526.5 469.25" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M730.0 396.5L660.0 356.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M119.625 302.875L155.66875 404.25374999999997" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0001 → RE0002 × 1</title></path>
+<path d="M627.0 271.75L643.06 244.375" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0014 → RE0015 × 17</title></path>
+<path d="M627.0 271.75L651.09 333.8" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0014 → RE0013 × 2</title></path>
+<path d="M627.0 271.75L576.265 301.77125" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0014 → RE0011 × 2</title></path>
+<path d="M649.0 234.25L657.03 323.675" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0015 → RE0013 × 3</title></path>
+<path d="M660.0 356.75L635.91 294.7" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0013 → RE0014 × 3</title></path>
+<path d="M649.0 234.25L696.35875 216.9125" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0015 → RE0016 × 3</title></path>
+<path d="M119.625 302.875L173.00625 342.20375" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0001 → RE0003 × 8</title></path>
+<path d="M192.75 356.75L232.07875 349.45" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0003 → RE0007 × 1</title></path>
+<path d="M119.625 302.875L92.25 395.585" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0001 → RE0004 × 1</title></path>
+<circle cx="119.625" cy="302.875" r="13" fill="#203446"/><text x="119.625" y="306.875" font-size="12" text-anchor="middle" fill="white">01</text>
+<text x="135.625" y="306.875" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">10/0/0</text>
+<circle cx="169.0" cy="441.75" r="13" fill="#203446"/><text x="169.0" y="445.75" font-size="12" text-anchor="middle" fill="white">02</text>
+<text x="185.0" y="445.75" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/1</text>
+<circle cx="192.75" cy="356.75" r="13" fill="#203446"/><text x="192.75" y="360.75" font-size="12" text-anchor="middle" fill="white">03</text>
+<text x="126.75" y="360.75" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/1/7</text>
+<circle cx="82.125" cy="429.875" r="13" fill="#203446"/><text x="82.125" y="433.875" font-size="12" text-anchor="middle" fill="white">04</text>
+<text x="16.125" y="433.875" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/1</text>
+<circle cx="116.0" cy="480.25" r="13" fill="#203446"/><text x="116.0" y="484.25" font-size="12" text-anchor="middle" fill="white">05</text>
+<circle cx="226.625" cy="460.25" r="13" fill="#203446"/><text x="226.625" y="464.25" font-size="12" text-anchor="middle" fill="white">06</text>
+<circle cx="246.625" cy="346.75" r="13" fill="#203446"/><text x="246.625" y="350.75" font-size="12" text-anchor="middle" fill="white">07</text>
+<text x="180.625" y="350.75" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/1</text>
+<circle cx="314.375" cy="422.625" r="13" fill="#203446"/><text x="314.375" y="426.625" font-size="12" text-anchor="middle" fill="white">08</text>
+<circle cx="361.875" cy="440.0" r="13" fill="#203446"/><text x="361.875" y="444.0" font-size="12" text-anchor="middle" fill="white">09</text>
+<circle cx="435.0" cy="393.375" r="13" fill="#203446"/><text x="435.0" y="397.375" font-size="12" text-anchor="middle" fill="white">10</text>
+<circle cx="557.5" cy="312.875" r="13" fill="#203446"/><text x="557.5" y="316.875" font-size="12" text-anchor="middle" fill="white">11</text>
+<text x="573.5" y="316.875" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/2</text>
+<circle cx="556.625" cy="381.5" r="13" fill="#203446"/><text x="556.625" y="385.5" font-size="12" text-anchor="middle" fill="white">12</text>
+<circle cx="660.0" cy="356.75" r="13" fill="#203446"/><text x="660.0" y="360.75" font-size="12" text-anchor="middle" fill="white">13</text>
+<text x="676.0" y="360.75" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/3/2</text>
+<circle cx="627.0" cy="271.75" r="13" fill="#203446"/><text x="627.0" y="275.75" font-size="12" text-anchor="middle" fill="white">14</text>
+<text x="643.0" y="275.75" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">18/3/0</text>
+<circle cx="649.0" cy="234.25" r="13" fill="#203446"/><text x="649.0" y="238.25" font-size="12" text-anchor="middle" fill="white">15</text>
+<text x="583.0" y="238.25" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/6/11</text>
+<circle cx="713.875" cy="210.5" r="13" fill="#203446"/><text x="713.875" y="214.5" font-size="12" text-anchor="middle" fill="white">16</text>
+<text x="729.875" y="214.5" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/3</text>
+<circle cx="729.375" cy="139.125" r="13" fill="#203446"/><text x="729.375" y="143.125" font-size="12" text-anchor="middle" fill="white">17</text>
+<circle cx="808.0" cy="97.125" r="13" fill="#203446"/><text x="808.0" y="101.125" font-size="12" text-anchor="middle" fill="white">18</text>
+<circle cx="906.75" cy="172.125" r="13" fill="#203446"/><text x="906.75" y="176.125" font-size="12" text-anchor="middle" fill="white">19</text>
+<circle cx="862.0" cy="269.875" r="13" fill="#203446"/><text x="862.0" y="273.875" font-size="12" text-anchor="middle" fill="white">20</text>
+<circle cx="789.75" cy="419.875" r="13" fill="#203446"/><text x="789.75" y="423.875" font-size="12" text-anchor="middle" fill="white">21</text>
+<circle cx="730.0" cy="396.5" r="13" fill="#203446"/><text x="730.0" y="400.5" font-size="12" text-anchor="middle" fill="white">22</text>
+<circle cx="711.125" cy="495.75" r="13" fill="#203446"/><text x="711.125" y="499.75" font-size="12" text-anchor="middle" fill="white">23</text>
+<circle cx="526.5" cy="469.25" r="13" fill="#203446"/><text x="526.5" y="473.25" font-size="12" text-anchor="middle" fill="white">24</text>
+</g>
+<g transform="translate(0 550)"><text x="24" y="32" font-size="22">I1 · adjacent8　木炭の最終着荷 120–179日</text>
+<text x="24" y="60" font-size="15">都市番号　発 / 通過 / 着（個）　緑は確認済経路のみ　橙は経路不明の着荷を含む</text>
+<path d="M119.625 302.875L169.0 441.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M119.625 302.875L82.125 429.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M169.0 441.75L82.125 429.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M119.625 302.875L192.75 356.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M82.125 429.875L116.0 480.25" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M192.75 356.75L246.625 346.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M169.0 441.75L226.625 460.25" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M226.625 460.25L314.375 422.625" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M314.375 422.625L361.875 440.0" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M361.875 440.0L435.0 393.375" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M435.0 393.375L556.625 381.5" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M556.625 381.5L557.5 312.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M557.5 312.875L627.0 271.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M627.0 271.75L649.0 234.25" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M649.0 234.25L713.875 210.5" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M713.875 210.5L729.375 139.125" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M729.375 139.125L808.0 97.125" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M808.0 97.125L906.75 172.125" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M906.75 172.125L862.0 269.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M862.0 269.875L789.75 419.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M789.75 419.875L730.0 396.5" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M730.0 396.5L711.125 495.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M711.125 495.75L526.5 469.25" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M526.5 469.25L556.625 381.5" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M556.625 381.5L660.0 356.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M660.0 356.75L627.0 271.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M649.0 234.25L660.0 356.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M713.875 210.5L862.0 269.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M435.0 393.375L526.5 469.25" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M730.0 396.5L660.0 356.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M119.625 302.875L155.66875 404.25374999999997" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0001 → RE0002 × 1</title></path>
+<path d="M627.0 271.75L643.06 244.375" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0014 → RE0015 × 16</title></path>
+<path d="M119.625 302.875L92.25 395.585" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0001 → RE0004 × 1</title></path>
+<path d="M627.0 271.75L651.09 333.8" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0014 → RE0013 × 2</title></path>
+<path d="M627.0 271.75L576.265 301.77125" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0014 → RE0011 × 3</title></path>
+<path d="M649.0 234.25L657.03 323.675" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0015 → RE0013 × 3</title></path>
+<path d="M660.0 356.75L635.91 294.7" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0013 → RE0014 × 3</title></path>
+<path d="M649.0 234.25L696.35875 216.9125" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0015 → RE0016 × 3</title></path>
+<path d="M119.625 302.875L173.00625 342.20375" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0001 → RE0003 × 13</title></path>
+<circle cx="119.625" cy="302.875" r="13" fill="#203446"/><text x="119.625" y="306.875" font-size="12" text-anchor="middle" fill="white">01</text>
+<text x="135.625" y="306.875" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">15/0/0</text>
+<circle cx="169.0" cy="441.75" r="13" fill="#203446"/><text x="169.0" y="445.75" font-size="12" text-anchor="middle" fill="white">02</text>
+<text x="185.0" y="445.75" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/1</text>
+<circle cx="192.75" cy="356.75" r="13" fill="#203446"/><text x="192.75" y="360.75" font-size="12" text-anchor="middle" fill="white">03</text>
+<text x="126.75" y="360.75" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/13</text>
+<circle cx="82.125" cy="429.875" r="13" fill="#203446"/><text x="82.125" y="433.875" font-size="12" text-anchor="middle" fill="white">04</text>
+<text x="16.125" y="433.875" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/1</text>
+<circle cx="116.0" cy="480.25" r="13" fill="#203446"/><text x="116.0" y="484.25" font-size="12" text-anchor="middle" fill="white">05</text>
+<circle cx="226.625" cy="460.25" r="13" fill="#203446"/><text x="226.625" y="464.25" font-size="12" text-anchor="middle" fill="white">06</text>
+<circle cx="246.625" cy="346.75" r="13" fill="#203446"/><text x="246.625" y="350.75" font-size="12" text-anchor="middle" fill="white">07</text>
+<circle cx="314.375" cy="422.625" r="13" fill="#203446"/><text x="314.375" y="426.625" font-size="12" text-anchor="middle" fill="white">08</text>
+<circle cx="361.875" cy="440.0" r="13" fill="#203446"/><text x="361.875" y="444.0" font-size="12" text-anchor="middle" fill="white">09</text>
+<circle cx="435.0" cy="393.375" r="13" fill="#203446"/><text x="435.0" y="397.375" font-size="12" text-anchor="middle" fill="white">10</text>
+<circle cx="557.5" cy="312.875" r="13" fill="#203446"/><text x="557.5" y="316.875" font-size="12" text-anchor="middle" fill="white">11</text>
+<text x="573.5" y="316.875" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/3</text>
+<circle cx="556.625" cy="381.5" r="13" fill="#203446"/><text x="556.625" y="385.5" font-size="12" text-anchor="middle" fill="white">12</text>
+<circle cx="660.0" cy="356.75" r="13" fill="#203446"/><text x="660.0" y="360.75" font-size="12" text-anchor="middle" fill="white">13</text>
+<text x="676.0" y="360.75" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/3/2</text>
+<circle cx="627.0" cy="271.75" r="13" fill="#203446"/><text x="627.0" y="275.75" font-size="12" text-anchor="middle" fill="white">14</text>
+<text x="643.0" y="275.75" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">18/3/0</text>
+<circle cx="649.0" cy="234.25" r="13" fill="#203446"/><text x="649.0" y="238.25" font-size="12" text-anchor="middle" fill="white">15</text>
+<text x="583.0" y="238.25" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/6/10</text>
+<circle cx="713.875" cy="210.5" r="13" fill="#203446"/><text x="713.875" y="214.5" font-size="12" text-anchor="middle" fill="white">16</text>
+<text x="729.875" y="214.5" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/3</text>
+<circle cx="729.375" cy="139.125" r="13" fill="#203446"/><text x="729.375" y="143.125" font-size="12" text-anchor="middle" fill="white">17</text>
+<circle cx="808.0" cy="97.125" r="13" fill="#203446"/><text x="808.0" y="101.125" font-size="12" text-anchor="middle" fill="white">18</text>
+<circle cx="906.75" cy="172.125" r="13" fill="#203446"/><text x="906.75" y="176.125" font-size="12" text-anchor="middle" fill="white">19</text>
+<circle cx="862.0" cy="269.875" r="13" fill="#203446"/><text x="862.0" y="273.875" font-size="12" text-anchor="middle" fill="white">20</text>
+<circle cx="789.75" cy="419.875" r="13" fill="#203446"/><text x="789.75" y="423.875" font-size="12" text-anchor="middle" fill="white">21</text>
+<circle cx="730.0" cy="396.5" r="13" fill="#203446"/><text x="730.0" y="400.5" font-size="12" text-anchor="middle" fill="white">22</text>
+<circle cx="711.125" cy="495.75" r="13" fill="#203446"/><text x="711.125" y="499.75" font-size="12" text-anchor="middle" fill="white">23</text>
+<circle cx="526.5" cy="469.25" r="13" fill="#203446"/><text x="526.5" y="473.25" font-size="12" text-anchor="middle" fill="white">24</text>
+</g>
+<g transform="translate(0 1100)"><text x="24" y="32" font-size="22">I2 · infra8　木炭の最終着荷 120–179日</text>
+<text x="24" y="60" font-size="15">都市番号　発 / 通過 / 着（個）　緑は確認済経路のみ　橙は経路不明の着荷を含む</text>
+<path d="M119.625 302.875L169.0 441.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M119.625 302.875L82.125 429.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M169.0 441.75L82.125 429.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M119.625 302.875L192.75 356.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M82.125 429.875L116.0 480.25" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M192.75 356.75L246.625 346.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M169.0 441.75L226.625 460.25" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M226.625 460.25L314.375 422.625" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M314.375 422.625L361.875 440.0" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M361.875 440.0L435.0 393.375" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M435.0 393.375L556.625 381.5" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M556.625 381.5L557.5 312.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M557.5 312.875L627.0 271.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M627.0 271.75L649.0 234.25" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M649.0 234.25L713.875 210.5" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M713.875 210.5L729.375 139.125" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M729.375 139.125L808.0 97.125" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M808.0 97.125L906.75 172.125" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M906.75 172.125L862.0 269.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M862.0 269.875L789.75 419.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M789.75 419.875L730.0 396.5" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M730.0 396.5L711.125 495.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M711.125 495.75L526.5 469.25" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M526.5 469.25L556.625 381.5" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M556.625 381.5L660.0 356.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M660.0 356.75L627.0 271.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M649.0 234.25L660.0 356.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M713.875 210.5L862.0 269.875" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M435.0 393.375L526.5 469.25" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M730.0 396.5L660.0 356.75" stroke="#c1cbd2" stroke-width="2"/>
+<path d="M119.625 302.875L173.00625 342.20375" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0001 → RE0003 × 11</title></path>
+<path d="M192.75 356.75L232.07875 349.45" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0003 → RE0007 × 3</title></path>
+<path d="M119.625 302.875L155.66875 404.25374999999997" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0001 → RE0002 × 4</title></path>
+<path d="M627.0 271.75L643.06 244.375" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0014 → RE0015 × 21</title></path>
+<path d="M627.0 271.75L651.09 333.8" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0014 → RE0013 × 6</title></path>
+<path d="M649.0 234.25L657.03 323.675" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0015 → RE0013 × 3</title></path>
+<path d="M660.0 356.75L635.91 294.7" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0013 → RE0014 × 3</title></path>
+<path d="M649.0 234.25L696.35875 216.9125" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0015 → RE0016 × 6</title></path>
+<path d="M119.625 302.875L92.25 395.585" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0001 → RE0004 × 1</title></path>
+<path d="M82.125 429.875L106.85374999999999 466.64875" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0004 → RE0005 × 1</title></path>
+<path d="M169.0 441.75L211.06625 455.255" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0002 → RE0006 × 2</title></path>
+<path d="M226.625 460.25L290.6825 432.78375" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0006 → RE0008 × 2</title></path>
+<path d="M314.375 422.625L349.05 435.30875" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0008 → RE0009 × 2</title></path>
+<path d="M660.0 356.75L711.1 385.7675" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0013 → RE0022 × 4</title></path>
+<path d="M730.0 396.5L773.6175 413.56375" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0022 → RE0021 × 1</title></path>
+<path d="M713.875 210.5L822.00625 253.84375" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0016 → RE0020 × 1</title></path>
+<path d="M862.0 269.875L894.6675 198.51749999999998" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0020 → RE0019 × 1</title></path>
+<path d="M730.0 396.5L716.22125 468.9525" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0022 → RE0023 × 2</title></path>
+<path d="M713.875 210.5L725.19 158.39625" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0016 → RE0017 × 2</title></path>
+<path d="M729.375 139.125L786.77125 108.465" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0017 → RE0018 × 2</title></path>
+<path d="M627.0 271.75L576.265 301.77125" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0014 → RE0011 × 3</title></path>
+<path d="M557.5 312.875L556.86125 362.97125" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0011 → RE0012 × 3</title></path>
+<path d="M556.625 381.5L534.63375 445.5575" stroke="#08786e" stroke-width="3" marker-end="url(#a)"><title>RE0012 → RE0024 × 2</title></path>
+<circle cx="119.625" cy="302.875" r="13" fill="#203446"/><text x="119.625" y="306.875" font-size="12" text-anchor="middle" fill="white">01</text>
+<text x="135.625" y="306.875" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">16/0/0</text>
+<circle cx="169.0" cy="441.75" r="13" fill="#203446"/><text x="169.0" y="445.75" font-size="12" text-anchor="middle" fill="white">02</text>
+<text x="185.0" y="445.75" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/2/2</text>
+<circle cx="192.75" cy="356.75" r="13" fill="#203446"/><text x="192.75" y="360.75" font-size="12" text-anchor="middle" fill="white">03</text>
+<text x="126.75" y="360.75" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/3/8</text>
+<circle cx="82.125" cy="429.875" r="13" fill="#203446"/><text x="82.125" y="433.875" font-size="12" text-anchor="middle" fill="white">04</text>
+<text x="16.125" y="433.875" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/1/0</text>
+<circle cx="116.0" cy="480.25" r="13" fill="#203446"/><text x="116.0" y="484.25" font-size="12" text-anchor="middle" fill="white">05</text>
+<text x="132.0" y="484.25" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/1</text>
+<circle cx="226.625" cy="460.25" r="13" fill="#203446"/><text x="226.625" y="464.25" font-size="12" text-anchor="middle" fill="white">06</text>
+<text x="242.625" y="464.25" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/2/0</text>
+<circle cx="246.625" cy="346.75" r="13" fill="#203446"/><text x="246.625" y="350.75" font-size="12" text-anchor="middle" fill="white">07</text>
+<text x="180.625" y="350.75" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/3</text>
+<circle cx="314.375" cy="422.625" r="13" fill="#203446"/><text x="314.375" y="426.625" font-size="12" text-anchor="middle" fill="white">08</text>
+<text x="330.375" y="426.625" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/2/0</text>
+<circle cx="361.875" cy="440.0" r="13" fill="#203446"/><text x="361.875" y="444.0" font-size="12" text-anchor="middle" fill="white">09</text>
+<text x="377.875" y="444.0" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/2</text>
+<circle cx="435.0" cy="393.375" r="13" fill="#203446"/><text x="435.0" y="397.375" font-size="12" text-anchor="middle" fill="white">10</text>
+<circle cx="557.5" cy="312.875" r="13" fill="#203446"/><text x="557.5" y="316.875" font-size="12" text-anchor="middle" fill="white">11</text>
+<text x="573.5" y="316.875" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/3/0</text>
+<circle cx="556.625" cy="381.5" r="13" fill="#203446"/><text x="556.625" y="385.5" font-size="12" text-anchor="middle" fill="white">12</text>
+<text x="572.625" y="385.5" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/2/1</text>
+<circle cx="660.0" cy="356.75" r="13" fill="#203446"/><text x="660.0" y="360.75" font-size="12" text-anchor="middle" fill="white">13</text>
+<text x="676.0" y="360.75" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/7/2</text>
+<circle cx="627.0" cy="271.75" r="13" fill="#203446"/><text x="627.0" y="275.75" font-size="12" text-anchor="middle" fill="white">14</text>
+<text x="643.0" y="275.75" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">27/3/0</text>
+<circle cx="649.0" cy="234.25" r="13" fill="#203446"/><text x="649.0" y="238.25" font-size="12" text-anchor="middle" fill="white">15</text>
+<text x="583.0" y="238.25" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/9/12</text>
+<circle cx="713.875" cy="210.5" r="13" fill="#203446"/><text x="713.875" y="214.5" font-size="12" text-anchor="middle" fill="white">16</text>
+<text x="729.875" y="214.5" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/3/3</text>
+<circle cx="729.375" cy="139.125" r="13" fill="#203446"/><text x="729.375" y="143.125" font-size="12" text-anchor="middle" fill="white">17</text>
+<text x="745.375" y="143.125" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/2/0</text>
+<circle cx="808.0" cy="97.125" r="13" fill="#203446"/><text x="808.0" y="101.125" font-size="12" text-anchor="middle" fill="white">18</text>
+<text x="824.0" y="101.125" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/2</text>
+<circle cx="906.75" cy="172.125" r="13" fill="#203446"/><text x="906.75" y="176.125" font-size="12" text-anchor="middle" fill="white">19</text>
+<text x="922.75" y="176.125" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/1</text>
+<circle cx="862.0" cy="269.875" r="13" fill="#203446"/><text x="862.0" y="273.875" font-size="12" text-anchor="middle" fill="white">20</text>
+<text x="878.0" y="273.875" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/1/0</text>
+<circle cx="789.75" cy="419.875" r="13" fill="#203446"/><text x="789.75" y="423.875" font-size="12" text-anchor="middle" fill="white">21</text>
+<text x="805.75" y="423.875" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/1</text>
+<circle cx="730.0" cy="396.5" r="13" fill="#203446"/><text x="730.0" y="400.5" font-size="12" text-anchor="middle" fill="white">22</text>
+<text x="746.0" y="400.5" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/3/1</text>
+<circle cx="711.125" cy="495.75" r="13" fill="#203446"/><text x="711.125" y="499.75" font-size="12" text-anchor="middle" fill="white">23</text>
+<text x="727.125" y="499.75" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/2</text>
+<circle cx="526.5" cy="469.25" r="13" fill="#203446"/><text x="526.5" y="473.25" font-size="12" text-anchor="middle" fill="white">24</text>
+<text x="542.5" y="473.25" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">0/0/2</text>
+</g>
+</svg>

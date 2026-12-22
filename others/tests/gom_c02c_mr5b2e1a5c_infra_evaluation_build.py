@@ -87,7 +87,7 @@ def purchases(prev,r):
             yield e['payer'],e['purpose'],e['pid'],e['gross']
 
 
-def coal_routes(label,r):
+def coal_routes(label,r,history):
     for kind,j in moves(r):
         if j['pid']!=COAL:
             continue
@@ -102,8 +102,18 @@ def coal_routes(label,r):
     for e in r['npc']:
         if e.get('side')=='buy' and e['pid']==COAL:
             for lot in e['fifo']:
+                route=[lot['city']]
+                for day in range(lot['day'],r['day']):
+                    a=history.get((day,e['actor']))
+                    if not a or not a['cargo'].get(COAL):
+                        route=[]
+                        break
+                    assert a['city']==route[-1]
+                    if a['enroute'] and a['arrival_day']==day+1:
+                        route.append(a['dest'])
+                assert not route or route[-1]==e['city']
                 yield dict(mode=label,day=r['day'],kind=e['actor'],src=lot['city'],
-                           dest=e['city'],qty=lot['quantity'],purpose=e['purpose'],route='')
+                           dest=e['city'],qty=lot['quantity'],purpose=e['purpose'],route=' '.join(route))
 
 
 def roads(label,r,old,ledger):
@@ -215,6 +225,7 @@ def series(label,h,rows,out):
     days=[]
     cash=defaultdict(list)
     known=[]
+    history={}
     for r,macro in zip(rows,daily(h,rows),strict=True):
         d=r['day']
         roads(label,r,prev,road)
@@ -223,7 +234,8 @@ def series(label,h,rows,out):
         for item in cashday(label,prev,r,ledger):
             cash[item['city']].append(item)
             out['balances'].append(item)
-        routes=list(coal_routes(label,r))
+        history.update({(d,a['id']):a for a in r['fleet']})
+        routes=list(coal_routes(label,r,history))
         out['coal'].extend(routes)
         fields=demands(r)
         for key,entry in r['morning']['book'].items():
@@ -255,15 +267,20 @@ def series(label,h,rows,out):
                     day['coal_arr']=x['arr']
                     close(x['arr'],sum(j['qty'] for j in routes if j['dest']==c))
             cities[c].append(city)
+            out['local'].append(dict(mode=label,day=d,city=c,**city,fill=fill(w,u)))
             day.update(city)
         day['iron_arr']=sum(j['qty'] for j in routes if j['purpose']==IRON)
         known.append(macro['known'])
         day.update(positive=len(known[-1]),zero_days=int(not known[-1]))
         t=report.daily(label,r)
         day.update({k:t[k] for k in ('sent','arrived','seller','fare','delayed','resumed')})
+        day.update({'reject_'+k:v for k,v in r['shipment'].get('rejected',r['shipment'].get('skipped',{})).items()})
         day.update(shipment_value=sum(j['goods'] for j in r['shipment']['jobs']))
         days.append(day)
-        out['economy'].append(dict(mode=label,day=d,**ratios(day)))
+        detail=ratios(day)
+        for k in ('reject_purpose','reject_capacity','reject_route'):
+            detail.setdefault(k,None)
+        out['economy'].append(dict(mode=label,day=d,**detail))
         prev=r
     if label=='I2':
         latency(ledger)
@@ -274,6 +291,8 @@ def series(label,h,rows,out):
         if lo==120 and hi==179:
             for k,v in data.items():
                 close(v,sum(total(days[i:i+20])[k] for i in range(0,60,20)))
+        for k in ('pending','waiting','max_age','open_contracts'):
+            data['end_'+k]=report.daily(label,rows[hi-120])[k]
         data.update({k:v for k,v in opportunities(known[sl]).items() if k not in data})
         samples=[report.daily(label,r) for r in rows[sl]]
         start=len(rows[lo-121]["bg"]) if lo>120 else 0
@@ -285,6 +304,8 @@ def series(label,h,rows,out):
         for k in ("pending","waiting","max_age","open_contracts","max_wait","candidates","rebuilds"):
             perf["peak_"+k]=max((t[k] for t in samples if t[k]!=None),default=None)
         data.update({k:v for k,v in perf.items() if k.startswith(('us_','logistics_','peak_')) and v is not None})
+        for k in ('reject_purpose','reject_capacity','reject_route','peak_rebuilds'):
+            data.setdefault(k,None)
         out['comparison'].append(dict(**tag,**ratios(data)))
         for c,seq in cities.items():
             x=total(seq[sl])
@@ -312,8 +333,6 @@ def series(label,h,rows,out):
             part=seq[sl]
             g=gap([(i,t['buy'],t['arr']) for i,t in enumerate(part,lo)])
             x=total(part)
-            if p in FOCUS and not (x['arr'] or x['buy'] or any(t['protected'] for t in seq)):
-                continue
             sources=[a for a in C if any(t['rated'] for t in products[a,p]) and (a,c) in DIST]
             distance=min((DIST[a,c][0][0] for a in sources),default=None)
             band='NA' if distance is None else 'local' if not distance else '1-2' if distance<=2 else '3-5' if distance<=5 else '6+'
@@ -338,7 +357,7 @@ def compare(out):
                 x,y=group[a],group[b]
                 out['delta'].append(dict(pair=a+'-'+b,lo=x.get('lo',x.get('day')),
                     hi=x.get('hi',x.get('day')),**{k:x[k]-y[k] for k in x if k in y and
-                    k not in ('mode','lo','hi','day') and not k.startswith('peak_rebuilds')}))
+                    k not in ('mode','lo','hi','day') and x[k] is not None and y[k] is not None}))
     groups=defaultdict(dict)
     fixed={}
     for x in out['products']:
@@ -391,6 +410,8 @@ def draw(rows):
                 assert any({a,b}=={u,v} for u,v,_ in E.values())
                 traffic[a,b]+=q
         assert sum(v['s'] for v in counts.values())==sum(v['a'] for v in counts.values())
+        for c in C:
+            close(counts[c]['a'],sum(r['qty'] for r in rows if r['mode']==label and r['dest']==c))
         for a,b,_ in E.values():
             x,y=coords[a]
             u,v=coords[b]
@@ -404,6 +425,8 @@ def draw(rows):
             svg.append(f'<circle cx="{x}" cy="{y}" r="13" fill="{color}"/><text x="{x}" y="{y+4}" font-size="12" text-anchor="middle" fill="white">{c[-2:]}</text>')
             z=counts[c]
             if z:
+                if c in ('RE0015','RE0004','RE0007','RE0003'):
+                    x-=82
                 svg.append(f'<text x="{x+16}" y="{y+4}" font-weight="bold" font-size="13" stroke="#f6f8fa" stroke-width="3" paint-order="stroke">{z["s"]}/{z["t"]}/{z["a"]}</text>')
         svg.append('</g>')
     Path(str(PREFIX)+'coal.svg').write_text('\n'.join(svg+['</svg>'])+'\n')
@@ -416,8 +439,22 @@ def main(folder):
             h,*rows,end=map(json.loads,stream)
         assert end==dict(complete=True,day=179,rng=197902706)
         series(label,h,rows,out)
+        for product in out['products']:
+            if product['mode']==label and product['pid']==COAL and product['hi']-product['lo']==59:
+                close(product['arr'],sum(x['qty'] for x in out['coal'] if x['mode']==label and x['dest']==product['city']))
+    # Rejoin 20-day runs, including runs spanning both internal boundaries.
+    for full in out['cities']:
+        if full['hi']-full['lo']!=59:
+            continue
+        best=tail=0
+        for x in out['cities']:
+            if x['mode']==full['mode'] and x['city']==full['city'] and x['hi']-x['lo']==19:
+                best=max(best,x['longest'],tail+x['left'])
+                tail=x['right']+(tail if x['right']==20 else 0)
+        assert (best,tail)==(full['longest'],full['right'])
     compare(out)
     draw(out['coal'])
+    assert len(out['local'])==3*24*60
     for name,rows in out.items():
         save(name,rows)
 

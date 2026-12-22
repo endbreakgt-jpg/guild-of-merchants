@@ -1,0 +1,24 @@
+結果　I0/I1正常、I2実行FAIL・帳簿PASS。Godot 4.3.stable.official.77dcf97d8、Linux x86_64、Python3.12.14。
+対象1a38fe5、基準ab76259。各独立XDG。走行時の未登録集計PythonはGodotから参照なし。追加観測なし。
+schema1 master 54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2
+geo a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55
+#101原本はhash.csvの記録だけ残存。I0は60更新1回で復元、#97 R1通算充足・純生産・商機と#98木炭単独制約一致。
+3条件とも初期119＋120～179連番＋complete footer、次乱数197902706。#101同条件8更新復元の初期と全8行を比較。
+sessionは実行識別、us/usec/usec_search/usec_quote/match_usecとdetail.elapsedは時刻で除外。貨物elapsedは保持。
+JSON数値等値。#101登録dailyの8日非時刻列は差1e-7未満。次乱数は8日版127と60日版179のfooterで一致。
+60日版の127時点乱数は列がなく直接未確認。旧hashと再走hashは計時値込みで区別。
+先頭8出荷/着は5/5、3/3、21/8。I2待機9移動4。#101 legacy/infra全行監査で毎日94700G、口座、商品・運賃、物量、
+予約、所在・ETA、辺容量、商人収支照合。追加で各日出荷−着＝未着増減、売価−入金＝預託増減、即時払い総額不変。
+人工分割18→12→0、同時複数・中継待ち・未完・重複着・欠落・予約数量違反を検査。日中最低は対象外。
+I2ログ抜粋
+DAY 143 parents 1
+SCRIPT ERROR: Invalid access to property or key '84' on a base object of type 'Dictionary'.
+          at: _supplied (res://scripts/mr5b_infra.gd:88)
+DAY 144 parents 1
+autonomy PASS 179
+run.shはERROR検出で終了1。mr5b_relay.gd:130,203,279で整数job_idをキーに格納、上記箇所はstr(e.id)で参照。
+納品時の買い待ち日数リセットに影響し得る。143日契約84はPR010（対象外）。同日の観測可能な背景/委託/商人/中継納品キーと
+継続中の8品買いの交差は空。全内部状態や修正後との同値は未証明。正常扱いしない。本体修正・再走なし。
+初回集計で#101通算専用関数が窓初未着を無視し停止。窓初を引いた後に再検算。20日窓和、3窓連結と通算連続日、
+契約完了と打切り、地図経路の街道実在と都市別木炭着照合済。3日次表は監査再実行、比較集計は2回生成、計18ファイル一致。
+集計約9.9秒、ピークRSS未取得。全インポート、Windows、経済変更用T2/T3/T4は今回対象外。原本非登録。
