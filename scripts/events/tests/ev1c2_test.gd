@@ -25,6 +25,7 @@ func _run_all() -> void:
     await _run_case("B-02", _test_b02_flip_h_and_forbid_list)
     await _run_case("C-01", _test_c01_legacy_and_mixed_csv_resolution)
     await _run_case("C-02", _test_c02_mid_seq_start_and_injected_system)
+    await _run_case("D-01-api", _test_d01_dialog_cycles_and_overlay)
 
     print("=== EV-1c-2 TEST SUMMARY ===")
     print("PASSED=%d/%d FAILED=%d" % [_passed_count, _case_count, _failures.size()])
@@ -345,4 +346,61 @@ func _test_c02_mid_seq_start_and_injected_system() -> void:
 
     _cleanup_node(ctx["root"])
     _mark_done()
+
+
+func _test_d01_dialog_cycles_and_overlay() -> void:
+    var p := "/tmp/ev1c2_d01.csv"
+    var f_img := "res://ui/portraits/father_01.png"
+    var h_img := "res://ui/portraits/hero_01.png"
+    var bg := "res://ui/back/room_01.png"
+    _write_temp_file(p, "\n".join([
+        "id,seq,speaker,text,portrait,portrait_left,portrait_right,active_side,background",
+        "dlg_cyc,5,父親,1行目,,%s,%s,right,%s" % [h_img, f_img, bg],
+        "dlg_cyc,10,マルク,2行目,,,,left,",
+    ]))
+    var ctx := _make_player_with_mock_dialog(p)
+    await process_frame
+    var dp = ctx["dp"]
+    var dlg = ctx["dlg"]
+    var sv: Control = dlg.call("get_stage_view")
+    _assert(sv != null, "D-01-api: Dialog must own DialogStageView")
+
+    # 3 cycles: open -> verify stage & flip_h -> advance -> close -> verify clean & input freed
+    for cyc in range(3):
+        _assert(dp.call("play", "dlg_cyc"), "D-01-api: play failed cyc=%d" % cyc)
+        await process_frame
+        _assert(dlg.get("is_dialog_mode") == true and sv.visible == true, "D-01-api: dialog/stage not visible cyc=%d" % cyc)
+        var s0: Dictionary = dlg.call("get_stage_snapshot")
+        _assert(s0["left"]["flip_h"] == false and s0["right"]["flip_h"] == true, "D-01-api: flip_h mismatch cyc=%d" % cyc)
+        _assert(s0["left"]["modulate"] == Color(0.60, 0.60, 0.60, 1.0) and s0["right"]["modulate"] == Color(1, 1, 1, 1), "D-01-api: modulate mismatch cyc=%d" % cyc)
+        # Overlay suspend -> stage hidden, blocker hidden, input freed; resume -> restored
+        dlg.call("suspend_for_overlay")
+        _assert(dlg.get("is_dialog_mode") == false and sv.visible == false, "D-01-api: suspend failed")
+        var blk: Control = dlg.get("_blocker")
+        _assert(blk != null and blk.visible == false, "D-01-api: blocker must hide during suspend")
+        dlg.call("resume_from_overlay")
+        _assert(dlg.get("is_dialog_mode") == true and sv.visible == true and blk.visible == true, "D-01-api: resume failed")
+        # Beat pause keeps blocker and hides only EventWindow
+        dlg.call("stop_dialog_keep_blocker")
+        var win_p: Control = sv.call("get_window_panel")
+        _assert(blk.visible == true and win_p.visible == false and sv.visible == true, "D-01-api: beat pause mismatch")
+        # Stop cleanly clears all stage visuals and hides blocker
+        dlg.call("stop_dialog")
+        var s_end: Dictionary = dlg.call("get_stage_snapshot")
+        _assert(not s_end["enabled"] and not s_end["background"]["visible"] and not s_end["left"]["visible"] and not s_end["right"]["visible"], "D-01-api: stop must clear stage")
+        _assert(not s_end["left"]["flip_h"] and not s_end["right"]["flip_h"], "D-01-api: stop must reset flip_h")
+        _assert(blk.visible == false and sv.visible == false, "D-01-api: blocker/stage lingered after stop")
+
+    # Standalone system notification after stage dialog must have ZERO residual art
+    _assert(dp.call("play", "dlg_cyc"), "D-01-api: reopen failed")
+    dlg.call("stop_dialog")
+    dp.call("show_system_message", "単独システム通知")
+    var s_sys: Dictionary = dlg.call("get_stage_snapshot")
+    _assert(not s_sys["enabled"] and not s_sys["background"]["visible"] and not s_sys["left"]["visible"] and not s_sys["right"]["visible"], "D-01-api: standalone notification leaked previous stage")
+    _assert(dlg.character_name.text == "システム", "D-01-api: standalone speaker mismatch")
+    dlg.call("stop_dialog")
+
+    _cleanup_node(ctx["root"])
+    _mark_done()
+
 

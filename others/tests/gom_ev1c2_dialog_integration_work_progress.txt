@@ -26,4 +26,7 @@ EV-1c-2 PR #103 docs/ev1c2-dialog-integration-20261222
 [完了] U2 C-01/C-02 DialogPlayer 5列/9列互換・ID単位判定・stage事前解決・途中注入system行
   - 改修: `ui/dialog_player.gd`（`CsvLoader`不変のまま5列/9列対応、ID単位旧/拡張判定、DEV行をスキップし全ID seq昇順でstage事前解決、旧`portrait`混在診断、`play_from_seq`で開始前指定反映＋過去DEV非再実行、連続途中注入`system`行の順序保証と直前画像保持+`active_side=none`、単独通知時クリア、`stage_diagnostics` / `get_resolved_stage_for_seq` / `is_stage_mode_id` / `reload_csv` 追加）
   - 検証: `ev1c2_test.gd` B-02/C-01/C-02 ALL 3/3 PASSED (EXIT=0)（旧 `ui/Dialog.gd` の `load(hero_01.png)` 由来エラーは U3 で `DialogStageView` 統合により解消予定）
-次: U3（`ui/Dialog.gd` を `DialogStageView` へ接続、`set_stage`/`clear_stage`/`stop_dialog_keep_blocker`/単独通知クリア/文字送り/入力ブロック維持、D-01実GUI 1920x1080・1280x720・動的リサイズ・3周操作検証）。mainマージは責任者。
+[完了] U3 D-01(API) `ui/Dialog.gd` 共通 `DialogStageView` 接続
+  - 改修: `ui/Dialog.gd`（共通 `DialogStageView` へ表示委譲、`window_top=0.72`、`top_level=true`/`z_index=1020`、`InputBlocker` `z_index=998`、入力多重取得なし、旧シーン子ノード非表示・互換プロパティ同期、`set_stage`/`clear_stage`/`suspend_for_overlay`/`resume_from_overlay`/`get_stage_view`/`get_stage_snapshot` 追加、`show_lines`単独通知クリア、`stop_dialog`全消去、`stop_dialog_keep_blocker`暗幕+ステージ維持・窓退避、`NextBadge`表示）
+  - 検証: `ev1c2_test.gd` B-02/C-01/C-02/D-01-api ALL 4/4 PASSED (EXIT=0)、旧 `load(hero_01.png)` エラー解消確認
+次: U4（`data/dialogs.csv` の9列化・`prologue_1`のみ移行・全先頭4列＋未移行portrait機械照合、E-01/E-02/D-01 実GUI Xvfb検証・スクリーンショット証跡保存）。mainマージは責任者。
