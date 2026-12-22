@@ -46,3 +46,20 @@ EV-1c-2 PR #103 docs/ev1c2-dialog-integration-20261222
 1. E-01 部屋退避と移動開始は確認済。MAP証跡はラベル以外ほぼ暗色で地図を視認できない。ev1c2_test.gd:520は終了を直接呼び、後続IDが旧形式かと残像のみ検査。Linuxでは既存のscripts/map_layer.gdのWorldmap.pngと実ファイルWorldMap.pngの大小差を試験環境のみで補い、条件を明記。実移動中と自然終了後の画面を取得し、期待する後続会話の実際のID・本文・入力復帰・残像なしを確認。共有MAPコードは変更しない。
 2. D-01 API3周と実GUIを区別。実GUIの開閉再操作3周、早送り、二重送り・背面入力漏れの有無を記録。E-02 保存可否判定と保存復元を区別。隔離したuser://で許可地点から実保存・再起動・復元を確認。未実施項目を包括OKにしない。
 EV-1bのB-01は実素材追加による既存NG。別途、欠損専用fixtureへの変更を推奨。今回既存試験の期待値は緩めない。
+
+[完了] EV-1c-2-R1 追加検証（レビュー記録 5661bbf58e1c1c1ab9415859c2fcccbc7d60e8fc 対応）
+- R1-1 E-01 MAP演出実描画・自然終了・後続会話復帰: OK（Linux Xvfb 1920x1080 OpenGL3 `llvmpipe`）
+  - 試験環境補完条件: `scripts/map_layer.gd` の `res://ui/back/Worldmap.png` と実ファイル `WorldMap.png` の大小文字不一致および `.godot/imported/*WorldMap*` 未生成に対し、共有コード・既存PNGは無改変のまま、試験スクリプト内のみで `Image.load_from_file` → `map_layer.base_map` 注入を実施。
+  - 実移動中（`1.2s`）に部屋/立ち絵/窓の残像ゼロ、実世界地図（8192x3984）上の `Durton -> Pilton` 黄金ルートと移動中馬車アイコン描画を確認。
+  - 終了処理を直接呼ばず自然 `story_map_travel_finished(true)` で完了し、後続 `prologue_5`（旧5列形式）の話者 `マルク` / 本文 `ふう。`、旧枠 `hero_01.png`（`flip_h=false`）、部屋・父親・ステージ残像ゼロ、実 `KEY_ENTER` 送り (`idx=1`) を確認。
+  - 証跡更新・追加: `e01_1920_prologue_map_travel.png`, `e01_1920_prologue5_after_map.png`
+- R1-2 D-01 実GUI開閉再操作3周・入力制御: OK（Linux Xvfb 1920x1080 OpenGL3 `llvmpipe`, `R1_D01_EXIT=0`, `R1_D01_ALL_PASSED`）
+  - `cycles=3 fast_fwd_ok=3 single_adv_ok=3 double_adv=0 click_talk_ff_ok=3 bg_click_leaks=0 post_close_hud_ok=3`
+  - 文字送り途中 (`chars=2/9`, `chars_per_sec=4.0`) からの実 `KEY_ENTER` 早送り→実 `KEY_ENTER` 単送り→会話中 `MenuBtn` 座標への実左クリック遮断（背面押下数変化なし、`project.godot` の `talk` バインド通り台詞早送りとして消費）→終了後残像ゼロ→`MenuBtn` 実クリック復帰を3周確認。
+  - 証跡追加: `d01_1920_gui_typewriter_fastforward.png`
+- R1-3 E-02 実保存・別プロセス再起動・復元: OK（隔離 `XDG_DATA_HOME=/tmp/ev1c2_r1_save_xdg`、`P1_EXIT=0`, `P2_EXIT=0`、検証後一時領域削除済）
+  - Process 1: 会話中保存拒否 (`SAVE_BLOCKED_DURING_DIALOG=true`)→停止後保存許可 (`SAVE_SAFE_AFTER_STOP=true`)→`slot01.json` (752662 bytes, `day=120`, `city=RE0001`, `cash=777.5`) 実保存。
+  - Process 2: 新規起動初期値 (`cash=500`, `ctx=`, `step=0`) から実読込 (`cash=777.5`, `ctx=Durton_R1_Check`, `step=1`, `clean_ui=true`, `safe=true`)、復元後通知表示成立 (`POST_LOAD_NOTIFICATION_OK=true`) を確認。
+- R1-4 検証資料の判定修正: `gom_ev1c2_dialog_integration_summary.txt` と `gom_ev1c2_dialog_integration_reproduce.md` を更新し、API検証/実GUI検証/保存可否/実保存復元/未実施（Windows実機）/対象外（長期経済試験）/既存NG（EV-1b B-01）を厳密に区別。
+- 境界: `scripts/map_layer.gd`, `scripts/world.gd`, `ui/back/WorldMap.png`, `ev1b_test.gd` 等の禁止領域・共有MAPコードは未変更。影響のない合格済み試験の一括再実行は未実施。
+次: 責任者レビュー・Windows実機試遊待ち（main未マージ）。
