@@ -16,4 +16,11 @@ EV-1c-2 PR #103 docs/ev1c2-dialog-integration-20261222
     - `ev1b_test.gd`: 11/12、`B-01: missing hero_01.png should fallback cleanly` は main 533ec73 での `res://ui/portraits/hero_01.png` 実素材追加により基準時点から既存NG（`ev1b_test.gd` は改変禁止のため基準同等として比較）
     - `ev1a_test.gd`: 18/18 PASSED / `ev1c1_test.gd`: 12/12 PASSED
   - テスト状況: A-01 OK。B-01/B-02/C-01/C-02/D-01/E-01/E-02/F-01 未実施。
-次: U1（共通表示部品 `scripts/events/ui/dialog_stage_view.gd` 抽出、`flip_h` 自動右反転＋正規化パス反転禁止一覧、`event_presentation.gd` からの利用切替、B-01/B-02 検証）。mainマージは責任者。
+[完了] U1 B-01/B-02 共通表示部品抽出・右枠自動水平反転・反転禁止リスト
+  - 新設: `scripts/events/ui/dialog_stage_view.gd`（受動表示層・背景cover/左右枠contain/下辺揃え/定寸同期Panel欠損枠/RGB 0.60減光/旧5列枠/共通金枠ウィンドウ/右枠自動 `flip_h` + 正規化パス反転禁止一覧）
+  - 改修: `scripts/events/lab/event_presentation.gd`（`DialogStageView` 利用へ集約、既存ノード名・公開API・シグナル・入力ガード維持、`snapshot.stage.*.flip_h` 公開）
+  - 新設: `scripts/events/tests/ev1c2_test.gd`（B-02）
+  - 検証（Godot 4.3 headless、0 SCRIPT ERROR）:
+    - B-02: `ev1c2_test.gd` 1/1 PASSED (EXIT=0)
+    - B-01: `ev1c1_test.gd` 12/12 PASSED (EXIT=0)、`ev1a_test.gd` 18/18 PASSED (EXIT=0)、`ev1b_test.gd` 11/12（基準と完全一致の既存NG: `B-01: missing hero_01.png` のみ、他11/12 OK）
+次: U2（`ui/dialog_player.gd` の9列/5列互換読込・ID単位旧/拡張判定・seq順stage事前解決・途中注入system行の直前画像保持+`none`・混在診断、C-01/C-02検証）。mainマージは責任者。
