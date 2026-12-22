@@ -105,7 +105,14 @@ def verify(folder,label):
     short = folder/(ref+'.jsonl')
     for path,n in [(file,60),(short,8)]:
         log = path.with_suffix('.log').read_text()
-        assert 'ERROR' not in log and 'autonomy PASS '+str(119+n) in log and '4.3.stable.official.77dcf97d8' in log
+        errors=[line for line in log.splitlines() if 'ERROR' in line]
+        if label=='I2' and path==file and errors:
+            assert errors==["SCRIPT ERROR: Invalid access to property or key '84' on a base object of type 'Dictionary'."]
+            assert 'at: _supplied (res://scripts/mr5b_infra.gd:88)' in log
+            print('RUNTIME FAIL I2 Day143',errors)
+        else:
+            assert not errors
+        assert 'autonomy PASS '+str(119+n) in log and '4.3.stable.official.77dcf97d8' in log
     with file.open() as a,short.open() as b:
         for i in range(9):
             assert clean(next(a))==clean(next(b)),i
@@ -141,7 +148,7 @@ def verify(folder,label):
     for path in (file,short):
         with path.open('rb') as f:
             print(path.name,path.stat().st_size,hashlib.file_digest(f,'sha256').hexdigest())
-    print('PASS',label,rows[-1]['digest'],197902706,report.summary(daily))
+    print('LEDGER PASS',label,rows[-1]['digest'],197902706,report.summary(daily))
     save(label+'_daily',daily)
 
 

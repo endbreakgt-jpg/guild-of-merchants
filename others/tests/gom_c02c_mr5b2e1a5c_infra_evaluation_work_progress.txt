@@ -23,3 +23,9 @@ U2 対象1a38fe5（本体ab76259同一）。adjacent8 244.365秒。次I2。I2の
 I1.jsonl 152851587 a9ecd276ba73504d509d33f58cac074e28b982509bc3d99b8ad86d302dcbfeed
 adj101.jsonl 20262977 cd79a5e746d3fe9bfe57a36504a821f381e12fca629d8ffe7a24e2b7672a418e
 PASS I1 3abe03b68ccd2bb363038a46664d7e9cafe7e75ae4d068524fef2a62463c8cf6 197902706 {'mode': 'adjacent8', 'updates': 60, 'us_p50': 3820800.0, 'us_p95': 4545766, 'us_max': 4858915, 'logistics_us_p50': 178014.0, 'logistics_us_p95': 587153, 'logistics_us_max': 885093, 'sent': 89, 'arrived': 84, 'seller': 616.0308655202488, 'fare': 0, 'delayed': 0, 'resumed': 0, 'peak_pending': 9, 'peak_open_contracts': 9, 'peak_waiting': 0, 'peak_max_wait': 0, 'peak_max_age': 2, 'peak_candidates': 38, 'peak_rebuilds': None}
+
+U3 対象1a38fe5（本体ab76259同一）。infra8 251.445秒。実行判定FAIL。Day143納品後 _supplied:88 契約84の整数/文字列キー不一致1件。主張は観測値に限定。ledgerはPASS、未着43個273.097421G、日末静的試算完了。次U4再生成・総括。
+/tmp/infra60/I2.jsonl 119初期＋60更新、正常終了。#101監査・先頭8共通列・次乱数・商品預託照合PASS。先頭乱数は別8日footer。末尾digest・次乱数、bytes・SHA256は以下。
+I2.jsonl 154160453 87414c89a20b8606ece5d9a71d425699e7a1a18ab611c7fdea9926866f8a7598
+infra102.jsonl 20311683 fee6b73c31f94a778eeec4dd03a430956a67cfd51e511d2a0d2ba5c47cc3d4d8
+LEDGER PASS I2 11de517a54a064c695cec5a2b43a23ccc010cfa55f4bd28dcd315a9f835f8efc 197902706 {'mode': 'infra8', 'updates': 60, 'us_p50': 3949111.5, 'us_p95': 4601042, 'us_max': 4910871, 'logistics_us_p50': 305418.0, 'logistics_us_p95': 521611, 'logistics_us_max': 616119, 'sent': 135, 'arrived': 92, 'seller': 729.263542908884, 'fare': 52.546965574943435, 'delayed': 1121, 'resumed': 173, 'peak_pending': 43, 'peak_open_contracts': 43, 'peak_waiting': 38, 'peak_max_wait': 35, 'peak_max_age': 55, 'peak_candidates': 136, 'peak_rebuilds': 1}
