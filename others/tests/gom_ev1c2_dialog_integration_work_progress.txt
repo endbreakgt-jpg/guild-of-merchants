@@ -40,3 +40,9 @@ EV-1c-2 PR #103 docs/ev1c2-dialog-integration-20261222
   - 文書: `gom_ev1c2_dialog_integration_summary.txt`、`gom_ev1c2_dialog_integration_reproduce.md`、`scripts/events/lab/README.md` 更新
 テスト: A-01, B-01(基準同等), B-02, C-01, C-02, D-01(Linux GUI+API), E-01, E-02(保存再起動は未実施), F-01 OK。Windows実機未実施。長期経済試験対象外。
 次: 責任者レビュー・Windows実機試遊待ち（main未マージ、EV-2未着手）。
+
+2026-12-22 レビュー R1 要再検証（対象 3587c99cbc5e6e00266b10424f425f62d480cc3b）
+差分・テストコード・証跡8枚を確認。レビュー側でGodot再実行なし。会話表示・強調・通知・背景退避を確認。以下を同一PRで補完し、summaryの判定を実測範囲に合わせる。
+1. E-01 部屋退避と移動開始は確認済。MAP証跡はラベル以外ほぼ暗色で地図を視認できない。ev1c2_test.gd:520は終了を直接呼び、後続IDが旧形式かと残像のみ検査。Linuxでは既存のscripts/map_layer.gdのWorldmap.pngと実ファイルWorldMap.pngの大小差を試験環境のみで補い、条件を明記。実移動中と自然終了後の画面を取得し、期待する後続会話の実際のID・本文・入力復帰・残像なしを確認。共有MAPコードは変更しない。
+2. D-01 API3周と実GUIを区別。実GUIの開閉再操作3周、早送り、二重送り・背面入力漏れの有無を記録。E-02 保存可否判定と保存復元を区別。隔離したuser://で許可地点から実保存・再起動・復元を確認。未実施項目を包括OKにしない。
+EV-1bのB-01は実素材追加による既存NG。別途、欠損専用fixtureへの変更を推奨。今回既存試験の期待値は緩めない。
