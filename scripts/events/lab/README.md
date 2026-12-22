@@ -71,4 +71,5 @@ DISPLAY=:99 godot --rendering-driver opengl3 --audio-driver Dummy --path . res:/
 - `.godot/imported/` が未構築の Linux 環境でも動作するよう、フォント（`NotoSansJP-Regular.ttf`）は `FontFile.load_dynamic_font()`、画像はヘッダ検査付き `Image.load_from_file()` + `ResourceLoader` フォールバックで読み込む（新9列ステージでは許可拡張子の破損ビットマップ再読込を抑止しつつ、**旧5列 `portrait` では `res://icon.svg` 等の SVG や `.tres`/`.res` 既存 `Texture2D` リソースの読込互換を維持**し、`.gd` 等の非 `Texture2D` や破損ビットマップは安全に `not_texture2d` フォールバック）。
 - 左右の欠損画像フォールバック枠（`LeftFallback` / `RightFallback`）はコンテナの自動伸縮による肥大化を防ぐため定寸同期 `Panel` として配置し、リサイズ時も左右の高さ・Y 座標を揃えて各スロット内へ収める。
 - 既存 `ev1a_events.json` 内の `res://ui/portraits/hero_01.png` はリポジトリ未配置のため、Event Lab 上では中立フォールバック表示＋診断警告として扱う仕様。
-- 本工程（EV-1c-1）は Event Lab / `EventPresentation` の独立ステージ表示拡張までとし、**EV-1c-2（本編会話システム `ui/Dialog.gd`・`data/dialogs.csv`・`DEV` 互換・本編への接続）**、および EV-2 移動ダイス演出・EV-3 日次抽選・EV-4 世界イベント・実経済決済・Windows 実機画面確認は本工程の対象外。
+- 本工程（EV-1c-1）は Event Lab / `EventPresentation` の独立ステージ表示拡張までとし、後続の EV-1c-2（PR #103）で共通受動表示部品 `scripts/events/ui/dialog_stage_view.gd` を抽出し、Event Lab と本編会話（`ui/Dialog.gd`・`ui/dialog_player.gd`・`data/dialogs.csv` `prologue_1`）で外観・配置・右枠自動水平反転（`flip_h` + 素材別反転禁止一覧 `DEFAULT_RIGHT_FLIP_FORBIDDEN_PATHS`）を共有している。
+- EV-2 移動ダイス演出・EV-3 日次抽選・EV-4 世界イベント・実経済決済・Windows 実機画面確認は本工程の対象外。

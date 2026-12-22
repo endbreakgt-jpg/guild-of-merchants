@@ -1,0 +1,68 @@
+EV-1c-2 PR #103 docs/ev1c2-dialog-integration-20261222
+基準main / 調査対象 533ec7380fc213121129539e43b6c6e4e9017799
+仕様 others/specs/gom_ev1c2_dialog_integration_spec_2026-12-22.txt
+検証 others/tests/gom_ev1c2_dialog_integration_test_2026-12-22.txt
+[完了] U0 A-01 基準確認・担当境界・素材確認 (基準head 0889a95ca547692d6b65593486e5f5a0c25705fe / main 533ec7380fc213121129539e43b6c6e4e9017799)
+  - Godot 4.3: 4.3.stable.official.77dcf97d8 (`tools/godot/resolve_godot43.sh`)
+  - 並行PR確認: #102 (MR-5b-2e-1a-5c) は経済評価文書3点のみで変更領域の重複なし
+  - AGENTS.md / はじめに.txt / 引継.txt / 並行作業ルール.txt 確認済
+  - 素材3点実測（いずれも .import 未配置のため実行時安全読込で対応）:
+    - res://ui/portraits/father_01.png: 1200x1200 mode=P(transparency) RGBA alpha=0..255 (Godot alpha=2) disk=true res=false
+    - res://ui/portraits/hero_01.png: 1200x1200 mode=P(transparency) RGBA alpha=0..255 (Godot alpha=2) disk=true res=false
+    - res://ui/back/room_01.png: 1344x896 mode=P(opaque) RGBA alpha=255..255 (Godot alpha=0) disk=true res=false
+  - data/dialogs.csv: 全303データ行が厳密5列（カンマ/引用符含む行0件）、9ID (`event_fair_city`, `prologue_1`, `prologue_10`, `prologue_15`, `prologue_5`, `tuto_01`, `tuto_02`, `tuto_03`, `tuto_intro`)、`prologue_1` 全26行（DEV: seq56 `beat`, seq61 `note`, seq111 `story_map_travel RE0001 RE0003`、システム: seq62）を記録
+  - 既知ベースライン事象（未変更・範囲外）:
+    - world.tscn 起動時 `ERROR: Resource file not found: res://ui/back/Worldmap.png`（ディスクは `WorldMap.png`）および終了時 ObjectDB/Resource leak 1件
+    - `ev1b_test.gd`: 11/12、`B-01: missing hero_01.png should fallback cleanly` は main 533ec73 での `res://ui/portraits/hero_01.png` 実素材追加により基準時点から既存NG（`ev1b_test.gd` は改変禁止のため基準同等として比較）
+    - `ev1a_test.gd`: 18/18 PASSED / `ev1c1_test.gd`: 12/12 PASSED
+  - テスト状況: A-01 OK。B-01/B-02/C-01/C-02/D-01/E-01/E-02/F-01 未実施。
+[完了] U1 B-01/B-02 共通表示部品抽出・右枠自動水平反転・反転禁止リスト
+  - 新設: `scripts/events/ui/dialog_stage_view.gd`（受動表示層・背景cover/左右枠contain/下辺揃え/定寸同期Panel欠損枠/RGB 0.60減光/旧5列枠/共通金枠ウィンドウ/右枠自動 `flip_h` + 正規化パス反転禁止一覧）
+  - 改修: `scripts/events/lab/event_presentation.gd`（`DialogStageView` 利用へ集約、既存ノード名・公開API・シグナル・入力ガード維持、`snapshot.stage.*.flip_h` 公開）
+  - 新設: `scripts/events/tests/ev1c2_test.gd`（B-02）
+  - 検証（Godot 4.3 headless、0 SCRIPT ERROR）:
+    - B-02: `ev1c2_test.gd` 1/1 PASSED (EXIT=0)
+    - B-01: `ev1c1_test.gd` 12/12 PASSED (EXIT=0)、`ev1a_test.gd` 18/18 PASSED (EXIT=0)、`ev1b_test.gd` 11/12（基準と完全一致の既存NG: `B-01: missing hero_01.png` のみ、他11/12 OK）
+[完了] U2 C-01/C-02 DialogPlayer 5列/9列互換・ID単位判定・stage事前解決・途中注入system行
+  - 改修: `ui/dialog_player.gd`（`CsvLoader`不変のまま5列/9列対応、ID単位旧/拡張判定、DEV行をスキップし全ID seq昇順でstage事前解決、旧`portrait`混在診断、`play_from_seq`で開始前指定反映＋過去DEV非再実行、連続途中注入`system`行の順序保証と直前画像保持+`active_side=none`、単独通知時クリア、`stage_diagnostics` / `get_resolved_stage_for_seq` / `is_stage_mode_id` / `reload_csv` 追加）
+  - 検証: `ev1c2_test.gd` B-02/C-01/C-02 ALL 3/3 PASSED (EXIT=0)（旧 `ui/Dialog.gd` の `load(hero_01.png)` 由来エラーは U3 で `DialogStageView` 統合により解消予定）
+[完了] U3 D-01(API) `ui/Dialog.gd` 共通 `DialogStageView` 接続
+  - 改修: `ui/Dialog.gd`（共通 `DialogStageView` へ表示委譲、`window_top=0.72`、`top_level=true`/`z_index=1020`、`InputBlocker` `z_index=998`、入力多重取得なし、旧シーン子ノード非表示・互換プロパティ同期、`set_stage`/`clear_stage`/`suspend_for_overlay`/`resume_from_overlay`/`get_stage_view`/`get_stage_snapshot` 追加、`show_lines`単独通知クリア、`stop_dialog`全消去、`stop_dialog_keep_blocker`暗幕+ステージ維持・窓退避、`NextBadge`表示）
+  - 検証: `ev1c2_test.gd` B-02/C-01/C-02/D-01-api ALL 4/4 PASSED (EXIT=0)、旧 `load(hero_01.png)` エラー解消確認
+[完了] U4 E-01/E-02 `data/dialogs.csv` 9列化（`prologue_1`のみ移行）・実GUI検証
+  - 移行: `data/dialogs.csv` 全体9列化（全302データ行の先頭4列 byte 一致、未移行276行は末尾4空欄追加のみ、`prologue_1` 26行のみ移行・`portrait`空・`seq=5`右父親+部屋、`seq=10`左マルク、マルク`left`/父親`right`、`seq=62`システム`none`、DEV行空欄）
+  - 修正: `ui/dialog_player.gd` `_emit_pending_dev()` にて同期 `stop_dialog_keep_blocker()` による `_active_id` 空化を防ぐ `emit_id` ローカル退避を追加
+  - 検証: `ev1c2_test.gd` B-02/C-01/C-02/D-01-api/E-01/E-02 ALL 6/6 PASSED (`EXIT=0`)
+  - Linux Xvfb OpenGL3 GUI 証跡 8点 (`others/tests/gom_ev1c2_dialog_integration_evidence/`): `seq=5`, `seq=10` (1920x1080/1280x720リサイズ), `seq=15`, `seq=62`, MAP演出退避, 背景なし都市透過, Event Lab共通表示＋右反転を目視確認
+[完了] U5 F-01 最終回帰・境界監査・文書更新
+  - 回帰: `ev1c2_test.gd` 6/6 (`EXIT=0`) / `ev1c1_test.gd` 12/12 (`EXIT=0`) / `ev1a_test.gd` 18/18 (`EXIT=0`) / `ev1b_test.gd` 11/12（基準と完全一致の既存NG `B-01: missing hero_01.png` のみ）
+  - 境界・衛生: 禁止領域変更ゼロ、`.translation` 新規生成なし、`git diff --check` クリーン（`ev1c2_test.gd` 末尾空行修正）
+  - 文書: `gom_ev1c2_dialog_integration_summary.txt`、`gom_ev1c2_dialog_integration_reproduce.md`、`scripts/events/lab/README.md` 更新
+テスト: A-01, B-01(基準同等), B-02, C-01, C-02, D-01(Linux GUI+API), E-01, E-02(保存再起動は未実施), F-01 OK。Windows実機未実施。長期経済試験対象外。
+次: 責任者レビュー・Windows実機試遊待ち（main未マージ、EV-2未着手）。
+
+2026-12-22 レビュー R1 要再検証（対象 3587c99cbc5e6e00266b10424f425f62d480cc3b）
+差分・テストコード・証跡8枚を確認。レビュー側でGodot再実行なし。会話表示・強調・通知・背景退避を確認。以下を同一PRで補完し、summaryの判定を実測範囲に合わせる。
+1. E-01 部屋退避と移動開始は確認済。MAP証跡はラベル以外ほぼ暗色で地図を視認できない。ev1c2_test.gd:520は終了を直接呼び、後続IDが旧形式かと残像のみ検査。Linuxでは既存のscripts/map_layer.gdのWorldmap.pngと実ファイルWorldMap.pngの大小差を試験環境のみで補い、条件を明記。実移動中と自然終了後の画面を取得し、期待する後続会話の実際のID・本文・入力復帰・残像なしを確認。共有MAPコードは変更しない。
+2. D-01 API3周と実GUIを区別。実GUIの開閉再操作3周、早送り、二重送り・背面入力漏れの有無を記録。E-02 保存可否判定と保存復元を区別。隔離したuser://で許可地点から実保存・再起動・復元を確認。未実施項目を包括OKにしない。
+EV-1bのB-01は実素材追加による既存NG。別途、欠損専用fixtureへの変更を推奨。今回既存試験の期待値は緩めない。
+
+[完了] EV-1c-2-R1 追加検証（レビュー記録 5661bbf58e1c1c1ab9415859c2fcccbc7d60e8fc 対応）
+- R1-1 E-01 MAP演出実描画・自然終了・後続会話復帰: OK（Linux Xvfb 1920x1080 OpenGL3 `llvmpipe`）
+  - 試験環境補完条件: `scripts/map_layer.gd` の `res://ui/back/Worldmap.png` と実ファイル `WorldMap.png` の大小文字不一致および `.godot/imported/*WorldMap*` 未生成に対し、共有コード・既存PNGは無改変のまま、試験スクリプト内のみで `Image.load_from_file` → `map_layer.base_map` 注入を実施。
+  - 実移動中（`1.2s`）に部屋/立ち絵/窓の残像ゼロ、実世界地図（8192x3984）上の `Durton -> Pilton` 黄金ルートと移動中馬車アイコン描画を確認。
+  - 終了処理を直接呼ばず自然 `story_map_travel_finished(true)` で完了し、後続 `prologue_5`（旧5列形式）の話者 `マルク` / 本文 `ふう。`、旧枠 `hero_01.png`（`flip_h=false`）、部屋・父親・ステージ残像ゼロ、実 `KEY_ENTER` 送り (`idx=1`) を確認。
+  - 証跡更新・追加: `e01_1920_prologue_map_travel.png`, `e01_1920_prologue5_after_map.png`
+- R1-2 D-01 実GUI開閉再操作3周・入力制御: OK（Linux Xvfb 1920x1080 OpenGL3 `llvmpipe`, `R1_D01_EXIT=0`, `R1_D01_ALL_PASSED`）
+  - `cycles=3 fast_fwd_ok=3 single_adv_ok=3 double_adv=0 click_talk_ff_ok=3 bg_click_leaks=0 post_close_hud_ok=3`
+  - 文字送り途中 (`chars=2/9`, `chars_per_sec=4.0`) からの実 `KEY_ENTER` 早送り→実 `KEY_ENTER` 単送り→会話中 `MenuBtn` 座標への実左クリック遮断（背面押下数変化なし、`project.godot` の `talk` バインド通り台詞早送りとして消費）→終了後残像ゼロ→`MenuBtn` 実クリック復帰を3周確認。
+  - 証跡追加: `d01_1920_gui_typewriter_fastforward.png`
+- R1-3 E-02 実保存・別プロセス再起動・復元: OK（隔離 `XDG_DATA_HOME=/tmp/ev1c2_r1_save_xdg`、`P1_EXIT=0`, `P2_EXIT=0`、検証後一時領域削除済）
+  - Process 1: 会話中保存拒否 (`SAVE_BLOCKED_DURING_DIALOG=true`)→停止後保存許可 (`SAVE_SAFE_AFTER_STOP=true`)→`slot01.json` (752662 bytes, `day=120`, `city=RE0001`, `cash=777.5`) 実保存。
+  - Process 2: 新規起動初期値 (`cash=500`, `ctx=`, `step=0`) から実読込 (`cash=777.5`, `ctx=Durton_R1_Check`, `step=1`, `clean_ui=true`, `safe=true`)、復元後通知表示成立 (`POST_LOAD_NOTIFICATION_OK=true`) を確認。
+- R1-4 検証資料の判定修正: `gom_ev1c2_dialog_integration_summary.txt` と `gom_ev1c2_dialog_integration_reproduce.md` を更新し、API検証/実GUI検証/保存可否/実保存復元/未実施（Windows実機）/対象外（長期経済試験）/既存NG（EV-1b B-01）を厳密に区別。
+- 境界: `scripts/map_layer.gd`, `scripts/world.gd`, `ui/back/WorldMap.png`, `ev1b_test.gd` 等の禁止領域・共有MAPコードは未変更。影響のない合格済み試験の一括再実行は未実施。
+次: 責任者レビュー・Windows実機試遊待ち（main未マージ）。
+
+2026-12-22 R1再レビュー 合格・責任者マージ推奨（対象 a3adb723e820c88eb90136d4e2c4bd62eba839b0）
+前回レビュー以降は証跡PNG3点・文書3点のみ。画像と実測記録を照合し、D-01 GUI3周、E-01 地図注入下の自然終了・旧会話復帰、E-02 別プロセス復元を受理。レビュー側の再実行なし。Linux標準経路の地図読込とEV-1b B-01の欠損素材前提は別途対応。Windows実機未実施。EV-2未着手。

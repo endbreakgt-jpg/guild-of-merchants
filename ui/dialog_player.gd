@@ -6,22 +6,47 @@ signal line_started(id: String, seq: int, row: Dictionary)
 @export var csv_path: String = "res://data/dialogs.csv"
 @export var dialog_ui_path: NodePath
 
+const DialogStage = preload("res://scripts/events/event_dialog_stage.gd")
+
 var dialog_ui: Dialog
 var rows_by_id: Dictionary = {}
+var stage_diagnostics: Array[String] = []
+var _id_is_stage_mode: Dictionary = {}          # id -> bool
+var _resolved_stages_by_id: Dictionary = {}     # id -> Array[Dictionary] (aligned with rows_by_id[id])
 
 # 現在再生中の行データ
 # - _active_script_rows : CSV上の行（DEV含む）
 # - _active_visible_rows: 表示対象の行（DEV除外 + 途中注入(system)含む）
 var _active_script_rows: Array[Dictionary] = []
 var _active_visible_rows: Array[Dictionary] = []
+var _active_visible_stages: Array[Dictionary] = [] # visible_index -> stage dict ({} for legacy/system)
 var _visible_to_script: Array[int] = [] # visible_index -> script_index（注入行は -1）
 var _active_id: String = ""
+var _active_is_stage: bool = false
+var _last_displayed_stage: Dictionary = {}
+var _last_displayed_portrait: String = ""
 var _current_script_index: int = -1
 var _emit_guard_token: int = 0
 
 func _ready() -> void:
     _resolve_dialog_ui()
     _load_csv()
+
+func reload_csv() -> void:
+    _load_csv()
+
+func get_resolved_stage_for_seq(id: String, seq: int) -> Dictionary:
+    if not bool(_id_is_stage_mode.get(id, false)):
+        return {}
+    var rows: Array = rows_by_id.get(id, [])
+    var stages: Array = _resolved_stages_by_id.get(id, [])
+    for i in range(rows.size()):
+        if int((rows[i] as Dictionary).get("seq", 0)) == seq and i < stages.size():
+            return (stages[i] as Dictionary).duplicate(true)
+    return {}
+
+func is_stage_mode_id(id: String) -> bool:
+    return bool(_id_is_stage_mode.get(id, false))
 
 func _resolve_dialog_ui() -> void:
     dialog_ui = null
@@ -73,7 +98,11 @@ func _prepare_dialog_ui() -> void:
 func _load_csv() -> void:
     var loader := CsvLoader.new()
     var rows: Array[Dictionary] = loader.load_csv_dicts(csv_path, true, ",")
+    loader.free()
     rows_by_id.clear()
+    stage_diagnostics.clear()
+    _id_is_stage_mode.clear()
+    _resolved_stages_by_id.clear()
     for r in rows:
         var id := str(r.get("id", ""))
         if id == "":
@@ -81,9 +110,108 @@ func _load_csv() -> void:
         if not rows_by_id.has(id):
             rows_by_id[id] = []
         rows_by_id[id].append(r)
-    # seqで昇順ソート
+    # seqで昇順ソートし、ID単位で旧5列/拡張9列を判定・事前解決
     for id in rows_by_id.keys():
         rows_by_id[id].sort_custom(func(a, b): return int(a.get("seq", 0)) < int(b.get("seq", 0)))
+        _resolve_id_stage_states(String(id), rows_by_id[id])
+
+func _resolve_id_stage_states(id: String, sorted_rows: Array) -> void:
+    var has_any_stage_col := false
+    for r_v in sorted_rows:
+        var r: Dictionary = r_v as Dictionary
+        if _has_non_empty_stage_fields(r):
+            has_any_stage_col = true
+            break
+
+    _id_is_stage_mode[id] = has_any_stage_col
+    if not has_any_stage_col:
+        _resolved_stages_by_id[id] = []
+        return
+
+    var cur_left := ""
+    var cur_right := ""
+    var cur_bg := ""
+    var resolved: Array[Dictionary] = []
+
+    for r_v in sorted_rows:
+        var r: Dictionary = r_v as Dictionary
+        var seq: int = int(r.get("seq", 0))
+        var sp: String = String(r.get("speaker", r.get("char", "")))
+
+        if sp == "DEV":
+            if _has_non_empty_stage_fields(r):
+                var dev_msg := "DialogPlayer: DEV row '%s#%d' contains stage columns (ignored)." % [id, seq]
+                stage_diagnostics.append(dev_msg)
+                push_warning(dev_msg)
+            resolved.append({})
+            continue
+
+        var p_compat := String(r.get("portrait", r.get("portraits", "")))
+        if p_compat != "":
+            var mix_msg := "DialogPlayer: mixed legacy portrait '%s' in extended id '%s#%d' (ignored)." % [p_compat, id, seq]
+            stage_diagnostics.append(mix_msg)
+            push_warning(mix_msg)
+
+        var p_left := String(r.get("portrait_left", ""))
+        var p_right := String(r.get("portrait_right", ""))
+        var act_raw := String(r.get("active_side", ""))
+        var bg := String(r.get("background", ""))
+
+        cur_left = _apply_stage_cell(id, seq, "portrait_left", cur_left, p_left)
+        cur_right = _apply_stage_cell(id, seq, "portrait_right", cur_right, p_right)
+        cur_bg = _apply_stage_cell(id, seq, "background", cur_bg, bg)
+
+        var act := "none"
+        if act_raw == "" or act_raw == "none":
+            act = "none"
+        elif act_raw == "left":
+            if cur_left != "":
+                act = "left"
+            else:
+                var el_msg := "DialogPlayer: '%s#%d' active_side='left' with empty left slot (fallback to none)." % [id, seq]
+                stage_diagnostics.append(el_msg)
+                push_warning(el_msg)
+                act = "none"
+        elif act_raw == "right":
+            if cur_right != "":
+                act = "right"
+            else:
+                var er_msg := "DialogPlayer: '%s#%d' active_side='right' with empty right slot (fallback to none)." % [id, seq]
+                stage_diagnostics.append(er_msg)
+                push_warning(er_msg)
+                act = "none"
+        else:
+            var ea_msg := "DialogPlayer: '%s#%d' invalid active_side='%s' (fallback to none)." % [id, seq, act_raw]
+            stage_diagnostics.append(ea_msg)
+            push_warning(ea_msg)
+            act = "none"
+
+        resolved.append({
+            "left": cur_left,
+            "right": cur_right,
+            "background": cur_bg,
+            "active_side": act,
+        })
+
+    _resolved_stages_by_id[id] = resolved
+
+func _has_non_empty_stage_fields(r: Dictionary) -> bool:
+    for col in ["portrait_left", "portrait_right", "active_side", "background"]:
+        if String(r.get(col, "")) != "":
+            return true
+    return false
+
+func _apply_stage_cell(id: String, seq: int, field_name: String, prev_val: String, raw_val: String) -> String:
+    if raw_val == "":
+        return prev_val
+    if raw_val == DialogStage.CLEAR_TOKEN:
+        return ""
+    if not DialogStage.is_safe_stage_image_res_path(raw_val):
+        var msg := "DialogPlayer: '%s#%d' invalid %s path='%s' (ignored)." % [id, seq, field_name, raw_val]
+        stage_diagnostics.append(msg)
+        push_warning(msg)
+        return prev_val
+    return raw_val
 
 func play(id: String) -> bool:
     return _play_from_index(id, 0)
@@ -137,6 +265,7 @@ func show_system_message(text: String, speaker: String = "システム") -> void
         }
 
         _active_visible_rows.insert(insert_at, row)
+        _active_visible_stages.insert(insert_at, {})
         _visible_to_script.insert(insert_at, -1)
 
         if dialog_ui.has_method("insert_lines"):
@@ -148,7 +277,13 @@ func show_system_message(text: String, speaker: String = "システム") -> void
         return
 
 
-    # それ以外：単発のシステムダイアログとして表示
+    # それ以外：単発のシステムダイアログとして表示（前会話の絵・背景を残さない）
+    _last_displayed_stage = {}
+    _last_displayed_portrait = ""
+    if dialog_ui.has_method("clear_stage"):
+        dialog_ui.call("clear_stage")
+    elif dialog_ui.has_method("set_portrait_by_path"):
+        dialog_ui.call("set_portrait_by_path", "")
     dialog_ui.show_lines([t], speaker)
 
 func _play_from_index(id: String, start_index: int) -> bool:
@@ -169,26 +304,38 @@ func _play_from_index(id: String, start_index: int) -> bool:
     if start_index >= rows.size():
         start_index = max(0, rows.size() - 1)
 
+    var full_stages: Array = _resolved_stages_by_id.get(id, [])
+    var is_stage := bool(_id_is_stage_mode.get(id, false))
+
     # 行データを保持
     _active_script_rows.clear()
     _active_visible_rows.clear()
+    _active_visible_stages.clear()
     _visible_to_script.clear()
     _current_script_index = -1
+    _last_displayed_stage = {}
+    _last_displayed_portrait = ""
 
     # script rows（DEV含む）
     for i in range(start_index, rows.size()):
         _active_script_rows.append(rows[i] as Dictionary)
 
-    # visible rows（DEV除外）
+    # visible rows（DEV除外・ステージ状態は開始位置前の指定も反映済みの full_stages を参照）
     for si in range(_active_script_rows.size()):
         var r: Dictionary = _active_script_rows[si]
         var sp: String = String(r.get("speaker", r.get("char", "")))
         if sp == "DEV":
             continue
         _active_visible_rows.append(r)
+        var full_idx: int = start_index + si
+        if is_stage and full_idx < full_stages.size():
+            _active_visible_stages.append((full_stages[full_idx] as Dictionary).duplicate(true))
+        else:
+            _active_visible_stages.append({})
         _visible_to_script.append(si)
 
     _active_id = id
+    _active_is_stage = is_stage
     _emit_guard_token += 1
     var token: int = _emit_guard_token
 
@@ -205,7 +352,7 @@ func _play_from_index(id: String, start_index: int) -> bool:
     # speaker はここでは空で渡しておき、後から _apply_visible_row(0) で設定する
     dialog_ui.show_lines(lines, "")
 
-    # 先頭行の speaker / portrait を反映
+    # 先頭行の speaker / portrait or stage を反映
     _apply_visible_row(0)
 
     # 先頭表示行より前にある DEV コマンドを実行（例：ctx_place など）
@@ -250,19 +397,43 @@ func _apply_visible_row(visible_index: int) -> void:
         return
 
     var r: Dictionary = _active_visible_rows[visible_index]
+    var is_injected_system: bool = (String(r.get("type", "")) == "system")
 
     # スピーカー名
     var speaker := str(r.get("speaker", r.get("char", "")))
     if dialog_ui.has_method("set_speaker"):
         dialog_ui.call("set_speaker", speaker)
 
-    # ポートレート
-    var p := str(r.get("portraits", r.get("portrait", "")))
-    if dialog_ui.has_method("set_portrait_by_path"):
-        (dialog_ui as Dialog).set_portrait_by_path(p)
+    if is_injected_system:
+        # 途中注入システム行: 直前画像を保持し active_side=none、次の台本行に影響させない
+        if _active_is_stage:
+            var hold_stage: Dictionary = _last_displayed_stage.duplicate(true)
+            if not hold_stage.is_empty():
+                hold_stage["active_side"] = "none"
+                if dialog_ui.has_method("set_stage"):
+                    dialog_ui.call("set_stage", hold_stage)
+        else:
+            if dialog_ui.has_method("set_portrait_by_path"):
+                (dialog_ui as Dialog).set_portrait_by_path(_last_displayed_portrait)
+        return
+
+    if _active_is_stage:
+        var st: Dictionary = {}
+        if visible_index < _active_visible_stages.size():
+            st = _active_visible_stages[visible_index]
+        _last_displayed_stage = st.duplicate(true)
+        if dialog_ui.has_method("set_stage"):
+            dialog_ui.call("set_stage", st)
+        elif dialog_ui.has_method("set_portrait_by_path"):
+            (dialog_ui as Dialog).set_portrait_by_path("")
+    else:
+        # 旧5列・未移行ID: 空欄で消去
+        var p := str(r.get("portraits", r.get("portrait", "")))
+        _last_displayed_portrait = p
+        if dialog_ui.has_method("set_portrait_by_path"):
+            (dialog_ui as Dialog).set_portrait_by_path(p)
 
 
-# ダイアログの進行に合わせて行ごとに画像を切替
 # ダイアログの進行に合わせて行ごとに speaker / 画像を切替
 func _on_dialog_advanced(next_index: int) -> void:
     if _active_visible_rows.is_empty():
@@ -300,8 +471,12 @@ func _on_dialog_finished() -> void:
     # 途中で stop_dialog された場合も含めて、状態だけ掃除
     _emit_guard_token += 1
     _active_id = ""
+    _active_is_stage = false
+    _last_displayed_stage = {}
+    _last_displayed_portrait = ""
     _active_script_rows.clear()
     _active_visible_rows.clear()
+    _active_visible_stages.clear()
     _visible_to_script.clear()
     _current_script_index = -1
 
@@ -315,13 +490,14 @@ func _emit_pending_dev(from_script_index: int, to_script_index: int) -> void:
     if to_script_index < from_script_index:
         return
 
+    var emit_id: String = _active_id
     for si in range(from_script_index, to_script_index + 1):
         var r: Dictionary = _active_script_rows[si]
         var sp: String = String(r.get("speaker", r.get("char", "")))
         if sp != "DEV":
             continue
         var seq: int = int(r.get("seq", 0))
-        line_started.emit(_active_id, seq, r)
+        line_started.emit(emit_id, seq, r)
 
 func get_next_non_dev_seq(id: String, after_seq: int) -> int:
     # DEV行の次に来る「表示される行」の seq を返す。
