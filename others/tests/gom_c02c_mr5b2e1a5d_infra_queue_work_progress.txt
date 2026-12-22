@@ -26,3 +26,8 @@ U3 I3 本体・runner 933ebae、監査a58ba9f。Godot4.3公式、seed40401、Day
 I3 155858994 20b180313962d2d6dedfa77221cd93f9117a6deba23736d62b0a140d9ad707e1 9a9c3189c15417f522d94210e415acd9292dde96a9bf2b9092a6fe284f3bffc4 197902706
 PASS I3 {'sent': 277, 'arrived': 204, 'delayed': 1859, 'pairs_passed': 70, 'pass_entries': 10, 'late_pairs': 48, 'held_edges': 0, 'morning': 58, 'bid': 57, 'iron_sent': 2}
 最終着204に増加する一方で延期1859個日。次I4監査。
+
+U3 I4 本体・runner 933ebae、監査a58ba9f。Godot4.3公式、seed40401、Day119→179、終了0、ERRORなし、実時間294.374秒。全行監査PASS。label bytes sha256 digest rngと集計：
+I4 154184643 f63ce904679437e55b80e388b6aef3c027eaa12c88dd4198be333c0ddb9d901e 47344cd089e84ba78a97cfe26e0c6d10feb8232d8ba902316609167ddd85000c 197902706
+PASS I4 {'sent': 139, 'arrived': 95, 'delayed': 1078, 'pairs_passed': 4, 'pass_entries': 4, 'late_pairs': 0, 'held_edges': 129, 'morning': 58, 'bid': 57, 'iron_sent': 0}
+U3判定：I2/I3/I4監査一致。I3最終着204>92かつI3末累計20日以上待ち35個（最大46日）。I4温存129辺日、閾値以降追越15→0組、実進入5→0件。条件成立につきI5実施。T2継続中。
