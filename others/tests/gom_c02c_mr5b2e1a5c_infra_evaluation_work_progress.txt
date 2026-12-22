@@ -35,3 +35,9 @@ U0～U4実施済。I2実行FAIL、正式採用保留。次はレビュー、別�
 
 R1-1/2 対象3028bb087987701957d3fa069765c69ec01410dc。親IDは整数で参照。親欠落・ID不整合ではnullを返し、配分前にprocess失敗。
 Godot 4.3.stable.official.77dcf97d8 headless r1.gd PASS。対象外84、8品同日、他都市・用途・商品、欠落と文字列キー、失敗前後の状態確認。次I2のみ60更新。
+
+R1-3 690d4b48c1ea78ec488b8912434b137576ff402d。I2のみ/tmp/infraR1、seed40401、119初期＋60更新、223.591秒、終了0、独立監査PASS。
+旧I2と全日共通非時刻列・終端次乱数一致。I0/I1既存原本再利用。次R1-4滞留分析の提出。
+I2.jsonl 154160303 c2b47b3593cac23f173b2492cd74ab67cf5d584eedf3921c362c524eba86572b
+infra102.jsonl 20311683 fee6b73c31f94a778eeec4dd03a430956a67cfd51e511d2a0d2ba5c47cc3d4d8
+LEDGER PASS I2 11de517a54a064c695cec5a2b43a23ccc010cfa55f4bd28dcd315a9f835f8efc 197902706 {'mode': 'infra8', 'updates': 60, 'us_p50': 3435973.0, 'us_p95': 4144386, 'us_max': 4457598, 'logistics_us_p50': 268657.0, 'logistics_us_p95': 434902, 'logistics_us_max': 530945, 'sent': 135, 'arrived': 92, 'seller': 729.263542908884, 'fare': 52.546965574943435, 'delayed': 1121, 'resumed': 173, 'peak_pending': 43, 'peak_open_contracts': 43, 'peak_waiting': 38, 'peak_max_wait': 35, 'peak_max_age': 55, 'peak_candidates': 136, 'peak_rebuilds': 1}

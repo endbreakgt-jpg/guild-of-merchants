@@ -1,7 +1,8 @@
-PR #102の本ファイルと同じcommitでリポジトリ直下から実行。既存4.3クラスキャッシュ使用。新規はtools/godot/README.md参照。
-実測の保存先は/tmp/infra60。label別-data/-conf/-cache、label.jsonlと.log。起動引数は5a_run.shに固定、
-末尾のみ下記。R1営業回送・無外乱・seed40401。I0/I1はscale 0.025共通なのでlabelと引数で識別する。
-原本が残っていれば走行を繰り返さず集計へ。以下は原本消失時の復元用。失敗を正常扱いしない。
+PR #102 R1　Linux x86_64、Python 3.12.14（-O不可）、Godot 4.3.stable.official.77dcf97d8。
+リポジトリ直下、既存4.3クラスキャッシュ使用。原本は登録しない。旧実行FAILの手順は3028bb0の同名ファイル。
+実測は旧原本/tmp/infra60、修正後/tmp/infraR1。下記oldは既存の検算済み保存先に合わせる。
+I0/I1を再走しない。旧原本のhashはwork_progress参照。旧原本消失時は履歴比較未判定とし、無断で復元走行しない。
+計測列を含むため新規走行のファイルhashは変わる。対象本体690d4b4、変更前3028bb0。
 
 set -eu
 export XDG_CACHE_HOME=/workspace/.gom/cache
@@ -9,23 +10,36 @@ G=$(bash tools/godot/resolve_godot43.sh)
 "$G" --version
 a=others/tests/gom_c02c_mr5b2e1a5a_infra
 p=others/tests/gom_c02c_mr5b2e1a5c_infra_evaluation
+old=/tmp/infra60
 d=$(mktemp -d)
-for pair in leg101:legacy adj101:adjacent8 infra102:infra8; do
-  bash ${a}_run.sh "$d" . "${pair%:*}" 8 --mr5b2e1a5="${pair#*:}"
+export XDG_DATA_HOME="$d/local-data" XDG_CONFIG_HOME="$d/local-config"
+args=(--mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=guard_v1 --mr5bb=background_v1 --mr5bb-factor=0.025 --mr5b2e1a2=reposition_v1 --mr5b2e1a5=infra8)
+for t in ${p}_r1 ${a}_unit ${a}_transport; do
+  log="$d/${t##*/}.log"
+  timeout 90 "$G" --headless --script "$t.gd" -- "${args[@]}" >"$log" 2>&1
+  grep PASS "$log"
+  if grep ERROR "$log"; then exit 1; fi
 done
-bash ${a}_run.sh "$d" . I0 60 --mr5b2e1a5=legacy
-bash ${a}_run.sh "$d" . I1 60 --mr5b2e1a5=adjacent8
+
+I2の自然走行は承認された再検証時のみ下記1回。既取得ならdを保存先に戻し走行を飛ばす。
+test ! -e "$d/I2.jsonl"
 bash ${a}_run.sh "$d" . I2 60 --mr5b2e1a5=infra8
 
-I2で上記既知エラーにより停止。ログとfooterを確認後、診断用に同じシェルで以下を個別実行。
+run.shでI2-data/I2-conf/I2-cacheに分離。R1営業回送、seed40401、無外乱、詳細計測有、Day119→179。
+集計は旧I0 legacy、I1 adjacent8、#101照合用infra102（8日）の原本・logをdにリンクして実行。
+for k in I0 I1 infra102; do
+  for ext in log jsonl; do
+    test -f "$d/$k.$ext" || ln -s "$old/$k.$ext" "$d/$k.$ext"
+  done
+done
 python3 -B ${p}_audit.py test
-python3 -B ${p}_audit.py "$d" I0
-python3 -B ${p}_audit.py "$d" I1
 python3 -B ${p}_audit.py "$d" I2
-既知1件の場合のみLEDGER PASS後に終了2。未知のエラー・未完・監査失敗なら比較しない。
-
+python3 -B ${p}_r1.py "$old/I2.jsonl" "$d/I2.jsonl"
 python3 -B ${p}_build.py "$d"
 sha256sum ${p}_*.csv ${p}_coal.svg > "$d/repeat.sha"
+python3 -B ${p}_r1.py "$old/I2.jsonl" "$d/I2.jsonl"
 python3 -B ${p}_build.py "$d"
 sha256sum -c "$d/repeat.sha"
-実測はI0と8日版群、I1/I2を一部並行。再現順で計時値は変わる。原本hash・サイズ・終端はwork_progress参照。
+
+旧I2なしで滞留の再集計だけを行う場合はr1.pyの第1引数を - とする。比較表は生成されない。
+旧I0/I1なしではbuild.pyによる全方式再集計不可。infra102なしでは先頭8日の完全照合不可。
