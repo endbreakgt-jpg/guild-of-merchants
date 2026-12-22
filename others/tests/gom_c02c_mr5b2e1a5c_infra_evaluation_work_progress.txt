@@ -41,3 +41,6 @@ R1-3 690d4b48c1ea78ec488b8912434b137576ff402d。I2のみ/tmp/infraR1、seed40401
 I2.jsonl 154160303 c2b47b3593cac23f173b2492cd74ab67cf5d584eedf3921c362c524eba86572b
 infra102.jsonl 20311683 fee6b73c31f94a778eeec4dd03a430956a67cfd51e511d2a0d2ba5c47cc3d4d8
 LEDGER PASS I2 11de517a54a064c695cec5a2b43a23ccc010cfa55f4bd28dcd315a9f835f8efc 197902706 {'mode': 'infra8', 'updates': 60, 'us_p50': 3435973.0, 'us_p95': 4144386, 'us_max': 4457598, 'logistics_us_p50': 268657.0, 'logistics_us_p95': 434902, 'logistics_us_max': 530945, 'sent': 135, 'arrived': 92, 'seller': 729.263542908884, 'fare': 52.546965574943435, 'delayed': 1121, 'resumed': 173, 'peak_pending': 43, 'peak_open_contracts': 43, 'peak_waiting': 38, 'peak_max_wait': 35, 'peak_max_age': 55, 'peak_candidates': 136, 'peak_rebuilds': 1}
+
+R1-4 cb91025。修正後I2を再集計。未着43＝待ち35＋移動8。全辺待ち増減、最古18の履歴、板材先行23組、製鉄向け木炭の背景出荷0を確認。
+比較・滞留集計再生成一致。個別不成立理由、反実仮想、期末以降は未判定。R1提出、正式採用・main統合なし。

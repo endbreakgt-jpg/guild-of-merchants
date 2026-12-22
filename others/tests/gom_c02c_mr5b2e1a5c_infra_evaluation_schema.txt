@@ -1,5 +1,5 @@
 各CSV共通　modeはI0 legacy、I1 adjacent8、I2 infra8。lo/hi両端含む。金額G、数量個、日付絶対日。
-I2は全表で実行エラーを含む参考値。*_dailyは5a_schema準拠。d行はd−1背景出荷→日替り→d背景着→広域・委託着→NPC後。
+I2はR1修正後の正常走行を正本とする。*_dailyは5a_schema準拠。d行はd−1背景出荷→日替り→d背景着→広域・委託着→NPC後。
 economy日次・comparison窓・delta前者−後者（率はポイント）。wanted/unmetはDG01各階層currentの市場希望・不足。
 fill=100×(1−不足合計/希望合計)。netは#97の主食換算産出−加工投入−維持・補助・事業・公共使用、net_pctは希望比%。
 local/citiesは都市日次・窓。left/longest/rightは日次50%未満の冒頭/最長/末尾連続。zeroは8品合計在庫ゼロ商品日、
@@ -20,3 +20,15 @@ origin/via/destinationは沿線還流。materials/maintenance/supplementは民�
 拠点と品目で維持・補助・残りを原料に分類）。netは他用途を含む民間口座差。minimum/endは日末最低/末日、peakは最大預託。
 immediateはI2各日末cash+held。adjusted_min/endは補正系列最低/末日。jobs/契約contractsはI2、paid空欄は179日打切り。
 elapsedは入金または打切り−出荷、Dは固定経路日数、extraは完了時elapsed−D。契約は全個完了時のみpaid。
+
+R1滞留分析　r1_* は修正後I2の背景物流のみ（ironの他方式、compareの旧側を除く）。数量は個。
+compare 初期119、120～179日、footerの順。old/newは状態digest、changedは比較除外後の差異列。rngはfooterのみ。
+pending 期末未着。edgeは待ち先または移動中の街道、origin/targetはその向き。ageは出荷後経過、
+waitは今の辺での連続待ち（移動中0）、total_waitは全経路で進入できずに延期した累計日数。groupsは同じ母集団の軸別集計。
+history 期末未着の移動。ship初回出発、queue上流辺着、resume次辺進入。queueのedgeは到着に使った辺。
+flow は更新行dでの街道別中継待ち。openingからd−1にresumedだけ出て、dにupstreamが入る。diff=流入−再出発。
+closingは日末待ち、new_dispatchは新規初辺進入（中継処理数に含めない）、ticksは残容量1/8サイズ単位。
+edgesは20日・通算、peakは日末最大、skippedは進入延期個日。通過待ち0日の貨物も到着日末は待ち。
+passes は出荷日基準。同一辺の両方向共通枠で大型が残容量不足になった後、より小さい便が同日進入した組。
+required/availableは大型必要量/判定時残、before/usedは小型進入前残/消費。単位は刻み。kindは再開か新規か。
+iron 製鉄買いキーRE0016/industry:RE0016:IRON/PR053/buy。背景出荷・延べ延期・未着・着荷、商人販売・直送・広域着荷。
