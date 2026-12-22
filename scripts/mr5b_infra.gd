@@ -67,7 +67,8 @@ func escrow(m, receipts: Dictionary, seen: Dictionary) -> float:
     return sum
 
 
-func _supplied(m) -> Dictionary:
+# An empty set is valid. Null means the delivery ledger is inconsistent.
+func _supplied(m) -> Variant:
     var reset := {}
     for j in arrival.get("jobs",[]):
         reset[j.buy] = true
@@ -85,7 +86,11 @@ func _supplied(m) -> Dictionary:
         if e.day < m.w.day:
             break
         if e.day==m.w.day and e.event=="deliver":
-            var parent: Dictionary = m.relay._parents[str(e.id)]
+            if not e.get("id") is int:
+                return null
+            var parent = m.relay._parents.get(e.id)
+            if not parent is Dictionary or parent.get("job_id") != e.id or not parent.has("buy"):
+                return null
             reset[parent.buy] = true
     return reset
 
@@ -277,7 +282,10 @@ func process(m, delivery: bool, fault := "", reference := false) -> bool:
             next_plan.refresh(current,closed_edges)
         event["ticks"] = Plan.charge(ticks,current,closed_edges)
         resume_waiting(pending,event)
-        var selected := next_plan.plan(m,goods_filter,event.ticks,ages,_supplied(m))
+        var supplied = _supplied(m)
+        if supplied == null:
+            return false
+        var selected := next_plan.plan(m,goods_filter,event.ticks,ages,supplied)
         if selected.is_empty():
             return false
         next_ages = selected.ages
