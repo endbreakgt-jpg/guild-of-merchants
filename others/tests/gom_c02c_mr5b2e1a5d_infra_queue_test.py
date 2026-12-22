@@ -42,6 +42,24 @@ def short(d):
     print('short + negative PASS')
 
 
+def metrics(d):
+    for name in ('quiet','light'):
+        path=d/(name+'.jsonl')
+        log=path.with_suffix('.log').read_text()
+        assert 'ERROR' not in log and 'autonomy PASS 127' in log
+        compare(d/'omit.jsonl',path,8,name=='light')
+        with path.open('rb') as stream:
+            print(name,path.stat().st_size,hashlib.file_digest(stream,'sha256').hexdigest())
+    for mode in ('I2','I3','I4','I5'):
+        with (d/(mode+'.jsonl')).open() as long, (d/('s'+mode[-1]+'.jsonl')).open() as short_run:
+            for i in range(9):
+                a,b=clean(next(long)),clean(next(short_run))
+                if mode=='I2' and not i:
+                    b['initial']['launch'].pop('queue')
+                assert a==b,(mode,i)
+        print('prefix PASS',mode)
+
+
 def regression(d):
     old,new=[d/(k+'101.jsonl') for k in ('old','new')]
     compare(old,new,120)
@@ -55,4 +73,4 @@ def regression(d):
 
 
 if __name__=='__main__':
-    {'short':short,'long':regression}[sys.argv[2]](Path(sys.argv[1]))
+    {'short':short,'long':regression,'metrics':metrics}[sys.argv[2]](Path(sys.argv[1]))

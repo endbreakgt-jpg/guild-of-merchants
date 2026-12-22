@@ -31,3 +31,11 @@ U3 I4 本体・runner 933ebae、監査a58ba9f。Godot4.3公式、seed40401、Day
 I4 154184643 f63ce904679437e55b80e388b6aef3c027eaa12c88dd4198be333c0ddb9d901e 47344cd089e84ba78a97cfe26e0c6d10feb8232d8ba902316609167ddd85000c 197902706
 PASS I4 {'sent': 139, 'arrived': 95, 'delayed': 1078, 'pairs_passed': 4, 'pass_entries': 4, 'late_pairs': 0, 'held_edges': 129, 'morning': 58, 'bid': 57, 'iron_sent': 0}
 U3判定：I2/I3/I4監査一致。I3最終着204>92かつI3末累計20日以上待ち35個（最大46日）。I4温存129辺日、閾値以降追越15→0組、実進入5→0件。条件成立につきI5実施。T2継続中。
+
+U2b 旧c0bd30c省略561.994秒、新933ebae明示legacy577.186秒。各120更新完了・終了0・Day239・次乱数197902706、共通列一致、両原本独立監査PASS。
+追加I4温存中の故障注入、計測OFF/軽量の8更新同値PASS。短期の実時間（秒）omit 32.881、s2 33.677、s3 33.512、s4 28.499、s5 33.992、quiet 35.230、light 22.403。旧新T2、quiet/lightのbytes・hash：
+equal old101.jsonl new101.jsonl 120
+old101.jsonl 307754327 253a2d3bb67410c1bf6d7695b660b16a3172d096b62d7e9464453d3f5f3a8542 58beef3c561a8079b2dc3901f9aa7bed466cfb9a3229ec8b936f9a5350d029de
+new101.jsonl 307754388 943ebc428dc77a4df09e345eaf18ee27db271b563761770f8dd04422961d17e2 58beef3c561a8079b2dc3901f9aa7bed466cfb9a3229ec8b936f9a5350d029de
+quiet 20311500 40c18a738f11d2c81d6de3090dc72f2e646d48ed365bcf9c2a10af1120486d81
+light 1027191 22660ac02037b3b3d2c0cc3a87ae397fc073f354a217d5d1bb058d09938281b7
