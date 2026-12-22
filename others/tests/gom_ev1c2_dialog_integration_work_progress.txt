@@ -1,0 +1,7 @@
+EV-1c-2 PR #103 docs/ev1c2-dialog-integration-20261222
+基準main / 調査対象 533ec7380fc213121129539e43b6c6e4e9017799
+仕様 others/specs/gom_ev1c2_dialog_integration_spec_2026-12-22.txt
+検証 others/tests/gom_ev1c2_dialog_integration_test_2026-12-22.txt
+設計登録済。GitHub上で仮素材3点を目視、台本参照を照合。両者ほぼ正面。実機表示は未確認。
+実装対象SHA・実測・証跡なし。A-01/B-01/B-02/C-01/C-02/D-01/E-01/E-02/F-01 全て未実施。既知の実測NGなし。
+次はU0。最新headと並行PRを確認後、Godot 4.3で基準記録→U1表示共通化→U2台本→U3本編UI→U4部分移行→U5監査。各単位で本票更新。mainマージは責任者。
