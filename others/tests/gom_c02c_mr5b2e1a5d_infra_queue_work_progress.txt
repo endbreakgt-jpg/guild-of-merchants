@@ -1,0 +1,11 @@
+MR-5b-2e-1a-5d 作業進捗　2026-12-22
+基準main c0bd30c0272ef9951164b93bda13fb7aff6b9703
+仕様 others/specs/gom_phase4c02c_mr5b2e1a5d_infra_queue_spec_2026-12-22.txt
+検証 others/tests/gom_phase4c02c_mr5b2e1a5d_infra_queue_test_2026-12-22.txt
+設計と検証票を登録。実装・試験未着手。
+U0 未着手　#102 R1原本と製鉄用途の出荷断面確認
+U1 未着手　試験モード、観測、局所試験
+U2 未着手　同値、回帰、I2基準照合
+U3 未着手　I3/I4、I5実施判断
+U4 未着手　条件付きI5、再現、総括
+各単位の対象SHA、実績、未達、再開点を更新。
