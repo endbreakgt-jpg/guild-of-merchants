@@ -12,3 +12,5 @@ U4 未着手　条件付きI5、再現、総括
 
 U0 4fb28e55e7c30dd78ddaa3d9caaf13d2cb2a3031。基準c0bd30cから設計3文書のみ、690d4b4とscripts/data同一。#102 R1の4.3公式版I2（154160303 bytes、c2b47b3593cac23f173b2492cd74ab67cf5d584eedf3921c362c524eba86572b）実在・照合。旧FAIL不使用。
 schema1、master 54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2、geo a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55。RE0016/industry:RE0016:IRON/PR053/buyは朝58日、前行book出荷判断57日。前行の注文・保護・口座、当日再進入から再構成し採択照合予定。旧120日をc0bd30c隔離コピーで開始。次U1。
+
+U1 1ba822eからQueueRuleと日内温存集合、試験専用runner初期launch.queueを追加。Godot 4.3.stable.official.77dcf97d8 5d_unit PASS。6/7日、逆向き共通辺、他辺、再開、次地点、価格・予算・保護・同都市別用途2巡等。初回fixtureの型推論と翌日残2を次順位も温存する期待値を修正済。次U2で故障・回帰・原本検算。
