@@ -52,10 +52,10 @@ func refresh(roads: Dictionary, closed: Array) -> void:
         paths[src] = best
 
 
-static func charge(old: Dictionary, roads: Dictionary, closed: Array) -> Dictionary:
+static func charge(old: Dictionary, roads: Dictionary, closed: Array, factor := 1) -> Dictionary:
     var result := {}
     for id in roads:
-        var add: int = roads[id].rank2
+        var add: int = factor*roads[id].rank2
         var amount: int = old.get(id, 0)
         if not id in closed:
             amount = mini(maxi(80, 7*add), amount+add)
@@ -116,7 +116,7 @@ static func age(previous: Dictionary, key: String, arrived: Dictionary) -> int:
     return previous.get(key,-1)+1
 
 
-func plan(m, sizes: Dictionary, capacity: Dictionary, previous: Dictionary, arrived: Dictionary) -> Dictionary:
+func plan(m, sizes: Dictionary, capacity: Dictionary, previous: Dictionary, arrived: Dictionary, held := {}) -> Dictionary:
     var orders: Dictionary = m.core._purpose_book.open
     var offers: Dictionary = m.core._regional_offers
     var sellers := {}
@@ -172,7 +172,7 @@ func plan(m, sizes: Dictionary, capacity: Dictionary, previous: Dictionary, arri
                 skip.price += 1
             elif cash[b.payer] < ask+fee:
                 skip.funds += 1
-            elif capacity[path.edges[0]] < size*8:
+            elif held.has(path.edges[0]) or capacity[path.edges[0]] < size*8:
                 skip.capacity += 1
             else:
                 options.append({"buy":key,"sell":sell,"src":s.city,"dest":b.city,"purpose":b.purpose,

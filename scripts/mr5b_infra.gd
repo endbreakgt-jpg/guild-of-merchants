@@ -3,6 +3,10 @@ extends "res://scripts/mr5bb_background.gd"
 # One reservation per indivisible unit; sibling units share the contract id.
 # Only outstanding units persist past an update.
 const Plan = preload("res://scripts/mr5b_infra_plan.gd")
+const QueueRule = preload("res://scripts/mr5b_infra_queue.gd")
+var queue_mode := "i2"
+var daily_factor := 1
+var preserve := false
 var planner := Plan.new()
 var ages := {}
 var measured := true
@@ -15,6 +19,11 @@ func coefficient() -> String:
 func configure(w: World, factor := 1) -> bool:
     measured = not OS.get_cmdline_user_args().has("--infra-no-metrics")
     if factor != 1 or goods_filter.is_empty() or not super.configure(w,factor):
+        return false
+    queue_mode = QueueRule.mode(OS.get_cmdline_user_args(),"infra8")
+    daily_factor = QueueRule.multiplier(queue_mode)
+    preserve = queue_mode in ["i4","i5"]
+    if queue_mode == "invalid" or not QueueRule.valid(roads,goods_filter,daily_factor):
         return false
     planner.refresh(roads,closed_edges)
     return true
@@ -110,7 +119,8 @@ static func enter(j: Dictionary,day: int) -> void:
     j.eta = day+j.path.days-j.elapsed
 
 
-func resume_waiting(pending: Dictionary, event: Dictionary) -> void:
+func resume_waiting(pending: Dictionary, event: Dictionary) -> Dictionary:
+    var held := {}
     var queue := []
     for j in pending.values():
         if j.state=="waiting":
@@ -119,13 +129,16 @@ func resume_waiting(pending: Dictionary, event: Dictionary) -> void:
     for j in queue:
         var id: String = j.path.edges[j.index]
         var cost: int = 8*j.size
-        if id in closed_edges or event.ticks.get(id,0)<cost:
+        if id in closed_edges or held.has(id) or event.ticks.get(id,0)<cost:
+            if preserve and not id in closed_edges and event.day-j.wait_since >= QueueRule.WAIT:
+                held[id] = true
             j.eta = event.day+1+j.path.days-j.elapsed
             event.delayed[str(j.job_id)] = j.eta
             continue
         event.ticks[id] -= cost
         enter(j,event.day)
         event.resumed.append(j.job_id)
+    return held
 
 
 static func pocket(id: int, freight: bool) -> Array:
@@ -280,12 +293,12 @@ func process(m, delivery: bool, fault := "", reference := false) -> bool:
             next_plan = Plan.new()
             next_plan.rebuilds = planner.rebuilds
             next_plan.refresh(current,closed_edges)
-        event["ticks"] = Plan.charge(ticks,current,closed_edges)
-        resume_waiting(pending,event)
+        event["ticks"] = Plan.charge(ticks,current,closed_edges,daily_factor)
+        var held := resume_waiting(pending,event)
         var supplied = _supplied(m)
         if supplied == null:
             return false
-        var selected := next_plan.plan(m,goods_filter,event.ticks,ages,supplied)
+        var selected := next_plan.plan(m,goods_filter,event.ticks,ages,supplied,held)
         if selected.is_empty():
             return false
         next_ages = selected.ages

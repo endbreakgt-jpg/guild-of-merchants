@@ -158,6 +158,10 @@ func _ready() -> void:
         $Status.text = startup_error
         return
     var freight := preload("res://scripts/mr5b_infra_config.gd").mode(OS.get_cmdline_user_args())
+    if preload("res://scripts/mr5b_infra_queue.gd").mode(OS.get_cmdline_user_args(), freight) == "invalid":
+        startup_error = "invalid infrastructure configuration"
+        $Status.text = startup_error
+        return
     if freight != "legacy" and (freight == "invalid" or competition != "carrier_v1" or background != "background_v1" \
             or factor != 1 or shock == "rt01_v1" or ale == "ale_v1" or relay != "relay_v1" \
             or auto != "auto_v1" or profit != "guard_v1" or position_mode != "reposition_v1"):
