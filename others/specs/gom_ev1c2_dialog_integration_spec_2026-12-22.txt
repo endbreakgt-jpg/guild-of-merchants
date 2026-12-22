@@ -1,0 +1,15 @@
+EV-1c-2 本編会話接続 2026-12-22
+前提 #90 others/specs/gom_ev1c1_dialog_stage_spec_2026-12-18.txt。Godot 4.3。
+1. 境界
+Event Labと本編で背景・左右枠・名前・本文ウィンドウの外観と配置を共有する。scripts/events/lab/event_presentation.gd から受動的な表示部品を抽出し、両画面で同じ状態を描画。Lab固有の選択・効果・検証操作は移植しない。入力の二重取得禁止。
+対象は上記と対応シーン、共通表示・状態解決部品、ui/Dialog.gd、ui/dialog_player.gd、対応する会話シーン、data/dialogs.csv、専用試験・資料。既存素材は変更しない。World、経済、Story進行、HUD母艦、共有CsvLoader、保存形式、Runner、抽選、EV-2は範囲外。境界を越える必要が出たら先に報告。
+2. 表示
+背面から既存都市/MAP、専用背景、立ち絵、会話窓。背景なしは下のゲーム画面を残す。専用背景は中央基準で比率維持・画面を覆い余りを切る。立ち絵は比率維持、顔を隠さず下部会話窓より背面。#90の欠損表示・減光（反対側RGB 0.60、noneは双方通常）を維持。
+9列の左右枠は左原画・右水平反転を標準とする。共通表示側で正規化済み素材パスごとの反転禁止一覧（初期空）を参照し、禁止なら左右とも原画。将来専用差分も個別指定可能。各描画でTextureRect.flip_hを再設定し、交換・消去・復元で前の値を残さない。原画像・共有Texture・文字・背景・旧単独枠は反転しない。CSV列・保存キー追加なし。
+3. 台本
+旧5列読込を維持。data/dialogs.csv全体は次の9列に揃える。
+id,seq,speaker,text,portrait,portrait_left,portrait_right,active_side,background
+本編ではID単位で追加4列が全行空なら旧形式扱い（portrait空で消去）。未移行IDは末尾4空欄追加のみ。拡張IDはportrait空、画像空欄は同一ID内保持、CLEARで消去。active_sideは毎行left/right/none、空はnone。旧指定混在は診断。Labの入力規約は維持。会話内の位置は話者名から推測しない。
+prologue_1のみ移行。seq5で右にres://ui/portraits/father_01.png、背景res://ui/back/room_01.png、right。10で左にres://ui/portraits/hero_01.png、left。以降マルクleft、父親right。62のシステムはnoneで絵を保持。既存本文・ID・seq・話者・DEV内容は不変。
+4. 進行
+DialogPlayerのseq順で可視行ごとに画像状態を事前解決し、開始位置で切る前の指定を反映。過去DEVは再実行しない。DEV自体は表示状態を変えない。途中注入システム行は直前画像を保持しnone、次の台本行に影響させない。単独通知には前会話の絵を残さない。文字送り・入力ブロック・signal順・中断再開・save_busyを維持。MAP演出中は会話表示を退避し入力を解放、同一会話再開時は該当行を復元。終了・別ID開始は全消去。
