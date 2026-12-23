@@ -1,0 +1,11 @@
+ET-1 作業進捗　2026-12-23
+PRは本ブランチからmain向けの既存Draftを使用。U0で番号と開始headを記録。
+作業ブランチ tools/et1-economy-test-lab-20261223
+基準main 7f06935e68c31c13466115318bce682b4ea9f788
+設計 #107 0916361d976171378e96976349db5dca1d2fb308（承認済み）
+仕様 others/specs/gom_et1_economy_test_lab_spec_2026-12-23.txt
+検証 others/tests/gom_et1_economy_test_lab_test_2026-12-23.txt
+実装SHA 未作成。担当 Antigravity。次はU0。
+U0〜U4 未着手。A01〜A08 未実施。Godot実行は対象外。
+設計側では#104保存表の各60日・4方式から日次残、充足率、処理時間を確認済み。ET-1実装後の合否とは別。
+各単位で対象コードSHA、変更範囲、実行条件・コマンド、検査別判定、成果物、残件、次の再開点を更新。最終headはPRで確認。
