@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from . import TOOL_NAME, TOOL_VERSION
+from .audit.engine import execute_audit_command
 from .engine import execute_command
 from .plan import PlanError
 from .runner.engine import execute_runner_command
@@ -17,7 +18,7 @@ from .runner.plan import peek_plan_version
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -B -m tools.economy_test_lab",
-        description="Economy Test Lab (ET-1/ET-2): 既存CSV再分析・比較 および Godot隔離実行管理",
+        description="Economy Test Lab (ET-1/ET-2/ET-3a): 既存CSV再分析・Godot隔離実行管理・全日比較/独立検算",
     )
     parser.add_argument("--version", action="version", version=f"{TOOL_NAME} {TOOL_VERSION}")
     sub = parser.add_subparsers(dest="command")
@@ -29,6 +30,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("export", "[v1] 人間向け要約(<=80行)と証拠一式を出力"),
         ("run", "[v2] 確定計画に基づき隔離実行・検算・再利用を実施"),
         ("resume", "[v2] 台帳に基づき条件単位で再利用・再検算・継続を実施"),
+        ("audit", "[et3-audit-v1] 全日状態/次乱数比較(C01)と独立残高/預託/予約/決済検算(C02)を実施"),
     ):
         sp = sub.add_parser(cmd, help=desc)
         sp.add_argument("--plan", required=True, help="計画JSONファイルパス")
@@ -60,27 +62,14 @@ def main(argv: list[str] | None = None) -> int:
     out_path = Path(ns.out)
     reuse_from_raw = getattr(ns, "reuse_from", None)
     reuse_from_path = Path(reuse_from_raw) if reuse_from_raw else None
-    try:
-        version = peek_plan_version(plan_path)
-    except PlanError as exc:
-        msg = str(exc)
-        result = {
-            "tool": TOOL_NAME,
-            "tool_version": TOOL_VERSION,
-            "command": ns.command,
-            "exit_code": 2,
-            "status": "PLAN_OR_IO_ERROR",
-            "exit_breakdown": {"2": [msg], "1": [], "3": []},
-            "godot_runs": 0,
-            "new_updates": 0,
-            "errors": [msg],
-            "diagnostics": [msg],
-        }
+
+    if ns.command == "audit":
+        result = execute_audit_command(plan_path, out_path)
     else:
-        if version == 2:
-            result = execute_runner_command(ns.command, plan_path, out_path, reuse_from=reuse_from_path)
-        elif reuse_from_path is not None:
-            msg = "--reuse-from は ET-2 v2 計画専用オプションです"
+        try:
+            version = peek_plan_version(plan_path)
+        except PlanError as exc:
+            msg = str(exc)
             result = {
                 "tool": TOOL_NAME,
                 "tool_version": TOOL_VERSION,
@@ -94,8 +83,25 @@ def main(argv: list[str] | None = None) -> int:
                 "diagnostics": [msg],
             }
         else:
-            # v1 (and unknown versions) route to ET-1 validator to preserve exact exit=2 behavior
-            result = execute_command(ns.command, plan_path, out_path)
+            if version == 2:
+                result = execute_runner_command(ns.command, plan_path, out_path, reuse_from=reuse_from_path)
+            elif reuse_from_path is not None:
+                msg = "--reuse-from は ET-2 v2 計画専用オプションです"
+                result = {
+                    "tool": TOOL_NAME,
+                    "tool_version": TOOL_VERSION,
+                    "command": ns.command,
+                    "exit_code": 2,
+                    "status": "PLAN_OR_IO_ERROR",
+                    "exit_breakdown": {"2": [msg], "1": [], "3": []},
+                    "godot_runs": 0,
+                    "new_updates": 0,
+                    "errors": [msg],
+                    "diagnostics": [msg],
+                }
+            else:
+                # v1 (and unknown versions) route to ET-1 validator to preserve exact exit=2 behavior
+                result = execute_command(ns.command, plan_path, out_path)
 
     for diag in result.get("diagnostics", []):
         print(f"[ET] {diag}", file=sys.stderr)

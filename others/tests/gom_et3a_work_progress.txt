@@ -14,4 +14,11 @@ U0 既存監査対応と入力例 / U1 CLI / U2 回帰比較 / U3 独立検算 /
 - 最小入力例と独立期待値の事前固定:
   - `tools/economy_test_lab/examples/et3a_audit_minimal.json` および `examples/fixtures/et3a_minimal/*`（8更新: Day119初期 A現金100/在庫10・B現金20 → Day120 A在庫7/輸送中3・B現金14/預託6/予約3 → Day121〜127 A現金106/在庫7・B現金14/在庫3/預託0/予約0、C01次RNG `197902701..197902708`）。
   - 定数・スキーマ定義: `tools/economy_test_lab/audit/__init__.py`, `tools/economy_test_lab/audit/constants.py`。
-- 未達・再開点: 次は **U1**（計画検証・入出力隔離・公開CLI `audit` 実装とU1異常系検証）。
+
+[完了] U1 計画検証・入出力隔離・公開CLI `audit` とU1異常系検証（直前SHA 0e287b5 / Godot起動0・更新0）
+- 実装: `tools/economy_test_lab/cli.py`（`audit` サブコマンド、v1/v2との相互誤投入拒否）、`audit/models.py`、`audit/plan.py`、`audit/io_strict.py`、`audit/c01_compare.py`、`audit/c02_reconcile.py`、`audit/engine.py`。
+- U1検証（`TestU1CliAndIsolation` 3試験・多数サブケース全OK）:
+  - 公開CLI: 日本語・空白パス、別cwdからの相対参照（`--plan`/`--out`/`input_dir`/`artifacts.*.path`）、正常例 `exit=0`、`stdout` 単一厳密JSON、`summary.txt<=80`行、絶対パス非露出、元ツリー完全不変。
+  - 形式不正(`exit=2`): JSON/JSONL重複キー、CSV重複見出し、`bool`日数（計画/JSONL/CSV）、`NaN`（計画/JSONL/CSV）、未知キー・未知CSV列（黙殺禁止）、`data_class="real_data"` の模擬認定拒否、パス逸脱（`..`/絶対パス/`\`）、入力と出力の同一/親子・リポジトリ内出力・シンボリックリンク（中間経路含む）・既存結果上書き（`mkdir`/ロック取得前に拒否し元ツリー完全不変）。
+  - 証拠不足(`exit=3`): 原本ファイル欠落・SHA-256不一致（`stdout` 単一厳密JSON・元ツリー不変）。
+- 未達・再開点: 次は **U2**（C01模擬: 120更新全日比較・8更新計測比較・Day150在庫差/Day151次RNG差の途中乖離再収束・乱数差のみ・欠日/重複/逆順/未知状態差・seed違い・終端のみ資料の検証）。
