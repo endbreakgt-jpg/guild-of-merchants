@@ -1,0 +1,83 @@
+ET-2 検証ID別チェック根拠（2026-12-23）
+実装SHA: 4396768fa6673656aa0845ca43d396f5f7601077
+対象ゲームSHA: #104 7f06935e68c31c13466115318bce682b4ea9f788
+環境: Linux Ubuntu 24.04 x86_64 / Python 3.12.16 / Godot 4.3.stable.official.77dcf97d8
+Godot binary SHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd
+クラスキャッシュ由来: .godot/global_script_class_cache.cfg（2,142B, SHA-256 7ef69d743c7326c97bc4b2785eac6313cd993075b7bf7b9c1597abb3a5cc2963）
+
+[B01 計画・隔離] OK（実走0）
+- 01a: Python 3.12.16、`7f06935` ローカルGitオブジェクト、5d `run.sh`/`run.gd`/`audit.py`/`test.py`/`work_progress.txt`、Godot 4.3 `--check` 照合OK。ET-1既存21件 21/21 OK (5.552s)。
+- 01b: `TestB01PlanAndIsolation` 全OK。`examples/infra_s4.json` の `plan` で `godot_runs=0`, `godot_version_probes=0`, `max_additional_runs=1`, `max_additional_updates=8`。異計画の上書き拒否(2)、未知キー/bool予算/上限超過/別SHA/別方式/別seed/別更新数/公開2条件/危険ID/重複JSONキー拒否(2)、v2計画でのET-1専用操作拒否(2)、v1計画でのrun/resume拒否(2)、`python -O`(assert無効)拒否(2)、未計画run拒否(3)、Windows等の未対応OS拒否(2)を確認。
+- 01c: リポジトリ内出力・親symlink・ロック競合の拒否(2)、日本語+空白パス(`/tmp/et2_b02_real/ET 例`)、XDG隔離、`run.sh` 同一の引数配列（`build_argv` 厳密一致）を確認。
+
+[B04 中断・異常系（模擬、実走0）] OK
+- 04a (`test_04a_s4_audit_faults_detected`): 17故障をすべてNG検出（PASS日違い、PASS重複、ERROR混在、非0終了、header queue不一致、途中切断、日重複、日欠落、footer欠落、footer重複、footer後続データ、footer日違い、footer rng違い、終端digest違い、NaN JSON、不正UTF-8 JSONL、不正UTF-8 log）。
+- 04b (`test_04b_timeout_output_limit_and_launch_error`): 実Python小プロセスでタイムアウト打切り（子プロセス `sleep 30` を含むプロセス群完全停止・`ProcessLookupError` 確認）、容量超過打切り（上限16,384B）、存在しないバイナリ起動失敗(`launch_error`)を確認。
+- 04c (`test_04c_two_condition_partial_failure_resume_no_rerun_and_budget_hold`): 内部2条件fixtureで先行成功→後続timeout(exit=3、予約2/2・16/16維持)→同一予算resumeで先行再利用(0起動)・後続予算保留(exit=3)→別許可模擬(3/24)のresumeで先行起動0のまま後続を `attempt_0002` として完了(exit=0)を確認。
+- 04d (`test_04d_and_b03_reuse_reaudit_and_corruption_without_godot_probe`): 再利用時に `godot_runs=0`・`godot_version_probes=0`、検査版変更(`et2-s4-audit-v2`)および `audit_complete.json` 不正UTF-8破損時は再検算のみ(`godot_runs=0, probes=0, reaudited=1`)、原本JSONL破損時は旧成功を誤用せず予算不足保留(`exit=3`)、`ledger.json` 不正UTF-8破損時は `exit=2` を確認。
+
+[B02 唯一の実走（#104 I4 s4・1走8更新）] OK
+- 実行コマンド: `plan` → `run`（`--plan tools/economy_test_lab/examples/infra_s4.json --out "/tmp/et2_b02_real/ET 例" --json`）
+- 実行負荷: Godot 50.4637s / 全体 59.27726s / `s4.jsonl` 20,311,778B / `s4.log` 233B（計 20,312,011B）
+- 計画指紋: `435883d4d3d62f4eeae6f79e090fe098901272a2c513fc14bda49669b7b601d0`
+- 原本SHA-256: `s4.jsonl`=`2bcb77daa39c7e7195ea586cc33e037ffe3b3ae3b5684739480536d1b73c3901`, `s4.log`=`8569be0657d13ee786f3305d7ec424cd467723996a096f9f71522e186ed38b4f`
+- 全12検査 OK:
+  - `exec_status`: exit_code=0, terminated_reason=completed
+  - `log_integrity`: bytes=233
+  - `log_godot_version`: `4.3.stable.official.77dcf97d8` found
+  - `log_pass_line`: `autonomy PASS 127` count=1 (line 11)
+  - `log_no_error`: 0 ERROR lines
+  - `jsonl_integrity`: records=10
+  - `jsonl_record_structure`: records=10 (header + 8 days + single trailing footer)
+  - `header_contract`: seed=40401, scale=infra8, initial.day=119, queue={mode:i4,factor:1,preserve:true,threshold:7}, master.fingerprint=`54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2`, geo=`a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55`
+  - `daily_sequence`: `[120..127]` strictly once in order
+  - `footer_contract`: `{'complete': True, 'day': 127, 'rng': 197902706}`
+  - `final_digest`: `770ba3e74dedbd5b19678ab07ce234c88010bbe25eb5524d2144116b7cff4a09`（#104 work_progress一致）
+  - `external_5d_audit`: 無改変 `gom_c02c_mr5b2e1a5d_infra_queue_audit.read(attempt_dir, 's4', 8)`（assert有効別プロセス）OK
+- 隔離展開ツリー `project/` は監査完了後に自動削除済。生ログ・原本・一時領域は検証後に削除済（Git非登録）。
+
+[B03 再利用・回帰] OK
+- 03a: B02完了後の同一出力先に対して:
+  - 同一planで `run` 再要求: `exit=0, godot_runs=0, probes=0, reused=1, reaudit=0, action=reused`（予算 `1/1, 8/8` 不変）
+  - 同一planで `resume`: `exit=0, godot_runs=0, probes=0, reused=1, reaudit=0, action=reused`
+  - 予算0別計画(`max_runs=0, max_updates=0`)で `run`: `exit=0, godot_runs=0, probes=0, reused=1, action=reused`
+  - 再利用前後で `s4.jsonl` / `s4.log` の SHA-256 完全不変を確認。
+- 03b: `unittest` **28/28 OK (10.632s)**（ET-1直下は `subprocess` 非使用を維持し、`test_et1.py` 無改変）。ET-1 `export` 初回（36/36 OK、`validate=1, metrics=1, render=1`）・再利用（`validate=0, metrics=0, render=1`、`metrics.csv`/`comparison.csv`/`checks.json` byte一致）。ET-1 v1計画での `run`/`resume` は終了値 `2` を維持。
+- 03c: 許可範囲外変更なし、`git diff --check` クリーン、生ログ・バイナリ・隔離コピー非登録、要約 `gom_et2_summary.txt` 80行以内。
+
+[未実施・対象外]
+- Windows 実走: 対象外（仕様上 Linux x86_64 限定）。
+- T1〜T4全経済保証・60日比較・ET-3接続: 対象外。
+- 捕捉不能SIGKILL後の実プロセス残存・再起動復旧の実地検証: 未実施（ロック非自動破棄・手動復旧手順をREADME記載）。
+
+[R1 レビュー指摘修正・模擬回帰]（対象 35c8d0f / 修正実装SHA 1d1e2eae4f6a1c32a4084ca8806b8e0a85cf154a / Godot追加起動0）
+- 1. 予算の再付与防止（OK）:
+  - `runner/ledger.py`: `has_existing_run_evidence()` 追加。`load_ledger()` で `plan_fingerprint`・`source_sha` 非空、`budget` 必須4キーの厳密非負整数（bool拒否）、および `attempts` との整合（`runs_reserved >= len(attempts)`, `runs_launched <= runs_reserved`, `updates_reserved >= sum(updates_requested)`）を強制。
+  - `runner/engine.py`: `ledger.json` 欠落かつ既存試行証跡ありの場合は `plan`/`run`/`resume` とも終了値 `3`（残予算不明保留・再planでも復活しない・`ledger.json` 非再生成）。`run` 時も `ledger.plan_fingerprint` 不一致は終了値 `3`。予算読取の `.get(..., 0)` を廃止。
+  - 試験（`TestET2R1Fixes.test_r1_missing_ledger_and_budget_tamper_never_resurrect_budget`）: `ledger.json` 削除（`plan`/`run`/`resume` 全て `3`、0起動/0 probe）、`budget={}`＋`s4.jsonl` 欠落（`run`/`resume` とも `2`、0起動/0 probe）、bool/負値/試行件数下回り/launched超過/updates不足（全て `2`）、`plan_fingerprint` 不一致（`3`）、正常初回および正当な予算0別計画の再利用（`0`、`reused=1`、0起動/0 probe）を確認。
+- 2. 検査証拠の欠落・破損・判定矛盾検出（OK）:
+  - `runner/adapters/infra_queue_s4.py`: `required_check_ids`（全12検査ID）を定義。
+  - `runner/ledger.py`・`runner/engine.py`: `audit_complete.json` 保存時に SHA-256 を `ledger.json` の `attempts[].audit_complete_sha256` と `conditions[].audit_complete_sha256` へ独立保存。`verify_audit_complete()` でハッシュ一致、schema/key/version、`observed` 型、非空 `checks`、必須ID網羅、重複ID禁止、`status` と `checks` 内 `NG` 件数の整合（`OK` 時は `NG==0` かつ `exec_status==OK`、外部監査有効時は `external_5d_audit==OK`、`NG` 時は `NG>=1`）を検証。
+  - 試験（`TestET2R1Fixes.test_r1_audit_complete_missing_checks_hash_and_contradiction_detected`）: `checks=[]`・必須ID欠落・`OK`+`NG`混在・`NG`+`NG`ゼロを直接検証で拒否。`audit_complete.json` の `checks=[]` 改竄時に再利用せず再検算のみで12検査を復元（`godot_runs=0, probes=0, reaudited=1`）。正当 `NG` は再利用で `exit=1` を保持し、偽 `OK` 改竄時は再検算で真の `NG`（`exit=1`）へ復元することを確認。
+- 回帰: `python3 -B -m unittest discover -s tools/economy_test_lab/tests -v` → **30/30 OK (11.938s)**（ET-1既存21件無改変＋ET-2模擬9件）。B02実走は `4396768` 時点で消化済み（今回再走なし）。
+
+[R2 レビュー指摘修正・模擬回帰]（対象 68b22af / 修正実装SHA 51c98dc88fd173518e6e2554b3db1e51a230f8fe / Godot追加起動0）
+- 1. B03a 予算0の別計画による再利用（OK）:
+  - `cli.py`・`runner/engine.py`: v2 `plan`/`run`/`resume` に読取専用 `--reuse-from <既存out>` を追加（参照元へのロック作成・書込・削除なし。`v1` 計画・同一/包含dir・symlinkは `2`、参照元欠落/台帳欠落/未突合証跡は `3`）。`plan` 時も `plan.json` 単独削除後の `ledger.json` 計画指紋不一致を終了値 `2` で拒否し、上書き禁止を維持。
+  - `runner/engine.py`: 外部再利用時は `out_zero/ledger.json` の `attempts` を空・`budget` を `0/0/0/0` に保ちつつ `conditions[id].reused_from_external=True` を記録。監査定義版変更時も参照元へ書き込まず読取専用で再検算（一時展開先は `out_dir/_reaudit_project`）。
+  - 試験（`TestET2R2Fixes.test_r2_b03a_budget_zero_reuse_via_readonly_source_and_public_cli` および更新後 `TestET2R1Fixes` Scenario E）: 同一outへの予算0計画で `plan`→`2`/`run`→`3`、`plan.json` 単独削除後の再 `plan`→`2`（非再生成）を確認。別out＋`--reuse-from`（台帳手修正なし・公開CLIサブプロセス含む）で `plan`/`run`/`resume` すべて `exit=0, godot_runs=0, probes=0, max_additional_runs=0, reused_conditions=1, budget=0/0`、参照元の全ファイルSHA-256/サイズ/mtime完全不変、読取専用再検算、NG証跡保持(`exit=1`)、不正 `--reuse-from` 拒否(`2`/`3`)を確認。手順は `gom_et2_reproduce.txt` 3b および `tools/economy_test_lab/README.md` に明文化。
+- 2. B04b 古い台帳への巻戻し時の予算復活防止（OK）:
+  - `runner/ledger.py`: `find_untracked_attempts()`・`has_unreconciled_evidence()` を追加し、`load_ledger()` で `attempt_rel_dir` の安全性・重複を検証。
+  - `runner/engine.py`: 台帳が存在する場合も `plan`/`run`/`resume` すべてでディスク上の既存試行・完了レポートと台帳を突合し、未記載試行や不整合があれば新規起動・版確認前に終了値 `3` で保留（既存証跡保持、`plan.json`/`ledger.json` 非変更）。Step 7 予約前展開失敗時の空 `attempt_dir` も自動削除。
+  - 試験（`TestET2R2Fixes.test_r2_b04b_rolled_back_ledger_holds_without_budget_resurrection`）: 同一指紋・同一sourceの `empty_ledger` へ巻き戻し→`plan`/`run`/`resume` すべて `3`・0起動/0 probe・全ファイル不変。`conditions/` 削除＋レポート残存のみ→すべて `3`。2条件部分巻戻し（`c1`のみ台帳記載、`c2`がディスク残存）→すべて `3`・0起動/0 probe・全ファイル不変。不正 `attempt_rel_dir`（`..`）→`2` を確認。
+- 回帰: `python3 -B -m unittest discover -s tools/economy_test_lab/tests -v` → **32/32 OK (12.975s)**（ET-1既存21件無改変＋ET-2模擬11件）。B02実走は `4396768` 時点で消化済み（今回再走なし）。
+
+[R3 レビュー指摘修正・模擬回帰]（対象 3ed0484 / 修正実装SHA 4aa273a5d113cce35db7cd62d5382c4578e9b747 / Godot追加起動0）
+- 1. `--reuse-from` 同一/親子検査の実行順序修正（OK）:
+  - `runner/engine.py`: `_open_readonly_reuse_source()`（同一/親子/安全/読取専用検証）を `acquire_output_lock(out_dir)` より前へ移動。拒否時の `mkdir`・ロック作成を防止。
+  - 試験（`TestET2R3Fixes.test_r3_overlap_reuse_from_rejected_before_mkdir_or_lock`）: `plan`/`run`/`resume` で `--out <src>/new --reuse-from <src>` および `--out <src> --reuse-from <src>` がすべて `exit=2`、`<src>/new` 非作成、ファイル・空ディレクトリ・`mtime_ns` 含む参照元ツリー完全不変（CLIサブプロセス含む）を確認。
+- 2. `held_budget` 未起動保留の台帳記録と照合（OK）:
+  - `runner/engine.py`: `held_budget` 時に `cond.id` が未記録なら `ledger["conditions"][cond.id]` へ `no_launch_hold=True, status="held_budget", latest_attempt_id=None` を記録して保存。
+  - `runner/ledger.py`: `has_unreconciled_evidence()` で `conditions/` 不在かつ `attempts=[]` の場合、`reused_from_external=True` または正当な `held_budget` 記録のみ許可し、`manifest.json` が存在する場合は `attempts=[]`, `godot_runs=0`, `budget.runs_reserved=0`, `budget.updates_reserved=0` を照合（偽造・巻戻しは `3` で拒否継続）。
+  - 試験（`TestET2R3Fixes.test_r3_held_budget_then_resume_with_reuse_from_recovers`）: 予算0 `plan`→参照元なし `run` で `exit=3 (held_budget, 0起動/0 probe)`→同一 `out` で有効 `--reuse-from` 付き `resume` で `exit=0, reused_conditions=1, godot_runs=0, godot_version_probes=0, budget=0/0`、参照元ツリー完全不変（公開CLIサブプロセス含む）、実走済み `manifest.json` 上への偽造 `no_launch_hold` 台帳は `exit=3` で拒否継続を確認。
+- 回帰: `python3 -B -m unittest discover -s tools/economy_test_lab/tests -v` → **34/34 OK (16.242s)**（ET-1既存21件無改変＋ET-2模擬13件）。B02実走は `4396768` 時点で消化済み（今回再走なし）。

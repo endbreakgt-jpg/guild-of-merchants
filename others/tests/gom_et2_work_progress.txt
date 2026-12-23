@@ -1,0 +1,46 @@
+ET-2 作業進捗　2026-12-23
+基準main ff15b1e669c6545abbb08cde78fef13223ca4b71。対象ゲームは #104 7f06935e68c31c13466115318bce682b4ea9f788。
+ブランチ tools/et2-economy-runner-20261223。U0で該当Draft PR番号・開始headを記録する。main統合は責任者。
+仕様 others/specs/gom_et2_economy_runner_spec_2026-12-23.txt
+検証 others/tests/gom_et2_economy_runner_test_2026-12-23.txt
+実装担当 Antigravity。U0〜U4・R1・R2・R3完了（B01/B04/B02/B03 OK）。累計実走1/1、更新8/8（R1/R2/R3追加起動0）。
+実装SHA 4aa273a5d113cce35db7cd62d5382c4578e9b747（R3修正後／B02実走対象 4396768）。PR #109。
+実走開始前に予約と対象コードSHAを保存し、環境消失時に無断で再走しない。原本消失は明記。最新headはPR参照。
+
+[完了] U0 基準・資産・環境確認（PR #109 / 開始head 27417490cf716acab48d9596874a26e4acf2ac9a）
+- 基準main: 17f201bf5c1762ad93374d784eb728d7dc078bf7（ET-1マージ済み、仕様基準ff15b1e確認済）
+- 対象#104固定コミット: 7f06935e68c31c13466115318bce682b4ea9f788（ローカルGitオブジェクト存在確認済）
+- Godot 4.3: `/home/antigravity/.local/share/godot/4.3-stable/Godot_v4.3-stable_linux.x86_64`（`4.3.stable.official.77dcf97d8`、`resolve_godot43.sh --check` OK）
+- 既存ET-1単体試験: 21/21 OK (5.552s)
+- クラスキャッシュ照合: `.godot/global_script_class_cache.cfg` の全17クラスが #104 `7f06935` の `scripts/`・`ui/` `class_name` と完全一致
+- 5d参照確認: `run.sh`, `run.gd`, `audit.py`, `test.py`, `work_progress.txt` および `audit.py` 依存スクリプト確認済
+
+[完了] U1〜U3 実装・B01/B04模擬検証（コミット 4396768 / 実走0時点）
+- 構成: `tools/economy_test_lab/runner/`（ET-1直下の `subprocess` 非使用を維持し、`test_et1.py` 無改変）
+- 自動試験: `python3 -B -m unittest discover -s tools/economy_test_lab/tests -v` → **28/28 OK (10.632s)**（ET-1既存21件無改変＋ET-2 B01/B04/B03模擬7件）
+
+[完了] U4 B02唯一の実走・B03再利用/回帰・提出資料（実装SHA 4396768）
+- B02実走（1/1走・8/8更新）: `plan`→`run`（`/tmp/et2_b02_real/ET 例`）
+  - 時間: Godot 50.4637s / 全体 59.277s。容量: `s4.jsonl` 20,311,778B / `s4.log` 233B（計 20,312,011B）
+  - SHA-256: `s4.jsonl`=`2bcb77daa39c7e7195ea586cc33e037ffe3b3ae3b5684739480536d1b73c3901`, `s4.log`=`8569be0657d13ee786f3305d7ec424cd467723996a096f9f71522e186ed38b4f`
+  - 全12検査 OK: `day=127`, `rng=197902706`, `digest=770ba3e74dedbd5b19678ab07ce234c88010bbe25eb5524d2144116b7cff4a09`, `external_5d_audit=OK`
+- B03再利用: 同一plan `run` 再要求 / `resume` / 予算0別計画の3ケースとも `exit=0, godot_runs=0, probes=0, reused=1`、原本・ログSHA-256不変
+- B03回帰: ET-1 `export` 初回36/36 OK・再利用3出力byte一致、一時領域削除済
+- 成果物: `others/tests/gom_et2_summary.txt`, `others/tests/gom_et2_checks.txt`, `others/tests/gom_et2_reproduce.txt`
+- 注記: `__init__.py` の `TOOL_VERSION` は `0.1.0-et1` のまま。Windows実走対象外。
+
+[完了] R1 レビュー指摘2件修正・模擬回帰（対象 35c8d0f / 修正実装SHA 1d1e2eae4f6a1c32a4084ca8806b8e0a85cf154a / Godot追加起動0）
+- 1. 予算再付与防止: `ledger.py` に `has_existing_run_evidence()` 追加＋`load_ledger()` で必須4キー非負整数・bool拒否・試行整合・`plan_fingerprint`/`source_sha` 検証。`engine.py` で既存証跡あり台帳欠落は `plan`/`run`/`resume` とも終了値 `3`（残予算不明保留・再生成/復活禁止）、`run` も `plan_fingerprint` 不一致は `3`、`.get(...,0)` 廃止。
+- 2. 検査証拠整合: `audit_complete.json` の SHA-256 を `ledger.json` へ独立保存し、`verify_audit_complete()` でハッシュ・必須ID・非空 `checks`・`status` と `NG` 件数整合を検証。`checks=[]` や偽 `OK` 改竄は再検算のみ（0起動）で真の結果を復元し、正当 `NG` は保持。
+- 回帰: `unittest` **30/30 OK (11.938s)**（ET-1既存21件無改変＋ET-2模擬9件）。
+
+[完了] R2 レビュー指摘2件修正・模擬回帰（対象 68b22af / 修正実装SHA 51c98dc88fd173518e6e2554b3db1e51a230f8fe / Godot追加起動0）
+- 1. B03a 予算0別計画の再利用: `cli.py`/`runner/engine.py` に読取専用 `--reuse-from` を追加（元ディレクトリへのロック/書込/削除なし）。`plan` 単独で `plan.json` が除かれても `ledger.json` 指紋不一致で終了値 `2`。公開CLIサブプロセス含む別 `--out` + `--reuse-from` で `plan`/`run`/`resume` すべて `exit=0, reused=1, godot_runs=0, probes=0, budget=0/0`、元証拠完全不変を確認。手順を `gom_et2_reproduce.txt` 3b および `tools/economy_test_lab/README.md` に明文化。
+- 2. B04b 旧台帳巻戻し防止: `ledger.py` に `find_untracked_attempts()`・`has_unreconciled_evidence()` 追加＋`attempt_rel_dir` 安全性・重複検証。`plan`/`run`/`resume` でディスク上試行・完了レポートと台帳を突合し、未記載試行・不整合があれば `exit=3` で保留（証拠保持・追加起動/probe 0）。
+- 回帰: `unittest` **32/32 OK (12.975s)**（ET-1既存21件無改変＋ET-2模擬11件）。
+
+[完了] R3 レビュー指摘2件修正・模擬回帰（対象 3ed0484 / 修正実装SHA 4aa273a5d113cce35db7cd62d5382c4578e9b747 / Godot追加起動0）
+- 1. `--reuse-from` 同一/親子検査順序: `engine.py` で `_open_readonly_reuse_source()` を `acquire_output_lock(out_dir)` 前へ移動。`--out <src>/new` や `--out <src>` 拒否時（`exit=2`）に空ディレクトリやロックを作成せず参照元ツリー完全不変を確認。
+- 2. `held_budget` 未起動保留の照合: `engine.py` で未記録条件の `held_budget` を台帳に記録し、`ledger.py` `has_unreconciled_evidence()` で `manifest.json` の0起動/0予約と照合。予算0 `plan`→参照元なし `run`(3)→同一 `out` で `--reuse-from` 付き `resume`(0, `reused=1`, 0起動/0 probe) および偽造台帳拒否(3)を確認。
+- 回帰: `unittest` **34/34 OK (16.242s)**（ET-1既存21件無改変＋ET-2模擬13件）。
+- 次: R3 再レビュー待ち（PR #109、ET-3未着手、main未マージ）。

@@ -1,0 +1,30 @@
+ET-2 検証手順　2026-12-23
+対象 others/specs/gom_et2_economy_runner_spec_2026-12-23.txt。基準main ff15b1e669c6545abbb08cde78fef13223ca4b71。
+実走は#104固定版のI4短期1回8更新のみ。仕様のP接頭辞、実行条件、隔離・予算・判定に従う。
+各IDに環境・実装SHA・期待/実測・判定・再現コマンド・根拠・未確認事項を記録する。Linux必須。Windows実走対象外。
+
+B01 計画・隔離（実走なし）
+01a Python 3.11+、対象Gitオブジェクト、5dのrun.sh/run.gd/audit.py/test.py/work_progress、Godot共通手順を照合。開始前後で作業ツリー、原本、既存テストの不変を確認。
+01b python -B -m tools.economy_test_lab plan --plan tools/economy_test_lab/examples/infra_s4.json --out "<作業外>/ET 例" --json
+初回最大1走8更新、再計画で既存候補を提示。planだけではGodotやimportを起動しない。計画変更後の旧台帳、別SHA、別エンジン、未知フラグ・重複キー、bool予算、assert無効の監査、上限超過、未対応OS、任意コマンドは実走前に停止。実行可能な予算0の場合は既存結果のみ。設定不正2と証拠不足3を区別。
+01c リポジトリ内出力、親/管理下リンク、出力衝突、排他、空白・日本語パス、旧成功領域保全。環境変数・ログ・保存先が試行をまたがない。テスト用実行器で引数配列を既存run.shと照合。
+
+B04 中断・異常系（B02の前に人工データと小さな子プロセスで行う）
+04a PASS日違い、PASS重複、ERROR共存、非0終了、ヘッダ設定の不一致、途中切断、日重複/欠落、footerの欠落・重複・後続データ・日違い・rng違い、終端digest違い、不正JSON・非有限値。検査ごとのNG・障害、最初の差異と厳密JSONを確認。
+04b タイムアウト、容量超過、起動失敗、割込み、台帳書込み中断。子孫停止、排他解放または安全な復旧案内、未完の隔離、二重消費や予算復活がないこと。子を残さない。壁時計・容量と許容超過を記録。
+04c 内部fixtureで2条件を用意。先行成功後に後続を中断し、resumeで先行の起動0。予算不足なら3、別途許可を模擬した場合だけ後続を別試行で開始。日途中の追記はしない。
+04d 検算直前の中断は正常終了証拠から検算のみ。原本・ログ・完了記録の破損、UTF-8不正、旧成功混入、検査版・実行定義変更を個別に試し、根拠なしの成功を拒否。検査だけの変更では実走0。失敗した検算を無断で再走して消さない。
+
+B02 唯一の実走
+02a 既存21件と模擬試験合格後、クリーンなコミットで実施。公式版を共通手順で準備。隔離先のクラスキャッシュ等を確認。B01bの確定計画でplanをrunに替え1回のみ実行。起動は仕様3のs4。実データ試験を通常のunittestに含めない。
+02b exit 0、公式完全版、autonomy PASS 127 の正確な1行、ERRORなし。JSONLはheader＋120〜127日各1行＋footerの10レコード。初期119、seed40401、scale=infra8、initial.launch.queue はmode=i4、factor=1、preserve=true、threshold=7。宣言だけの条件は実測と区別。
+master.fingerprint 54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2
+geo a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55
+footer complete=true / day=127 / rng=197902706
+最終日digest 770ba3e74dedbd5b19678ab07ce234c88010bbe25eb5524d2144116b7cff4a09（#104のwork_progress s4行）。違いは原因を調査し勝手に期待値を更新しない。時間を含む原本hash・バイト数は過去との一致を要求しない。
+02c 同じ原本を隔離先で既存5d audit.read(folder,'s4',8)と独立照合。assert有効、既存検算を無変更で使用。必要なら別プロセスで対象版のothers/testsを参照。60日専用report、I2固定原本、全方式を要求するshort一括は起動しない。実走不能なら理由・未実施とし模擬成功を代用しない。
+
+B03 実走結果の再利用・回帰
+03a 同一plan、同一outでrun再要求とresume。双方Godot追加起動0（版確認含む）、更新0、原本・ログ・digest・次RNG不変。予算0の別計画でも同じ実行キーの証拠を利用。キャッシュ喪失は模擬試験のみ。再利用された事実を実行回数と照合。
+03b python -B -m unittest discover -s tools/economy_test_lab/tests -v で既存21件とET-2追加試験。ET-1の例でexport初回・再利用、36検査OK、3出力一致。ET-1の計画でrun/resumeは終了2を維持。
+03c git diff --check、許可範囲、不要な生成物なし、要約80行以内、実測負荷・再現手順・実行回数・未実施を確認。生ログ、実行ファイル、隔離コピーは非登録。進捗、結果、PRを最新化。ET-3は別工程。
