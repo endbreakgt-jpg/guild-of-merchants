@@ -102,13 +102,18 @@ def validate_output_root(out_dir: Path, input_dir: Path) -> None:
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in str(out_dir)):
         raise OutputSafetyError("出力先パスに制御文字が含まれています")
 
-    # Check intermediate path components inside cwd when relative
-    if not out_dir.is_absolute():
+    # Check intermediate path components for symlinks on both absolute and relative paths
+    # before calling resolve() or creating any directory.
+    if out_dir.is_absolute():
+        cur = Path(out_dir.anchor)
+        parts_to_check = out_dir.parts[1:]
+    else:
         cur = Path.cwd()
-        for part in out_dir.parts:
-            cur = cur / part
-            if cur.is_symlink():
-                raise OutputSafetyError(f"出力先経路にシンボリックリンクが含まれています: {part}")
+        parts_to_check = out_dir.parts
+    for part in parts_to_check:
+        cur = cur / part
+        if cur.is_symlink():
+            raise OutputSafetyError(f"出力先経路にシンボリックリンクが含まれています: {cur}")
 
     bad_link = _has_symlink_on_target(out_dir)
     if bad_link is not None:

@@ -811,6 +811,56 @@ class TestR1ReviewFixes(unittest.TestCase):
             m_rows = _read_csv_dicts(Path(rw_warm["run_dir"]) / "metrics.csv")
             self.assertEqual((m_rows[0]["lo"], m_rows[0]["hi"]), ("140", "159"))
 
+    def test_r2_parent_symlink_with_nonexistent_child_abs_and_rel(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            dest = tdir / "dest"
+            dest.mkdir()
+            alias = tdir / "alias"
+            alias.symlink_to(dest)
+
+            # Both absolute and relative alias/subdir (subdir does NOT exist yet) must fail closed with exit 2
+            for use_rel in (False, True):
+                with self.subTest(rel=use_rel):
+                    if use_rel:
+                        out_arg = str(Path("alias") / "subdir_rel")
+                        cwd = str(tdir)
+                        env = {**os.environ, "PYTHONPATH": str(REPO)}
+                    else:
+                        out_arg = str(alias / "subdir_abs")
+                        cwd = str(REPO)
+                        env = dict(os.environ)
+
+                    cp = subprocess.run(
+                        [sys.executable, "-B", "-m", "tools.economy_test_lab", "export", "--plan", str(EXAMPLE_PLAN), "--out", out_arg, "--json"],
+                        cwd=cwd,
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        check=False,
+                    )
+                    self.assertEqual(cp.returncode, 2, f"stderr={cp.stderr} stdout={cp.stdout}")
+                    parsed = json.loads(cp.stdout)
+                    self.assertEqual(parsed["exit_code"], 2)
+                    self.assertIsNone(parsed["run_dir"])
+                    self.assertEqual(list(dest.iterdir()), [], "symlink target dest must remain completely empty")
+
+            # Also check deeper symlinked ancestor with multiple nonexistent children (abs)
+            deep_out = str(alias / "nested" / "deep_child")
+            cp_deep = _run_cli(["export", "--plan", str(EXAMPLE_PLAN), "--out", deep_out, "--json"])
+            self.assertEqual(cp_deep.returncode, 2, f"stderr={cp_deep.stderr} stdout={cp_deep.stdout}")
+            self.assertEqual(json.loads(cp_deep.stdout)["exit_code"], 2)
+            self.assertEqual(list(dest.iterdir()), [])
+
+            # Normal real directory + nonexistent child MUST continue to succeed (exit 0)
+            normal_out = dest / "normal_subdir"
+            cp_ok = _run_cli(["export", "--plan", str(EXAMPLE_PLAN), "--out", str(normal_out), "--json"])
+            self.assertEqual(cp_ok.returncode, 0, f"stderr={cp_ok.stderr} stdout={cp_ok.stdout}")
+            parsed_ok = json.loads(cp_ok.stdout)
+            self.assertEqual(parsed_ok["exit_code"], 0)
+            self.assertTrue((Path(parsed_ok["run_dir"]) / "manifest.json").is_file())
+
 
 if __name__ == "__main__":
     unittest.main()
