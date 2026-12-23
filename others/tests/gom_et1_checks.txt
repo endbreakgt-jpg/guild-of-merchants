@@ -1,0 +1,85 @@
+ET-1 検証ID別チェック根拠（2026-12-23）
+実装SHA: f83a159791f46596ad242e82b6eebaaf6e57efed
+基準main: 7f06935e68c31c13466115318bce682b4ea9f788
+環境: Linux Ubuntu 24.04 / Python 3.12.16（標準ライブラリのみ、Godot実行=0）
+
+[A01 計画] OK
+- 根拠: `TestA01Plan` 5テスト全OK（`examples/infra_queue.json`, CLI `--json`, 引数なしhelp）
+- 確認: I2基準 / I3〜I5候補 / seed=40401 / 119->120..179 / max_runs=0 / max_updates=0。
+- 基準=I4・候補=[I2] のみの場合、I3/I5の日別ファイルが存在しなくても exit=0 で成功。
+- 拒否（exit=2）: 重複JSONキー、未知キー、bool更新数/seed/example_limit、日付逆転・範囲外、重複・重なり窓、空候補、基準重複、不明方式/指標、別seed、max_runs=1/max_updates=1、未知version、必須check欠落、example_limit>100、未対応capacity_factor、別source_sha、空windows、`run`/`resume`要求。
+- 禁止import（subprocess / urllib / http / socket）なしを静的検査で確認。
+
+[A02 日次照合] OK
+- 根拠: `TestA02DailyReconciliation` 2テスト全OK + CLI実走 `checks.json`（全36検査OK）
+- #104実データ: 4方式×60日（economy 240行, daily 4×60行）で day 120 期首0、全60日残高式、economy/daily sent・arrived 一致、3×20日窓流量合計一致（残高合算禁止）を確認。
+- 人工注入（一時コピー・検査関数直接呼出）: 日欠落(day=135)、順序入替(out_of_order_day)、同日重複(duplicate_key)、mode違い(I3)、片表到着改変(day=135 column=arrived)、未着残改変(day=140 column=pending) をすべてNG・最初の方式/日/列/理由付きで検出。
+
+[A03 指標照合] OK
+- 根拠: `TestA03Metrics` 2テスト全OK + 実測 `metrics.csv`
+- #104 全10指標（120〜179）を丸め前で `comparison.csv` と厳密照合（fill許容1e-8pt、他0）:
+  mode  sent  arrived  end_pending  fill(%)  us_p50      us_p95    us_max    logistics_us_p50  logistics_us_p95  logistics_us_max
+  I2    135   92       43           56.61    3435973     4144386   4457598   268657            434902            530945
+  I3    277   204      73           59.34    4501229.5   6932278   7074944   539425.5          942704            1010711
+  I4    139   95       44           56.30    4527851.5   5766596   6734759   365534.5          689526            787886
+  I5    284   203      81           59.56    4367186.5   5298176   5699356   544749            830007            980883
+- 転記差異の記録: 検証手順書 A03 表の I4 `us_p50` は `4527851` と記載されているが、#104 `comparison.csv` 実値および `I4_daily.csv` 独立再計算はいずれも `4527851.5`（手順書は未変更）。
+- 人工例: wanted=[1,9], unmet=[1,0] -> 90.0%、分母0 -> None(zero_denominator)、1〜20(逆順) -> p50=10.5, p95=19.0, max=20.0、単一値[42] -> 42/42/42。
+
+[A04 比較] OK
+- 根拠: `TestA04Comparison` 2テスト全OK + 実測 `comparison.csv`
+- I5−I2（120..179）: sent=+149, arrived=+111, end_pending=+38, fill=+2.95pt（丸め前2.947392487111101）。
+- `comparison.csv` のみ I5(120..179) arrived を +1 改変: 独立集計は 203 のまま不変、`reference_compare` が NG（mode=I5, column=arrived）、exit=1。
+- 比較行重複: `comparison_values` NG（duplicate_key）、exit=1。
+- 参照表に無い窓 `[120, 129]`: `metrics.csv` を部分結果として出力し `reference_window_coverage` 未実施、exit=3。
+- 基準0の相対変化率: `None`（`zero_baseline_relative_undefined`）。
+- `definition_version` 不一致: 比較不可（`metadata_mismatch:definition_version`）および参照照合NG。
+
+[A05 入力品質] OK
+- 根拠: `TestA05InputQuality` 2テスト全OK
+- 検査関数直接試験でNG確認: 見出し重複、必須列欠落、空ファイル、見出しのみ、壊れた引用符CSV、列ずれ、必須空欄、NaN、Inf、負の時間、負の未着、小数カウント(`1.5`)。
+- 任意列（`bid_id`）空欄は OK（誤検出なし）。
+- CRLF のみに変換した `#104` `I2_daily.csv`: `raw_blob_match=False`, `crlf_normalized_match=True`、`source_hash` OK・notes に CRLF 正規化を明記。
+- 指定方式日別ファイル欠落 -> exit=3。読取障害（`InputIOError`）-> exit=2。
+- 原本改変時の `source_hash` 不一致 -> exit=1 かつ診断継続。
+
+[A06 証拠] OK
+- 根拠: `TestA06EvidenceAndA07Reuse.test_raw_audit_returns_3_with_partial_csv_results`
+- `checks` に `raw_audit` を追加要求: `raw_audit` 未実施、exit=3、`metrics.csv` 等の確認済みCSV結果は部分出力。
+- `manifest.json` 内にローカル一時絶対パス（`/tmp/...`）が含まれないことを確認（`<external_output>/ET 例` のみ）。
+- `plan` / `analyze` / `compare` / `export` 単独実行も分離出力先で全exit=0、成果物差分確認済み。
+
+[A07 再利用] OK
+- 根拠: `TestA06EvidenceAndA07Reuse.test_staged_reuse_and_invalidation` + CLI 2回連続実行
+- 初回: `stage_executions={'validate':1,'metrics':1,'render':1}`（36.65ms）。
+- 同条件2回目: `stage_executions={'validate':0,'metrics':0,'render':1}`（19.18ms）、`validate=reused`, `metrics=reused`、`metrics.csv` / `comparison.csv` は新規出力先と byte 完全一致。
+- `example_limit` のみ変更: `{'validate':0,'metrics':0,'render':1}`。
+- `metrics` 選択変更: `{'validate':0,'metrics':1,'render':1}`（`validate` 再利用）。
+- 処理版変更(`et1-validate-v2`): `validate`/`metrics`/`render` すべて再計算。
+- 完了印 `_COMPLETE.json` 削除: 再計算。
+- `payload.json` 破損: SHA-256不一致で再計算。
+- 入力CSV改変: 旧成功を再利用せず NG（exit=1）。
+
+[A08 隔離・提出] OK
+- 根拠: `TestA08Isolation` 2テスト全OK + CLI実走
+- 日本語+空白パス（`/tmp/et1_cli_verify/ET 例`）で exit=0、既存ファイル `keep_me.txt` 保持、`summary.txt` 46行（<=80行）。
+- シンボリックリンク出力先、入力ディレクトリ配下への出力、`.et1_lock` 競合（二重実行）をすべて exit=2 で拒否。
+- `manifest.json` 欠落の中断試行ディレクトリ残存時も次回試行が正常完了。
+- 原本 `#104` CSV 6点の Git blob SHA-1 が実行前後で完全一致。
+
+[未実施・対象外]
+- Windows 実機確認: 未実施（互換コード採用のみ）。
+- 原本ログ・台帳の資金/現物/予約/決済監査（T1〜T4）: 対象外（ET-1範囲外）。
+- AI使用量削減率: 実測未取得（推定記載なし）。
+
+[R1 レビュー指摘修正・追加検証]（レビュー対象 8b2ca85 / 修正実装SHA 16b7060600339cad7e5e571eff6e19bc0c1defdb）
+- 1. A08 出力隔離（OK）: `output.py` の `cache`/`runs` 非追従再帰symlink走査および `cache.py` の読書き前経路検証・`O_NOFOLLOW` 書込みで fail-closed（終了値 `2`、キャッシュミスへ落とさず保存に進めない）。`validate`/`metrics` 各段階ディレクトリ・キーディレクトリ・`payload.json`・`_COMPLETE.json` のリンクを絶対/相対パスとも終了値 `2`・厳密JSON stdout・リンク先不変で確認（`TestR1ReviewFixes.test_r1_cache_symlinks_rejected_exit_2_abs_and_rel`）。
+- 2. A07 キャッシュ破損（OK）: `cache.py` で `_COMPLETE.json` および `payload.json` 読込時の `UnicodeDecodeError`・`ValueError`（重複キー・非有限値含む）を捕捉して無効化し、元入力から再計算（`TestR1ReviewFixes.test_r1_cache_invalid_utf8_marker_and_payload_recover_json`: `validate`/`metrics` 両方の不正UTF-8とNaN注入で終了値 `0`・厳密JSON stdout・再計算1回・基準出力byte一致）。
+- 3. A07 出力の再現性（OK）: `engine.py` に計画順整列（`_reorder_validation_checks_to_plan` / `_reorder_metrics_stage_to_plan`）を追加し、`output.py:write_strict_json` でキー順を正規化（`sort_keys=True`）。既定export後の `candidates`・`metrics` 逆順および複数 `windows` 逆順で、再利用側が `validate=0, metrics=0, render=1` のまま `metrics.csv`・`comparison.csv`・`checks.json` が新規実行（cold）と byte 完全一致（`TestR1ReviewFixes.test_r1_reordered_candidates_metrics_windows_cold_warm_identical`）。
+- I4 `us_p50`: レビュー判定に従い実装値 `4527851.5` を正として確定（既存検証手順書は未変更）。
+- 回帰確認: `unittest` 20/20 OK（5.002s）、実データ `export` 初回 39.31ms / 2回目再利用 23.89ms（36/36 OK、`metrics.csv`・`comparison.csv`・`checks.json` byte一致、`summary.txt` 46行 / 計41,022 bytes）、`#104` CSV 6点 Git blob SHA-1 不変。
+
+[R2 レビュー指摘修正・追加検証]（レビュー対象 fd2c40f / 修正実装SHA bf82cdc68a3c3a4157e56679486ded64405242ff）
+- A08 絶対パス中間ディレクトリsymlink拒否（OK）: `output.py:validate_output_root()` の中間経路走査を絶対・相対の両経路で共通化（絶対時は `Path(out_dir.anchor)` から `out_dir.parts[1:]` を走査、相対時は `Path.cwd()` から `out_dir.parts` を走査）。`resolve()`・ディレクトリ作成・ロック取得より前に既存symlinkを検出して終了値 `2` で拒否。
+- 追加試験（`TestR1ReviewFixes.test_r2_parent_symlink_with_nonexistent_child_abs_and_rel`）: 実ディレクトリ `dest` を指すリンク `alias` 配下の未作成 `alias/subdir`（絶対・相対両方）および多段未作成 `alias/nested/deep_child`（絶対）で、終了値 `2`・厳密JSON stdout・`run_dir=None`・`dest` 無変更を確認。通常の実ディレクトリ＋未作成の子（`dest/normal_subdir`）は終了値 `0`・`manifest.json` 作成を確認。
+- 回帰確認: `unittest` 21/21 OK（5.626s）、通常 `export` 初回 36.38ms（`validate=1, metrics=1, render=1`、36/36 OK）／2回目再利用 23.62ms（`validate=0, metrics=0, render=1`、`metrics.csv`・`comparison.csv`・`checks.json` byte一致、`summary.txt` 46行）。集計ロジック・Godot・原本は無変更。

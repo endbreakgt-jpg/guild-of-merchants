@@ -1,0 +1,50 @@
+ET-1 Economy Test Lab 再現手順（2026-12-23）
+実装SHA: bf82cdc68a3c3a4157e56679486ded64405242ff（R2修正後）
+基準main: 7f06935e68c31c13466115318bce682b4ea9f788
+必要環境: Python 3.11 以上（標準ライブラリのみ、Godot不要、ネットワーク不要）
+確認済み環境: Linux Ubuntu 24.04 / Python 3.12.16（Windows実機は未実施）
+
+1. 単体試験（A01〜A08・R1/R2回帰 自動検証）
+リポジトリ直下で実行:
+python3 -B -m unittest discover -s tools/economy_test_lab/tests -v
+期待値: `Ran 21 tests` / `OK` / 終了値 `0`
+
+2. 実データ CLI 実行（Linux）
+OUT="/tmp/et1_cli_verify/ET 例"
+python3 -B -m tools.economy_test_lab export \
+  --plan tools/economy_test_lab/examples/infra_queue.json \
+  --out "$OUT" \
+  --json
+期待値:
+- 終了値 `0`、標準出力が厳密JSON（`godot_runs: 0`, `new_updates: 0`, `checks_summary.ng: 0`, `checks_summary.total: 36`）
+- `<out>/runs/run_0001_ae743b96/` に `plan.json`, `checks.json`, `metrics.csv`, `comparison.csv`, `summary.txt`(46行), `manifest.json` を生成。
+
+3. 再利用確認（同一出力先で再実行）
+同じコマンドをもう一度実行:
+期待値:
+- 終了値 `0`、`stage_status.validate.status == "reused"`, `stage_status.metrics.status == "reused"`
+- `stage_executions == {"validate": 0, "metrics": 0, "render": 1}`
+- 生成された `metrics.csv` / `comparison.csv` は1回目と byte 完全一致。
+
+4. 各サブコマンド単独実行・ヘルプ・未対応コマンド
+- `python3 -B -m tools.economy_test_lab` -> ヘルプ表示（exit `0`）
+- `plan` / `analyze` / `compare` を新規出力先で `--plan ... --out ... --json` 実行 -> 各 exit `0`
+- `python3 -B -m tools.economy_test_lab run --plan tools/economy_test_lab/examples/infra_queue.json --out "$OUT" --json` -> exit `2`（ET-1未対応を明示）
+
+5. Windows 例（実機未確認）
+py -3 -B -m tools.economy_test_lab export `
+  --plan tools/economy_test_lab/examples/infra_queue.json `
+  --out C:\Temp\et1_out `
+  --json
+
+6. 原本不変確認
+for f in economy.csv comparison.csv I2_daily.csv I3_daily.csv I4_daily.csv I5_daily.csv; do
+  git hash-object "others/tests/gom_c02c_mr5b2e1a5d_infra_queue_$f"
+done
+期待値:
+economy.csv    a609b709e3e550e801fd66a7444d8e0fb23cbe02
+comparison.csv 52128781d84b0a1fe99119c1dc9541aaddad8318
+I2_daily.csv   df938bec15061684c197fe4b0a79d47131161cfe
+I3_daily.csv   13803ab25bd05550ede8b3529497c57acb16ecb7
+I4_daily.csv   8187c4754548e9eeec95aa3a2a7291c0fd8ab20c
+I5_daily.csv   982e73bae2b26d6d992a47aeb80561275a16dfb8
