@@ -21,4 +21,11 @@ U0 既存監査対応と入力例 / U1 CLI / U2 回帰比較 / U3 独立検算 /
   - 公開CLI: 日本語・空白パス、別cwdからの相対参照（`--plan`/`--out`/`input_dir`/`artifacts.*.path`）、正常例 `exit=0`、`stdout` 単一厳密JSON、`summary.txt<=80`行、絶対パス非露出、元ツリー完全不変。
   - 形式不正(`exit=2`): JSON/JSONL重複キー、CSV重複見出し、`bool`日数（計画/JSONL/CSV）、`NaN`（計画/JSONL/CSV）、未知キー・未知CSV列（黙殺禁止）、`data_class="real_data"` の模擬認定拒否、パス逸脱（`..`/絶対パス/`\`）、入力と出力の同一/親子・リポジトリ内出力・シンボリックリンク（中間経路含む）・既存結果上書き（`mkdir`/ロック取得前に拒否し元ツリー完全不変）。
   - 証拠不足(`exit=3`): 原本ファイル欠落・SHA-256不一致（`stdout` 単一厳密JSON・元ツリー不変）。
-- 未達・再開点: 次は **U2**（C01模擬: 120更新全日比較・8更新計測比較・Day150在庫差/Day151次RNG差の途中乖離再収束・乱数差のみ・欠日/重複/逆順/未知状態差・seed違い・終端のみ資料の検証）。
+
+[完了] U2 C01模擬 全日状態・次乱数比較および計測比較検証（直前SHA 42f215e / Godot起動0・更新0）
+- 実装・検証（`audit/c01_compare.py`, `TestU2C01FullDayComparison` 全OK）:
+  - `legacy_vs_disabled_120d`（Day119起点・120更新 Day120..239）と8更新計測比較（`instrumentation_on_off_8d` および `detail_off_8d`）をそれぞれ独立検査し、事前登録済み時刻/detail除外差のみで `exit=0`。
+  - 途中不一致後の再収束: Day150のみ在庫差（翌日復帰）＋Day151のみ次RNG差（翌日復帰）・Day239終端digest/rng完全一致ケースで `c01_footer=OK` でも `exit=1`、初差 `day=150`（`state.stocks.RE0001.PR001`）と失敗両検査 `["c01_daily_state", "c01_daily_rng"]`（各ファイル・行番号付き）を特定。
+  - 個別異常検出: 乱数差のみ(Day160)、欠日(Day140)、重複日(Day145)、逆順(Day149→148)、未知状態フィールド差(`state.untracked_new_subsystem.hidden_flag`, Day135)を全て `exit=1` で個別特定。
+  - 全日比較成功禁止: seed違い（計画不一致=`exit=2`、原本header不一致=`exit=1`）および終端のみ資料（`trace_granularity="terminal_only"` → `c01_daily_state`/`c01_daily_rng` が `未実施` で `exit=3`）を確認。
+- 未達・再開点: 次は **U3**（C02模擬: A現金100/B現金20/A在庫10→3個出荷・6預託→翌日全着の基本例、分納・中継・期末未着・予約解除の別例、および6変異［明細欠落・重複決済・所有者間相殺・輸送中消失・予約残留＝各`1`、必須資料一式欠落＝`3`、変異後hash再計算］の検算本体検証）。

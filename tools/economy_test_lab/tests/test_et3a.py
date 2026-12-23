@@ -377,5 +377,515 @@ class TestU1CliAndIsolation(unittest.TestCase):
             self.assertEqual(_snapshot_tree_strict(hm_inp), hm_snap)
 
 
+def _make_c01_trace_records(
+    *,
+    source_sha: str,
+    mode: str,
+    seed: int = 40401,
+    initial_day: int = 119,
+    updates: int = 120,
+    inst_enabled: bool = True,
+    inst_detail: bool = True,
+    granularity: str = "full_daily",
+    base_us: int = 2000,
+    state_mutator: Any = None,
+    rng_mutator: Any = None,
+    daily_list_mutator: Any = None,
+) -> list[dict[str, Any]]:
+    header = {
+        "record_type": "header",
+        "observation_version": "et3a-sim-obs-v1",
+        "data_class": "fixture",
+        "source_sha": source_sha,
+        "mode": mode,
+        "seed": seed,
+        "initial_day": initial_day,
+        "updates": updates,
+        "instrumentation": {"enabled": inst_enabled, "detail": inst_detail},
+        "trace_granularity": granularity,
+    }
+    daily_rows: list[dict[str, Any]] = []
+    last_dg = ""
+    last_rng = 0
+    for offset in range(1, updates + 1):
+        d = initial_day + offset
+        st: dict[str, Any] = {
+            "funds": {
+                "RE0001": {"private": 5000.0 + offset, "public": 1000.0},
+                "RE0002": {"private": 3000.0 - offset, "public": 800.0},
+            },
+            "stocks": {
+                "RE0001": {"PR001": 10 + (offset % 5), "PR003": 25},
+                "RE0002": {"PR001": 4, "PR003": 18 + (offset % 3)},
+            },
+            "in_transit": {"jobs_open": offset % 4},
+        }
+        if state_mutator is not None:
+            state_mutator(d, st)
+        dg = _digest_obj(st)
+        rng_val = 197902700 + offset
+        if rng_mutator is not None:
+            rng_val = rng_mutator(d, rng_val)
+        last_dg = dg
+        last_rng = rng_val
+        detail_obj = (
+            {
+                "elapsed": base_us + offset * 7,
+                "classes": {"worker": 12, "merchant": 3},
+                "industry": {"iron_active": offset % 2},
+                "public": {"quotes": 4},
+            }
+            if inst_detail
+            else {}
+        )
+        daily_rows.append({
+            "record_type": "daily",
+            "day": d,
+            "next_rng": rng_val,
+            "state_digest": dg,
+            "state": st,
+            "timing": {
+                "us": base_us + offset * 11,
+                "logistics_us": (base_us // 2) + offset * 3,
+                "wall_clock_utc": f"2026-12-23T02:{offset % 60:02d}:00Z",
+            },
+            "detail": detail_obj,
+        })
+
+    if daily_list_mutator is not None:
+        daily_rows = daily_list_mutator(daily_rows)
+        if daily_rows:
+            last_dg = daily_rows[-1]["state_digest"]
+            last_rng = daily_rows[-1]["next_rng"]
+
+    footer = {
+        "record_type": "footer",
+        "complete": True,
+        "final_day": initial_day + updates,
+        "final_rng": last_rng,
+        "final_digest": last_dg,
+    }
+    if granularity == "terminal_only":
+        return [header, footer]
+    return [header, *daily_rows, footer]
+
+
+def _write_jsonl_records(path: Path, records: list[dict[str, Any]]) -> str:
+    payload = ("\n".join(json.dumps(r, ensure_ascii=False, sort_keys=True) for r in records) + "\n").encode("utf-8")
+    path.write_bytes(payload)
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _build_c01_only_plan(
+    *,
+    case_id: str,
+    comparison_kind: str,
+    input_dir_rel: str,
+    base_sha: str,
+    cand_sha: str,
+    base_mode: str,
+    cand_mode: str,
+    base_seed: int,
+    cand_seed: int,
+    initial_day: int,
+    updates: int,
+    base_inst: tuple[bool, bool],
+    cand_inst: tuple[bool, bool],
+    base_trace_sha: str,
+    cand_trace_sha: str,
+) -> dict[str, Any]:
+    return {
+        "schema": "et3-audit-v1",
+        "data_class": "fixture",
+        "case_id": case_id,
+        "comparison_kind": comparison_kind,
+        "observation_version": "et3a-sim-obs-v1",
+        "input_dir": input_dir_rel,
+        "check_scopes": ["c01"],
+        "roles": {
+            "baseline": {
+                "source_sha": base_sha,
+                "seed": base_seed,
+                "initial_day": initial_day,
+                "updates": updates,
+                "mode": base_mode,
+                "instrumentation": {"enabled": base_inst[0], "detail": base_inst[1]},
+                "artifacts": {"daily_trace": {"path": "baseline_trace.jsonl", "sha256": base_trace_sha}},
+            },
+            "candidate": {
+                "source_sha": cand_sha,
+                "seed": cand_seed,
+                "initial_day": initial_day,
+                "updates": updates,
+                "mode": cand_mode,
+                "instrumentation": {"enabled": cand_inst[0], "detail": cand_inst[1]},
+                "artifacts": {"daily_trace": {"path": "candidate_trace.jsonl", "sha256": cand_trace_sha}},
+            },
+        },
+    }
+
+
+class TestU2C01FullDayComparison(unittest.TestCase):
+    def test_120d_legacy_vs_disabled_and_8d_instrumentation_and_detail_off_separately(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+
+            # 1) 120-update (Day 119 -> 120..239) legacy vs disabled with allowed timing diffs ONLY -> exit 0
+            in_120 = tdir / "c01_120_in"
+            in_120.mkdir()
+            b120 = _write_jsonl_records(
+                in_120 / "baseline_trace.jsonl",
+                _make_c01_trace_records(source_sha=SHA_OLD, mode="legacy", updates=120, base_us=3500),
+            )
+            c120 = _write_jsonl_records(
+                in_120 / "candidate_trace.jsonl",
+                _make_c01_trace_records(source_sha=SHA_NEW, mode="disabled", updates=120, base_us=4100),
+            )
+            p120 = _write_plan(
+                tdir / "plan_120.json",
+                _build_c01_only_plan(
+                    case_id="u2_120d_ok",
+                    comparison_kind="legacy_vs_disabled_120d",
+                    input_dir_rel="c01_120_in",
+                    base_sha=SHA_OLD,
+                    cand_sha=SHA_NEW,
+                    base_mode="legacy",
+                    cand_mode="disabled",
+                    base_seed=40401,
+                    cand_seed=40401,
+                    initial_day=119,
+                    updates=120,
+                    base_inst=(True, True),
+                    cand_inst=(True, True),
+                    base_trace_sha=b120,
+                    cand_trace_sha=c120,
+                ),
+            )
+            res_120 = execute_audit_command(p120, tdir / "out_120", base_root=REPO)
+            self.assertEqual(res_120["exit_code"], 0, res_120)
+            self.assertEqual(res_120["godot_runs"], 0)
+            chk_120 = json.loads((tdir / "out_120" / "checks.json").read_text(encoding="utf-8"))
+            by_id_120 = {c["check_id"]: c for c in chk_120["checks"]}
+            self.assertEqual(by_id_120["c01_daily_sequence"]["status"], "OK")
+            self.assertEqual(by_id_120["c01_daily_sequence"]["count"], 120)
+            self.assertEqual(by_id_120["c01_daily_state"]["status"], "OK")
+            self.assertEqual(by_id_120["c01_daily_rng"]["status"], "OK")
+
+            # 2) Separate 8-update instrumentation ON vs OFF -> exit 0
+            in_8i = tdir / "c01_8i_in"
+            in_8i.mkdir()
+            b8i = _write_jsonl_records(
+                in_8i / "baseline_trace.jsonl",
+                _make_c01_trace_records(source_sha=SHA_NEW, mode="I6_mock", updates=8, inst_enabled=True, base_us=2200),
+            )
+            c8i = _write_jsonl_records(
+                in_8i / "candidate_trace.jsonl",
+                _make_c01_trace_records(source_sha=SHA_NEW, mode="I6_mock", updates=8, inst_enabled=False, base_us=1500),
+            )
+            p8i = _write_plan(
+                tdir / "plan_8i.json",
+                _build_c01_only_plan(
+                    case_id="u2_8d_inst_on_off",
+                    comparison_kind="instrumentation_on_off_8d",
+                    input_dir_rel="c01_8i_in",
+                    base_sha=SHA_NEW,
+                    cand_sha=SHA_NEW,
+                    base_mode="I6_mock",
+                    cand_mode="I6_mock",
+                    base_seed=40401,
+                    cand_seed=40401,
+                    initial_day=119,
+                    updates=8,
+                    base_inst=(True, True),
+                    cand_inst=(False, True),
+                    base_trace_sha=b8i,
+                    cand_trace_sha=c8i,
+                ),
+            )
+            res_8i = execute_audit_command(p8i, tdir / "out_8i", base_root=REPO)
+            self.assertEqual(res_8i["exit_code"], 0, res_8i)
+
+            # 3) Separate 8-update detail ON vs detail OFF -> exit 0
+            in_8d = tdir / "c01_8d_in"
+            in_8d.mkdir()
+            b8d = _write_jsonl_records(
+                in_8d / "baseline_trace.jsonl",
+                _make_c01_trace_records(source_sha=SHA_NEW, mode="I6_mock", updates=8, inst_enabled=True, inst_detail=True, base_us=2200),
+            )
+            c8d = _write_jsonl_records(
+                in_8d / "candidate_trace.jsonl",
+                _make_c01_trace_records(source_sha=SHA_NEW, mode="I6_mock", updates=8, inst_enabled=True, inst_detail=False, base_us=1300),
+            )
+            p8d = _write_plan(
+                tdir / "plan_8d.json",
+                _build_c01_only_plan(
+                    case_id="u2_8d_detail_off",
+                    comparison_kind="detail_off_8d",
+                    input_dir_rel="c01_8d_in",
+                    base_sha=SHA_NEW,
+                    cand_sha=SHA_NEW,
+                    base_mode="I6_mock",
+                    cand_mode="I6_mock",
+                    base_seed=40401,
+                    cand_seed=40401,
+                    initial_day=119,
+                    updates=8,
+                    base_inst=(True, True),
+                    cand_inst=(True, False),
+                    base_trace_sha=b8d,
+                    cand_trace_sha=c8d,
+                ),
+            )
+            res_8d = execute_audit_command(p8d, tdir / "out_8d", base_root=REPO)
+            self.assertEqual(res_8d["exit_code"], 0, res_8d)
+
+    def test_day150_stock_reconverge_day151_rng_reconverge_and_individual_c01_anomalies(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+
+            # 1) Day 150 stock diff ONLY (reconverges Day 151) + Day 151 next_rng diff ONLY (reconverges Day 152),
+            #    terminal Day 239 digest & rng match -> exit 1, first_diff=Day 150, BOTH c01_daily_state & c01_daily_rng NG!
+            in_rec = tdir / "reconverge_in"
+            in_rec.mkdir()
+            b_sha = _write_jsonl_records(
+                in_rec / "baseline_trace.jsonl",
+                _make_c01_trace_records(source_sha=SHA_OLD, mode="legacy", updates=120),
+            )
+
+            def _mut_day150_stock(day: int, st: dict[str, Any]) -> None:
+                if day == 150:
+                    st["stocks"]["RE0001"]["PR001"] = st["stocks"]["RE0001"]["PR001"] - 1
+
+            def _mut_day151_rng(day: int, rng_val: int) -> int:
+                return 999999151 if day == 151 else rng_val
+
+            c_sha = _write_jsonl_records(
+                in_rec / "candidate_trace.jsonl",
+                _make_c01_trace_records(
+                    source_sha=SHA_NEW,
+                    mode="disabled",
+                    updates=120,
+                    state_mutator=_mut_day150_stock,
+                    rng_mutator=_mut_day151_rng,
+                ),
+            )
+            p_rec = _write_plan(
+                tdir / "plan_rec.json",
+                _build_c01_only_plan(
+                    case_id="u2_reconverge_150_151",
+                    comparison_kind="legacy_vs_disabled_120d",
+                    input_dir_rel="reconverge_in",
+                    base_sha=SHA_OLD,
+                    cand_sha=SHA_NEW,
+                    base_mode="legacy",
+                    cand_mode="disabled",
+                    base_seed=40401,
+                    cand_seed=40401,
+                    initial_day=119,
+                    updates=120,
+                    base_inst=(True, True),
+                    cand_inst=(True, True),
+                    base_trace_sha=b_sha,
+                    cand_trace_sha=c_sha,
+                ),
+            )
+            res_rec = execute_audit_command(p_rec, tdir / "out_rec", base_root=REPO)
+            self.assertEqual(res_rec["exit_code"], 1, res_rec)
+            self.assertEqual(res_rec["failed_checks"], ["c01_daily_state", "c01_daily_rng"])
+            self.assertIsNotNone(res_rec["first_diff"])
+            self.assertEqual(res_rec["first_diff"]["day"], 150)
+            self.assertEqual(res_rec["first_diff"]["check_id"], "c01_daily_state")
+            self.assertEqual(res_rec["first_diff"]["path"], "state.stocks.RE0001.PR001")
+
+            chk_rec = {
+                c["check_id"]: c
+                for c in json.loads((tdir / "out_rec" / "checks.json").read_text(encoding="utf-8"))["checks"]
+            }
+            self.assertEqual(chk_rec["c01_footer"]["status"], "OK")  # Terminal state & RNG DID match!
+            self.assertEqual(chk_rec["c01_daily_state"]["status"], "NG")
+            self.assertEqual(chk_rec["c01_daily_state"]["first_diff"]["day"], 150)
+            self.assertEqual(chk_rec["c01_daily_state"]["first_diff"]["candidate_source"], {"file": "candidate_trace.jsonl", "line": 32})
+            self.assertEqual(chk_rec["c01_daily_rng"]["status"], "NG")
+            self.assertEqual(chk_rec["c01_daily_rng"]["first_diff"]["day"], 151)
+            self.assertEqual(chk_rec["c01_daily_rng"]["first_diff"]["candidate_source"], {"file": "candidate_trace.jsonl", "line": 33})
+
+            # 2) Individual anomaly checks: RNG-only, missing day, duplicate day, reversed order, unknown state diff
+            individual_cases = [
+                (
+                    "rng_only_diff",
+                    None,
+                    lambda d, r: 888888160 if d == 160 else r,
+                    None,
+                    ["c01_daily_rng"],
+                    160,
+                ),
+                (
+                    "missing_day_140",
+                    None,
+                    None,
+                    lambda rows: [r for r in rows if r["day"] != 140],
+                    ["c01_daily_sequence"],
+                    140,
+                ),
+                (
+                    "duplicate_day_145",
+                    None,
+                    None,
+                    lambda rows: rows[:26] + [rows[25]] + rows[26:],  # index 25 is day 145 (120 + 25)
+                    ["c01_daily_sequence"],
+                    145,
+                ),
+                (
+                    "reversed_order_148_149",
+                    None,
+                    None,
+                    lambda rows: rows[:28] + [rows[29], rows[28]] + rows[30:],  # 149 then 148
+                    ["c01_daily_sequence"],
+                    148,
+                ),
+                (
+                    "unknown_state_field_diff",
+                    lambda d, st: st.update({"untracked_new_subsystem": {"hidden_flag": 1}}) if d == 135 else None,
+                    None,
+                    None,
+                    ["c01_daily_state"],
+                    135,
+                ),
+            ]
+            for label, s_mut, r_mut, l_mut, exp_failed, exp_day in individual_cases:
+                with self.subTest(c01_anomaly=label):
+                    in_c = tdir / f"in_{label}"
+                    in_c.mkdir()
+                    shutil.copy2(in_rec / "baseline_trace.jsonl", in_c / "baseline_trace.jsonl")
+                    c_anom_sha = _write_jsonl_records(
+                        in_c / "candidate_trace.jsonl",
+                        _make_c01_trace_records(
+                            source_sha=SHA_NEW,
+                            mode="disabled",
+                            updates=120,
+                            state_mutator=s_mut,
+                            rng_mutator=r_mut,
+                            daily_list_mutator=l_mut,
+                        ),
+                    )
+                    pf = _write_plan(
+                        tdir / f"plan_{label}.json",
+                        _build_c01_only_plan(
+                            case_id=f"u2_{label}",
+                            comparison_kind="legacy_vs_disabled_120d",
+                            input_dir_rel=f"in_{label}",
+                            base_sha=SHA_OLD,
+                            cand_sha=SHA_NEW,
+                            base_mode="legacy",
+                            cand_mode="disabled",
+                            base_seed=40401,
+                            cand_seed=40401,
+                            initial_day=119,
+                            updates=120,
+                            base_inst=(True, True),
+                            cand_inst=(True, True),
+                            base_trace_sha=b_sha,
+                            cand_trace_sha=c_anom_sha,
+                        ),
+                    )
+                    res_c = execute_audit_command(pf, tdir / f"out_{label}", base_root=REPO)
+                    self.assertEqual(res_c["exit_code"], 1, f"{label}: {res_c}")
+                    self.assertEqual(res_c["failed_checks"], exp_failed, f"{label}: {res_c}")
+                    self.assertEqual(res_c["first_diff"]["day"], exp_day, f"{label}: {res_c}")
+
+            # 3) Seed mismatch & terminal-only data MUST NEVER pass full-day comparison!
+            # 3a) Plan-level seed mismatch -> exit 2
+            p_seed_plan = _write_plan(
+                tdir / "plan_seed_mismatch.json",
+                _build_c01_only_plan(
+                    case_id="u2_seed_plan_diff",
+                    comparison_kind="legacy_vs_disabled_120d",
+                    input_dir_rel="reconverge_in",
+                    base_sha=SHA_OLD,
+                    cand_sha=SHA_NEW,
+                    base_mode="legacy",
+                    cand_mode="disabled",
+                    base_seed=40401,
+                    cand_seed=40402,
+                    initial_day=119,
+                    updates=120,
+                    base_inst=(True, True),
+                    cand_inst=(True, True),
+                    base_trace_sha=b_sha,
+                    cand_trace_sha=c_sha,
+                ),
+            )
+            res_sp = execute_audit_command(p_seed_plan, tdir / "out_seed_plan", base_root=REPO)
+            self.assertEqual(res_sp["exit_code"], 2)
+
+            # 3b) Raw header seed mismatch (plan claims 40401, raw candidate header has 40402) -> exit 1 (NG)
+            in_sr = tdir / "in_seed_raw"
+            in_sr.mkdir()
+            shutil.copy2(in_rec / "baseline_trace.jsonl", in_sr / "baseline_trace.jsonl")
+            c_sr_sha = _write_jsonl_records(
+                in_sr / "candidate_trace.jsonl",
+                _make_c01_trace_records(source_sha=SHA_NEW, mode="disabled", seed=40402, updates=120),
+            )
+            p_sr = _write_plan(
+                tdir / "plan_seed_raw.json",
+                _build_c01_only_plan(
+                    case_id="u2_seed_raw_diff",
+                    comparison_kind="legacy_vs_disabled_120d",
+                    input_dir_rel="in_seed_raw",
+                    base_sha=SHA_OLD,
+                    cand_sha=SHA_NEW,
+                    base_mode="legacy",
+                    cand_mode="disabled",
+                    base_seed=40401,
+                    cand_seed=40401,
+                    initial_day=119,
+                    updates=120,
+                    base_inst=(True, True),
+                    cand_inst=(True, True),
+                    base_trace_sha=b_sha,
+                    cand_trace_sha=c_sr_sha,
+                ),
+            )
+            res_sr = execute_audit_command(p_sr, tdir / "out_seed_raw", base_root=REPO)
+            self.assertEqual(res_sr["exit_code"], 1)
+            self.assertIn("c01_comparability", res_sr["failed_checks"])
+
+            # 3c) Terminal-only data (identical terminal digest & rng, but daily state/rng absent) -> exit 3 (未実施, != 0!)
+            in_term = tdir / "in_term"
+            in_term.mkdir()
+            b_term_sha = _write_jsonl_records(
+                in_term / "baseline_trace.jsonl",
+                _make_c01_trace_records(source_sha=SHA_OLD, mode="legacy", updates=120, granularity="terminal_only"),
+            )
+            c_term_sha = _write_jsonl_records(
+                in_term / "candidate_trace.jsonl",
+                _make_c01_trace_records(source_sha=SHA_NEW, mode="disabled", updates=120, granularity="terminal_only"),
+            )
+            p_term = _write_plan(
+                tdir / "plan_term.json",
+                _build_c01_only_plan(
+                    case_id="u2_terminal_only",
+                    comparison_kind="legacy_vs_disabled_120d",
+                    input_dir_rel="in_term",
+                    base_sha=SHA_OLD,
+                    cand_sha=SHA_NEW,
+                    base_mode="legacy",
+                    cand_mode="disabled",
+                    base_seed=40401,
+                    cand_seed=40401,
+                    initial_day=119,
+                    updates=120,
+                    base_inst=(True, True),
+                    cand_inst=(True, True),
+                    base_trace_sha=b_term_sha,
+                    cand_trace_sha=c_term_sha,
+                ),
+            )
+            res_term = execute_audit_command(p_term, tdir / "out_term", base_root=REPO)
+            self.assertEqual(res_term["exit_code"], 3, res_term)
+            self.assertIn("c01_daily_state", res_term["unmet_checks"])
+            self.assertIn("c01_daily_rng", res_term["unmet_checks"])
+
+
 if __name__ == "__main__":
     unittest.main()
