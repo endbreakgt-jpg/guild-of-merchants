@@ -31,6 +31,7 @@ from .ledger import (
     empty_ledger,
     file_sha256,
     has_existing_run_evidence,
+    has_unreconciled_evidence,
     load_ledger,
     read_strict_json_file,
     save_ledger,
@@ -222,6 +223,49 @@ def _allocate_attempt_dir(out_dir: Path, cond_id: str, ledger: dict[str, Any]) -
         next_num += 1
 
 
+def _open_readonly_reuse_source(
+    reuse_from: Path,
+    out_dir: Path,
+    root: Path,
+) -> tuple[dict[str, Any] | None, int | None, str | None]:
+    """Validate and strictly read an external output dir without writing or locking it."""
+    try:
+        validate_runner_output_root(reuse_from, root)
+    except OutputSafetyError as exc:
+        return None, 2, f"参照元(--reuse-from)が安全条件を満たしません: {exc}"
+
+    res_src = reuse_from.resolve()
+    res_out = out_dir.resolve()
+    if res_src == res_out:
+        return None, 2, "--reuse-from には --out と別の既存出力先を指定してください。"
+    try:
+        res_src.relative_to(res_out)
+        return None, 2, "--reuse-from を --out 配下に置くことはできません。"
+    except ValueError:
+        pass
+    try:
+        res_out.relative_to(res_src)
+        return None, 2, "--out を --reuse-from 配下に置くことはできません。"
+    except ValueError:
+        pass
+
+    if not reuse_from.exists() or not reuse_from.is_dir():
+        return None, 3, f"参照元(--reuse-from)が存在しません: {_safe_out_label(reuse_from)}"
+
+    src_ledger_file = reuse_from / "ledger.json"
+    if not src_ledger_file.exists():
+        return None, 3, "参照元(--reuse-from)に ledger.json が存在しません。証拠不完全のため保留しました。"
+    try:
+        src_ledger = load_ledger(src_ledger_file)
+    except LedgerCorruptedError as exc:
+        return None, 2, f"参照元(--reuse-from)の台帳が破損しています: {exc}"
+
+    unrec, unrec_reason = has_unreconciled_evidence(reuse_from, src_ledger)
+    if unrec:
+        return None, 3, f"参照元(--reuse-from)の台帳と試行証跡が一致しません ({unrec_reason})。保留しました。"
+    return src_ledger, None, None
+
+
 def execute_runner_command(
     command: str,
     plan_path: Path,
@@ -229,6 +273,7 @@ def execute_runner_command(
     *,
     base_root: Path | None = None,
     plan_override: ValidatedRunnerPlan | None = None,
+    reuse_from: Path | None = None,
     executor: Executor | None = None,
     godot_probe_fn: Callable[[], GodotInfo] | None = None,
     audit_def_version: str | None = None,
@@ -318,6 +363,12 @@ def execute_runner_command(
         out_label = _safe_out_label(out_dir)
         plan_dict = plan.to_dict()
         class_cache_sha = _class_cache_fingerprint_only(root)
+        reuse_from_label = _safe_out_label(reuse_from) if reuse_from is not None else None
+        src_ledger: dict[str, Any] | None = None
+        if reuse_from is not None:
+            src_ledger, src_code, src_msg = _open_readonly_reuse_source(reuse_from, out_dir, root)
+            if src_code is not None:
+                return _fail_early(src_code, src_msg or "参照元(--reuse-from)の検証に失敗しました。")
 
         if command == "plan":
             # Never overwrite an existing different plan!
@@ -340,6 +391,17 @@ def execute_runner_command(
                     existing_ledger = load_ledger(ledger_file)
                 except LedgerCorruptedError as exc:
                     return _fail_early(2, str(exc))
+                if existing_ledger["plan_fingerprint"] != plan.fingerprint:
+                    return _fail_early(
+                        2,
+                        "既存 ledger.json の計画指紋と異なる計画が指定されました（上書き禁止。別の出力先を使用してください）。",
+                    )
+                unrec, unrec_reason = has_unreconciled_evidence(out_dir, existing_ledger)
+                if unrec:
+                    return _fail_early(
+                        3,
+                        f"台帳と既存試行証跡が一致しません ({unrec_reason})。古い台帳への巻き戻し等で残予算不明のため保留しました（既存証跡保持・plan非変更）。",
+                    )
             elif has_existing_run_evidence(out_dir):
                 return _fail_early(
                     3,
@@ -364,6 +426,19 @@ def execute_runner_command(
                     )
                     if rc_hit is not None:
                         reuse_status = f"reusable_run ({reason})"
+                if reuse_status == "none" and src_ledger is not None and reuse_from is not None:
+                    _, ext_rc_hit, ext_reason = _find_verified_matching_attempt(
+                        reuse_from,
+                        src_ledger,
+                        plan=plan,
+                        cond=cond,
+                        adapter=adapter,
+                        platform_system=eff_sys,
+                        platform_machine=eff_mach,
+                        class_cache_sha256=class_cache_sha,
+                    )
+                    if ext_rc_hit is not None:
+                        reuse_status = f"reusable_external ({ext_reason})"
                 if reuse_status == "none":
                     max_new_runs += 1
                     max_new_updates += cond.updates
@@ -394,6 +469,7 @@ def execute_runner_command(
                     "source_commit_local_available": local_commit_ok,
                     "godot_check_status": "未確認（planではGodot起動・importなし）",
                     "estimated_raw_bytes_per_condition": S4_ESTIMATED_RAW_BYTES,
+                    "reuse_from_label": reuse_from_label,
                     "conditions_preview": cond_plans,
                 })
 
@@ -417,6 +493,7 @@ def execute_runner_command(
                 "estimated_raw_bytes": S4_ESTIMATED_RAW_BYTES * len(plan.conditions),
                 "reused_conditions": 0,
                 "reaudited_conditions": 0,
+                "reuse_from_label": reuse_from_label,
                 "conditions": cond_plans,
                 "output_label": out_label,
                 "diagnostics": diagnostics,
@@ -443,6 +520,12 @@ def execute_runner_command(
                 return _fail_early(2, str(exc))
             if ledger.get("plan_fingerprint") != plan.fingerprint:
                 return _fail_early(3, "ledger.json の計画指紋が現在の計画と一致しません。再計画してください。")
+            unrec, unrec_reason = has_unreconciled_evidence(out_dir, ledger)
+            if unrec:
+                return _fail_early(
+                    3,
+                    f"台帳と既存試行証跡が一致しません ({unrec_reason})。古い台帳への巻き戻し等で残予算不明のため新規起動・版確認を保留しました。",
+                )
         else:
             if ledger_file.exists():
                 try:
@@ -451,6 +534,12 @@ def execute_runner_command(
                     return _fail_early(2, str(exc))
                 if ledger.get("plan_fingerprint") != plan.fingerprint:
                     return _fail_early(3, "ledger.json の計画指紋が現在の計画と一致しません。再計画してください。")
+                unrec, unrec_reason = has_unreconciled_evidence(out_dir, ledger)
+                if unrec:
+                    return _fail_early(
+                        3,
+                        f"台帳と既存試行証跡が一致しません ({unrec_reason})。古い台帳への巻き戻し等で残予算不明のため新規起動・版確認を保留しました。",
+                    )
             elif has_existing_run_evidence(out_dir):
                 return _fail_early(
                     3,
@@ -621,8 +710,157 @@ def execute_runner_command(
                 })
                 continue
 
+            # 1b) If no local attempt matched, check read-only --reuse-from source (NEVER writes to reuse_from)
+            if matched_att is None and src_ledger is not None and reuse_from is not None:
+                ext_att, ext_rc, ext_reason = _find_verified_matching_attempt(
+                    reuse_from,
+                    src_ledger,
+                    plan=plan,
+                    cond=cond,
+                    adapter=adapter,
+                    platform_system=eff_sys,
+                    platform_machine=eff_mach,
+                    class_cache_sha256=class_cache_sha,
+                    explicit_godot_bin=explicit_godot_bin,
+                )
+                if ext_att is not None and ext_rc is not None:
+                    ext_attempt_dir = reuse_from / ext_att["attempt_rel_dir"]
+                    ext_jsonl_path = ext_attempt_dir / ext_rc["jsonl_file"]
+                    ext_log_path = ext_attempt_dir / ext_rc["log_file"]
+                    ext_a_key = compute_audit_key(
+                        execution_key=ext_att["execution_key"],
+                        jsonl_sha256=ext_rc["jsonl_sha256"],
+                        log_sha256=ext_rc["log_sha256"],
+                        exec_exit_code=ext_rc["exit_code"],
+                        terminated_reason=ext_rc["terminated_reason"],
+                        audit_def_version=eff_audit_ver,
+                        audit_code_fp=audit_code_fp,
+                    )
+                    ext_ac, ext_ac_reason = verify_audit_complete(
+                        ext_attempt_dir,
+                        ext_a_key,
+                        expected_exec_key=ext_att["execution_key"],
+                        expected_audit_def_version=eff_audit_ver,
+                        expected_file_sha256=ext_att.get("audit_complete_sha256"),
+                        required_check_ids=getattr(adapter, "required_check_ids", ()),
+                        require_external_audit_ok=run_external_5d_audit,
+                    )
+                    if ext_ac is not None:
+                        reused_count += 1
+                        st = ext_ac["status"]
+                        if st == "NG":
+                            exit_breakdown["1"].append(f"{cond.id}: existing external audit NG preserved")
+                        chks = list(ext_ac.get("checks", []))
+                        all_checks.extend(chks)
+                        ledger["conditions"][cond.id] = {
+                            "latest_attempt_id": ext_att["attempt_id"],
+                            "status": st,
+                            "execution_key": ext_att["execution_key"],
+                            "audit_key": ext_a_key,
+                            "audit_complete_sha256": ext_att.get("audit_complete_sha256"),
+                            "reused_from_external": True,
+                            "source_output_label": reuse_from_label,
+                            "source_attempt_rel_dir": ext_att["attempt_rel_dir"],
+                        }
+                        save_ledger(ledger_file, ledger)
+                        condition_results.append({
+                            "condition_id": cond.id,
+                            "mode": cond.mode,
+                            "seed": cond.seed,
+                            "action": "reused",
+                            "status": st,
+                            "attempt_id": ext_att["attempt_id"],
+                            "reason": f"verified_external_hit ({ext_reason}, {ext_ac_reason})",
+                            "execution_key": ext_att["execution_key"],
+                            "audit_key": ext_a_key,
+                            "observed": ext_ac.get("observed", {}),
+                            "checks": chks,
+                            "attempt_rel_dir": ext_att["attempt_rel_dir"],
+                            "reuse_source_label": reuse_from_label,
+                        })
+                        continue
+
+                    # Read-only re-audit using reuse_from raw files (temp export lives inside out_dir, never reuse_from)
+                    reaudited_count += 1
+                    temp_proj = None
+                    try:
+                        if run_external_5d_audit:
+                            temp_proj = out_dir / "_reaudit_project"
+                            if temp_proj.exists():
+                                cleanup_dir_safely(temp_proj, out_dir)
+                            eff_export(root, plan.source_sha, temp_proj)
+                        audit_res = adapter.audit_attempt(
+                            attempt_dir=ext_attempt_dir,
+                            condition=cond,
+                            jsonl_path=ext_jsonl_path,
+                            log_path=ext_log_path,
+                            exec_exit_code=ext_rc["exit_code"],
+                            terminated_reason=ext_rc["terminated_reason"],
+                            expected_godot_version=ext_rc.get("engine_version", RUNNER_EXPECTED_GODOT_VERSION),
+                            project_dir=temp_proj,
+                            run_external_5d_audit=run_external_5d_audit,
+                        )
+                    except SourceMissingError as exc:
+                        exit_breakdown["3"].append(str(exc))
+                        diagnostics.append(str(exc))
+                        condition_results.append({
+                            "condition_id": cond.id,
+                            "mode": cond.mode,
+                            "seed": cond.seed,
+                            "action": "reaudit_held",
+                            "status": "未実施",
+                            "attempt_id": ext_att["attempt_id"],
+                            "reason": str(exc),
+                            "observed": {},
+                            "checks": [],
+                            "reuse_source_label": reuse_from_label,
+                        })
+                        continue
+                    finally:
+                        if temp_proj is not None:
+                            cleanup_dir_safely(temp_proj, out_dir)
+
+                    audit_status = "NG" if audit_res["has_ng"] else ("未実施" if audit_res["has_incomplete"] else "OK")
+                    if audit_status == "NG":
+                        exit_breakdown["1"].append(f"{cond.id}: external re-audit NG")
+                    elif audit_status == "未実施":
+                        exit_breakdown["3"].append(f"{cond.id}: external re-audit incomplete")
+                    ledger["conditions"][cond.id] = {
+                        "latest_attempt_id": ext_att["attempt_id"],
+                        "status": audit_status,
+                        "execution_key": ext_att["execution_key"],
+                        "audit_key": ext_a_key,
+                        "audit_complete_sha256": None,
+                        "reused_from_external": True,
+                        "reaudited_from_external": True,
+                        "source_output_label": reuse_from_label,
+                        "source_attempt_rel_dir": ext_att["attempt_rel_dir"],
+                    }
+                    save_ledger(ledger_file, ledger)
+                    all_checks.extend(audit_res["checks"])
+                    condition_results.append({
+                        "condition_id": cond.id,
+                        "mode": cond.mode,
+                        "seed": cond.seed,
+                        "action": "reaudited",
+                        "status": audit_status,
+                        "attempt_id": ext_att["attempt_id"],
+                        "reason": f"external_run_reused_audit_recomputed ({ext_ac_reason})",
+                        "execution_key": ext_att["execution_key"],
+                        "audit_key": ext_a_key,
+                        "observed": audit_res["observed"],
+                        "checks": audit_res["checks"],
+                        "attempt_rel_dir": ext_att["attempt_rel_dir"],
+                        "reuse_source_label": reuse_from_label,
+                    })
+                    continue
+
+                if ext_att is not None and ext_rc is None:
+                    diagnostics.append(f"{cond.id}: external reuse candidate rejected ({ext_reason})")
+
             # 2) If previous attempt for this condition had a completed audit NG, do NOT silently re-run and erase it
             prev_cond_state = ledger.get("conditions", {}).get(cond.id, {})
+            src_prev_cond_state = (src_ledger.get("conditions", {}).get(cond.id, {}) if src_ledger is not None else {})
             if prev_cond_state.get("status") == "NG" and matched_att is None:
                 exit_breakdown["1"].append(f"{cond.id}: previous attempt audit NG preserved (no auto-rerun)")
                 condition_results.append({
@@ -635,6 +873,21 @@ def execute_runner_command(
                     "reason": "previous_audit_ng_preserved",
                     "observed": {},
                     "checks": [],
+                })
+                continue
+            if src_prev_cond_state.get("status") == "NG" and matched_att is None:
+                exit_breakdown["1"].append(f"{cond.id}: previous external attempt audit NG preserved (no auto-rerun)")
+                condition_results.append({
+                    "condition_id": cond.id,
+                    "mode": cond.mode,
+                    "seed": cond.seed,
+                    "action": "held_previous_ng",
+                    "status": "NG",
+                    "attempt_id": src_prev_cond_state.get("latest_attempt_id"),
+                    "reason": "previous_external_audit_ng_preserved",
+                    "observed": {},
+                    "checks": [],
+                    "reuse_source_label": reuse_from_label,
                 })
                 continue
 
@@ -722,11 +975,19 @@ def execute_runner_command(
                 cache_info = eff_cache_prep(root, project_dir)
             except SourceMissingError as exc:
                 cleanup_dir_safely(project_dir, attempt_dir)
+                try:
+                    attempt_dir.rmdir()
+                except OSError:
+                    pass
                 exit_breakdown["3"].append(str(exc))
                 diagnostics.append(str(exc))
                 continue
             except Exception as exc:
                 cleanup_dir_safely(project_dir, attempt_dir)
+                try:
+                    attempt_dir.rmdir()
+                except OSError:
+                    pass
                 exit_breakdown["2"].append(f"隔離展開に失敗しました: {exc}")
                 diagnostics.append(str(exc))
                 continue
@@ -997,6 +1258,7 @@ def execute_runner_command(
             "finished_utc": utc_now(),
             "elapsed_ms": elapsed_ms,
             "output_label": out_label,
+            "reuse_from_label": reuse_from_label,
             "conditions": condition_results,
             "attempts": sanitized_attempts,
         }
@@ -1019,6 +1281,7 @@ def execute_runner_command(
             "reaudited_conditions": reaudited_count,
             "budget": ledger["budget"],
             "output_label": out_label,
+            "reuse_from_label": reuse_from_label,
             "elapsed_ms": elapsed_ms,
             "conditions": [
                 {

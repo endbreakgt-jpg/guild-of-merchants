@@ -34,6 +34,8 @@ def build_parser() -> argparse.ArgumentParser:
         sp.add_argument("--plan", required=True, help="計画JSONファイルパス")
         sp.add_argument("--out", required=True, help="出力先ディレクトリ（専用領域）")
         sp.add_argument("--json", action="store_true", help="処理結果を厳密JSONで標準出力に返す")
+        if cmd in ("plan", "run", "resume"):
+            sp.add_argument("--reuse-from", default=None, help="[v2] 既存出力先を読取専用で参照して再利用するディレクトリ")
     return parser
 
 
@@ -56,6 +58,8 @@ def main(argv: list[str] | None = None) -> int:
 
     plan_path = Path(ns.plan)
     out_path = Path(ns.out)
+    reuse_from_raw = getattr(ns, "reuse_from", None)
+    reuse_from_path = Path(reuse_from_raw) if reuse_from_raw else None
     try:
         version = peek_plan_version(plan_path)
     except PlanError as exc:
@@ -74,7 +78,21 @@ def main(argv: list[str] | None = None) -> int:
         }
     else:
         if version == 2:
-            result = execute_runner_command(ns.command, plan_path, out_path)
+            result = execute_runner_command(ns.command, plan_path, out_path, reuse_from=reuse_from_path)
+        elif reuse_from_path is not None:
+            msg = "--reuse-from は ET-2 v2 計画専用オプションです"
+            result = {
+                "tool": TOOL_NAME,
+                "tool_version": TOOL_VERSION,
+                "command": ns.command,
+                "exit_code": 2,
+                "status": "PLAN_OR_IO_ERROR",
+                "exit_breakdown": {"2": [msg], "1": [], "3": []},
+                "godot_runs": 0,
+                "new_updates": 0,
+                "errors": [msg],
+                "diagnostics": [msg],
+            }
         else:
             # v1 (and unknown versions) route to ET-1 validator to preserve exact exit=2 behavior
             result = execute_command(ns.command, plan_path, out_path)

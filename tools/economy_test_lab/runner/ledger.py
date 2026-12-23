@@ -178,6 +178,84 @@ def has_existing_run_evidence(out_dir: Path) -> bool:
     return False
 
 
+def _is_safe_attempt_rel_dir(rel: str) -> bool:
+    parts = rel.split("/")
+    if len(parts) != 4 or parts[0] != "conditions" or parts[2] != "attempts":
+        return False
+    if any(not p or p in (".", "..") or "\\" in p for p in parts):
+        return False
+    return True
+
+
+def find_untracked_attempts(out_dir: Path, ledger: dict[str, Any]) -> list[str]:
+    """Return sorted relative paths of any attempt entries on disk missing from ledger.attempts."""
+    conds_dir = out_dir / "conditions"
+    if not conds_dir.exists():
+        return []
+    if not conds_dir.is_dir():
+        return ["conditions"]
+
+    tracked_rels: set[str] = set()
+    for att in ledger.get("attempts", []):
+        if isinstance(att, dict):
+            rel = att.get("attempt_rel_dir")
+            if isinstance(rel, str) and rel.strip():
+                tracked_rels.add(rel.rstrip("/"))
+
+    untracked: list[str] = []
+    try:
+        with os.scandir(conds_dir) as cond_it:
+            for cond_entry in cond_it:
+                if not cond_entry.is_dir(follow_symlinks=False):
+                    untracked.append(f"conditions/{cond_entry.name}")
+                    continue
+                with os.scandir(cond_entry.path) as sub_it:
+                    for sub_entry in sub_it:
+                        if sub_entry.name != "attempts":
+                            untracked.append(f"conditions/{cond_entry.name}/{sub_entry.name}")
+                            continue
+                        if not sub_entry.is_dir(follow_symlinks=False):
+                            untracked.append(f"conditions/{cond_entry.name}/attempts")
+                            continue
+                        with os.scandir(sub_entry.path) as att_it:
+                            for att_entry in att_it:
+                                rel = f"conditions/{cond_entry.name}/attempts/{att_entry.name}"
+                                if rel not in tracked_rels:
+                                    untracked.append(rel)
+    except OSError:
+        return ["conditions_unreadable"]
+    return sorted(untracked)
+
+
+def has_unreconciled_evidence(out_dir: Path, ledger: dict[str, Any]) -> tuple[bool, str]:
+    """Detect ledger rollback or untracked attempts/reports inconsistent with ledger contents."""
+    untracked = find_untracked_attempts(out_dir, ledger)
+    if untracked:
+        return True, f"untracked_attempts:{','.join(untracked[:5])}"
+
+    if len(ledger.get("attempts", [])) == 0:
+        conds_dir = out_dir / "conditions"
+        if conds_dir.is_dir():
+            try:
+                if any(conds_dir.iterdir()):
+                    return True, "conditions_present_with_empty_attempts"
+            except OSError:
+                return True, "conditions_unreadable"
+        if any((out_dir / name).exists() for name in ("manifest.json", "checks.json")):
+            cond_map = ledger.get("conditions", {})
+            all_external = (
+                isinstance(cond_map, dict)
+                and len(cond_map) > 0
+                and all(
+                    isinstance(v, dict) and v.get("reused_from_external") is True
+                    for v in cond_map.values()
+                )
+            )
+            if not all_external:
+                return True, "completed_reports_with_empty_attempts"
+    return False, "ok"
+
+
 def load_ledger(path: Path) -> dict[str, Any]:
     if not path.exists():
         raise FileNotFoundError(str(path))
@@ -205,12 +283,21 @@ def load_ledger(path: Path) -> dict[str, Any]:
             raise LedgerCorruptedError(f"台帳 budget['{k}'] が欠落または非負整数ではありません")
 
     total_req_updates = 0
+    seen_rel_dirs: set[str] = set()
     for idx, att in enumerate(attempts):
         if not isinstance(att, dict):
             raise LedgerCorruptedError(f"台帳 attempts[{idx}] がオブジェクトではありません")
         upd = att.get("updates_requested")
         if isinstance(upd, bool) or not isinstance(upd, int) or upd <= 0:
             raise LedgerCorruptedError(f"台帳 attempts[{idx}].updates_requested が正整数ではありません")
+        if "attempt_rel_dir" in att:
+            rel = att.get("attempt_rel_dir")
+            if not isinstance(rel, str) or not _is_safe_attempt_rel_dir(rel.rstrip("/")):
+                raise LedgerCorruptedError(f"台帳 attempts[{idx}].attempt_rel_dir が不正です: {rel!r}")
+            norm_rel = rel.rstrip("/")
+            if norm_rel in seen_rel_dirs:
+                raise LedgerCorruptedError(f"台帳 attempts の attempt_rel_dir が重複しています: {norm_rel}")
+            seen_rel_dirs.add(norm_rel)
         total_req_updates += upd
 
     if budget["runs_reserved"] < len(attempts):
