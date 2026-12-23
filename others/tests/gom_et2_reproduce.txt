@@ -1,12 +1,12 @@
 ET-2 Economy Test Lab Godot共通実行管理 再現手順（2026-12-23）
-実装SHA: 51c98dc88fd173518e6e2554b3db1e51a230f8fe（R2修正後／B02実走対象 4396768）
+実装SHA: 4aa273a5d113cce35db7cd62d5382c4578e9b747（R3修正後／B02実走対象 4396768）
 対象ゲームSHA: #104 7f06935e68c31c13466115318bce682b4ea9f788
 環境: Linux Ubuntu 24.04 x86_64 / Python 3.12.16（標準ライブラリのみ） / Godot 4.3.stable.official.77dcf97d8
 ※ Windows実走は対象外。ET-1非実走機能は他OSでも利用可能。
 
-1. 自動試験（Godot起動0、ET-1既存21件＋ET-2模擬11件）
+1. 自動試験（Godot起動0、ET-1既存21件＋ET-2模擬13件）
 python3 -B -m unittest discover -s tools/economy_test_lab/tests -v
-期待値: `Ran 32 tests` / `OK` / 終了値 `0`
+期待値: `Ran 34 tests` / `OK` / 終了値 `0`
 
 2. Godot 4.3 事前確認（自動取得なし）
 G="$(bash tools/godot/resolve_godot43.sh --check)"

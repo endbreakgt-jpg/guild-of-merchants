@@ -71,3 +71,13 @@ Godot binary SHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50
   - `runner/engine.py`: 台帳が存在する場合も `plan`/`run`/`resume` すべてでディスク上の既存試行・完了レポートと台帳を突合し、未記載試行や不整合があれば新規起動・版確認前に終了値 `3` で保留（既存証跡保持、`plan.json`/`ledger.json` 非変更）。Step 7 予約前展開失敗時の空 `attempt_dir` も自動削除。
   - 試験（`TestET2R2Fixes.test_r2_b04b_rolled_back_ledger_holds_without_budget_resurrection`）: 同一指紋・同一sourceの `empty_ledger` へ巻き戻し→`plan`/`run`/`resume` すべて `3`・0起動/0 probe・全ファイル不変。`conditions/` 削除＋レポート残存のみ→すべて `3`。2条件部分巻戻し（`c1`のみ台帳記載、`c2`がディスク残存）→すべて `3`・0起動/0 probe・全ファイル不変。不正 `attempt_rel_dir`（`..`）→`2` を確認。
 - 回帰: `python3 -B -m unittest discover -s tools/economy_test_lab/tests -v` → **32/32 OK (12.975s)**（ET-1既存21件無改変＋ET-2模擬11件）。B02実走は `4396768` 時点で消化済み（今回再走なし）。
+
+[R3 レビュー指摘修正・模擬回帰]（対象 3ed0484 / 修正実装SHA 4aa273a5d113cce35db7cd62d5382c4578e9b747 / Godot追加起動0）
+- 1. `--reuse-from` 同一/親子検査の実行順序修正（OK）:
+  - `runner/engine.py`: `_open_readonly_reuse_source()`（同一/親子/安全/読取専用検証）を `acquire_output_lock(out_dir)` より前へ移動。拒否時の `mkdir`・ロック作成を防止。
+  - 試験（`TestET2R3Fixes.test_r3_overlap_reuse_from_rejected_before_mkdir_or_lock`）: `plan`/`run`/`resume` で `--out <src>/new --reuse-from <src>` および `--out <src> --reuse-from <src>` がすべて `exit=2`、`<src>/new` 非作成、ファイル・空ディレクトリ・`mtime_ns` 含む参照元ツリー完全不変（CLIサブプロセス含む）を確認。
+- 2. `held_budget` 未起動保留の台帳記録と照合（OK）:
+  - `runner/engine.py`: `held_budget` 時に `cond.id` が未記録なら `ledger["conditions"][cond.id]` へ `no_launch_hold=True, status="held_budget", latest_attempt_id=None` を記録して保存。
+  - `runner/ledger.py`: `has_unreconciled_evidence()` で `conditions/` 不在かつ `attempts=[]` の場合、`reused_from_external=True` または正当な `held_budget` 記録のみ許可し、`manifest.json` が存在する場合は `attempts=[]`, `godot_runs=0`, `budget.runs_reserved=0`, `budget.updates_reserved=0` を照合（偽造・巻戻しは `3` で拒否継続）。
+  - 試験（`TestET2R3Fixes.test_r3_held_budget_then_resume_with_reuse_from_recovers`）: 予算0 `plan`→参照元なし `run` で `exit=3 (held_budget, 0起動/0 probe)`→同一 `out` で有効 `--reuse-from` 付き `resume` で `exit=0, reused_conditions=1, godot_runs=0, godot_version_probes=0, budget=0/0`、参照元ツリー完全不変（公開CLIサブプロセス含む）、実走済み `manifest.json` 上への偽造 `no_launch_hold` 台帳は `exit=3` で拒否継続を確認。
+- 回帰: `python3 -B -m unittest discover -s tools/economy_test_lab/tests -v` → **34/34 OK (16.242s)**（ET-1既存21件無改変＋ET-2模擬13件）。B02実走は `4396768` 時点で消化済み（今回再走なし）。

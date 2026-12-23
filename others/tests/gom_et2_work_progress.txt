@@ -3,8 +3,8 @@ ET-2 作業進捗　2026-12-23
 ブランチ tools/et2-economy-runner-20261223。U0で該当Draft PR番号・開始headを記録する。main統合は責任者。
 仕様 others/specs/gom_et2_economy_runner_spec_2026-12-23.txt
 検証 others/tests/gom_et2_economy_runner_test_2026-12-23.txt
-実装担当 Antigravity。U0〜U4・R1・R2完了（B01/B04/B02/B03 OK）。累計実走1/1、更新8/8（R1/R2追加起動0）。
-実装SHA 51c98dc88fd173518e6e2554b3db1e51a230f8fe（R2修正後／B02実走対象 4396768）。PR #109。
+実装担当 Antigravity。U0〜U4・R1・R2・R3完了（B01/B04/B02/B03 OK）。累計実走1/1、更新8/8（R1/R2/R3追加起動0）。
+実装SHA 4aa273a5d113cce35db7cd62d5382c4578e9b747（R3修正後／B02実走対象 4396768）。PR #109。
 実走開始前に予約と対象コードSHAを保存し、環境消失時に無断で再走しない。原本消失は明記。最新headはPR参照。
 
 [完了] U0 基準・資産・環境確認（PR #109 / 開始head 27417490cf716acab48d9596874a26e4acf2ac9a）
@@ -38,4 +38,9 @@ ET-2 作業進捗　2026-12-23
 - 1. B03a 予算0別計画の再利用: `cli.py`/`runner/engine.py` に読取専用 `--reuse-from` を追加（元ディレクトリへのロック/書込/削除なし）。`plan` 単独で `plan.json` が除かれても `ledger.json` 指紋不一致で終了値 `2`。公開CLIサブプロセス含む別 `--out` + `--reuse-from` で `plan`/`run`/`resume` すべて `exit=0, reused=1, godot_runs=0, probes=0, budget=0/0`、元証拠完全不変を確認。手順を `gom_et2_reproduce.txt` 3b および `tools/economy_test_lab/README.md` に明文化。
 - 2. B04b 旧台帳巻戻し防止: `ledger.py` に `find_untracked_attempts()`・`has_unreconciled_evidence()` 追加＋`attempt_rel_dir` 安全性・重複検証。`plan`/`run`/`resume` でディスク上試行・完了レポートと台帳を突合し、未記載試行・不整合があれば `exit=3` で保留（証拠保持・追加起動/probe 0）。
 - 回帰: `unittest` **32/32 OK (12.975s)**（ET-1既存21件無改変＋ET-2模擬11件）。
-- 次: R2 再レビュー待ち（PR #109、ET-3未着手、main未マージ）。
+
+[完了] R3 レビュー指摘2件修正・模擬回帰（対象 3ed0484 / 修正実装SHA 4aa273a5d113cce35db7cd62d5382c4578e9b747 / Godot追加起動0）
+- 1. `--reuse-from` 同一/親子検査順序: `engine.py` で `_open_readonly_reuse_source()` を `acquire_output_lock(out_dir)` 前へ移動。`--out <src>/new` や `--out <src>` 拒否時（`exit=2`）に空ディレクトリやロックを作成せず参照元ツリー完全不変を確認。
+- 2. `held_budget` 未起動保留の照合: `engine.py` で未記録条件の `held_budget` を台帳に記録し、`ledger.py` `has_unreconciled_evidence()` で `manifest.json` の0起動/0予約と照合。予算0 `plan`→参照元なし `run`(3)→同一 `out` で `--reuse-from` 付き `resume`(0, `reused=1`, 0起動/0 probe) および偽造台帳拒否(3)を確認。
+- 回帰: `unittest` **34/34 OK (16.242s)**（ET-1既存21件無改変＋ET-2模擬13件）。
+- 次: R3 再レビュー待ち（PR #109、ET-3未着手、main未マージ）。
