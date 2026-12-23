@@ -1,0 +1,61 @@
+ET-3a 検証ID別チェック根拠（2026-12-23）
+実装SHA: d76e6665eb0e37287d2ed69364f471e0df31b304
+基準main: 6cd0d8b88efad9cabf52111ca08c78de302c403c / PR: #110
+環境: Linux Ubuntu 24.04 x86_64 / Python 3.12.16（標準ライブラリのみ）
+Godot起動数: 0（版確認含む） / 新規経済更新数: 0 / データ区分: 模擬(fixture)のみ
+
+[U0 基準確認・5a/5c/5d対応・最小入力例] OK
+- 開始head `8c4e0c879f30e30ce58ef15278bf3c165271a508`、変更境界（`tools/economy_test_lab/` と `others/tests/gom_et3a_*`）、Python 3.12.16、既存ET-1/ET-2 34試験無改変合格を確認。
+- 5a (`gom_c02c_mr5b2e1a5a_infra_audit.py`: `accounts`/`physical`/`ledger`/`compare`)、5c (`gom_c02c_mr5b2e1a5c_infra_evaluation_audit.py`: `Escrow.step`/`immediate`)、5d (`gom_c02c_mr5b2e1a5d_infra_queue_audit.py`: `read`/`replay`/`verify`) を直接確認し、模擬中間表現との対応および不足列4点を `tools/economy_test_lab/README.md` に記録。
+- 同梱最小例 `tools/economy_test_lab/examples/et3a_audit_minimal.json`（`examples/fixtures/et3a_minimal/`）と独立期待値を実装前に固定。
+
+[U1 公開CLI・入出力隔離・異常系] OK（`TestU1CliAndIsolation` 3試験・全サブケースOK）
+- 正常系 (`test_public_cli_unicode_space_relative_paths_and_strict_json_stdout`):
+  - 日本語・空白パス（`作業 フォルダ`, `監査 ケース/原本 データ`, `結果 出力/日本語 空白`）、別cwdからの相対 `--plan`/`--out`、計画内相対 `input_dir`/`artifacts.*.path` で `exit=0`、`stdout` 単一厳密JSON、`real_case_certified=false`、`godot_runs=0`、`new_updates=0`、出力4ファイル（`plan.json`/`checks.json`/`summary.txt`/`manifest.json`）に絶対パス非露出、`summary.txt<=80行`、元ツリー（ファイル・空ディレクトリ・`mtime_ns`）完全不変。
+  - 同梱最小例CLI実測: `exit=0`, `23/23 OK`, `31.42ms`, 入力 `15,213B`, 出力 `24,035B`, `summary.txt` `39行`。
+  - 既存結果の上書き禁止: 同一 `--out` 再実行で `exit=2`、既存出力ツリー完全不変。
+- 形式不正 (`test_reject_duplicate_keys_bool_days_nan_and_unknown_columns_exit_2`, 全 `exit=2`・出力非作成・入力不変):
+  - 計画JSON: 重複キー、`NaN`、`bool` 日数/更新数/seed、未知トップ/役割/スロットキー、`data_class="real_data"`、空 `check_scopes`。
+  - 原本JSONL/CSV（計画SHA-256再計算後に検査）: JSONL重複キー、`bool` day、`NaN` state、未知キー、`data_class="real_data"` 偽装、CSV重複見出し、未知CSV列（黙殺禁止）、CSV `bool` day、CSV `NaN` 金額。
+  - 異schema相互拒否: v1/v2計画への `audit`、および `et3-audit-v1` 計画への `plan`/`analyze`/`compare`/`export`/`run`/`resume` はすべて `exit=2`。
+- パス安全・証拠不足 (`test_path_escape_overlap_symlinks_and_missing_or_hash_mismatch`):
+  - パス逸脱（`..`, 絶対パス, `\`）、同一・親子（`--out == input_dir`, `input_dir/nested_out`, 親dir, リポジトリ内）、シンボリックリンク（`--out` 親中間経路, `--plan`, `input_dir`, 原本ファイル）は `mkdir`/ロック取得前に `exit=2` で拒否し、空ディレクトリ非作成・元ツリー完全不変。
+  - 原本ファイル欠落・原本SHA-256不一致は各 `exit=3`、`stdout` 単一厳密JSON、元ツリー完全不変。
+
+[U2 C01模擬 全日状態・次乱数比較] OK（`TestU2C01FullDayComparison` 2試験・全サブケースOK）
+- 正常系 (`test_120d_legacy_vs_disabled_and_8d_instrumentation_and_detail_off_separately`):
+  - `legacy_vs_disabled_120d`（Day119起点・120更新 Day120..239、事前登録時刻差のみ）: `exit=0`, `c01_daily_sequence=OK(120)`, `c01_daily_state=OK`, `c01_daily_rng=OK`, `c01_footer=OK`。
+  - `instrumentation_on_off_8d`（8更新、計測ON/OFF・時刻差のみ）: `exit=0`。
+  - `detail_off_8d`（8更新、detail ON/OFF・事前登録 `detail.{classes,industry,public,elapsed}` と時刻差のみ）: `exit=0`。
+- 異常系・途中再収束 (`test_day150_stock_reconverge_day151_rng_reconverge_and_individual_c01_anomalies`):
+  - Day150のみ在庫差（Day151復帰）＋Day151のみ次RNG差（Day152復帰）・終端Day239一致: `c01_footer=OK` でも `exit=1`、初差 `day=150` (`c01_daily_state`, `state.stocks.RE0001.PR001`, `candidate_trace.jsonl:32`) と両検査 `["c01_daily_state", "c01_daily_rng"]`（`c01_daily_rng` 初差 `day=151`, `candidate_trace.jsonl:33`）を特定。
+  - 個別検出（すべて `exit=1`）: 乱数差のみ(`c01_daily_rng`, day=160)、欠日(`c01_daily_sequence`, day=140)、重複日(`c01_daily_sequence`, day=145)、逆順(`c01_daily_sequence`, day=148)、未知状態フィールド差(`c01_daily_state`, day=135)。
+  - 全日比較成功禁止: seed違い（計画不一致=`exit=2`、原本header不一致=`exit=1` `c01_comparability`）、終端のみ資料（`trace_granularity="terminal_only"` → `c01_daily_state`/`c01_daily_rng` が `未実施`、`exit=3`）。
+
+[U3 C02模擬 独立残高・預託・予約・決済検算] OK（`TestU3C02IndependentReconciliation` 2試験・全サブケースOK）
+- 正常系 (`test_basic_ab_and_split_relay_carryover_reservation_release_pass`):
+  - 基本例（Day119初期 A現金100/B現金20/A在庫10 → Day120 3個出荷・6預託・3予約でA在庫7/輸送中3・B現金14/預託6/予約3 → Day121全着でA現金106/在庫7・B現金14/預託0/在庫3/予約0）: `exit=0`、全4検査（`c02_cash_escrow`, `c02_stock_transit`, `c02_reservations`, `c02_settlement_uniqueness`）OK。
+  - 別例（Day120..123: 5個出荷→Day121中継辺通過 `relay_pass` 非再出荷/非納品→Day122分納2個 `DL1`/売手予約 `RES_S1` 解除→Day123分納1個 `DL2`・期末未着2個/残預託4G/残予約2繰越）: `exit=0`、全4検査OK。
+- 個別変異（変異後に計画SHA-256を再計算し `raw_artifact:*=OK` を確認した上で事前期待と対照）:
+  - `missing_detail`（Day121 `TX121_1` 削除）: 期待/実測とも `exit=1`, `c02_stock_transit:baseline`, `day=121`, `owner=A`
+  - `duplicate_settlement`（Day121 `DL1` へ2重 `settle`）: 期待/実測とも `exit=1`, `c02_settlement_uniqueness:baseline`, `day=121`, `delivery_id=DL1`
+  - `cross_owner_cash_offset`（Day121現金 A+5/B-5・総額120G維持）: 期待/実測とも `exit=1`, `c02_cash_escrow:baseline`, `day=121`, `owner=A`
+  - `cross_owner_stock_offset`（Day121在庫 A+1/B-1・総量10維持）: 期待/実測とも `exit=1`, `c02_stock_transit:baseline`, `day=121`, `owner=A`
+  - `in_transit_disappearance`（Day120 A `in_transit` 3→0）: 期待/実測とも `exit=1`, `c02_stock_transit:baseline`, `day=120`, `owner=A`
+  - `lingering_reservation`（Day121全着後に `RES1` 未解除）: 期待/実測とも `exit=1`, `c02_reservations:baseline`, `day=121`, `reservation_id=RES1`
+  - `missing_required_dataset`（`settlements` 一式欠落）: 期待/実測とも `exit=3`, `c02_cash_escrow:baseline` / `c02_settlement_uniqueness:baseline` が `未実施`
+
+[U4 回帰・再現性・衛生] OK
+- 全自動試験: `python3 -B -m unittest discover -s tools/economy_test_lab/tests -v` → **42/42 OK (29.038s)**（ET-1既存21件無改変＋ET-2既存13件無改変＋ET-3a新規8件）。
+- 再分析一致 (`TestU4DeterminismAndAuditHygiene` ＋ 実CLI2回実行): 同一入力を別 `--out` へ再分析し、OK例・NG例とも終了値・`checks.json`・`first_diff` が完全一致、元ツリー不変を確認。
+- 禁止import監査: `tools/economy_test_lab/audit/*.py` に `subprocess`/`urllib`/`http`/`socket`/`shutil.rmtree` 非使用を確認。
+- 衛生: `git diff --check` クリーン、`summary.txt` 80行以内、変更境界厳守（既存34試験・本体・マスター・既存監査・共有文書・CI・他PR変更ゼロ）。
+
+[未実施・対象外／ET-3b用記録欄（今回未実施）]
+- 対象SHA: 未実施（ET-3b対象）
+- 条件: 未実施（ET-3b対象。実T2・#106 I5復元/I6/I7/条件付きI8は別依頼）
+- 原本hash: 未実施（ET-3b対象。原本なしで既存監査との実一致を主張しない）
+- 既存監査版 / 新監査版: 新監査版 `et3a-audit-engine-v1`（code_fp `7996244eeecde78efb9305d4df112adb6b6726050c74eb6f3db3be6b35472592`）／既存監査との実照合は未実施
+- 各判定・検出差 / 集計差: 未実施（ET-3b対象）
+- 実走数・更新数 / 再利用数: ET-3aでは実走 `0`・更新 `0`（実案件の比較対象なし）
+- 処理時間 / 実装差分量・レビュー回数: ET-3a最小例 `31.42ms` / 全42試験 `29.038s`（実案件比較対象なしのため削減率は未測定）

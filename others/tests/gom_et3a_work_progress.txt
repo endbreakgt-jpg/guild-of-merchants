@@ -40,4 +40,10 @@ U0 既存監査対応と入力例 / U1 CLI / U2 回帰比較 / U3 独立検算 /
     - 輸送中消失（Day120 A `in_transit` 3→0） → `exit=1` (`c02_stock_transit:baseline`, day=120, owner=A)
     - 予約残留（全着後Day121に `RES1` 未解除） → `exit=1` (`c02_reservations:baseline`, day=121, reservation_id=RES1)
     - 必須資料一式欠落（`settlements` 欠落） → `exit=3` (`c02_cash_escrow:baseline`/`c02_settlement_uniqueness:baseline` が `未実施`)
-- 未達・再開点: 次は **U4**（全42試験の最終回帰、別out再分析一致、境界・`git diff --check`、提出資料 `summary`/`checks`/`reproduce`/`work_progress` 整備、PR #110 Ready for review化）。
+
+[完了] U4 最終回帰・再現性確認・提出資料整備（実装SHA d76e6665eb0e37287d2ed69364f471e0df31b304 / Godot起動0・更新0）
+- 全自動試験: `python3 -B -m unittest discover -s tools/economy_test_lab/tests -v` → **42/42 OK (29.038s)**（ET-1既存21件無改変＋ET-2既存13件無改変＋ET-3a新規8件）。
+- 別出力先再分析一致: `TestU4DeterminismAndAuditHygiene`（OK例・Day150/151再収束NG例）および同梱最小例CLI 2回実行（`31.42ms` / `31.11ms`, 入力 `15,213B`, 出力 `24,035B`, `summary.txt` `39行`）で判定・初差・`checks.json` 完全一致、元ツリー不変を確認。
+- 衛生・境界: `audit/*.py` の禁止importなし、`git diff --check` クリーン、変更は許可範囲（`tools/economy_test_lab/` と `others/tests/gom_et3a_*`）に厳密限定。
+- 成果物: `others/tests/gom_et3a_summary.txt`（<=80行）, `others/tests/gom_et3a_checks.txt`, `others/tests/gom_et3a_reproduce.txt`, `others/tests/gom_et3a_work_progress.txt`, `tools/economy_test_lab/README.md`。
+- 未達・申し送り: 実案件(#106)原本接続・T2/既存監査との実照合は **ET-3b** 対象（今回未実施）。3a合格は実案件C01〜C03の保証を含まない。PR #110 を Ready for review 化しレビュー待ち（`main` 未マージ）。
