@@ -673,6 +673,20 @@ def run_c02_reconciliation_for_role(
                                 "reason": "reserve_unknown_or_mismatched_shipment",
                                 "reservation_id": rv.reservation_id,
                                 "shipment_id": rv.shipment_id,
+                                "owner": rv.owner,
+                                "source": rv.loc.to_dict(),
+                            })
+                            continue
+                        expected_owner = sh["buyer"] if rv.kind == "buyer_order" else sh["seller"]
+                        if rv.owner != expected_owner:
+                            rv_issues.append({
+                                "day": d,
+                                "reason": "reserve_shipment_owner_mismatch",
+                                "reservation_id": rv.reservation_id,
+                                "shipment_id": rv.shipment_id,
+                                "kind": rv.kind,
+                                "owner": rv.owner,
+                                "expected_owner": expected_owner,
                                 "source": rv.loc.to_dict(),
                             })
                             continue
@@ -705,14 +719,65 @@ def run_c02_reconciliation_for_role(
                             "source": rv.loc.to_dict(),
                         })
                         continue
+                    if rv.shipment_id:
+                        sh = shipments.get(rv.shipment_id)
+                        if sh is None or sh["ship_day"] > d or sh["product"] != rv.product:
+                            rv_issues.append({
+                                "day": d,
+                                "reason": "release_unknown_or_mismatched_shipment",
+                                "reservation_id": rv.reservation_id,
+                                "shipment_id": rv.shipment_id,
+                                "expected_shipment_id": rs["shipment_id"] or None,
+                                "owner": rv.owner,
+                                "source": rv.loc.to_dict(),
+                            })
+                            continue
+                        expected_owner = sh["buyer"] if rv.kind == "buyer_order" else sh["seller"]
+                        if rv.owner != expected_owner:
+                            rv_issues.append({
+                                "day": d,
+                                "reason": "release_shipment_owner_mismatch",
+                                "reservation_id": rv.reservation_id,
+                                "shipment_id": rv.shipment_id,
+                                "kind": rv.kind,
+                                "owner": rv.owner,
+                                "expected_owner": expected_owner,
+                                "source": rv.loc.to_dict(),
+                            })
+                            continue
+                        if rs["shipment_id"] and rv.shipment_id != rs["shipment_id"]:
+                            rv_issues.append({
+                                "day": d,
+                                "reason": "release_shipment_mismatch",
+                                "reservation_id": rv.reservation_id,
+                                "shipment_id": rv.shipment_id,
+                                "expected_shipment_id": rs["shipment_id"],
+                                "owner": rv.owner,
+                                "source": rv.loc.to_dict(),
+                            })
+                            continue
                     if rv.delivery_id:
                         dl = deliveries.get(rv.delivery_id)
-                        if dl is None or dl["day"] != d or (rs["shipment_id"] and dl["shipment_id"] != rs["shipment_id"]):
+                        expected_dl_owner = (
+                            (dl["buyer"] if rv.kind == "buyer_order" else dl["seller"])
+                            if dl is not None
+                            else None
+                        )
+                        if (
+                            dl is None
+                            or dl["day"] != d
+                            or dl["product"] != rv.product
+                            or rv.owner != expected_dl_owner
+                            or (rs["shipment_id"] and dl["shipment_id"] != rs["shipment_id"])
+                            or (rv.shipment_id and dl["shipment_id"] != rv.shipment_id)
+                        ):
                             rv_issues.append({
                                 "day": d,
                                 "reason": "release_delivery_mismatch",
                                 "reservation_id": rv.reservation_id,
                                 "delivery_id": rv.delivery_id,
+                                "shipment_id": rv.shipment_id or rs["shipment_id"] or None,
+                                "owner": rv.owner,
                                 "source": rv.loc.to_dict(),
                             })
                             continue
@@ -777,7 +842,14 @@ def run_c02_reconciliation_for_role(
                         "source": rec.loc.to_dict(),
                     })
 
-        rv_issues.sort(key=lambda x: (int(x.get("day", 0)), str(x.get("owner", "")), str(x.get("reservation_id", ""))))
+        rv_issues.sort(
+            key=lambda x: (
+                int(x.get("day", 0)),
+                0 if x.get("reservation_id") else 1,
+                str(x.get("owner", "")),
+                str(x.get("reservation_id", "")),
+            )
+        )
         checks_reservations = make_check(
             f"c02_reservations:{role}",
             scope,

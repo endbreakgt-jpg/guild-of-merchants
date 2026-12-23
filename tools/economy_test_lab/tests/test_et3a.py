@@ -1304,5 +1304,243 @@ class TestU4DeterminismAndAuditHygiene(unittest.TestCase):
             self.assertLessEqual(len((out_ng_1 / "summary.txt").read_text(encoding="utf-8").splitlines()), 80)
 
 
+class TestET3aR1Fixes(unittest.TestCase):
+    def test_r1_1_buyer_order_and_seller_stock_owner_mismatch_via_public_cli(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+
+            # 1a) Exact R1-1 reviewer repro on minimal bundle copy:
+            #     Keep SH1 seller=A, buyer=B, but swap candidate buyer_order reserve/release owner B->A
+            #     AND swap candidate balances reserved rows between A and B so ledger matches reported balances.
+            plan_path, inp_dir, plan_doc = _copy_minimal_bundle(tdir / "r1_1_buyer_owner")
+            res_csv = inp_dir / "candidate_reservations.csv"
+            with res_csv.open("r", encoding="utf-8", newline="") as f:
+                r_rows = list(csv.reader(f))
+            for row in r_rows[1:]:
+                if row[3] == "RES1":
+                    row[5] = "A"  # owner B -> A while kind remains buyer_order on SH1 (seller=A, buyer=B)
+            with res_csv.open("w", encoding="utf-8", newline="") as f:
+                w = csv.writer(f, lineterminator="\n")
+                w.writerows(r_rows)
+
+            bal_csv = inp_dir / "candidate_balances.csv"
+            with bal_csv.open("r", encoding="utf-8", newline="") as f:
+                b_rows = list(csv.reader(f))
+            for row in b_rows[1:]:
+                if row[2] == "reserved":
+                    row[1] = "B" if row[1] == "A" else "A"
+            with bal_csv.open("w", encoding="utf-8", newline="") as f:
+                w = csv.writer(f, lineterminator="\n")
+                w.writerows(b_rows)
+
+            _rehash_plan_artifacts(plan_doc, inp_dir)
+            _write_plan(plan_path, plan_doc)
+            inp_snap = _snapshot_tree_strict(inp_dir)
+            out_dir = tdir / "out_r1_1"
+
+            cp = _run_cli(["audit", "--plan", str(plan_path), "--out", str(out_dir), "--json"])
+            self.assertEqual(cp.returncode, 1, cp.stdout + "\n" + cp.stderr)
+            parsed = json.loads(cp.stdout)
+            self.assertEqual(parsed["exit_code"], 1)
+            self.assertEqual(parsed["godot_runs"], 0)
+            self.assertEqual(parsed["new_updates"], 0)
+            self.assertEqual(_snapshot_tree_strict(inp_dir), inp_snap)
+
+            by_id = {
+                c["check_id"]: c
+                for c in json.loads((out_dir / "checks.json").read_text(encoding="utf-8"))["checks"]
+            }
+            for cid, chk in by_id.items():
+                if cid.startswith("raw_artifact:"):
+                    self.assertEqual(chk["status"], "OK", cid)
+            self.assertEqual(by_id["c02_reservations:baseline"]["status"], "OK")
+            cand_chk = by_id["c02_reservations:candidate"]
+            self.assertEqual(cand_chk["status"], "NG", cand_chk)
+            fd = cand_chk["first_diff"]
+            self.assertEqual(fd["day"], 120)
+            self.assertEqual(fd["reservation_id"], "RES1")
+            self.assertEqual(fd["shipment_id"], "SH1")
+            self.assertEqual(fd["kind"], "buyer_order")
+            self.assertEqual(fd["owner"], "A")
+            self.assertEqual(fd["expected_owner"], "B")
+            self.assertEqual(fd["reason"], "reserve_shipment_owner_mismatch")
+            self.assertEqual(fd["source"], {"file": "candidate_reservations.csv", "line": 2})
+
+            # 1b) Symmetric seller_stock linked to SH1 but owned by buyer B instead of seller A -> exit 1 via public CLI
+            in_ss = tdir / "r1_1_seller_stock"
+            in_ss.mkdir()
+            bal, txs, _rsv, stl = _make_basic_ab_c02_tables()
+            rsv_bad_seller = [
+                ("REV120_1", 120, "reserve", "RES1", "seller_stock", "B", "P1", 3, "SH1", ""),
+                ("REV121_1", 121, "release", "RES1", "seller_stock", "B", "P1", 3, "SH1", "DL1"),
+            ]
+            _write_csv(in_ss / "balances.csv", BALANCES_CSV_COLS, bal)
+            _write_csv(in_ss / "transactions.csv", TRANSACTIONS_CSV_COLS, txs)
+            _write_csv(in_ss / "reservations.csv", RESERVATIONS_CSV_COLS, rsv_bad_seller)
+            _write_csv(in_ss / "settlements.csv", SETTLEMENTS_CSV_COLS, stl)
+            p_ss = _write_plan(
+                tdir / "plan_r1_1_ss.json",
+                _build_c02_only_plan(
+                    case_id="r1_1_seller_stock_mismatch",
+                    input_dir_rel="r1_1_seller_stock",
+                    initial_day=119,
+                    updates=2,
+                    inp_dir=in_ss,
+                ),
+            )
+            out_ss = tdir / "out_r1_1_ss"
+            cp_ss = _run_cli(["audit", "--plan", str(p_ss), "--out", str(out_ss), "--json"])
+            self.assertEqual(cp_ss.returncode, 1, cp_ss.stdout + "\n" + cp_ss.stderr)
+            by_id_ss = {
+                c["check_id"]: c
+                for c in json.loads((out_ss / "checks.json").read_text(encoding="utf-8"))["checks"]
+            }
+            fd_ss = by_id_ss["c02_reservations:baseline"]["first_diff"]
+            self.assertEqual(fd_ss["day"], 120)
+            self.assertEqual(fd_ss["reservation_id"], "RES1")
+            self.assertEqual(fd_ss["reason"], "reserve_shipment_owner_mismatch")
+            self.assertEqual(fd_ss["owner"], "B")
+            self.assertEqual(fd_ss["expected_owner"], "A")
+            self.assertEqual(fd_ss["source"], {"file": "reservations.csv", "line": 2})
+
+    def test_r1_2_release_shipment_id_unknown_different_and_empty_via_public_cli(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+
+            # 2a) Exact R1-2 reviewer repro on minimal bundle copy:
+            #     Mutate ONLY candidate_reservations.csv Day 121 release shipment_id SH1 -> SH999 (RES1, DL1 unchanged).
+            plan_path, inp_dir, plan_doc = _copy_minimal_bundle(tdir / "r1_2_sh999")
+            res_csv = inp_dir / "candidate_reservations.csv"
+            with res_csv.open("r", encoding="utf-8", newline="") as f:
+                r_rows = list(csv.reader(f))
+            for row in r_rows[1:]:
+                if row[1] == "121" and row[2] == "release":
+                    row[8] = "SH999"
+            with res_csv.open("w", encoding="utf-8", newline="") as f:
+                w = csv.writer(f, lineterminator="\n")
+                w.writerows(r_rows)
+
+            _rehash_plan_artifacts(plan_doc, inp_dir)
+            _write_plan(plan_path, plan_doc)
+            inp_snap = _snapshot_tree_strict(inp_dir)
+            out_dir = tdir / "out_r1_2_sh999"
+
+            cp = _run_cli(["audit", "--plan", str(plan_path), "--out", str(out_dir), "--json"])
+            self.assertEqual(cp.returncode, 1, cp.stdout + "\n" + cp.stderr)
+            parsed = json.loads(cp.stdout)
+            self.assertEqual(parsed["exit_code"], 1)
+            self.assertEqual(parsed["godot_runs"], 0)
+            self.assertEqual(parsed["new_updates"], 0)
+            self.assertEqual(_snapshot_tree_strict(inp_dir), inp_snap)
+
+            by_id = {
+                c["check_id"]: c
+                for c in json.loads((out_dir / "checks.json").read_text(encoding="utf-8"))["checks"]
+            }
+            for cid, chk in by_id.items():
+                if cid.startswith("raw_artifact:"):
+                    self.assertEqual(chk["status"], "OK", cid)
+            self.assertEqual(by_id["c02_reservations:baseline"]["status"], "OK")
+            cand_chk = by_id["c02_reservations:candidate"]
+            self.assertEqual(cand_chk["status"], "NG", cand_chk)
+            fd = cand_chk["first_diff"]
+            self.assertEqual(fd["day"], 121)
+            self.assertEqual(fd["reservation_id"], "RES1")
+            self.assertEqual(fd["shipment_id"], "SH999")
+            self.assertEqual(fd["expected_shipment_id"], "SH1")
+            self.assertEqual(fd["reason"], "release_unknown_or_mismatched_shipment")
+            self.assertEqual(fd["source"], {"file": "candidate_reservations.csv", "line": 3})
+
+            # 2b) Existing DIFFERENT shipment_id (SH2 instead of SH1) on release -> exit 1 via public CLI
+            in_diff = tdir / "r1_2_diff_sh"
+            in_diff.mkdir()
+            bal2 = [
+                # Day 120: A ships SH1(3) + SH2(1) -> stock 10->6, in_transit 4; B cash 20->12, escrow 8, reserved 4
+                (120, "A", "cash", "G", 100, 100, "G"),
+                (120, "A", "escrow", "G", 0, 0, "G"),
+                (120, "A", "stock", "P1", 10, 6, "qty"),
+                (120, "A", "in_transit", "P1", 0, 4, "qty"),
+                (120, "A", "reserved", "P1", 0, 0, "qty"),
+                (120, "B", "cash", "G", 20, 12, "G"),
+                (120, "B", "escrow", "G", 0, 8, "G"),
+                (120, "B", "stock", "P1", 0, 0, "qty"),
+                (120, "B", "in_transit", "P1", 0, 0, "qty"),
+                (120, "B", "reserved", "P1", 0, 4, "qty"),
+                # Day 121: SH1 arrives (DL1, qty=3, settle 6G); SH2 remains in transit (1)
+                (121, "A", "cash", "G", 100, 106, "G"),
+                (121, "A", "escrow", "G", 0, 0, "G"),
+                (121, "A", "stock", "P1", 6, 6, "qty"),
+                (121, "A", "in_transit", "P1", 4, 1, "qty"),
+                (121, "A", "reserved", "P1", 0, 0, "qty"),
+                (121, "B", "cash", "G", 12, 12, "G"),
+                (121, "B", "escrow", "G", 8, 2, "G"),
+                (121, "B", "stock", "P1", 0, 3, "qty"),
+                (121, "B", "in_transit", "P1", 0, 0, "qty"),
+                (121, "B", "reserved", "P1", 4, 1, "qty"),
+            ]
+            txs2 = [
+                ("TX120_1", 120, "ship", "SH1", "", "P1", 3, "A", "B", "RT01", 0, "ship_sh1"),
+                ("TX120_2", 120, "ship", "SH2", "", "P1", 1, "A", "B", "RT01", 0, "ship_sh2"),
+                ("TX121_1", 121, "deliver", "SH1", "DL1", "P1", 3, "A", "B", "RT01", 0, "deliver_sh1"),
+            ]
+            rsv2 = [
+                ("REV120_1", 120, "reserve", "RES1", "buyer_order", "B", "P1", 3, "SH1", ""),
+                ("REV120_2", 120, "reserve", "RES2", "buyer_order", "B", "P1", 1, "SH2", ""),
+                # Wrong existing shipment_id SH2 on release of RES1 (origin SH1, delivery DL1)!
+                ("REV121_1", 121, "release", "RES1", "buyer_order", "B", "P1", 3, "SH2", "DL1"),
+            ]
+            stl2 = [
+                ("STL120_1", 120, "deposit", "ESC1", "SH1", "", "B", "A", 6),
+                ("STL120_2", 120, "deposit", "ESC2", "SH2", "", "B", "A", 2),
+                ("STL121_1", 121, "settle", "ESC1", "SH1", "DL1", "B", "A", 6),
+            ]
+            _write_csv(in_diff / "balances.csv", BALANCES_CSV_COLS, bal2)
+            _write_csv(in_diff / "transactions.csv", TRANSACTIONS_CSV_COLS, txs2)
+            _write_csv(in_diff / "reservations.csv", RESERVATIONS_CSV_COLS, rsv2)
+            _write_csv(in_diff / "settlements.csv", SETTLEMENTS_CSV_COLS, stl2)
+            p_diff = _write_plan(
+                tdir / "plan_r1_2_diff.json",
+                _build_c02_only_plan(
+                    case_id="r1_2_diff_existing_shipment",
+                    input_dir_rel="r1_2_diff_sh",
+                    initial_day=119,
+                    updates=2,
+                    inp_dir=in_diff,
+                ),
+            )
+            out_diff = tdir / "out_r1_2_diff"
+            cp_diff = _run_cli(["audit", "--plan", str(p_diff), "--out", str(out_diff), "--json"])
+            self.assertEqual(cp_diff.returncode, 1, cp_diff.stdout + "\n" + cp_diff.stderr)
+            by_id_diff = {
+                c["check_id"]: c
+                for c in json.loads((out_diff / "checks.json").read_text(encoding="utf-8"))["checks"]
+            }
+            fd_diff = by_id_diff["c02_reservations:baseline"]["first_diff"]
+            self.assertEqual(fd_diff["day"], 121)
+            self.assertEqual(fd_diff["reservation_id"], "RES1")
+            self.assertEqual(fd_diff["shipment_id"], "SH2")
+            self.assertEqual(fd_diff["expected_shipment_id"], "SH1")
+            self.assertEqual(fd_diff["reason"], "release_shipment_mismatch")
+            self.assertEqual(fd_diff["source"], {"file": "reservations.csv", "line": 4})
+
+            # 2c) Optional shipment_id left empty on release MUST preserve existing valid behavior (exit 0 via public CLI)
+            plan_opt, inp_opt, doc_opt = _copy_minimal_bundle(tdir / "r1_2_opt_empty")
+            res_opt = inp_opt / "candidate_reservations.csv"
+            with res_opt.open("r", encoding="utf-8", newline="") as f:
+                o_rows = list(csv.reader(f))
+            for row in o_rows[1:]:
+                if row[1] == "121" and row[2] == "release":
+                    row[8] = ""
+            with res_opt.open("w", encoding="utf-8", newline="") as f:
+                w = csv.writer(f, lineterminator="\n")
+                w.writerows(o_rows)
+            _rehash_plan_artifacts(doc_opt, inp_opt)
+            _write_plan(plan_opt, doc_opt)
+            out_opt = tdir / "out_r1_2_opt"
+            cp_opt = _run_cli(["audit", "--plan", str(plan_opt), "--out", str(out_opt), "--json"])
+            self.assertEqual(cp_opt.returncode, 0, cp_opt.stdout + "\n" + cp_opt.stderr)
+            self.assertEqual(json.loads(cp_opt.stdout)["exit_code"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()
