@@ -1,0 +1,507 @@
+"""ET-2 unit and mock-subprocess tests covering B01, B04a-d, and B03 reuse (ZERO Godot runs)."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from typing import Callable
+
+from tools.economy_test_lab import repo_root
+from tools.economy_test_lab.runner.adapters import get_adapter
+from tools.economy_test_lab.runner.executor import ExecutionRequest, ExecutionResult, SubprocessExecutor
+from tools.economy_test_lab.runner.godot_probe import GodotInfo, GodotProbeError, check_supported_runtime_platform
+from tools.economy_test_lab.runner.ledger import (
+    compute_execution_key,
+    empty_ledger,
+    file_sha256,
+    load_ledger,
+    save_ledger,
+    write_atomic_json,
+)
+from tools.economy_test_lab.runner.constants import (
+    RUNNER_EXPECTED_GODOT_VERSION,
+    RUNNER_SOURCE_SHA,
+    S4_EXPECTED_FINAL_DIGEST,
+    S4_EXPECTED_FOOTER,
+    S4_EXPECTED_GEO,
+    S4_EXPECTED_MASTER_FP,
+    S4_EXPECTED_QUEUE,
+)
+from tools.economy_test_lab.runner.engine import execute_runner_command
+from tools.economy_test_lab.runner.plan import (
+    RunnerCondition,
+    load_and_validate_runner_plan,
+    validate_runner_plan_data,
+)
+
+REPO = repo_root()
+S4_PLAN = REPO / "tools" / "economy_test_lab" / "examples" / "infra_s4.json"
+ET1_PLAN = REPO / "tools" / "economy_test_lab" / "examples" / "infra_queue.json"
+
+
+def _load_s4_dict() -> dict:
+    return json.loads(S4_PLAN.read_text(encoding="utf-8"))
+
+
+def _write_json(path: Path, obj: object) -> Path:
+    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
+    return path
+
+
+def _make_valid_s4_jsonl_lines(
+    *,
+    seed: int = 40401,
+    initial_day: int = 119,
+    updates: int = 8,
+    queue: dict | None = None,
+    master_fp: str = S4_EXPECTED_MASTER_FP,
+    geo: str = S4_EXPECTED_GEO,
+    footer: dict | None = None,
+    final_digest: str = S4_EXPECTED_FINAL_DIGEST,
+) -> list[str]:
+    q = S4_EXPECTED_QUEUE if queue is None else queue
+    ft = S4_EXPECTED_FOOTER if footer is None else footer
+    header = {
+        "seed": seed,
+        "scale": "infra8",
+        "initial": {"day": initial_day, "bg": {}, "launch": {"queue": q}},
+        "master": {"fingerprint": master_fp},
+        "geo": geo,
+    }
+    lines = [json.dumps(header, ensure_ascii=False)]
+    for d in range(initial_day + 1, initial_day + updates + 1):
+        row = {"day": d, "digest": final_digest if d == initial_day + updates else f"d_{d}"}
+        lines.append(json.dumps(row, ensure_ascii=False))
+    lines.append(json.dumps(ft, ensure_ascii=False))
+    return lines
+
+
+def _make_valid_s4_log(end_day: int = 127, version: str = RUNNER_EXPECTED_GODOT_VERSION) -> str:
+    return f"Godot Engine v{version} - https://godotengine.org\nautonomy PASS {end_day}\n"
+
+
+def _fake_godot_info(tmp_dir: Path) -> GodotInfo:
+    fake_bin = tmp_dir / "fake_godot"
+    if not fake_bin.exists():
+        fake_bin.write_bytes(b"FAKE_GODOT_BINARY_FOR_MOCK_TEST")
+    return GodotInfo(
+        path=str(fake_bin.resolve()),
+        version=RUNNER_EXPECTED_GODOT_VERSION,
+        binary_sha256=file_sha256(fake_bin),
+        platform_system="Linux",
+        platform_machine="x86_64",
+    )
+
+
+class FakeExecutor:
+    def __init__(self, handler: Callable[[ExecutionRequest], ExecutionResult]) -> None:
+        self._handler = handler
+        self.calls: list[ExecutionRequest] = []
+
+    def run(self, req: ExecutionRequest, on_start: Callable[[int], None] | None = None) -> ExecutionResult:
+        self.calls.append(req)
+        if on_start is not None:
+            on_start(12345)
+        return self._handler(req)
+
+
+def _ok_export(_root: Path, _sha: str, target: Path) -> dict:
+    target.mkdir(parents=True, exist_ok=False)
+    return {"commit_sha": _sha, "exported_files": 0}
+
+
+def _ok_cache(_root: Path, _project: Path) -> dict:
+    return {"status": "mock", "source": "mock", "sha256": None}
+
+
+def _run_cli(args: list[str], extra_flags: list[str] | None = None) -> subprocess.CompletedProcess[str]:
+    cmd = [sys.executable, "-B"] + (extra_flags or []) + ["-m", "tools.economy_test_lab", *args]
+    return subprocess.run(cmd, cwd=str(REPO), capture_output=True, text=True, encoding="utf-8", check=False)
+
+
+class TestB01PlanAndIsolation(unittest.TestCase):
+    def test_sample_plan_valid_and_plan_does_not_launch_godot(self) -> None:
+        p = load_and_validate_runner_plan(S4_PLAN)
+        self.assertEqual(p.profile, "infra_queue_s4_v1")
+        self.assertEqual(p.max_runs, 1)
+        self.assertEqual(p.max_updates, 8)
+
+        with tempfile.TemporaryDirectory() as td:
+            out = Path(td) / "ET 例"
+            cp = _run_cli(["plan", "--plan", str(S4_PLAN), "--out", str(out), "--json"])
+            self.assertEqual(cp.returncode, 0, cp.stderr)
+            parsed = json.loads(cp.stdout)
+            self.assertEqual(parsed["exit_code"], 0)
+            self.assertEqual(parsed["godot_runs"], 0)
+            self.assertEqual(parsed["godot_version_probes"], 0)
+            self.assertEqual(parsed["max_additional_runs"], 1)
+            self.assertEqual(parsed["max_additional_updates"], 8)
+            self.assertTrue((out / "plan.json").is_file())
+
+            # Different plan in same out dir must NOT overwrite existing plan.json (exit 2)
+            cfg2 = _load_s4_dict()
+            cfg2["max_runs"] = 0
+            cfg2["max_updates"] = 0
+            p2 = _write_json(Path(td) / "p2.json", cfg2)
+            res2 = execute_runner_command("plan", p2, out, base_root=REPO)
+            self.assertEqual(res2["exit_code"], 2)
+
+    def test_reject_invalid_v2_plans_and_cross_version_ops(self) -> None:
+        base = _load_s4_dict()
+        mutations = [
+            ("unknown_key", lambda d: d.update({"cmd": "rm -rf /"})),
+            ("bool_max_runs", lambda d: d.update({"max_runs": True})),
+            ("bool_updates", lambda d: d["conditions"][0].update({"updates": True})),
+            ("over_max_runs", lambda d: d.update({"max_runs": 2})),
+            ("over_max_updates", lambda d: d.update({"max_updates": 9})),
+            ("over_timeout", lambda d: d.update({"timeout_seconds": 301})),
+            ("zero_timeout", lambda d: d.update({"timeout_seconds": 0})),
+            ("over_output_bytes", lambda d: d.update({"max_output_bytes": 134217729})),
+            ("wrong_source_sha", lambda d: d.update({"source_sha": "0" * 40})),
+            ("wrong_mode", lambda d: d["conditions"][0].update({"mode": "I2"})),
+            ("wrong_seed", lambda d: d["conditions"][0].update({"seed": 12345})),
+            ("wrong_updates", lambda d: d["conditions"][0].update({"updates": 60})),
+            ("two_conditions_public", lambda d: d["conditions"].append({"id": "s5", "mode": "I5", "seed": 40401, "initial_day": 119, "updates": 8})),
+            ("unsafe_cond_id", lambda d: d["conditions"][0].update({"id": "../s4"})),
+        ]
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            for label, mut in mutations:
+                with self.subTest(label=label):
+                    d = json.loads(json.dumps(base))
+                    mut(d)
+                    pf = _write_json(tdir / f"{label}.json", d)
+                    res = execute_runner_command("plan", pf, tdir / f"out_{label}", base_root=REPO)
+                    self.assertEqual(res["exit_code"], 2, f"{label}: {res}")
+
+            # Duplicate JSON key rejected with 2
+            dup = tdir / "dup.json"
+            dup.write_text(S4_PLAN.read_text(encoding="utf-8").replace('"max_runs": 1,', '"max_runs": 1, "max_runs": 1,', 1), encoding="utf-8")
+            self.assertEqual(execute_runner_command("plan", dup, tdir / "out_dup", base_root=REPO)["exit_code"], 2)
+
+            # ET-1 operations rejected on v2 plan (exit 2)
+            for op in ("analyze", "compare", "export"):
+                cp = _run_cli([op, "--plan", str(S4_PLAN), "--out", str(tdir / f"cross_{op}"), "--json"])
+                self.assertEqual(cp.returncode, 2)
+                self.assertEqual(json.loads(cp.stdout)["exit_code"], 2)
+
+            # ET-1 v1 plan still rejects run/resume (exit 2)
+            for op in ("run", "resume"):
+                cp = _run_cli([op, "--plan", str(ET1_PLAN), "--out", str(tdir / f"v1_{op}"), "--json"])
+                self.assertEqual(cp.returncode, 2)
+
+            # Python -O (assert disabled) rejected with 2 on run/resume
+            cp_o = _run_cli(["run", "--plan", str(S4_PLAN), "--out", str(tdir / "opt_out"), "--json"], extra_flags=["-O"])
+            self.assertEqual(cp_o.returncode, 2)
+            self.assertEqual(json.loads(cp_o.stdout)["exit_code"], 2)
+
+            # Unplanned run (missing plan.json) -> exit 3
+            res_unp = execute_runner_command("run", S4_PLAN, tdir / "unplanned", base_root=REPO)
+            self.assertEqual(res_unp["exit_code"], 3)
+
+            # Unsupported OS rejected before launch (exit 2)
+            with self.assertRaises(GodotProbeError):
+                check_supported_runtime_platform(system_override="Windows", machine_override="AMD64")
+
+    def test_isolation_rejects_repo_output_symlinks_lock_and_checks_argv(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            # Output inside repo rejected with 2
+            res_in = execute_runner_command("plan", S4_PLAN, REPO / "others" / "tests" / "_forbidden_et2", base_root=REPO)
+            self.assertEqual(res_in["exit_code"], 2)
+
+            # Parent symlink alias/subdir (abs & rel) rejected with 2
+            dest = tdir / "dest"
+            dest.mkdir()
+            alias = tdir / "alias"
+            alias.symlink_to(dest)
+            res_sym = execute_runner_command("plan", S4_PLAN, alias / "sub", base_root=REPO)
+            self.assertEqual(res_sym["exit_code"], 2)
+            self.assertEqual(list(dest.iterdir()), [])
+
+            # Lock contention rejected with 2
+            locked = tdir / "locked"
+            locked.mkdir()
+            (locked / ".et1_lock").write_text('{"pid": 999999}', encoding="utf-8")
+            self.assertEqual(execute_runner_command("plan", S4_PLAN, locked, base_root=REPO)["exit_code"], 2)
+
+            # Verify exact argv matches 5d run.sh s4 invocation
+            adapter = get_adapter("infra_queue_s4_v1")
+            cond = RunnerCondition(id="s4", mode="I4", seed=40401, initial_day=119, updates=8)
+            argv = adapter.build_argv("/bin/godot43", Path("/tmp/a/s4.jsonl"), cond)
+            self.assertEqual(
+                argv,
+                (
+                    "/bin/godot43",
+                    "--headless",
+                    "--script",
+                    "others/tests/gom_c02c_mr5b2e1a5d_infra_queue_run.gd",
+                    "--",
+                    "/tmp/a/s4.jsonl",
+                    "8",
+                    "--mr5b2a=relay_v1",
+                    "--mr5b2b=auto_v1",
+                    "--mr5b2c=guard_v1",
+                    "--mr5bb=background_v1",
+                    "--mr5bb-factor=0.025",
+                    "--mr5b2e1a2=reposition_v1",
+                    "--mr5b2e1a5=infra8",
+                    "--mr5b2e1a5d=i4",
+                ),
+            )
+
+
+class TestB04FaultInjectionAndMockRecovery(unittest.TestCase):
+    def test_04a_s4_audit_faults_detected(self) -> None:
+        adapter = get_adapter("infra_queue_s4_v1")
+        cond = RunnerCondition(id="s4", mode="I4", seed=40401, initial_day=119, updates=8)
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            jp = d / "s4.jsonl"
+            lp = d / "s4.log"
+
+            def run_case(log_txt: bytes | str, jsonl_txt: bytes | str, exit_code: int = 0, reason: str = "completed") -> dict:
+                lp.write_bytes(log_txt if isinstance(log_txt, bytes) else log_txt.encode("utf-8"))
+                jp.write_bytes(jsonl_txt if isinstance(jsonl_txt, bytes) else jsonl_txt.encode("utf-8"))
+                return adapter.audit_attempt(
+                    attempt_dir=d, condition=cond, jsonl_path=jp, log_path=lp,
+                    exec_exit_code=exit_code, terminated_reason=reason, run_external_5d_audit=False,
+                )
+
+            ok_log = _make_valid_s4_log()
+            ok_lines = _make_valid_s4_jsonl_lines()
+            ok_jsonl = "\n".join(ok_lines) + "\n"
+
+            base_res = run_case(ok_log, ok_jsonl)
+            self.assertFalse(base_res["has_ng"], base_res["checks"])
+
+            fault_cases = [
+                ("wrong_pass_day", _make_valid_s4_log(end_day=126), ok_jsonl, 0, "completed", "log_pass_line"),
+                ("dup_pass_line", ok_log + "autonomy PASS 127\n", ok_jsonl, 0, "completed", "log_pass_line"),
+                ("error_in_log", ok_log + "ERROR: boom\n", ok_jsonl, 0, "completed", "log_no_error"),
+                ("nonzero_exit", ok_log, ok_jsonl, 1, "nonzero_exit", "exec_status"),
+                ("header_queue_mismatch", ok_log, "\n".join(_make_valid_s4_jsonl_lines(queue={"mode": "i2", "factor": 1, "preserve": False, "threshold": 7})) + "\n", 0, "completed", "header_contract"),
+                ("truncated_jsonl", ok_log, "\n".join(ok_lines[:5]) + "\n", 0, "completed", "jsonl_record_structure"),
+                ("dup_day", ok_log, "\n".join(ok_lines[:-1] + [ok_lines[3]] + [ok_lines[-1]]) + "\n", 0, "completed", "daily_sequence"),
+                ("missing_day", ok_log, "\n".join(ok_lines[:3] + ok_lines[4:]) + "\n", 0, "completed", "daily_sequence"),
+                ("missing_footer", ok_log, "\n".join(ok_lines[:-1]) + "\n", 0, "completed", "footer_contract"),
+                ("dup_footer", ok_log, "\n".join(ok_lines + [ok_lines[-1]]) + "\n", 0, "completed", "jsonl_record_structure"),
+                ("trailing_after_footer", ok_log, "\n".join(ok_lines + ['{"extra":1}']) + "\n", 0, "completed", "jsonl_record_structure"),
+                ("footer_day_mismatch", ok_log, "\n".join(_make_valid_s4_jsonl_lines(footer={"complete": True, "day": 126, "rng": 197902706})) + "\n", 0, "completed", "footer_contract"),
+                ("footer_rng_mismatch", ok_log, "\n".join(_make_valid_s4_jsonl_lines(footer={"complete": True, "day": 127, "rng": 999})) + "\n", 0, "completed", "footer_contract"),
+                ("final_digest_mismatch", ok_log, "\n".join(_make_valid_s4_jsonl_lines(final_digest="bad_digest")) + "\n", 0, "completed", "final_digest"),
+                ("nan_in_jsonl", ok_log, ok_jsonl + '{"day":NaN}\n', 0, "completed", "jsonl_integrity"),
+                ("invalid_utf8_jsonl", ok_log, b"\xff\xfe\x80", 0, "completed", "jsonl_integrity"),
+                ("invalid_utf8_log", b"\xff\xfe\x80", ok_jsonl, 0, "completed", "log_integrity"),
+            ]
+            for label, l_txt, j_txt, rc, rsn, expected_ng in fault_cases:
+                with self.subTest(fault=label):
+                    res = run_case(l_txt, j_txt, rc, rsn)
+                    self.assertTrue(res["has_ng"], f"{label} was not flagged NG")
+                    by_id = {c["check_id"]: c for c in res["checks"]}
+                    self.assertEqual(by_id[expected_ng]["status"], "NG", f"{label}: {by_id[expected_ng]}")
+
+    def test_04b_timeout_output_limit_and_launch_error(self) -> None:
+        exe = SubprocessExecutor()
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            # 1) Timeout kills subprocess group cleanly (including child sleep)
+            log_t = d / "timeout.log"
+            pid_file = d / "child.pid"
+            req_t = ExecutionRequest(
+                argv=(sys.executable, "-c", f"import subprocess, time, pathlib; p=subprocess.Popen(['sleep','30']); pathlib.Path({str(pid_file)!r}).write_text(str(p.pid)); time.sleep(30)"),
+                cwd=d, env=dict(os.environ), log_path=log_t, monitored_files=(log_t,),
+                timeout_seconds=0.4, max_output_bytes=1024 * 1024, poll_interval_seconds=0.05, kill_grace_seconds=0.5,
+            )
+            res_t = exe.run(req_t)
+            self.assertEqual(res_t.terminated_reason, "timeout")
+            self.assertGreaterEqual(res_t.elapsed_seconds, 0.35)
+            if pid_file.exists():
+                child_pid = int(pid_file.read_text())
+                time.sleep(0.1)
+                with self.assertRaises(ProcessLookupError):
+                    os.kill(child_pid, 0)
+
+            # 2) Output byte limit stops runaway writer cleanly
+            log_o = d / "out_lim.log"
+            jsonl_o = d / "out_lim.jsonl"
+            req_o = ExecutionRequest(
+                argv=(sys.executable, "-c", f"import time; f=open({str(jsonl_o)!r},'ab');\nfor _ in range(200): f.write(b'x'*4096); f.flush(); time.sleep(0.02)"),
+                cwd=d, env=dict(os.environ), log_path=log_o, monitored_files=(jsonl_o, log_o),
+                timeout_seconds=10.0, max_output_bytes=16384, poll_interval_seconds=0.05, kill_grace_seconds=0.5,
+            )
+            res_o = exe.run(req_o)
+            self.assertEqual(res_o.terminated_reason, "output_limit")
+            self.assertGreater(res_o.output_bytes, 16384)
+
+            # 3) Launch error returns launch_error
+            req_l = ExecutionRequest(
+                argv=(str(d / "no_such_binary_xyz"),),
+                cwd=d, env=dict(os.environ), log_path=d / "launch.log", monitored_files=(d / "launch.log",),
+                timeout_seconds=5.0, max_output_bytes=1024,
+            )
+            res_l = exe.run(req_l)
+            self.assertEqual(res_l.terminated_reason, "launch_error")
+
+    def test_04c_two_condition_partial_failure_resume_no_rerun_and_budget_hold(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            out = tdir / "two_cond"
+            fake_g = _fake_godot_info(tdir)
+            plan_data = {
+                "version": 2, "profile": "infra_queue_s4_v1", "source_sha": RUNNER_SOURCE_SHA,
+                "conditions": [
+                    {"id": "c1", "mode": "I4", "seed": 40401, "initial_day": 119, "updates": 8},
+                    {"id": "c2", "mode": "I4", "seed": 40401, "initial_day": 119, "updates": 8},
+                ],
+                "max_runs": 2, "max_updates": 16, "timeout_seconds": 30, "max_output_bytes": 1024 * 1024,
+            }
+            p_v2 = validate_runner_plan_data(plan_data, allow_internal_conditions=True, max_runs_limit=2, max_updates_limit=16)
+
+            def _handler_first(req: ExecutionRequest) -> ExecutionResult:
+                jsonl = req.monitored_files[0]
+                if "c1" in str(jsonl):
+                    jsonl.write_text("\n".join(_make_valid_s4_jsonl_lines()) + "\n", encoding="utf-8")
+                    req.log_path.write_text(_make_valid_s4_log(), encoding="utf-8")
+                    return ExecutionResult(exit_code=0, terminated_reason="completed", elapsed_seconds=0.1, output_bytes=100)
+                req.log_path.write_text("partial", encoding="utf-8")
+                return ExecutionResult(exit_code=-15, terminated_reason="timeout", elapsed_seconds=0.5, output_bytes=7)
+
+            exe1 = FakeExecutor(_handler_first)
+            self.assertEqual(execute_runner_command("plan", S4_PLAN, out, base_root=REPO, plan_override=p_v2)["exit_code"], 0)
+            r1 = execute_runner_command(
+                "run", S4_PLAN, out, base_root=REPO, plan_override=p_v2, executor=exe1,
+                godot_probe_fn=lambda: fake_g, run_external_5d_audit=False,
+                export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r1["exit_code"], 3)
+            self.assertEqual(r1["godot_runs"], 2)
+            self.assertEqual(r1["budget"]["runs_reserved"], 2)
+            self.assertEqual(r1["budget"]["updates_reserved"], 16)
+
+            # Resume with SAME exhausted budget -> c1 reused (0 runs), c2 held_budget (3)
+            exe2 = FakeExecutor(_handler_first)
+            r_hold = execute_runner_command(
+                "resume", S4_PLAN, out, base_root=REPO, plan_override=p_v2, executor=exe2,
+                godot_probe_fn=lambda: fake_g, run_external_5d_audit=False,
+                export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r_hold["exit_code"], 3)
+            self.assertEqual(r_hold["godot_runs"], 0)
+            self.assertEqual(r_hold["reused_conditions"], 1)
+            self.assertEqual(len(exe2.calls), 0)
+
+            # Simulate explicit new budget permit (max_runs=3, max_updates=24) -> c1 reused (0), c2 runs as attempt_0002!
+            p_v2_more = validate_runner_plan_data(
+                {**plan_data, "max_runs": 3, "max_updates": 24},
+                allow_internal_conditions=True, max_runs_limit=3, max_updates_limit=24,
+            )
+            write_atomic_json(out / "plan.json", {"plan_fingerprint": p_v2_more.fingerprint, "plan": p_v2_more.to_dict()})
+            lg = load_ledger(out / "ledger.json")
+            lg["plan_fingerprint"] = p_v2_more.fingerprint
+            save_ledger(out / "ledger.json", lg)
+
+            def _handler_ok(req: ExecutionRequest) -> ExecutionResult:
+                jsonl = req.monitored_files[0]
+                jsonl.write_text("\n".join(_make_valid_s4_jsonl_lines()) + "\n", encoding="utf-8")
+                req.log_path.write_text(_make_valid_s4_log(), encoding="utf-8")
+                return ExecutionResult(exit_code=0, terminated_reason="completed", elapsed_seconds=0.1, output_bytes=100)
+
+            exe3 = FakeExecutor(_handler_ok)
+            r_ok = execute_runner_command(
+                "resume", S4_PLAN, out, base_root=REPO, plan_override=p_v2_more, executor=exe3,
+                godot_probe_fn=lambda: fake_g, run_external_5d_audit=False,
+                export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r_ok["exit_code"], 0, r_ok)
+            self.assertEqual(r_ok["godot_runs"], 1)
+            self.assertEqual(r_ok["reused_conditions"], 1)
+            self.assertEqual(r_ok["conditions"][1]["attempt_id"], "attempt_0002")
+
+    def test_04d_and_b03_reuse_reaudit_and_corruption_without_godot_probe(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            out = tdir / "reuse"
+            fake_g = _fake_godot_info(tdir)
+            probe_calls = [0]
+
+            def _probe() -> GodotInfo:
+                probe_calls[0] += 1
+                return fake_g
+
+            def _ok_exec(req: ExecutionRequest) -> ExecutionResult:
+                jsonl = req.monitored_files[0]
+                jsonl.write_text("\n".join(_make_valid_s4_jsonl_lines()) + "\n", encoding="utf-8")
+                req.log_path.write_text(_make_valid_s4_log(), encoding="utf-8")
+                return ExecutionResult(exit_code=0, terminated_reason="completed", elapsed_seconds=0.2, output_bytes=200)
+
+            exe = FakeExecutor(_ok_exec)
+            self.assertEqual(execute_runner_command("plan", S4_PLAN, out, base_root=REPO)["exit_code"], 0)
+            r1 = execute_runner_command(
+                "run", S4_PLAN, out, base_root=REPO, executor=exe, godot_probe_fn=_probe,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r1["exit_code"], 0)
+            self.assertEqual(r1["godot_runs"], 1)
+            self.assertEqual(probe_calls[0], 1)
+
+            # Reuse: 0 Godot runs AND 0 version probes!
+            r2 = execute_runner_command(
+                "run", S4_PLAN, out, base_root=REPO, executor=exe, godot_probe_fn=_probe,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r2["exit_code"], 0)
+            self.assertEqual(r2["godot_runs"], 0)
+            self.assertEqual(r2["godot_version_probes"], 0)
+            self.assertEqual(r2["reused_conditions"], 1)
+            self.assertEqual(probe_calls[0], 1)
+
+            # Audit version change -> re-audit ONLY (0 Godot runs, 0 probes!)
+            r3 = execute_runner_command(
+                "run", S4_PLAN, out, base_root=REPO, executor=exe, godot_probe_fn=_probe,
+                audit_def_version="et2-s4-audit-v2", run_external_5d_audit=False,
+                export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r3["exit_code"], 0)
+            self.assertEqual(r3["godot_runs"], 0)
+            self.assertEqual(r3["godot_version_probes"], 0)
+            self.assertEqual(r3["reaudited_conditions"], 1)
+
+            # Corrupt audit_complete.json with invalid UTF-8 -> re-audit ONLY (0 Godot runs!)
+            att_dir = out / r1["conditions"][0]["attempt_rel_dir"]
+            (att_dir / "audit_complete.json").write_bytes(b"\xff\xfe\x80bad")
+            r4 = execute_runner_command(
+                "resume", S4_PLAN, out, base_root=REPO, executor=exe, godot_probe_fn=_probe,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r4["exit_code"], 0)
+            self.assertEqual(r4["godot_runs"], 0)
+            self.assertEqual(r4["reaudited_conditions"], 1)
+
+            # Corrupt raw JSONL -> does NOT reuse old OK, budget exhausted -> held (exit 3)
+            (att_dir / "s4.jsonl").write_bytes(b"\xff\xfe\x80corrupt")
+            r5 = execute_runner_command(
+                "resume", S4_PLAN, out, base_root=REPO, executor=exe, godot_probe_fn=_probe,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r5["exit_code"], 3)
+            self.assertEqual(r5["godot_runs"], 0)
+
+            # Corrupted ledger.json -> exit 2
+            (out / "ledger.json").write_bytes(b"\xff\xfe\x80corrupt")
+            r6 = execute_runner_command(
+                "resume", S4_PLAN, out, base_root=REPO, executor=exe, godot_probe_fn=_probe,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r6["exit_code"], 2)
+
+
+if __name__ == "__main__":
+    unittest.main()

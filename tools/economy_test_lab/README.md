@@ -78,3 +78,26 @@ py -3 -B -m tools.economy_test_lab export `
 ```bash
 python3 -B -m unittest discover -s tools/economy_test_lab/tests
 ```
+
+## ET-2: Godot 共通実行管理（Plan v2）
+
+既存の `#104` `MR-5b-2e-1a-5d` 短期 I4 試験（`s4`: `seed=40401`, Day `119->127`, 8更新）を隔離実行・台帳管理・再利用するモードです。**実走は Linux x86_64・公式 `Godot 4.3.stable.official.77dcf97d8` 限定**（Windows 実走は対象外、ET-1 の CSV 再分析機能は引き続き他 OS でも利用可）。
+
+```bash
+# 1. 計画確定（Godot起動・importなし。--out はリポジトリ外の専用領域）
+python3 -B -m tools.economy_test_lab plan --plan tools/economy_test_lab/examples/infra_s4.json --out /tmp/et2_out --json
+
+# 2. 隔離実行（予算内・再利用可能なら Godot 起動 0 / 版確認 0）
+python3 -B -m tools.economy_test_lab run --plan tools/economy_test_lab/examples/infra_s4.json --out /tmp/et2_out --json
+
+# 3. 台帳ベースの再開・再検算・再利用
+python3 -B -m tools.economy_test_lab resume --plan tools/economy_test_lab/examples/infra_s4.json --out /tmp/et2_out --json
+```
+
+### 運用ルール・既知の挙動
+- `plan` は `max_runs` / `max_updates` 等の予算と `#104` ローカル Git オブジェクトの有無を確認し、既存の異なる `plan.json` を上書きしません。
+- 実行前に `GODOT_BIN` または `tools/godot/resolve_godot43.sh --check` で公式版を解決します（自動ダウンロードなし）。
+- 出力ルートはリポジトリ外専用です。ET-1 と同じく絶対・相対の中間経路 symlink および管理下 symlink を拒否します。
+- **時間・容量監視**: ポーリング間隔は `0.1s`（100ms）のため、タイムアウト・容量超過打切り時に微小な超過が発生し得ます（実測秒・実測 bytes をそのまま記録）。超過・割込み時は終了値 `3` となり、予約済み予算は消費されたまま維持されます。
+- **異常終了で残るロック（`.et1_lock`）**: 生存不明なロックをツールが自動破棄することはありません。`.et1_lock` 内の PID が完全に停止していることを手動確認してから削除し、`resume` で継続してください。
+- **禁止事項**: `analyze`/`compare`/`export` を v2 計画で呼ぶ、または `run`/`resume` を v1 計画で呼ぶと終了値 `2` です。`python -O`（assert 無効）での `run`/`resume` も終了値 `2` で拒否されます。
