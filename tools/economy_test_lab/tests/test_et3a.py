@@ -15,6 +15,12 @@ from pathlib import Path
 from typing import Any
 
 from tools.economy_test_lab import repo_root
+from tools.economy_test_lab.audit.constants import (
+    BALANCES_CSV_COLS,
+    RESERVATIONS_CSV_COLS,
+    SETTLEMENTS_CSV_COLS,
+    TRANSACTIONS_CSV_COLS,
+)
 from tools.economy_test_lab.audit.engine import execute_audit_command
 
 REPO = repo_root()
@@ -885,6 +891,417 @@ class TestU2C01FullDayComparison(unittest.TestCase):
             self.assertEqual(res_term["exit_code"], 3, res_term)
             self.assertIn("c01_daily_state", res_term["unmet_checks"])
             self.assertIn("c01_daily_rng", res_term["unmet_checks"])
+
+
+def _build_c02_only_plan(
+    *,
+    case_id: str,
+    input_dir_rel: str,
+    initial_day: int,
+    updates: int,
+    inp_dir: Path,
+    slots: tuple[str, ...] = ("balances", "transactions", "reservations", "settlements"),
+) -> dict[str, Any]:
+    file_map = {
+        "balances": "balances.csv",
+        "transactions": "transactions.csv",
+        "reservations": "reservations.csv",
+        "settlements": "settlements.csv",
+    }
+    arts: dict[str, dict[str, str]] = {}
+    for slot in slots:
+        fname = file_map[slot]
+        arts[slot] = {"path": fname, "sha256": _sha256(inp_dir / fname)}
+    return {
+        "schema": "et3-audit-v1",
+        "data_class": "fixture",
+        "case_id": case_id,
+        "comparison_kind": "c02_only",
+        "observation_version": "et3a-sim-obs-v1",
+        "input_dir": input_dir_rel,
+        "check_scopes": ["c02"],
+        "roles": {
+            "baseline": {
+                "source_sha": SHA_NEW,
+                "seed": 40401,
+                "initial_day": initial_day,
+                "updates": updates,
+                "mode": "c02_fixture",
+                "instrumentation": {"enabled": False, "detail": False},
+                "artifacts": arts,
+            },
+        },
+    }
+
+
+def _make_basic_ab_c02_tables() -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]], list[tuple[Any, ...]], list[tuple[Any, ...]]]:
+    """Basic artificial C02 scenario (Day 119 -> Day 120..121):
+    Start: A cash=100, B cash=20, A stock(P1)=10, B stock(P1)=0.
+    Day 120: A ships 3 P1 to B (SH1), B escrows 6G (ESC1), B reserves 3 P1 (RES1).
+             Closing: A stock=7, in_transit=3, cash=100; B cash=14, escrow=6, stock=0, reserved=3.
+    Day 121: Full arrival (DL1), escrow settles 6G to A, reservation released.
+             Closing: A cash=106, escrow=0, stock=7, in_transit=0; B cash=14, escrow=0, stock=3, reserved=0.
+    """
+    balances = [
+        # Day 120
+        (120, "A", "cash", "G", 100, 100, "G"),
+        (120, "A", "escrow", "G", 0, 0, "G"),
+        (120, "A", "stock", "P1", 10, 7, "qty"),
+        (120, "A", "in_transit", "P1", 0, 3, "qty"),
+        (120, "A", "reserved", "P1", 0, 0, "qty"),
+        (120, "B", "cash", "G", 20, 14, "G"),
+        (120, "B", "escrow", "G", 0, 6, "G"),
+        (120, "B", "stock", "P1", 0, 0, "qty"),
+        (120, "B", "in_transit", "P1", 0, 0, "qty"),
+        (120, "B", "reserved", "P1", 0, 3, "qty"),
+        # Day 121
+        (121, "A", "cash", "G", 100, 106, "G"),
+        (121, "A", "escrow", "G", 0, 0, "G"),
+        (121, "A", "stock", "P1", 7, 7, "qty"),
+        (121, "A", "in_transit", "P1", 3, 0, "qty"),
+        (121, "A", "reserved", "P1", 0, 0, "qty"),
+        (121, "B", "cash", "G", 14, 14, "G"),
+        (121, "B", "escrow", "G", 6, 0, "G"),
+        (121, "B", "stock", "P1", 0, 3, "qty"),
+        (121, "B", "in_transit", "P1", 0, 0, "qty"),
+        (121, "B", "reserved", "P1", 3, 0, "qty"),
+    ]
+    transactions = [
+        ("TX120_1", 120, "ship", "SH1", "", "P1", 3, "A", "B", "RT01", 0, "ship_3"),
+        ("TX121_1", 121, "deliver", "SH1", "DL1", "P1", 3, "A", "B", "RT01", 0, "deliver_3"),
+    ]
+    reservations = [
+        ("REV120_1", 120, "reserve", "RES1", "buyer_order", "B", "P1", 3, "SH1", ""),
+        ("REV121_1", 121, "release", "RES1", "buyer_order", "B", "P1", 3, "SH1", "DL1"),
+    ]
+    settlements = [
+        ("STL120_1", 120, "deposit", "ESC1", "SH1", "", "B", "A", 6),
+        ("STL121_1", 121, "settle", "ESC1", "SH1", "DL1", "B", "A", 6),
+    ]
+    return balances, transactions, reservations, settlements
+
+
+class TestU3C02IndependentReconciliation(unittest.TestCase):
+    def test_basic_ab_and_split_relay_carryover_reservation_release_pass(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+
+            # 1) Basic A/B scenario (Day 120..121)
+            in_ab = tdir / "c02_ab_in"
+            in_ab.mkdir()
+            bal, txs, rsv, stl = _make_basic_ab_c02_tables()
+            _write_csv(in_ab / "balances.csv", BALANCES_CSV_COLS, bal)
+            _write_csv(in_ab / "transactions.csv", TRANSACTIONS_CSV_COLS, txs)
+            _write_csv(in_ab / "reservations.csv", RESERVATIONS_CSV_COLS, rsv)
+            _write_csv(in_ab / "settlements.csv", SETTLEMENTS_CSV_COLS, stl)
+
+            p_ab = _write_plan(
+                tdir / "plan_ab.json",
+                _build_c02_only_plan(
+                    case_id="u3_basic_ab",
+                    input_dir_rel="c02_ab_in",
+                    initial_day=119,
+                    updates=2,
+                    inp_dir=in_ab,
+                ),
+            )
+            res_ab = execute_audit_command(p_ab, tdir / "out_ab", base_root=REPO)
+            self.assertEqual(res_ab["exit_code"], 0, res_ab)
+            self.assertEqual(res_ab["godot_runs"], 0)
+            self.assertEqual(res_ab["new_updates"], 0)
+            chk_ab = {
+                c["check_id"]: c
+                for c in json.loads((tdir / "out_ab" / "checks.json").read_text(encoding="utf-8"))["checks"]
+            }
+            for cid in (
+                "c02_cash_escrow:baseline",
+                "c02_stock_transit:baseline",
+                "c02_reservations:baseline",
+                "c02_settlement_uniqueness:baseline",
+            ):
+                self.assertEqual(chk_ab[cid]["status"], "OK", chk_ab[cid])
+
+            # 2) Separate scenario: split delivery + multi-edge relay pass + seller reservation release + period-end carryover
+            #    Day 120: A(cash=100, stock=10), B(cash=20, stock=0)
+            #             A ships 5 P1 -> B (SH1), B deposits 10G (ESC1), B reserves 5 (RES1), A reserves 2 seller_stock (RES_S1)
+            #             Closing D120: A cash=100, stock=5 (RES_S1=2 NOT added to physical!), in_transit=5, reserved=2
+            #                           B cash=10, escrow=10, stock=0, in_transit=0, reserved=5
+            #    Day 121: SH1 passes intermediate relay edge RT02 (relay_pass, qty=5) -> NO re-ship, NO delivery!
+            #             Closing D121 unchanged from D120.
+            #    Day 122: Split delivery DL1 delivers 2 of SH1 (settle 4G STL2, release 2 of RES1), A releases RES_S1 (2).
+            #             Closing D122: A cash=104, stock=5, in_transit=3, reserved=0
+            #                           B cash=10, escrow=6, stock=2, in_transit=0, reserved=3
+            #    Day 123 (end): Split delivery DL2 delivers 1 of SH1 (settle 2G STL3, release 1 of RES1).
+            #             2 units of SH1 remain in_transit at period end with 4G escrow and 2 reserved carried over!
+            #             Closing D123: A cash=106, stock=5, in_transit=2, reserved=0
+            #                           B cash=10, escrow=4, stock=3, in_transit=0, reserved=2
+            in_adv = tdir / "c02_adv_in"
+            in_adv.mkdir()
+            adv_bal = [
+                # Day 120
+                (120, "A", "cash", "G", 100, 100, "G"),
+                (120, "A", "escrow", "G", 0, 0, "G"),
+                (120, "A", "stock", "P1", 10, 5, "qty"),
+                (120, "A", "in_transit", "P1", 0, 5, "qty"),
+                (120, "A", "reserved", "P1", 0, 2, "qty"),
+                (120, "B", "cash", "G", 20, 10, "G"),
+                (120, "B", "escrow", "G", 0, 10, "G"),
+                (120, "B", "stock", "P1", 0, 0, "qty"),
+                (120, "B", "in_transit", "P1", 0, 0, "qty"),
+                (120, "B", "reserved", "P1", 0, 5, "qty"),
+                # Day 121 (relay_pass only -> identical closing)
+                (121, "A", "cash", "G", 100, 100, "G"),
+                (121, "A", "escrow", "G", 0, 0, "G"),
+                (121, "A", "stock", "P1", 5, 5, "qty"),
+                (121, "A", "in_transit", "P1", 5, 5, "qty"),
+                (121, "A", "reserved", "P1", 2, 2, "qty"),
+                (121, "B", "cash", "G", 10, 10, "G"),
+                (121, "B", "escrow", "G", 10, 10, "G"),
+                (121, "B", "stock", "P1", 0, 0, "qty"),
+                (121, "B", "in_transit", "P1", 0, 0, "qty"),
+                (121, "B", "reserved", "P1", 5, 5, "qty"),
+                # Day 122 (DL1 qty=2, settle 4G, release RES1 qty=2 + release RES_S1 qty=2)
+                (122, "A", "cash", "G", 100, 104, "G"),
+                (122, "A", "escrow", "G", 0, 0, "G"),
+                (122, "A", "stock", "P1", 5, 5, "qty"),
+                (122, "A", "in_transit", "P1", 5, 3, "qty"),
+                (122, "A", "reserved", "P1", 2, 0, "qty"),
+                (122, "B", "cash", "G", 10, 10, "G"),
+                (122, "B", "escrow", "G", 10, 6, "G"),
+                (122, "B", "stock", "P1", 0, 2, "qty"),
+                (122, "B", "in_transit", "P1", 0, 0, "qty"),
+                (122, "B", "reserved", "P1", 5, 3, "qty"),
+                # Day 123 (DL2 qty=1, settle 2G, release RES1 qty=1; 2 remain in transit at period end)
+                (123, "A", "cash", "G", 104, 106, "G"),
+                (123, "A", "escrow", "G", 0, 0, "G"),
+                (123, "A", "stock", "P1", 5, 5, "qty"),
+                (123, "A", "in_transit", "P1", 3, 2, "qty"),
+                (123, "A", "reserved", "P1", 0, 0, "qty"),
+                (123, "B", "cash", "G", 10, 10, "G"),
+                (123, "B", "escrow", "G", 6, 4, "G"),
+                (123, "B", "stock", "P1", 2, 3, "qty"),
+                (123, "B", "in_transit", "P1", 0, 0, "qty"),
+                (123, "B", "reserved", "P1", 3, 2, "qty"),
+            ]
+            adv_txs = [
+                ("TX120_1", 120, "ship", "SH1", "", "P1", 5, "A", "B", "RT01", 0, "ship_5"),
+                ("TX121_1", 121, "relay_pass", "SH1", "", "P1", 5, "A", "B", "RT02", 0, "relay_hop"),
+                ("TX122_1", 122, "deliver", "SH1", "DL1", "P1", 2, "A", "B", "RT02", 0, "split_1"),
+                ("TX123_1", 123, "deliver", "SH1", "DL2", "P1", 1, "A", "B", "RT02", 0, "split_2_leave_2_in_transit"),
+            ]
+            adv_rsv = [
+                ("REV120_1", 120, "reserve", "RES1", "buyer_order", "B", "P1", 5, "SH1", ""),
+                ("REV120_2", 120, "reserve", "RES_S1", "seller_stock", "A", "P1", 2, "", ""),
+                ("REV122_1", 122, "release", "RES1", "buyer_order", "B", "P1", 2, "SH1", "DL1"),
+                ("REV122_2", 122, "release", "RES_S1", "seller_stock", "A", "P1", 2, "", ""),
+                ("REV123_1", 123, "release", "RES1", "buyer_order", "B", "P1", 1, "SH1", "DL2"),
+            ]
+            adv_stl = [
+                ("STL120_1", 120, "deposit", "ESC1", "SH1", "", "B", "A", 10),
+                ("STL122_1", 122, "settle", "ESC1", "SH1", "DL1", "B", "A", 4),
+                ("STL123_1", 123, "settle", "ESC1", "SH1", "DL2", "B", "A", 2),
+            ]
+            _write_csv(in_adv / "balances.csv", BALANCES_CSV_COLS, adv_bal)
+            _write_csv(in_adv / "transactions.csv", TRANSACTIONS_CSV_COLS, adv_txs)
+            _write_csv(in_adv / "reservations.csv", RESERVATIONS_CSV_COLS, adv_rsv)
+            _write_csv(in_adv / "settlements.csv", SETTLEMENTS_CSV_COLS, adv_stl)
+
+            p_adv = _write_plan(
+                tdir / "plan_adv.json",
+                _build_c02_only_plan(
+                    case_id="u3_split_relay_carryover",
+                    input_dir_rel="c02_adv_in",
+                    initial_day=119,
+                    updates=4,
+                    inp_dir=in_adv,
+                ),
+            )
+            res_adv = execute_audit_command(p_adv, tdir / "out_adv", base_root=REPO)
+            self.assertEqual(res_adv["exit_code"], 0, res_adv)
+            chk_adv = {
+                c["check_id"]: c
+                for c in json.loads((tdir / "out_adv" / "checks.json").read_text(encoding="utf-8"))["checks"]
+            }
+            for cid in (
+                "c02_cash_escrow:baseline",
+                "c02_stock_transit:baseline",
+                "c02_reservations:baseline",
+                "c02_settlement_uniqueness:baseline",
+            ):
+                self.assertEqual(chk_adv[cid]["status"], "OK", chk_adv[cid])
+
+    def test_six_mutations_with_recomputed_hashes_detected_against_prefixed_expectations(self) -> None:
+        # Pre-fixed expectation table: (case_name, expected_exit, expected_check_id, expected_day, expected_target_kv)
+        prefixed_expectations = [
+            ("missing_detail", 1, "c02_stock_transit:baseline", 121, ("owner", "A")),
+            ("duplicate_settlement", 1, "c02_settlement_uniqueness:baseline", 121, ("delivery_id", "DL1")),
+            ("cross_owner_cash_offset", 1, "c02_cash_escrow:baseline", 121, ("owner", "A")),
+            ("cross_owner_stock_offset", 1, "c02_stock_transit:baseline", 121, ("owner", "A")),
+            ("in_transit_disappearance", 1, "c02_stock_transit:baseline", 120, ("owner", "A")),
+            ("lingering_reservation", 1, "c02_reservations:baseline", 121, ("reservation_id", "RES1")),
+            ("missing_required_dataset", 3, "c02_settlement_uniqueness:baseline", None, None),
+        ]
+
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            for case_name, exp_exit, exp_check_id, exp_day, exp_target in prefixed_expectations:
+                with self.subTest(mutation=case_name):
+                    in_m = tdir / f"in_{case_name}"
+                    in_m.mkdir()
+                    bal, txs, rsv, stl = _make_basic_ab_c02_tables()
+                    slots: tuple[str, ...] = ("balances", "transactions", "reservations", "settlements")
+
+                    if case_name == "missing_detail":
+                        # Drop Day 121 deliver transaction while leaving reported balances unchanged
+                        txs = [t for t in txs if t[0] != "TX121_1"]
+                    elif case_name == "duplicate_settlement":
+                        # Add a second settlement_id paying the same delivery_id='DL1' (even updating cash to 112G)
+                        stl.append(("STL121_DUP", 121, "settle", "ESC1", "SH1", "DL1", "B", "A", 6))
+                    elif case_name == "cross_owner_cash_offset":
+                        # Shift +5G to A (106->111) and -5G from B (14->9) on Day 121 -> total cash is STILL 120G!
+                        bal = [
+                            (d, o, k, a, op, 111 if (d == 121 and o == "A" and k == "cash") else (9 if (d == 121 and o == "B" and k == "cash") else cl), u)
+                            for (d, o, k, a, op, cl, u) in bal
+                        ]
+                    elif case_name == "cross_owner_stock_offset":
+                        # Shift +1 stock to A (7->8) and -1 stock from B (3->2) on Day 121 -> total stock is STILL 10!
+                        bal = [
+                            (d, o, k, a, op, 8 if (d == 121 and o == "A" and k == "stock") else (2 if (d == 121 and o == "B" and k == "stock") else cl), u)
+                            for (d, o, k, a, op, cl, u) in bal
+                        ]
+                    elif case_name == "in_transit_disappearance":
+                        # Mid-transit Day 120: A in_transit drops from 3 to 0
+                        bal = [
+                            (d, o, k, a, op, 0 if (d == 120 and o == "A" and k == "in_transit") else cl, u)
+                            for (d, o, k, a, op, cl, u) in bal
+                        ]
+                    elif case_name == "lingering_reservation":
+                        # Drop Day 121 release event AND keep B reserved=3 on Day 121 even after SH1 full delivery
+                        rsv = [r for r in rsv if r[0] != "REV121_1"]
+                        bal = [
+                            (d, o, k, a, op, 3 if (d == 121 and o == "B" and k == "reserved") else cl, u)
+                            for (d, o, k, a, op, cl, u) in bal
+                        ]
+                    elif case_name == "missing_required_dataset":
+                        # Omit settlements dataset from plan entirely
+                        slots = ("balances", "transactions", "reservations")
+
+                    _write_csv(in_m / "balances.csv", BALANCES_CSV_COLS, bal)
+                    _write_csv(in_m / "transactions.csv", TRANSACTIONS_CSV_COLS, txs)
+                    _write_csv(in_m / "reservations.csv", RESERVATIONS_CSV_COLS, rsv)
+                    if "settlements" in slots:
+                        _write_csv(in_m / "settlements.csv", SETTLEMENTS_CSV_COLS, stl)
+
+                    # Recompute plan SHA-256 AFTER mutation so file hash check passes and audit body detects it!
+                    pf = _write_plan(
+                        tdir / f"plan_{case_name}.json",
+                        _build_c02_only_plan(
+                            case_id=f"u3_{case_name}",
+                            input_dir_rel=f"in_{case_name}",
+                            initial_day=119,
+                            updates=2,
+                            inp_dir=in_m,
+                            slots=slots,
+                        ),
+                    )
+                    out_m = tdir / f"out_{case_name}"
+                    res = execute_audit_command(pf, out_m, base_root=REPO)
+                    self.assertEqual(res["exit_code"], exp_exit, f"{case_name}: {res}")
+
+                    checks_doc = json.loads((out_m / "checks.json").read_text(encoding="utf-8"))
+                    by_id = {c["check_id"]: c for c in checks_doc["checks"]}
+
+                    # Confirm raw_artifact hashes ALL passed (mutation was NOT caught merely by hash mismatch!)
+                    for cid, chk in by_id.items():
+                        if cid.startswith("raw_artifact:"):
+                            self.assertEqual(chk["status"], "OK", f"{case_name} raw_artifact {cid} failed")
+
+                    target_chk = by_id[exp_check_id]
+                    if exp_exit == 1:
+                        self.assertEqual(target_chk["status"], "NG", target_chk)
+                        fd = target_chk["first_diff"]
+                        self.assertIsNotNone(fd)
+                        self.assertEqual(fd["day"], exp_day, fd)
+                        if exp_target is not None:
+                            tk, tv = exp_target
+                            self.assertEqual(fd.get(tk), tv, fd)
+                        self.assertIn("source", fd)
+                    else:
+                        self.assertEqual(target_chk["status"], "未実施", target_chk)
+                        self.assertEqual(by_id["c02_cash_escrow:baseline"]["status"], "未実施")
+
+
+class TestU4DeterminismAndAuditHygiene(unittest.TestCase):
+    def test_reanalysis_to_separate_out_dirs_matches_verdict_and_first_diff(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+
+            # 1) OK case re-analyzed into two separate output directories
+            p_ok, inp_ok, _ = _copy_minimal_bundle(tdir / "det_ok")
+            inp_ok_snap = _snapshot_tree_strict(inp_ok)
+            out_ok_1 = tdir / "out_ok_1"
+            out_ok_2 = tdir / "out_ok_2"
+            r1 = execute_audit_command(p_ok, out_ok_1, base_root=REPO)
+            r2 = execute_audit_command(p_ok, out_ok_2, base_root=REPO)
+            self.assertEqual(r1["exit_code"], 0)
+            self.assertEqual(r2["exit_code"], 0)
+            c1 = json.loads((out_ok_1 / "checks.json").read_text(encoding="utf-8"))
+            c2 = json.loads((out_ok_2 / "checks.json").read_text(encoding="utf-8"))
+            self.assertEqual(c1, c2)
+            self.assertEqual(_snapshot_tree_strict(inp_ok), inp_ok_snap)
+            self.assertLessEqual(len((out_ok_1 / "summary.txt").read_text(encoding="utf-8").splitlines()), 80)
+
+            # 2) NG case (Day 150 stock + Day 151 RNG reconvergence) re-analyzed into two separate output directories
+            in_ng = tdir / "det_ng_in"
+            in_ng.mkdir()
+            b_sha = _write_jsonl_records(
+                in_ng / "baseline_trace.jsonl",
+                _make_c01_trace_records(source_sha=SHA_OLD, mode="legacy", updates=120),
+            )
+            c_sha = _write_jsonl_records(
+                in_ng / "candidate_trace.jsonl",
+                _make_c01_trace_records(
+                    source_sha=SHA_NEW,
+                    mode="disabled",
+                    updates=120,
+                    state_mutator=lambda d, st: st["stocks"]["RE0001"].update({"PR001": 0}) if d == 150 else None,
+                    rng_mutator=lambda d, r: 777777151 if d == 151 else r,
+                ),
+            )
+            p_ng = _write_plan(
+                tdir / "plan_det_ng.json",
+                _build_c01_only_plan(
+                    case_id="u4_det_ng",
+                    comparison_kind="legacy_vs_disabled_120d",
+                    input_dir_rel="det_ng_in",
+                    base_sha=SHA_OLD,
+                    cand_sha=SHA_NEW,
+                    base_mode="legacy",
+                    cand_mode="disabled",
+                    base_seed=40401,
+                    cand_seed=40401,
+                    initial_day=119,
+                    updates=120,
+                    base_inst=(True, True),
+                    cand_inst=(True, True),
+                    base_trace_sha=b_sha,
+                    cand_trace_sha=c_sha,
+                ),
+            )
+            in_ng_snap = _snapshot_tree_strict(in_ng)
+            out_ng_1 = tdir / "out_ng_1"
+            out_ng_2 = tdir / "out_ng_2"
+            rn1 = execute_audit_command(p_ng, out_ng_1, base_root=REPO)
+            rn2 = execute_audit_command(p_ng, out_ng_2, base_root=REPO)
+            self.assertEqual(rn1["exit_code"], 1)
+            self.assertEqual(rn2["exit_code"], 1)
+            self.assertEqual(rn1["first_diff"], rn2["first_diff"])
+            self.assertEqual(rn1["failed_checks"], rn2["failed_checks"])
+            cn1 = json.loads((out_ng_1 / "checks.json").read_text(encoding="utf-8"))
+            cn2 = json.loads((out_ng_2 / "checks.json").read_text(encoding="utf-8"))
+            self.assertEqual(cn1, cn2)
+            self.assertEqual(_snapshot_tree_strict(in_ng), in_ng_snap)
+            self.assertLessEqual(len((out_ng_1 / "summary.txt").read_text(encoding="utf-8").splitlines()), 80)
 
 
 if __name__ == "__main__":

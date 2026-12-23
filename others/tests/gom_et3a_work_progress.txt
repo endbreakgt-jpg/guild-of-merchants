@@ -28,4 +28,16 @@ U0 既存監査対応と入力例 / U1 CLI / U2 回帰比較 / U3 独立検算 /
   - 途中不一致後の再収束: Day150のみ在庫差（翌日復帰）＋Day151のみ次RNG差（翌日復帰）・Day239終端digest/rng完全一致ケースで `c01_footer=OK` でも `exit=1`、初差 `day=150`（`state.stocks.RE0001.PR001`）と失敗両検査 `["c01_daily_state", "c01_daily_rng"]`（各ファイル・行番号付き）を特定。
   - 個別異常検出: 乱数差のみ(Day160)、欠日(Day140)、重複日(Day145)、逆順(Day149→148)、未知状態フィールド差(`state.untracked_new_subsystem.hidden_flag`, Day135)を全て `exit=1` で個別特定。
   - 全日比較成功禁止: seed違い（計画不一致=`exit=2`、原本header不一致=`exit=1`）および終端のみ資料（`trace_granularity="terminal_only"` → `c01_daily_state`/`c01_daily_rng` が `未実施` で `exit=3`）を確認。
-- 未達・再開点: 次は **U3**（C02模擬: A現金100/B現金20/A在庫10→3個出荷・6預託→翌日全着の基本例、分納・中継・期末未着・予約解除の別例、および6変異［明細欠落・重複決済・所有者間相殺・輸送中消失・予約残留＝各`1`、必須資料一式欠落＝`3`、変異後hash再計算］の検算本体検証）。
+
+[完了] U3 C02模擬 独立残高・預託・予約・決済検算と変異検証（直前SHA 22da0fd / Godot起動0・更新0）
+- 実装・検証（`audit/c02_reconcile.py`, `TestU3C02IndependentReconciliation` 全OK）:
+  - 基本例（Day119初期 A現金100/在庫10・B現金20 → Day120 3個出荷・6預託・3予約でA在庫7/輸送中3・B現金14/預託6/予約3 → Day121全着でA現金106/在庫7・B現金14/預託0/在庫3/予約0）: 全4検査OK・`exit=0`。
+  - 別例（分納2回 `DL1`/`DL2`、中継辺通過 `relay_pass` 非再出荷/非納品、売手予約 `RES_S1` の非現物加算と解除、期末未着2個・残預託4G・残予約2の繰越）: 全4検査OK・`exit=0`。
+  - 個別変異（変異後に計画SHA-256を再計算し、ファイルhash照合を通過させた上で検算本体で検出確認）:
+    - 明細欠落(`TX121_1`削除) → `exit=1` (`c02_stock_transit:baseline`, day=121, owner=A)
+    - 重複決済(`DL1`への2重 `settle`) → `exit=1` (`c02_settlement_uniqueness:baseline`, day=121, delivery_id=DL1)
+    - 所有者間相殺誤り（現金 A+5/B-5 総額120G維持・在庫 A+1/B-1 総量10維持） → 各 `exit=1` (`c02_cash_escrow:baseline` / `c02_stock_transit:baseline`, day=121, owner=A)
+    - 輸送中消失（Day120 A `in_transit` 3→0） → `exit=1` (`c02_stock_transit:baseline`, day=120, owner=A)
+    - 予約残留（全着後Day121に `RES1` 未解除） → `exit=1` (`c02_reservations:baseline`, day=121, reservation_id=RES1)
+    - 必須資料一式欠落（`settlements` 欠落） → `exit=3` (`c02_cash_escrow:baseline`/`c02_settlement_uniqueness:baseline` が `未実施`)
+- 未達・再開点: 次は **U4**（全42試験の最終回帰、別out再分析一致、境界・`git diff --check`、提出資料 `summary`/`checks`/`reproduce`/`work_progress` 整備、PR #110 Ready for review化）。
