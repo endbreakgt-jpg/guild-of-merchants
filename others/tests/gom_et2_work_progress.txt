@@ -1,0 +1,8 @@
+ET-2 作業進捗　2026-12-23
+基準main ff15b1e669c6545abbb08cde78fef13223ca4b71。対象ゲームは #104 7f06935e68c31c13466115318bce682b4ea9f788。
+ブランチ tools/et2-economy-runner-20261223。U0で該当Draft PR番号・開始headを記録する。main統合は責任者。
+仕様 others/specs/gom_et2_economy_runner_spec_2026-12-23.txt
+検証 others/tests/gom_et2_economy_runner_test_2026-12-23.txt
+実装担当 Antigravity。U0〜U4 未着手。B01/B04/B02/B03 未実施。現時点の実走0/1、更新0/8。次はU0。
+実装SHA、検証ID別の結果・根拠、条件・予算残、出力所在、再現コマンド、ブロッカーと次作業を単位ごとに更新。
+実走開始前に予約と対象コードSHAを保存し、環境消失時に無断で再走しない。原本消失は明記。最新headはPR参照。

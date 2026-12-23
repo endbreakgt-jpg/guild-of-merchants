@@ -1,0 +1,46 @@
+Guild of Merchants　ET-2 Godot共通実行管理・再利用・条件別復旧　2026-12-23
+承認済みET基本設計の具体化。実装・検証担当Antigravity、main統合は制作責任者。
+基準main ff15b1e669c6545abbb08cde78fef13223ca4b71 (#108統合)、ブランチ tools/et2-economy-runner-20261223
+設計 #107（別PR、未統合でもこの版を読む。ブランチ取り込み不要）
+https://github.com/endbreakgt-jpg/guild-of-merchants/blob/0916361d976171378e96976349db5dca1d2fb308/others/specs/gom_economy_test_lab_design_2026-12-23.txt
+https://github.com/endbreakgt-jpg/guild-of-merchants/blob/0916361d976171378e96976349db5dca1d2fb308/others/tests/gom_economy_test_lab_acceptance_2026-12-23.txt
+個別検証 others/tests/gom_et2_economy_runner_test_2026-12-23.txt。AGENTS.md、others/はじめに.txt、引継、並行作業ルール、others/tests/economy_test_policy.txt、tools/godot/README.mdを適用。
+
+1 成果と境界
+- 既存の5d短期I4を隔離起動し、完了証拠を照合して同一条件の重複実行を避ける。既存表の再分析はET-1。8更新の原本を60日用reportやET-1の保存表に混入しない。今回の合格は実行基盤の保証に限定。
+- 変更可 tools/economy_test_lab/（既存CLIの接続・README・例・テスト含む）、others/tests/gom_et2_{work_progress,summary,checks,reproduce}.txt の4点。仕様・検証票は参照のみ。既存21試験を削除・緩和しない。ゲーム、マスター、旧ランナー・検算、共有資料、CI、依存設定、他PR、利用者の保存領域は変更禁止。
+- Python 3.11+ 標準ライブラリ。実走はLinux x86_64、Godot 4.3.stable.official.77dcf97d8 限定。未対応環境は理由付き拒否。ET-1の非実走機能は他OSでも維持。GUI・自動ダウンロード・Git書込み・任意引数・並列・日途中復元・T2/T3本番接続は含めない。
+- 共通層＝計画、予算、プロセス、台帳、再利用、復旧。5d固有の引数、期待値、検証方法は登録済みアダプターに隔離。実行器を差替え可能にしてテスト用の子プロセスや時計を注入。利用者計画から任意スクリプトを起動できないこと。
+
+2 CLI
+python -B -m tools.economy_test_lab plan --plan tools/economy_test_lab/examples/infra_s4.json --out <専用領域> --json
+同じ引数でrun、resume。最初にplanで確定、同じ出力ルートで使用。ET-1のplan/analyze/compare/export、引数なしhelpを維持。ET-1計画でrun/resumeは従来通り2。実走計画でET-1専用操作も2。
+実走用サンプル（全項目必須、以下は上限の既定例）
+{
+  "version":2, "profile":"infra_queue_s4_v1",
+  "source_sha":"7f06935e68c31c13466115318bce682b4ea9f788",
+  "conditions":[{"id":"s4","mode":"I4","seed":40401,"initial_day":119,"updates":8}],
+  "max_runs":1,"max_updates":8,"timeout_seconds":300,"max_output_bytes":134217728
+}
+本版の実条件はこの1件のみ。重複・未知キー・型違い・非有限数・別条件・予算超過指定は2。max_runs 0〜1、max_updates 0〜8、秒と出力上限は正整数で例以下。0走の計画で再利用のみ許可。サンプル以外の複数条件はテスト専用の内部fixtureで模擬。
+- planはGodot取得・起動・importなし。対象とツールのSHA、展開した証拠条件、既存候補、要再検算、最大追加走行/更新、見積り（旧s4原本約20MB）、不足、出力先、計画指紋を出す。版の確認待ちは明記。既存計画を上書きしない。
+- runは確定計画と実効条件・予算・ソース・ツールの整合を再確認。計画未作成・失効は3で再計画を案内。再利用→必要な再検算→許可が残るときのみ新規実行。既に成功した同じ要求は再利用。resumeは台帳必須、条件単位で継続。無断で予算リセットしない。
+- 終了0=要求範囲成功、1=実測不一致・検査NG、2=計画不正・実行環境/起動/IO障害、3=未完・証拠不足・上限保留。複数なら2→1→3→0。時間・容量打切りは3。異常終了を成功扱いしない。--jsonは機械可読な単一厳密JSON、終了値、状態、理由、条件別結果、新規起動/更新、再利用・再検算数、相対証拠先。診断はstderr。捕捉不能な強制終了時は次回検知する。
+
+3 隔離した実走
+- 対象は#104統合7f06935e68c31c13466115318bce682b4ea9f788（ETツールの実装SHAと別）。ローカルGitオブジェクトから対象の追跡内容を空の専用領域へ展開。作業ツリーの未保存差分を使わない。対象未取得時は理由と必要な取得手順を示す。暗黙のfetch/checkoutなし。元の作業ツリーや出力外への書込みを防ぐ。
+- Linuxでは実行前にtools/godot/README.mdの手順で担当者が公式版を準備。ツール内はXDG変更前のresolver --checkまたは検証済み明示パス。完全な版を実走前に照合、バイナリ指紋記録。再利用時は同一バイナリ指紋・保存済み版証跡で確認し、--version含めGodot起動0。取得不能は未実施。別版代替を合格にしない。
+- XDG_DATA_HOME、XDG_CONFIG_HOME、XDG_CACHE_HOME、プロジェクトと.godotを試行別に隔離。対象版で検証済みクラスキャッシュを利用可、由来・指紋を記録。必要時のみ隔離先で期限付きimport。版確認・準備は実走と別計測し、再利用時は行わない。全importの成否と限定試験の成否を分ける。
+- P=others/tests/gom_c02c_mr5b2e1a5d_infra_queue_ 。P + run.sh のs4相当を配列引数で直接実行。cwdは隔離プロジェクト。既存シェルのgrepだけで判定しない。
+<G> --headless --script others/tests/gom_c02c_mr5b2e1a5d_infra_queue_run.gd -- <試行先>/s4.jsonl 8 --mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=guard_v1 --mr5bb=background_v1 --mr5bb-factor=0.025 --mr5b2e1a2=reposition_v1 --mr5b2e1a5=infra8 --mr5b2e1a5d=i4
+- stdoutとstderrはs4.logへ。単調時計、容量監視、プロセス群停止・回収、割込み時の保全を実装。max_output_bytesは当該試行の原本・実行ログ合計、展開先・準備キャッシュは別計測。監視間隔・超過時の扱いを記載。実走前に予算を予約・永続化し、起動した試行は失敗でも回数消費。更新予算は8を先取りし、実測数と区別。残量不明時は保留。再計画の連打で自動再走しない。
+
+4 証拠・復旧
+- 出力ルートは専用・リポジトリ外。ET-1の絶対/相対の親リンク拒否、管理下リンク拒否、排他、既存ファイル不変を維持。計画/条件/試行別に新規保存。ログと原本は非登録。実行中の台帳と完了証跡を分け、一時書込み後に原子的に確定。異常終了で残るロックの扱いをREADMEに記載。生存不明なロックを自動破棄しない。
+- 記録はplan.json、条件別manifest.json、checks.json、summary.txt（80行以内）と原本・ログの相対参照。実行引数、OS、ツールと対象SHA、エンジン、環境、設定、計測方式、開始/終了日、終了コード、実行秒、容量、hash、状態digest、次RNG、判定と初差、未実施、再開先。共有資料に個人パス・秘密なし。
+- 実行キー＝ソース、runnerと起動仕様、固定入力・設定、環境・エンジン指紋、観測schema。監査キー＝原本とlogのhash、実行証跡、検査定義と実装版。出力整形や実行予算は実行キーに混ぜない。ツール変更時は再計画し、実行部分が同じ場合のみ原本再利用可。キーと証跡の整合を再確認。
+- 実行完了と監査成功を別管理。正常終了証拠と原本が揃い検算だけ未完なら再検算。NGは残して停止。欠落、破損、中断は成功に混ぜず、新規起動が必要で予算不足なら3。新しい許可後の再試行は別番号。完了済み条件を再走しない。
+- s4検査は検証票B02を基準とする。ET-1のCSV比較成功や実行完了を全経済保証に読み替えない。
+
+5 実装単位
+U0 版・既存21件・試験資産・環境確認。U1 計画と隔離、U2 起動制御・模擬異常系、U3 判定・再利用・復旧、U4 既存回帰・実走1回・再利用と提出。単位別に検証し進捗とコミットを保存。実走は模擬試験後のコミット済みコードに限る。実走後に起動仕様を変えた場合は未確認部分を明記。追加の実走は相談する。
