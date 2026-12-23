@@ -5,8 +5,8 @@ PRは本ブランチからmain向けの既存Draftを使用。U0で番号と開�
 設計 #107 0916361d976171378e96976349db5dca1d2fb308（承認済み）
 仕様 others/specs/gom_et1_economy_test_lab_spec_2026-12-23.txt
 検証 others/tests/gom_et1_economy_test_lab_test_2026-12-23.txt
-実装SHA f83a159791f46596ad242e82b6eebaaf6e57efed。担当 Antigravity。
-U0〜U4 完了。A01〜A08 OK（Linux）。Windows実機は未実施。Godot実行は対象外（実走0）。
+実装SHA 16b7060600339cad7e5e571eff6e19bc0c1defdb（R1修正後／初回 f83a159）。担当 Antigravity。
+U0〜U4・R1 完了。A01〜A08 OK（Linux）。Windows実機は未実施。Godot実行は対象外（実走0）。
 設計側では#104保存表の各60日・4方式から日次残、充足率、処理時間を確認済み。ET-1実装後の合否とは別。
 各単位で対象コードSHA、変更範囲、実行条件・コマンド、検査別判定、成果物、残件、次の再開点を更新。最終headはPRで確認。
 
@@ -24,4 +24,11 @@ U0〜U4 完了。A01〜A08 OK（Linux）。Windows実機は未実施。Godot実�
 - U4 自動試験・実データ確認: `tests/test_et1.py` 17/17 OK (1.549s)、A01〜A08全OK（Linux）。`export` 初回36.65ms / 再利用19.18ms（`validate=0, metrics=0, render=1`、metrics/comparison byte一致）。原本#104 blob SHA-1完全不変。Godot実走=0 / 新規更新=0。
 - 成果物: `others/tests/gom_et1_summary.txt`, `others/tests/gom_et1_checks.txt`, `others/tests/gom_et1_reproduce.txt`
 - 未実施: Windows実機確認。対象外: 原本台帳監査・T1〜T4保証・AI削減率実測。
-- 次: 責任者レビュー待ち（PR #108、main未マージ、ET-2未着手）。
+
+[完了] R1 レビュー指摘3件修正・再検証（対象 8b2ca85 / 修正実装SHA 16b7060600339cad7e5e571eff6e19bc0c1defdb）
+- 1. A08 出力隔離: `output.py` の `cache`/`runs` 非追従再帰symlink走査と `cache.py` の読書き前検証・`O_NOFOLLOW` 書込みで fail-closed（終了値 `2`）。`validate`/`metrics` の段階/キー/ファイルsymlinkを絶対/相対パスとも拒否しリンク先不変を確認。
+- 2. A07 キャッシュ破損: `cache.py` で不正UTF-8・重複キー・非有限値JSON（`UnicodeDecodeError`/`ValueError`）を捕捉し、無効化→再計算→厳密JSON stdout維持を確認。
+- 3. A07 出力再現性: `engine.py` の計画順整列（`candidates`/`metrics`/`windows`・`economy_continuity` scope）＋ `output.py:write_strict_json` `sort_keys=True` により、再利用時も `validate=0, metrics=0, render=1` のまま cold/warm の `metrics.csv`・`comparison.csv`・`checks.json` が byte 一致。
+- 確定事項: `I4 us_p50` は実装値 `4527851.5` を正として確定（既存検証手順書は未変更）。
+- 回帰: `unittest` 20/20 OK (5.002s)、実データ `export` 初回 39.31ms / 再利用 23.89ms（36/36 OK、出力3点 byte一致、`summary.txt` 46行）、`#104` CSV 6点 blob SHA-1 不変。
+- 次: R1 再レビュー待ち（PR #108、main未マージ、ET-2未着手）。

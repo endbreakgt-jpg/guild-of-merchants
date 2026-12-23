@@ -1,13 +1,13 @@
 ET-1 Economy Test Lab 再現手順（2026-12-23）
-実装SHA: f83a159791f46596ad242e82b6eebaaf6e57efed
+実装SHA: 16b7060600339cad7e5e571eff6e19bc0c1defdb（R1修正後）
 基準main: 7f06935e68c31c13466115318bce682b4ea9f788
 必要環境: Python 3.11 以上（標準ライブラリのみ、Godot不要、ネットワーク不要）
 確認済み環境: Linux Ubuntu 24.04 / Python 3.12.16（Windows実機は未実施）
 
-1. 単体試験（A01〜A08 自動検証）
+1. 単体試験（A01〜A08・R1回帰 自動検証）
 リポジトリ直下で実行:
 python3 -B -m unittest discover -s tools/economy_test_lab/tests -v
-期待値: `Ran 17 tests` / `OK` / 終了値 `0`
+期待値: `Ran 20 tests` / `OK` / 終了値 `0`
 
 2. 実データ CLI 実行（Linux）
 OUT="/tmp/et1_cli_verify/ET 例"

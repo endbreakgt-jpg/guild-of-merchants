@@ -2,7 +2,7 @@ ET-1 Economy Test Lab 実装・検証サマリー（2026-12-23）
 ブランチ: tools/et1-economy-test-lab-20261223 / PR: #108
 基準main: 7f06935e68c31c13466115318bce682b4ea9f788
 開始head: c046bd459239d5a3061db03686ead88af556b0bb
-実装SHA: f83a159791f46596ad242e82b6eebaaf6e57efed
+実装SHA: 16b7060600339cad7e5e571eff6e19bc0c1defdb（R1修正後／初回 f83a159）
 上位設計: #107 0916361d976171378e96976349db5dca1d2fb308（未統合・参照のみ）
 
 1. 目的と実行環境
@@ -18,8 +18,8 @@ ET-1 Economy Test Lab 実装・検証サマリー（2026-12-23）
 - A04 比較（I5-I2・参照改変・重複・欠窓120..129・基準0・版差）: OK（Linux）
 - A05 入力品質・任意欠測許容・CRLF正規化・欠落(3)/障害(2): OK（Linux）
 - A06 証拠（raw_audit=3・部分出力・絶対パス非露出）: OK（Linux）
-- A07 再利用（検証/指標再利用・表示/指標変更・版更新・印消失・破損）: OK（Linux）
-- A08 隔離（日本語+空白パス・既存保持・link・入力内・二重実行・要約80行以内）: OK（Linux）
+- A07 再利用・不正UTF-8復旧・計画順再現性: OK（Linux、R1修正済）
+- A08 隔離・cache配下リンク拒否(絶対/相対)・二重実行・要約80行以内: OK（Linux、R1修正済）
 - Windows 実機確認: 未実施（互換パス・改行・UTF-8 採用済み）
 - 原本台帳監査・T1〜T4保証: 対象外（ET-1は既存CSV再分析のみ）
 
@@ -29,13 +29,12 @@ ET-1 Economy Test Lab 実装・検証サマリー（2026-12-23）
 - I4: sent=139 arrived=95 end_pending=44 fill=56.30% us_p50=4527851.5 us_p95=5766596 log_p95=689526
 - I5: sent=284 arrived=203 end_pending=81 fill=59.56% us_p50=4367186.5 us_p95=5298176 log_p95=830007
 - I5−I2: sent +149 / arrived +111 / end_pending +38 / fill +2.95pt（自動採否・因果断定なし）
-- 発見事項: I4 `us_p50` の厳密値は `comparison.csv`・再計算とも `4527851.5`
-  （検証手順書表の `4527851` は `.5` の転記漏れ。手順書本体は未変更）。
+- 確定事項: I4 `us_p50` は実装値 `4527851.5` を正として確定（既存検証手順書は未変更）。
 
-4. 実行性能・出力規模（実測）
-- 単体試験: `unittest` 17/17 OK / 1.549s
-- `export` 初回（全計算）: 36.65ms（`validate=1, metrics=1, render=1`）
-- `export` 2回目（再利用）: 19.18ms（`validate=0, metrics=0, render=1`、metrics/comparison byte一致）
+4. 実行性能・出力規模（R1修正後実測）
+- 単体試験: `unittest` 20/20 OK / 5.002s（既存17件＋R1回帰3件）
+- `export` 初回（全計算）: 39.31ms（`validate=1, metrics=1, render=1`、36/36 OK）
+- `export` 2回目（再利用）: 23.89ms（`validate=0, metrics=0, render=1`、`metrics.csv`/`comparison.csv`/`checks.json` byte一致）
 - 出力6点計: 41,022 bytes（`summary.txt` 46行 / 2,456 bytes）
 - 既存 `#104` CSV 6点の Git blob SHA-1: 実行前後で完全一致。
 
