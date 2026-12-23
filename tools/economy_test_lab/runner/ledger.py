@@ -243,16 +243,46 @@ def has_unreconciled_evidence(out_dir: Path, ledger: dict[str, Any]) -> tuple[bo
                 return True, "conditions_unreadable"
         if any((out_dir / name).exists() for name in ("manifest.json", "checks.json")):
             cond_map = ledger.get("conditions", {})
-            all_external = (
-                isinstance(cond_map, dict)
-                and len(cond_map) > 0
-                and all(
-                    isinstance(v, dict) and v.get("reused_from_external") is True
-                    for v in cond_map.values()
-                )
-            )
-            if not all_external:
+            if not isinstance(cond_map, dict) or len(cond_map) == 0:
                 return True, "completed_reports_with_empty_attempts"
+
+            all_external = all(
+                isinstance(v, dict) and v.get("reused_from_external") is True
+                for v in cond_map.values()
+            )
+            all_external_or_budget_hold = all(
+                isinstance(v, dict) and (
+                    v.get("reused_from_external") is True
+                    or (
+                        v.get("no_launch_hold") is True
+                        and v.get("status") == "held_budget"
+                        and v.get("latest_attempt_id") is None
+                    )
+                )
+                for v in cond_map.values()
+            )
+            if not all_external_or_budget_hold:
+                return True, "completed_reports_with_empty_attempts"
+            if not all_external:
+                mf_path = out_dir / "manifest.json"
+                if mf_path.exists():
+                    try:
+                        mf = read_strict_json_file(mf_path)
+                    except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
+                        return True, "manifest_unreadable_with_empty_attempts"
+                    if not isinstance(mf, dict):
+                        return True, "manifest_invalid_with_empty_attempts"
+                    mf_attempts = mf.get("attempts")
+                    mf_budget = mf.get("budget")
+                    if (
+                        not isinstance(mf_attempts, list)
+                        or len(mf_attempts) != 0
+                        or mf.get("godot_runs") != 0
+                        or not isinstance(mf_budget, dict)
+                        or mf_budget.get("runs_reserved") != 0
+                        or mf_budget.get("updates_reserved") != 0
+                    ):
+                        return True, "manifest_contradicts_no_launch_hold"
     return False, "ok"
 
 

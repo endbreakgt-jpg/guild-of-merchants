@@ -1042,5 +1042,190 @@ class TestET2R2Fixes(unittest.TestCase):
             self.assertEqual(res_bad["exit_code"], 2)
 
 
+def _snapshot_entries_with_dirs(root: Path) -> dict[str, tuple[str, str, int, int]]:
+    """Capture both files and directories (including empty dirs) to detect any stray mkdir or lock touch."""
+    snap: dict[str, tuple[str, str, int, int]] = {}
+    root_st = root.stat()
+    snap["."] = ("dir", "", 0, root_st.st_mtime_ns)
+    for p in sorted(root.rglob("*")):
+        rel = p.relative_to(root).as_posix()
+        st = p.stat()
+        if p.is_dir():
+            snap[rel] = ("dir", "", 0, st.st_mtime_ns)
+        elif p.is_file():
+            snap[rel] = ("file", file_sha256(p), st.st_size, st.st_mtime_ns)
+    return snap
+
+
+class TestET2R3Fixes(unittest.TestCase):
+    def test_r3_overlap_reuse_from_rejected_before_mkdir_or_lock(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            out_orig = tdir / "orig"
+            fake_g = _fake_godot_info(tdir)
+
+            def _ok_exec(req: ExecutionRequest) -> ExecutionResult:
+                jsonl = req.monitored_files[0]
+                jsonl.write_text("\n".join(_make_valid_s4_jsonl_lines()) + "\n", encoding="utf-8")
+                req.log_path.write_text(_make_valid_s4_log(), encoding="utf-8")
+                return ExecutionResult(exit_code=0, terminated_reason="completed", elapsed_seconds=0.1, output_bytes=100)
+
+            exe = FakeExecutor(_ok_exec)
+            self.assertEqual(execute_runner_command("plan", S4_PLAN, out_orig, base_root=REPO)["exit_code"], 0)
+            r1 = execute_runner_command(
+                "run", S4_PLAN, out_orig, base_root=REPO, executor=exe, godot_probe_fn=lambda: fake_g,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r1["exit_code"], 0)
+
+            cfg_zero = _load_s4_dict()
+            cfg_zero["max_runs"] = 0
+            cfg_zero["max_updates"] = 0
+            p0_file = _write_json(tdir / "p0.json", cfg_zero)
+
+            snap_before = _snapshot_entries_with_dirs(out_orig)
+            nested_out = out_orig / "new"
+
+            # Nested child --out <src>/new --reuse-from <src> -> exit 2, NO mkdir, tree completely unchanged!
+            for cmd in ("plan", "run", "resume"):
+                res = execute_runner_command(cmd, p0_file, nested_out, base_root=REPO, reuse_from=out_orig)
+                self.assertEqual(res["exit_code"], 2, f"nested_{cmd}: {res}")
+                self.assertFalse(nested_out.exists(), f"stray dir created for nested {cmd}")
+            self.assertEqual(_snapshot_entries_with_dirs(out_orig), snap_before)
+
+            # Same path --out <src> --reuse-from <src> -> exit 2, NO lock ops, tree completely unchanged!
+            for cmd in ("plan", "run", "resume"):
+                res = execute_runner_command(cmd, p0_file, out_orig, base_root=REPO, reuse_from=out_orig)
+                self.assertEqual(res["exit_code"], 2, f"same_{cmd}: {res}")
+            self.assertEqual(_snapshot_entries_with_dirs(out_orig), snap_before)
+
+            # CLI subprocess check for nested path rejection
+            cp = _run_cli(["plan", "--plan", str(p0_file), "--out", str(nested_out), "--reuse-from", str(out_orig), "--json"])
+            self.assertEqual(cp.returncode, 2)
+            self.assertFalse(nested_out.exists())
+            self.assertEqual(_snapshot_entries_with_dirs(out_orig), snap_before)
+
+    def test_r3_held_budget_then_resume_with_reuse_from_recovers(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            out_orig = tdir / "orig"
+            out_zero = tdir / "zero"
+            out_zero_cli = tdir / "zero_cli"
+            fake_g = _fake_godot_info(tdir)
+            probe_calls = [0]
+
+            def _probe() -> GodotInfo:
+                probe_calls[0] += 1
+                return fake_g
+
+            def _ok_exec(req: ExecutionRequest) -> ExecutionResult:
+                jsonl = req.monitored_files[0]
+                jsonl.write_text("\n".join(_make_valid_s4_jsonl_lines()) + "\n", encoding="utf-8")
+                req.log_path.write_text(_make_valid_s4_log(), encoding="utf-8")
+                return ExecutionResult(exit_code=0, terminated_reason="completed", elapsed_seconds=0.1, output_bytes=100)
+
+            exe = FakeExecutor(_ok_exec)
+            self.assertEqual(execute_runner_command("plan", S4_PLAN, out_orig, base_root=REPO)["exit_code"], 0)
+            r1 = execute_runner_command(
+                "run", S4_PLAN, out_orig, base_root=REPO, executor=exe, godot_probe_fn=_probe,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r1["exit_code"], 0)
+            self.assertEqual(len(exe.calls), 1)
+            self.assertEqual(probe_calls[0], 1)
+
+            cfg_zero = _load_s4_dict()
+            cfg_zero["max_runs"] = 0
+            cfg_zero["max_updates"] = 0
+            p0_file = _write_json(tdir / "p0.json", cfg_zero)
+
+            orig_snap = _snapshot_entries_with_dirs(out_orig)
+
+            # 1) plan -> run WITHOUT --reuse-from -> exit 3 (held_budget, 0 runs/probes)
+            self.assertEqual(execute_runner_command("plan", p0_file, out_zero, base_root=REPO)["exit_code"], 0)
+            r_hold = execute_runner_command(
+                "run", p0_file, out_zero, base_root=REPO, executor=exe, godot_probe_fn=_probe,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r_hold["exit_code"], 3, r_hold)
+            self.assertEqual(r_hold["godot_runs"], 0)
+            self.assertEqual(r_hold["godot_version_probes"], 0)
+            self.assertEqual(r_hold["conditions"][0]["action"], "held_budget")
+            lg_hold = load_ledger(out_zero / "ledger.json")
+            self.assertEqual(lg_hold["attempts"], [])
+            self.assertTrue(lg_hold["conditions"]["s4"]["no_launch_hold"])
+            self.assertEqual(lg_hold["conditions"]["s4"]["status"], "held_budget")
+
+            # 2) resume on SAME out_zero WITH valid --reuse-from -> exit 0, reused=1, 0 runs/probes, orig untouched!
+            r_rec = execute_runner_command(
+                "resume", p0_file, out_zero, base_root=REPO, reuse_from=out_orig,
+                executor=exe, godot_probe_fn=_probe, run_external_5d_audit=False,
+                export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r_rec["exit_code"], 0, r_rec)
+            self.assertEqual(r_rec["reused_conditions"], 1)
+            self.assertEqual(r_rec["godot_runs"], 0)
+            self.assertEqual(r_rec["godot_version_probes"], 0)
+            self.assertEqual(r_rec["budget"], {"runs_reserved": 0, "runs_launched": 0, "updates_reserved": 0, "updates_actual": 0})
+            self.assertEqual(len(exe.calls), 1)
+            self.assertEqual(probe_calls[0], 1)
+            self.assertEqual(_snapshot_entries_with_dirs(out_orig), orig_snap)
+
+            # 3) Public CLI subprocess flow: plan -> run (no --reuse-from, exit 3) -> resume (with --reuse-from, exit 0)
+            out_orig_ext = tdir / "orig_ext_ok"
+            shutil.copytree(out_orig, out_orig_ext)
+            ext_ac_path = out_orig_ext / r1["conditions"][0]["attempt_rel_dir"] / "audit_complete.json"
+            ext_ac = json.loads(ext_ac_path.read_text(encoding="utf-8"))
+            for c in ext_ac["checks"]:
+                if c["check_id"] == "external_5d_audit":
+                    c["status"] = "OK"
+                    c["actual"] = "EXTERNAL_5D_AUDIT_OK"
+            write_atomic_json(ext_ac_path, ext_ac)
+            ext_lg = load_ledger(out_orig_ext / "ledger.json")
+            new_ac_sha = file_sha256(ext_ac_path)
+            ext_lg["attempts"][0]["audit_complete_sha256"] = new_ac_sha
+            ext_lg["conditions"]["s4"]["audit_complete_sha256"] = new_ac_sha
+            save_ledger(out_orig_ext / "ledger.json", ext_lg)
+            ext_snap = _snapshot_entries_with_dirs(out_orig_ext)
+
+            self.assertEqual(_run_cli(["plan", "--plan", str(p0_file), "--out", str(out_zero_cli), "--json"]).returncode, 0)
+            cp_hold = _run_cli(["run", "--plan", str(p0_file), "--out", str(out_zero_cli), "--json"])
+            self.assertEqual(cp_hold.returncode, 3, cp_hold.stderr)
+            j_hold = json.loads(cp_hold.stdout)
+            self.assertEqual(j_hold["godot_runs"], 0)
+            self.assertEqual(j_hold["godot_version_probes"], 0)
+
+            cp_rec = _run_cli(["resume", "--plan", str(p0_file), "--out", str(out_zero_cli), "--reuse-from", str(out_orig_ext), "--json"])
+            self.assertEqual(cp_rec.returncode, 0, cp_rec.stderr)
+            j_rec = json.loads(cp_rec.stdout)
+            self.assertEqual(j_rec["exit_code"], 0)
+            self.assertEqual(j_rec["reused_conditions"], 1)
+            self.assertEqual(j_rec["godot_runs"], 0)
+            self.assertEqual(j_rec["godot_version_probes"], 0)
+            self.assertEqual(_snapshot_entries_with_dirs(out_orig_ext), ext_snap)
+
+            # 4) Forged no_launch_hold ledger over a real manifest.json (godot_runs=1) MUST still be rejected with exit 3!
+            out_forge = tdir / "forge"
+            shutil.copytree(out_orig, out_forge)
+            shutil.rmtree(out_forge / "conditions")
+            forged = empty_ledger(r1["plan_fingerprint"], r1["source_sha"])
+            forged["conditions"]["s4"] = {
+                "latest_attempt_id": None,
+                "status": "held_budget",
+                "execution_key": None,
+                "audit_key": None,
+                "audit_complete_sha256": None,
+                "no_launch_hold": True,
+            }
+            write_atomic_json(out_forge / "ledger.json", forged)
+            r_forge = execute_runner_command(
+                "resume", S4_PLAN, out_forge, base_root=REPO, executor=exe, godot_probe_fn=_probe,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r_forge["exit_code"], 3)
+            self.assertEqual(r_forge["godot_runs"], 0)
+            self.assertEqual(r_forge["godot_version_probes"], 0)
+
+
 if __name__ == "__main__":
     unittest.main()

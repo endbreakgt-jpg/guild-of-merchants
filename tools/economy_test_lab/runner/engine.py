@@ -344,11 +344,18 @@ def execute_runner_command(
     except KeyError as exc:
         return _fail_early(2, str(exc))
 
-    # 2. Validate isolated output root (strictly outside repo, no symlinks anywhere)
+    # 2. Validate isolated output root and read-only reuse_from BEFORE mkdir / lock acquisition
     try:
         validate_runner_output_root(out_dir, root)
     except OutputSafetyError as exc:
         return _fail_early(2, str(exc))
+
+    reuse_from_label = _safe_out_label(reuse_from) if reuse_from is not None else None
+    src_ledger: dict[str, Any] | None = None
+    if reuse_from is not None:
+        src_ledger, src_code, src_msg = _open_readonly_reuse_source(reuse_from, out_dir, root)
+        if src_code is not None:
+            return _fail_early(src_code, src_msg or "参照元(--reuse-from)の検証に失敗しました。")
 
     # 3. Acquire exclusive lock (never auto-removes stale locks)
     try:
@@ -363,12 +370,6 @@ def execute_runner_command(
         out_label = _safe_out_label(out_dir)
         plan_dict = plan.to_dict()
         class_cache_sha = _class_cache_fingerprint_only(root)
-        reuse_from_label = _safe_out_label(reuse_from) if reuse_from is not None else None
-        src_ledger: dict[str, Any] | None = None
-        if reuse_from is not None:
-            src_ledger, src_code, src_msg = _open_readonly_reuse_source(reuse_from, out_dir, root)
-            if src_code is not None:
-                return _fail_early(src_code, src_msg or "参照元(--reuse-from)の検証に失敗しました。")
 
         if command == "plan":
             # Never overwrite an existing different plan!
@@ -899,6 +900,16 @@ def execute_runner_command(
                 reason = (
                     f"budget_exceeded: runs {runs_used}+1>{plan.max_runs} or updates {upd_used}+{cond.updates}>{plan.max_updates}"
                 )
+                if cond.id not in ledger["conditions"]:
+                    ledger["conditions"][cond.id] = {
+                        "latest_attempt_id": None,
+                        "status": "held_budget",
+                        "execution_key": None,
+                        "audit_key": None,
+                        "audit_complete_sha256": None,
+                        "no_launch_hold": True,
+                    }
+                    save_ledger(ledger_file, ledger)
                 exit_breakdown["3"].append(f"{cond.id}: {reason}")
                 diagnostics.append(f"{cond.id}: {reason}")
                 condition_results.append({
