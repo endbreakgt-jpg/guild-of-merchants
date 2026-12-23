@@ -53,6 +53,20 @@ class InfraQueueS4Adapter:
     runner_script = S4_SCRIPT_REL
     observation_schema = RUNNER_OBSERVATION_SCHEMA
     audit_def_version = RUNNER_AUDIT_DEF_VERSION
+    required_check_ids = (
+        "exec_status",
+        "log_integrity",
+        "log_godot_version",
+        "log_pass_line",
+        "log_no_error",
+        "jsonl_integrity",
+        "jsonl_record_structure",
+        "header_contract",
+        "daily_sequence",
+        "footer_contract",
+        "final_digest",
+        "external_5d_audit",
+    )
 
     def argv_template(self, condition: RunnerCondition) -> tuple[str, ...]:
         mode_flag = f"--mr5b2e1a5d={condition.mode.lower()}"

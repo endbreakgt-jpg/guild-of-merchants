@@ -30,6 +30,7 @@ from .ledger import (
     compute_execution_key,
     empty_ledger,
     file_sha256,
+    has_existing_run_evidence,
     load_ledger,
     read_strict_json_file,
     save_ledger,
@@ -339,6 +340,11 @@ def execute_runner_command(
                     existing_ledger = load_ledger(ledger_file)
                 except LedgerCorruptedError as exc:
                     return _fail_early(2, str(exc))
+            elif has_existing_run_evidence(out_dir):
+                return _fail_early(
+                    3,
+                    "台帳(ledger.json)が欠落していますが既存試行証跡が存在します。残予算不明のため保留しました（再planでも予算は復活しません）。",
+                )
 
             cond_plans: list[dict[str, Any]] = []
             max_new_runs = 0
@@ -372,6 +378,11 @@ def execute_runner_command(
                     "engine_check": "pending_before_run (planではGodot未起動)",
                 })
 
+            runs_already = existing_ledger["budget"]["runs_reserved"] if existing_ledger is not None else 0
+            upd_already = existing_ledger["budget"]["updates_reserved"] if existing_ledger is not None else 0
+            rem_runs = max(0, plan.max_runs - runs_already)
+            rem_updates = max(0, plan.max_updates - upd_already)
+
             if not plan_file.exists():
                 write_atomic_json(plan_file, {
                     "output_schema_version": RUNNER_OUTPUT_SCHEMA_VERSION,
@@ -401,8 +412,8 @@ def execute_runner_command(
                 "godot_version_probes": 0,
                 "new_updates_reserved": 0,
                 "new_updates_actual": 0,
-                "max_additional_runs": min(max_new_runs, plan.max_runs),
-                "max_additional_updates": min(max_new_updates, plan.max_updates),
+                "max_additional_runs": min(max_new_runs, rem_runs),
+                "max_additional_updates": min(max_new_updates, rem_updates),
                 "estimated_raw_bytes": S4_ESTIMATED_RAW_BYTES * len(plan.conditions),
                 "reused_conditions": 0,
                 "reaudited_conditions": 0,
@@ -425,7 +436,7 @@ def execute_runner_command(
 
         if command == "resume":
             if not ledger_file.exists():
-                return _fail_early(3, "resume に必要な ledger.json が存在しません。先に run を実行してください。")
+                return _fail_early(3, "resume に必要な ledger.json が存在しません。残予算不明のため保留しました。")
             try:
                 ledger = load_ledger(ledger_file)
             except LedgerCorruptedError as exc:
@@ -438,6 +449,13 @@ def execute_runner_command(
                     ledger = load_ledger(ledger_file)
                 except LedgerCorruptedError as exc:
                     return _fail_early(2, str(exc))
+                if ledger.get("plan_fingerprint") != plan.fingerprint:
+                    return _fail_early(3, "ledger.json の計画指紋が現在の計画と一致しません。再計画してください。")
+            elif has_existing_run_evidence(out_dir):
+                return _fail_early(
+                    3,
+                    "台帳(ledger.json)が欠落していますが既存試行証跡が存在します。残予算不明のため新規起動・版確認を保留しました。",
+                )
             else:
                 ledger = empty_ledger(plan.fingerprint, plan.source_sha)
                 save_ledger(ledger_file, ledger)
@@ -485,7 +503,15 @@ def execute_runner_command(
                     audit_def_version=eff_audit_ver,
                     audit_code_fp=audit_code_fp,
                 )
-                ac, ac_reason = verify_audit_complete(attempt_dir, a_key)
+                ac, ac_reason = verify_audit_complete(
+                    attempt_dir,
+                    a_key,
+                    expected_exec_key=matched_att["execution_key"],
+                    expected_audit_def_version=eff_audit_ver,
+                    expected_file_sha256=matched_att.get("audit_complete_sha256"),
+                    required_check_ids=getattr(adapter, "required_check_ids", ()),
+                    require_external_audit_ok=run_external_5d_audit,
+                )
                 if ac is not None:
                     reused_count += 1
                     st = ac["status"]
@@ -553,6 +579,7 @@ def execute_runner_command(
                     exit_breakdown["1"].append(f"{cond.id}: re-audit NG")
                 elif audit_status == "未実施":
                     exit_breakdown["3"].append(f"{cond.id}: re-audit incomplete")
+                ac_path = attempt_dir / "audit_complete.json"
                 ac_doc = {
                     "schema": "et2-audit-complete-v1",
                     "audit_key": a_key,
@@ -563,15 +590,18 @@ def execute_runner_command(
                     "observed": audit_res["observed"],
                     "checks": audit_res["checks"],
                 }
-                write_atomic_json(attempt_dir / "audit_complete.json", ac_doc)
+                write_atomic_json(ac_path, ac_doc)
+                ac_sha = file_sha256(ac_path)
                 matched_att["state"] = "audit_ok" if audit_status == "OK" else ("audit_ng" if audit_status == "NG" else "incomplete")
                 matched_att["audit_key"] = a_key
                 matched_att["audit_status"] = audit_status
+                matched_att["audit_complete_sha256"] = ac_sha
                 ledger["conditions"][cond.id] = {
                     "latest_attempt_id": matched_att["attempt_id"],
                     "status": audit_status,
                     "execution_key": matched_att["execution_key"],
                     "audit_key": a_key,
+                    "audit_complete_sha256": ac_sha,
                 }
                 save_ledger(ledger_file, ledger)
                 all_checks.extend(audit_res["checks"])
@@ -610,8 +640,8 @@ def execute_runner_command(
 
             # 3) Need a new execution -> check budget BEFORE launching Godot or probing!
             b = ledger["budget"]
-            runs_used = int(b.get("runs_reserved", 0))
-            upd_used = int(b.get("updates_reserved", 0))
+            runs_used = b["runs_reserved"]
+            upd_used = b["updates_reserved"]
             if runs_used + 1 > plan.max_runs or upd_used + cond.updates > plan.max_updates:
                 reason = (
                     f"budget_exceeded: runs {runs_used}+1>{plan.max_runs} or updates {upd_used}+{cond.updates}>{plan.max_updates}"
@@ -862,8 +892,10 @@ def execute_runner_command(
 
                 att_record["audit_key"] = a_key
                 att_record["audit_status"] = audit_status
+                ac_sha: str | None = None
                 if att_record["state"] in ("audit_ok", "audit_ng"):
-                    write_atomic_json(attempt_dir / "audit_complete.json", {
+                    ac_path = attempt_dir / "audit_complete.json"
+                    write_atomic_json(ac_path, {
                         "schema": "et2-audit-complete-v1",
                         "audit_key": a_key,
                         "execution_key": exec_key,
@@ -873,11 +905,14 @@ def execute_runner_command(
                         "observed": audit_res["observed"],
                         "checks": audit_res["checks"],
                     })
+                    ac_sha = file_sha256(ac_path)
+                    att_record["audit_complete_sha256"] = ac_sha
                 ledger["conditions"][cond.id] = {
                     "latest_attempt_id": attempt_id,
                     "status": audit_status,
                     "execution_key": exec_key,
                     "audit_key": a_key,
+                    "audit_complete_sha256": ac_sha,
                 }
                 save_ledger(ledger_file, ledger)
                 all_checks.extend(audit_res["checks"])

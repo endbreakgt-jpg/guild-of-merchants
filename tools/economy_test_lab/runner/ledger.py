@@ -150,6 +150,34 @@ def empty_ledger(plan_fingerprint: str, source_sha: str) -> dict[str, Any]:
     }
 
 
+REQUIRED_BUDGET_KEYS = (
+    "runs_reserved",
+    "runs_launched",
+    "updates_reserved",
+    "updates_actual",
+)
+VALID_CHECK_STATUSES = frozenset({"OK", "NG", "未実施", "対象外"})
+
+
+def _is_strict_nonneg_int(val: Any) -> bool:
+    return not isinstance(val, bool) and isinstance(val, int) and val >= 0
+
+
+def has_existing_run_evidence(out_dir: Path) -> bool:
+    """Return True if any attempt directory or completed report exists inside out_dir."""
+    conds_dir = out_dir / "conditions"
+    if conds_dir.is_dir():
+        try:
+            if any(conds_dir.iterdir()):
+                return True
+        except OSError:
+            return True
+    for name in ("manifest.json", "checks.json"):
+        if (out_dir / name).exists():
+            return True
+    return False
+
+
 def load_ledger(path: Path) -> dict[str, Any]:
     if not path.exists():
         raise FileNotFoundError(str(path))
@@ -159,8 +187,44 @@ def load_ledger(path: Path) -> dict[str, Any]:
         raise LedgerCorruptedError(f"台帳JSONの読込・検証に失敗しました: {exc}") from exc
     if not isinstance(data, dict) or data.get("schema") != "et2-ledger-v1":
         raise LedgerCorruptedError("台帳JSONの構造またはschemaが不正です")
-    if not isinstance(data.get("budget"), dict) or not isinstance(data.get("attempts"), list) or not isinstance(data.get("conditions"), dict):
+    fp = data.get("plan_fingerprint")
+    src = data.get("source_sha")
+    if not isinstance(fp, str) or fp.strip() == "":
+        raise LedgerCorruptedError("台帳JSONの plan_fingerprint が欠落または不正です")
+    if not isinstance(src, str) or src.strip() == "":
+        raise LedgerCorruptedError("台帳JSONの source_sha が欠落または不正です")
+
+    budget = data.get("budget")
+    attempts = data.get("attempts")
+    conditions = data.get("conditions")
+    if not isinstance(budget, dict) or not isinstance(attempts, list) or not isinstance(conditions, dict):
         raise LedgerCorruptedError("台帳JSONの必須フィールド型が不正です")
+
+    for k in REQUIRED_BUDGET_KEYS:
+        if k not in budget or not _is_strict_nonneg_int(budget[k]):
+            raise LedgerCorruptedError(f"台帳 budget['{k}'] が欠落または非負整数ではありません")
+
+    total_req_updates = 0
+    for idx, att in enumerate(attempts):
+        if not isinstance(att, dict):
+            raise LedgerCorruptedError(f"台帳 attempts[{idx}] がオブジェクトではありません")
+        upd = att.get("updates_requested")
+        if isinstance(upd, bool) or not isinstance(upd, int) or upd <= 0:
+            raise LedgerCorruptedError(f"台帳 attempts[{idx}].updates_requested が正整数ではありません")
+        total_req_updates += upd
+
+    if budget["runs_reserved"] < len(attempts):
+        raise LedgerCorruptedError(
+            f"台帳 budget.runs_reserved ({budget['runs_reserved']}) が試行件数 ({len(attempts)}) を下回っています"
+        )
+    if budget["runs_launched"] > budget["runs_reserved"]:
+        raise LedgerCorruptedError(
+            f"台帳 budget.runs_launched ({budget['runs_launched']}) が runs_reserved ({budget['runs_reserved']}) を超過しています"
+        )
+    if budget["updates_reserved"] < total_req_updates:
+        raise LedgerCorruptedError(
+            f"台帳 budget.updates_reserved ({budget['updates_reserved']}) が試行予約合計 ({total_req_updates}) を下回っています"
+        )
     return data
 
 
@@ -211,20 +275,84 @@ def verify_run_complete(attempt_dir: Path, expected_exec_key: str) -> tuple[dict
     return rc, "verified_run"
 
 
-def verify_audit_complete(attempt_dir: Path, expected_audit_key: str) -> tuple[dict[str, Any] | None, str]:
-    """Verify audit_complete.json strictly against expected audit_key."""
+def verify_audit_complete(
+    attempt_dir: Path,
+    expected_audit_key: str,
+    *,
+    expected_exec_key: str | None = None,
+    expected_audit_def_version: str | None = None,
+    expected_file_sha256: str | None = None,
+    required_check_ids: tuple[str, ...] = (),
+    require_external_audit_ok: bool = False,
+) -> tuple[dict[str, Any] | None, str]:
+    """Verify audit_complete.json strictly: hash, schema, keys, non-empty checks, and status consistency."""
     ac_path = attempt_dir / "audit_complete.json"
     if not ac_path.is_file() or ac_path.is_symlink():
         return None, "missing_audit_complete"
+
+    if expected_file_sha256 is not None:
+        if not isinstance(expected_file_sha256, str) or not expected_file_sha256:
+            return None, "missing_audit_complete_ledger_hash"
+        try:
+            actual_file_sha = file_sha256(ac_path)
+        except OSError:
+            return None, "audit_complete_read_error"
+        if actual_file_sha != expected_file_sha256:
+            return None, "audit_complete_hash_mismatch"
+
     try:
         ac = read_strict_json_file(ac_path)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError):
         return None, "corrupted_audit_complete"
     if not isinstance(ac, dict):
         return None, "invalid_audit_complete_type"
+    if ac.get("schema") != "et2-audit-complete-v1":
+        return None, "invalid_audit_complete_schema"
     if ac.get("audit_key") != expected_audit_key:
         return None, "audit_key_mismatch"
+    if expected_exec_key is not None and ac.get("execution_key") != expected_exec_key:
+        return None, "audit_execution_key_mismatch"
+    if expected_audit_def_version is not None and ac.get("audit_def_version") != expected_audit_def_version:
+        return None, "audit_def_version_mismatch"
+    if not isinstance(ac.get("observed"), dict):
+        return None, "invalid_audit_observed_type"
+
     status = ac.get("status")
     if status not in ("OK", "NG"):
         return None, "invalid_audit_status"
+
+    chks = ac.get("checks")
+    if not isinstance(chks, list) or len(chks) == 0:
+        return None, "missing_or_empty_audit_checks"
+
+    seen_ids: dict[str, str] = {}
+    for item in chks:
+        if not isinstance(item, dict):
+            return None, "invalid_audit_check_entry"
+        cid = item.get("check_id")
+        cst = item.get("status")
+        if not isinstance(cid, str) or not cid.strip():
+            return None, "invalid_audit_check_id"
+        if cid in seen_ids:
+            return None, "duplicate_audit_check_id"
+        if cst not in VALID_CHECK_STATUSES:
+            return None, "invalid_audit_check_status"
+        seen_ids[cid] = cst
+
+    ng_count = sum(1 for cst in seen_ids.values() if cst == "NG")
+    if status == "OK":
+        if ng_count > 0:
+            return None, "audit_status_ok_with_ng_check"
+        if required_check_ids:
+            for req_id in required_check_ids:
+                if req_id not in seen_ids:
+                    return None, f"missing_required_check:{req_id}"
+        if seen_ids.get("exec_status") != "OK":
+            return None, "audit_status_ok_without_exec_ok"
+        if require_external_audit_ok and seen_ids.get("external_5d_audit") != "OK":
+            return None, "audit_status_ok_without_external_audit_ok"
+    elif status == "NG":
+        if ng_count == 0:
+            return None, "audit_status_ng_without_ng_check"
+
     return ac, "verified_audit"

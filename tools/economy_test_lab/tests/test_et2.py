@@ -503,5 +503,229 @@ class TestB04FaultInjectionAndMockRecovery(unittest.TestCase):
             self.assertEqual(r6["exit_code"], 2)
 
 
+class TestET2R1Fixes(unittest.TestCase):
+    def test_r1_missing_ledger_and_budget_tamper_never_resurrect_budget(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            out = tdir / "r1_budget"
+            fake_g = _fake_godot_info(tdir)
+            probe_calls = [0]
+
+            def _probe() -> GodotInfo:
+                probe_calls[0] += 1
+                return fake_g
+
+            def _ok_exec(req: ExecutionRequest) -> ExecutionResult:
+                jsonl = req.monitored_files[0]
+                jsonl.write_text("\n".join(_make_valid_s4_jsonl_lines()) + "\n", encoding="utf-8")
+                req.log_path.write_text(_make_valid_s4_log(), encoding="utf-8")
+                return ExecutionResult(exit_code=0, terminated_reason="completed", elapsed_seconds=0.1, output_bytes=100)
+
+            exe = FakeExecutor(_ok_exec)
+            self.assertEqual(execute_runner_command("plan", S4_PLAN, out, base_root=REPO)["exit_code"], 0)
+            r1 = execute_runner_command(
+                "run", S4_PLAN, out, base_root=REPO, executor=exe, godot_probe_fn=_probe,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r1["exit_code"], 0)
+            self.assertEqual(len(exe.calls), 1)
+            self.assertEqual(probe_calls[0], 1)
+
+            # Backup valid ledger for later scenarios
+            orig_ledger_bytes = (out / "ledger.json").read_bytes()
+            att_dir = out / r1["conditions"][0]["attempt_rel_dir"]
+            orig_jsonl_bytes = (att_dir / "s4.jsonl").read_bytes()
+
+            # Scenario A: delete ledger.json while raw evidence remains -> plan/run/resume ALL exit 3, 0 runs/probes
+            (out / "ledger.json").unlink()
+            for cmd in ("plan", "run", "resume"):
+                res = execute_runner_command(
+                    cmd, S4_PLAN, out, base_root=REPO, executor=exe, godot_probe_fn=_probe,
+                    run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+                )
+                self.assertEqual(res["exit_code"], 3, f"{cmd}: {res}")
+                self.assertEqual(res["godot_runs"], 0)
+                self.assertEqual(res["godot_version_probes"], 0)
+            self.assertFalse((out / "ledger.json").exists())
+            self.assertEqual(len(exe.calls), 1)
+            self.assertEqual(probe_calls[0], 1)
+
+            # Scenario B: budget={} AND raw s4.jsonl missing -> run/resume exit 2, 0 runs/probes
+            (att_dir / "s4.jsonl").unlink()
+            lg_empty_b = json.loads(orig_ledger_bytes.decode("utf-8"))
+            lg_empty_b["budget"] = {}
+            write_atomic_json(out / "ledger.json", lg_empty_b)
+            for cmd in ("run", "resume"):
+                res = execute_runner_command(
+                    cmd, S4_PLAN, out, base_root=REPO, executor=exe, godot_probe_fn=_probe,
+                    run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+                )
+                self.assertEqual(res["exit_code"], 2, f"{cmd}: {res}")
+                self.assertEqual(res["godot_runs"], 0)
+                self.assertEqual(res["godot_version_probes"], 0)
+            self.assertEqual(len(exe.calls), 1)
+            self.assertEqual(probe_calls[0], 1)
+
+            # Scenario C: invalid/inconsistent budgets -> all exit 2, 0 runs/probes
+            (att_dir / "s4.jsonl").write_bytes(orig_jsonl_bytes)
+            bad_budgets = [
+                {"runs_reserved": False, "runs_launched": 1, "updates_reserved": 8, "updates_actual": 8},
+                {"runs_reserved": 1, "runs_launched": 1, "updates_reserved": -1, "updates_actual": 8},
+                {"runs_reserved": 0, "runs_launched": 0, "updates_reserved": 8, "updates_actual": 8},
+                {"runs_reserved": 1, "runs_launched": 2, "updates_reserved": 8, "updates_actual": 8},
+                {"runs_reserved": 1, "runs_launched": 1, "updates_reserved": 4, "updates_actual": 4},
+            ]
+            for idx, bb in enumerate(bad_budgets):
+                with self.subTest(bad_budget=idx):
+                    lg_bad = json.loads(orig_ledger_bytes.decode("utf-8"))
+                    lg_bad["budget"] = bb
+                    write_atomic_json(out / "ledger.json", lg_bad)
+                    res = execute_runner_command(
+                        "run", S4_PLAN, out, base_root=REPO, executor=exe, godot_probe_fn=_probe,
+                        run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+                    )
+                    self.assertEqual(res["exit_code"], 2, res)
+                    self.assertEqual(res["godot_runs"], 0)
+                    self.assertEqual(res["godot_version_probes"], 0)
+
+            # Scenario D: ledger plan_fingerprint mismatch on run -> exit 3, 0 runs/probes
+            lg_fp = json.loads(orig_ledger_bytes.decode("utf-8"))
+            lg_fp["plan_fingerprint"] = "0" * 64
+            write_atomic_json(out / "ledger.json", lg_fp)
+            res_fp = execute_runner_command(
+                "run", S4_PLAN, out, base_root=REPO, executor=exe, godot_probe_fn=_probe,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(res_fp["exit_code"], 3)
+            self.assertEqual(res_fp["godot_runs"], 0)
+            self.assertEqual(res_fp["godot_version_probes"], 0)
+
+            # Scenario E: legitimate budget-0 reuse plan STILL succeeds with 0 runs/probes
+            cfg_zero = _load_s4_dict()
+            cfg_zero["max_runs"] = 0
+            cfg_zero["max_updates"] = 0
+            p0 = validate_runner_plan_data(cfg_zero)
+            p0_file = _write_json(tdir / "p0.json", cfg_zero)
+            write_atomic_json(out / "plan.json", {"plan_fingerprint": p0.fingerprint, "plan": p0.to_dict()})
+            lg_ok = json.loads(orig_ledger_bytes.decode("utf-8"))
+            lg_ok["plan_fingerprint"] = p0.fingerprint
+            write_atomic_json(out / "ledger.json", lg_ok)
+            res_zero = execute_runner_command(
+                "run", p0_file, out, base_root=REPO, executor=exe, godot_probe_fn=_probe,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(res_zero["exit_code"], 0, res_zero)
+            self.assertEqual(res_zero["godot_runs"], 0)
+            self.assertEqual(res_zero["godot_version_probes"], 0)
+            self.assertEqual(res_zero["reused_conditions"], 1)
+
+    def test_r1_audit_complete_missing_checks_hash_and_contradiction_detected(self) -> None:
+        from tools.economy_test_lab.runner.ledger import verify_audit_complete
+
+        adapter = get_adapter("infra_queue_s4_v1")
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            out = tdir / "r1_audit"
+            fake_g = _fake_godot_info(tdir)
+
+            def _ok_exec(req: ExecutionRequest) -> ExecutionResult:
+                jsonl = req.monitored_files[0]
+                jsonl.write_text("\n".join(_make_valid_s4_jsonl_lines()) + "\n", encoding="utf-8")
+                req.log_path.write_text(_make_valid_s4_log(), encoding="utf-8")
+                return ExecutionResult(exit_code=0, terminated_reason="completed", elapsed_seconds=0.1, output_bytes=100)
+
+            exe = FakeExecutor(_ok_exec)
+            self.assertEqual(execute_runner_command("plan", S4_PLAN, out, base_root=REPO)["exit_code"], 0)
+            r1 = execute_runner_command(
+                "run", S4_PLAN, out, base_root=REPO, executor=exe, godot_probe_fn=lambda: fake_g,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r1["exit_code"], 0)
+            att_dir = out / r1["conditions"][0]["attempt_rel_dir"]
+            ac_path = att_dir / "audit_complete.json"
+            orig_ac = json.loads(ac_path.read_text(encoding="utf-8"))
+
+            # Direct verification checks for empty checks, missing required check, and status contradictions
+            tmp_ac_dir = tdir / "direct_ac"
+            tmp_ac_dir.mkdir()
+            def _direct_check(doc: dict) -> tuple[dict | None, str]:
+                write_atomic_json(tmp_ac_dir / "audit_complete.json", doc)
+                return verify_audit_complete(
+                    tmp_ac_dir,
+                    doc["audit_key"],
+                    expected_exec_key=doc["execution_key"],
+                    expected_audit_def_version=doc["audit_def_version"],
+                    expected_file_sha256=file_sha256(tmp_ac_dir / "audit_complete.json"),
+                    required_check_ids=adapter.required_check_ids,
+                )
+
+            d_empty = json.loads(json.dumps(orig_ac))
+            d_empty["checks"] = []
+            self.assertEqual(_direct_check(d_empty), (None, "missing_or_empty_audit_checks"))
+
+            d_miss = json.loads(json.dumps(orig_ac))
+            d_miss["checks"] = [c for c in d_miss["checks"] if c["check_id"] != "final_digest"]
+            self.assertEqual(_direct_check(d_miss), (None, "missing_required_check:final_digest"))
+
+            d_ok_ng = json.loads(json.dumps(orig_ac))
+            d_ok_ng["status"] = "OK"
+            d_ok_ng["checks"][0]["status"] = "NG"
+            self.assertEqual(_direct_check(d_ok_ng), (None, "audit_status_ok_with_ng_check"))
+
+            d_ng_ok = json.loads(json.dumps(orig_ac))
+            d_ng_ok["status"] = "NG"
+            self.assertEqual(_direct_check(d_ng_ok), (None, "audit_status_ng_without_ng_check"))
+
+            # End-to-end: tamper audit_complete.json checks=[] -> must NOT reuse empty OK; re-audit restores 12 checks with 0 Godot runs!
+            ac_path.write_text(json.dumps(d_empty, ensure_ascii=False), encoding="utf-8")
+            r2 = execute_runner_command(
+                "run", S4_PLAN, out, base_root=REPO, executor=exe, godot_probe_fn=lambda: fake_g,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(r2["exit_code"], 0)
+            self.assertEqual(r2["godot_runs"], 0)
+            self.assertEqual(r2["godot_version_probes"], 0)
+            self.assertEqual(r2["reused_conditions"], 0)
+            self.assertEqual(r2["reaudited_conditions"], 1)
+            restored_checks = json.loads((out / "checks.json").read_text(encoding="utf-8"))["checks"]
+            self.assertEqual(len(restored_checks), len(adapter.required_check_ids))
+
+            # Legitimate NG attempt preserved on reuse, and fake-OK tamper restored back to NG on re-audit!
+            out_ng = tdir / "r1_ng"
+            def _ng_exec(req: ExecutionRequest) -> ExecutionResult:
+                jsonl = req.monitored_files[0]
+                jsonl.write_text("\n".join(_make_valid_s4_jsonl_lines(final_digest="WRONG_DIGEST")) + "\n", encoding="utf-8")
+                req.log_path.write_text(_make_valid_s4_log(), encoding="utf-8")
+                return ExecutionResult(exit_code=0, terminated_reason="completed", elapsed_seconds=0.1, output_bytes=100)
+
+            exe_ng = FakeExecutor(_ng_exec)
+            self.assertEqual(execute_runner_command("plan", S4_PLAN, out_ng, base_root=REPO)["exit_code"], 0)
+            rn1 = execute_runner_command(
+                "run", S4_PLAN, out_ng, base_root=REPO, executor=exe_ng, godot_probe_fn=lambda: fake_g,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(rn1["exit_code"], 1)
+            rn2 = execute_runner_command(
+                "run", S4_PLAN, out_ng, base_root=REPO, executor=exe_ng, godot_probe_fn=lambda: fake_g,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(rn2["exit_code"], 1)
+            self.assertEqual(rn2["godot_runs"], 0)
+            self.assertEqual(rn2["reused_conditions"], 1)
+
+            # Tamper NG audit_complete.json into fake OK -> re-audit restores true NG (exit=1, 0 Godot runs)
+            ng_att_dir = out_ng / rn1["conditions"][0]["attempt_rel_dir"]
+            ng_ac = json.loads((ng_att_dir / "audit_complete.json").read_text(encoding="utf-8"))
+            ng_ac["status"] = "OK"
+            write_atomic_json(ng_att_dir / "audit_complete.json", ng_ac)
+            rn3 = execute_runner_command(
+                "run", S4_PLAN, out_ng, base_root=REPO, executor=exe_ng, godot_probe_fn=lambda: fake_g,
+                run_external_5d_audit=False, export_commit_fn=_ok_export, class_cache_fn=_ok_cache,
+            )
+            self.assertEqual(rn3["exit_code"], 1)
+            self.assertEqual(rn3["godot_runs"], 0)
+            self.assertEqual(rn3["reaudited_conditions"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
