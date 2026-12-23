@@ -3,11 +3,11 @@ ET-2 作業進捗　2026-12-23
 ブランチ tools/et2-economy-runner-20261223。U0で該当Draft PR番号・開始headを記録する。main統合は責任者。
 仕様 others/specs/gom_et2_economy_runner_spec_2026-12-23.txt
 検証 others/tests/gom_et2_economy_runner_test_2026-12-23.txt
-実装担当 Antigravity。U0〜U3完了（B01/B04模擬OK）、次はB02（唯一の実走）。現時点の実走0/1、更新0/8。
-実装SHA、検証ID別の結果・根拠、条件・予算残、出力所在、再現コマンド、ブロッカーと次作業を単位ごとに更新。
+実装担当 Antigravity。U0〜U4完了（B01/B04/B02/B03 OK）。累計実走1/1、更新8/8（再利用時は追加起動0）。
+実装SHA 4396768fa6673656aa0845ca43d396f5f7601077。PR #109（レビュー可能化対象）。
 実走開始前に予約と対象コードSHAを保存し、環境消失時に無断で再走しない。原本消失は明記。最新headはPR参照。
 
-[完了] U0 基準・資産・環境確認（PR #109 Draft / 開始head 27417490cf716acab48d9596874a26e4acf2ac9a）
+[完了] U0 基準・資産・環境確認（PR #109 / 開始head 27417490cf716acab48d9596874a26e4acf2ac9a）
 - 基準main: 17f201bf5c1762ad93374d784eb728d7dc078bf7（ET-1マージ済み、仕様基準ff15b1e確認済）
 - 対象#104固定コミット: 7f06935e68c31c13466115318bce682b4ea9f788（ローカルGitオブジェクト存在確認済）
 - Godot 4.3: `/home/antigravity/.local/share/godot/4.3-stable/Godot_v4.3-stable_linux.x86_64`（`4.3.stable.official.77dcf97d8`、`resolve_godot43.sh --check` OK）
@@ -15,14 +15,17 @@ ET-2 作業進捗　2026-12-23
 - クラスキャッシュ照合: `.godot/global_script_class_cache.cfg` の全17クラスが #104 `7f06935` の `scripts/`・`ui/` `class_name` と完全一致
 - 5d参照確認: `run.sh`, `run.gd`, `audit.py`, `test.py`, `work_progress.txt` および `audit.py` 依存スクリプト確認済
 
-[完了] U1〜U3 実装・B01/B04模擬検証（Godot実走=0、新規更新=0）
+[完了] U1〜U3 実装・B01/B04模擬検証（コミット 4396768 / 実走0時点）
 - 構成: `tools/economy_test_lab/runner/`（ET-1直下の `subprocess` 非使用を維持し、`test_et1.py` 無改変）
-  - `constants.py`, `plan.py`（Plan v2厳格検証）, `godot_probe.py`（Linux x86_64限定・`--check`のみ・SHA-256指紋）
-  - `isolation.py`（ローカル `git archive` 展開・リポジトリ外強制・中間/管理下symlink拒否・XDG隔離・検証済クラスキャッシュ複製）
-  - `executor.py`（差替え可能executor・プロセス群停止・単調時計・100ms容量監視・SIGTERM/SIGINT保全）
-  - `adapters/infra_queue_s4.py`（`run.sh`同一argv・B02b/B04a全項目検査・assert有効外部`audit.read`連携）
-  - `ledger.py`（原子的台帳・実行キー/監査キー分離・事前予算予約・破損UTF-8捕捉）
-  - `engine.py`（plan/run/resume・再利用時版確認0・検算のみ再実行・NG保全・80行以内要約）
-  - `cli.py`（v1/v2振分け・異版操作exit=2維持）, `examples/infra_s4.json`, `README.md`, `tests/test_et2.py`
 - 自動試験: `python3 -B -m unittest discover -s tools/economy_test_lab/tests -v` → **28/28 OK (10.632s)**（ET-1既存21件無改変＋ET-2 B01/B04/B03模擬7件）
-- 次: コミット済みコードから B02（#104 I4 s4・seed40401・Day119->127・1走8更新上限）を1回実行し、B03再利用・回帰確認へ。
+
+[完了] U4 B02唯一の実走・B03再利用/回帰・提出資料（実装SHA 4396768）
+- B02実走（1/1走・8/8更新）: `plan`→`run`（`/tmp/et2_b02_real/ET 例`）
+  - 時間: Godot 50.4637s / 全体 59.277s。容量: `s4.jsonl` 20,311,778B / `s4.log` 233B（計 20,312,011B）
+  - SHA-256: `s4.jsonl`=`2bcb77daa39c7e7195ea586cc33e037ffe3b3ae3b5684739480536d1b73c3901`, `s4.log`=`8569be0657d13ee786f3305d7ec424cd467723996a096f9f71522e186ed38b4f`
+  - 全12検査 OK: `day=127`, `rng=197902706`, `digest=770ba3e74dedbd5b19678ab07ce234c88010bbe25eb5524d2144116b7cff4a09`, `external_5d_audit=OK`
+- B03再利用: 同一plan `run` 再要求 / `resume` / 予算0別計画の3ケースとも `exit=0, godot_runs=0, probes=0, reused=1`、原本・ログSHA-256不変
+- B03回帰: ET-1 `export` 初回36/36 OK・再利用3出力byte一致、一時領域削除済
+- 成果物: `others/tests/gom_et2_summary.txt`, `others/tests/gom_et2_checks.txt`, `others/tests/gom_et2_reproduce.txt`
+- 注記: `__init__.py` の `TOOL_VERSION` は `0.1.0-et1` のまま（実走済みSHA維持）。Windows実走対象外。
+- 次: PR #109 レビュー待ち（ET-3未着手、main未マージ）。

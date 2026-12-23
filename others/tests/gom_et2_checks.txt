@@ -1,0 +1,51 @@
+ET-2 検証ID別チェック根拠（2026-12-23）
+実装SHA: 4396768fa6673656aa0845ca43d396f5f7601077
+対象ゲームSHA: #104 7f06935e68c31c13466115318bce682b4ea9f788
+環境: Linux Ubuntu 24.04 x86_64 / Python 3.12.16 / Godot 4.3.stable.official.77dcf97d8
+Godot binary SHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd
+クラスキャッシュ由来: .godot/global_script_class_cache.cfg（2,142B, SHA-256 7ef69d743c7326c97bc4b2785eac6313cd993075b7bf7b9c1597abb3a5cc2963）
+
+[B01 計画・隔離] OK（実走0）
+- 01a: Python 3.12.16、`7f06935` ローカルGitオブジェクト、5d `run.sh`/`run.gd`/`audit.py`/`test.py`/`work_progress.txt`、Godot 4.3 `--check` 照合OK。ET-1既存21件 21/21 OK (5.552s)。
+- 01b: `TestB01PlanAndIsolation` 全OK。`examples/infra_s4.json` の `plan` で `godot_runs=0`, `godot_version_probes=0`, `max_additional_runs=1`, `max_additional_updates=8`。異計画の上書き拒否(2)、未知キー/bool予算/上限超過/別SHA/別方式/別seed/別更新数/公開2条件/危険ID/重複JSONキー拒否(2)、v2計画でのET-1専用操作拒否(2)、v1計画でのrun/resume拒否(2)、`python -O`(assert無効)拒否(2)、未計画run拒否(3)、Windows等の未対応OS拒否(2)を確認。
+- 01c: リポジトリ内出力・親symlink・ロック競合の拒否(2)、日本語+空白パス(`/tmp/et2_b02_real/ET 例`)、XDG隔離、`run.sh` 同一の引数配列（`build_argv` 厳密一致）を確認。
+
+[B04 中断・異常系（模擬、実走0）] OK
+- 04a (`test_04a_s4_audit_faults_detected`): 17故障をすべてNG検出（PASS日違い、PASS重複、ERROR混在、非0終了、header queue不一致、途中切断、日重複、日欠落、footer欠落、footer重複、footer後続データ、footer日違い、footer rng違い、終端digest違い、NaN JSON、不正UTF-8 JSONL、不正UTF-8 log）。
+- 04b (`test_04b_timeout_output_limit_and_launch_error`): 実Python小プロセスでタイムアウト打切り（子プロセス `sleep 30` を含むプロセス群完全停止・`ProcessLookupError` 確認）、容量超過打切り（上限16,384B）、存在しないバイナリ起動失敗(`launch_error`)を確認。
+- 04c (`test_04c_two_condition_partial_failure_resume_no_rerun_and_budget_hold`): 内部2条件fixtureで先行成功→後続timeout(exit=3、予約2/2・16/16維持)→同一予算resumeで先行再利用(0起動)・後続予算保留(exit=3)→別許可模擬(3/24)のresumeで先行起動0のまま後続を `attempt_0002` として完了(exit=0)を確認。
+- 04d (`test_04d_and_b03_reuse_reaudit_and_corruption_without_godot_probe`): 再利用時に `godot_runs=0`・`godot_version_probes=0`、検査版変更(`et2-s4-audit-v2`)および `audit_complete.json` 不正UTF-8破損時は再検算のみ(`godot_runs=0, probes=0, reaudited=1`)、原本JSONL破損時は旧成功を誤用せず予算不足保留(`exit=3`)、`ledger.json` 不正UTF-8破損時は `exit=2` を確認。
+
+[B02 唯一の実走（#104 I4 s4・1走8更新）] OK
+- 実行コマンド: `plan` → `run`（`--plan tools/economy_test_lab/examples/infra_s4.json --out "/tmp/et2_b02_real/ET 例" --json`）
+- 実行負荷: Godot 50.4637s / 全体 59.27726s / `s4.jsonl` 20,311,778B / `s4.log` 233B（計 20,312,011B）
+- 計画指紋: `435883d4d3d62f4eeae6f79e090fe098901272a2c513fc14bda49669b7b601d0`
+- 原本SHA-256: `s4.jsonl`=`2bcb77daa39c7e7195ea586cc33e037ffe3b3ae3b5684739480536d1b73c3901`, `s4.log`=`8569be0657d13ee786f3305d7ec424cd467723996a096f9f71522e186ed38b4f`
+- 全12検査 OK:
+  - `exec_status`: exit_code=0, terminated_reason=completed
+  - `log_integrity`: bytes=233
+  - `log_godot_version`: `4.3.stable.official.77dcf97d8` found
+  - `log_pass_line`: `autonomy PASS 127` count=1 (line 11)
+  - `log_no_error`: 0 ERROR lines
+  - `jsonl_integrity`: records=10
+  - `jsonl_record_structure`: records=10 (header + 8 days + single trailing footer)
+  - `header_contract`: seed=40401, scale=infra8, initial.day=119, queue={mode:i4,factor:1,preserve:true,threshold:7}, master.fingerprint=`54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2`, geo=`a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55`
+  - `daily_sequence`: `[120..127]` strictly once in order
+  - `footer_contract`: `{'complete': True, 'day': 127, 'rng': 197902706}`
+  - `final_digest`: `770ba3e74dedbd5b19678ab07ce234c88010bbe25eb5524d2144116b7cff4a09`（#104 work_progress一致）
+  - `external_5d_audit`: 無改変 `gom_c02c_mr5b2e1a5d_infra_queue_audit.read(attempt_dir, 's4', 8)`（assert有効別プロセス）OK
+- 隔離展開ツリー `project/` は監査完了後に自動削除済。生ログ・原本・一時領域は検証後に削除済（Git非登録）。
+
+[B03 再利用・回帰] OK
+- 03a: B02完了後の同一出力先に対して:
+  - 同一planで `run` 再要求: `exit=0, godot_runs=0, probes=0, reused=1, reaudit=0, action=reused`（予算 `1/1, 8/8` 不変）
+  - 同一planで `resume`: `exit=0, godot_runs=0, probes=0, reused=1, reaudit=0, action=reused`
+  - 予算0別計画(`max_runs=0, max_updates=0`)で `run`: `exit=0, godot_runs=0, probes=0, reused=1, action=reused`
+  - 再利用前後で `s4.jsonl` / `s4.log` の SHA-256 完全不変を確認。
+- 03b: `unittest` **28/28 OK (10.632s)**（ET-1直下は `subprocess` 非使用を維持し、`test_et1.py` 無改変）。ET-1 `export` 初回（36/36 OK、`validate=1, metrics=1, render=1`）・再利用（`validate=0, metrics=0, render=1`、`metrics.csv`/`comparison.csv`/`checks.json` byte一致）。ET-1 v1計画での `run`/`resume` は終了値 `2` を維持。
+- 03c: 許可範囲外変更なし、`git diff --check` クリーン、生ログ・バイナリ・隔離コピー非登録、要約 `gom_et2_summary.txt` 80行以内。
+
+[未実施・対象外]
+- Windows 実走: 対象外（仕様上 Linux x86_64 限定）。
+- T1〜T4全経済保証・60日比較・ET-3接続: 対象外。
+- 捕捉不能SIGKILL後の実プロセス残存・再起動復旧の実地検証: 未実施（ロック非自動破棄・手動復旧手順をREADME記載）。

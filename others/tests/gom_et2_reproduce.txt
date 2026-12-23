@@ -1,0 +1,58 @@
+ET-2 Economy Test Lab Godot共通実行管理 再現手順（2026-12-23）
+実装SHA: 4396768fa6673656aa0845ca43d396f5f7601077
+対象ゲームSHA: #104 7f06935e68c31c13466115318bce682b4ea9f788
+環境: Linux Ubuntu 24.04 x86_64 / Python 3.12.16（標準ライブラリのみ） / Godot 4.3.stable.official.77dcf97d8
+※ Windows実走は対象外。ET-1非実走機能は他OSでも利用可能。
+
+1. 自動試験（Godot起動0、ET-1既存21件＋ET-2模擬7件）
+python3 -B -m unittest discover -s tools/economy_test_lab/tests -v
+期待値: `Ran 28 tests` / `OK` / 終了値 `0`
+
+2. Godot 4.3 事前確認（自動取得なし）
+G="$(bash tools/godot/resolve_godot43.sh --check)"
+"$G" --version
+期待値: `4.3.stable.official.77dcf97d8`
+
+3. 計画確定・唯一の実走・再利用（リポジトリ外の専用領域を使用）
+OUT="/tmp/et2_b02_real/ET 例"
+
+# 計画確定（Godot起動・importなし）
+python3 -B -m tools.economy_test_lab plan \
+  --plan tools/economy_test_lab/examples/infra_s4.json \
+  --out "$OUT" \
+  --json
+
+# 隔離実行（#104 I4 s4・1走8更新上限。初回のみ Godot 起動1 / 版確認1）
+python3 -B -m tools.economy_test_lab run \
+  --plan tools/economy_test_lab/examples/infra_s4.json \
+  --out "$OUT" \
+  --json
+
+# 再利用確認（同一plan・同一outで run / resume → 双方 godot_runs=0 / godot_version_probes=0）
+python3 -B -m tools.economy_test_lab run \
+  --plan tools/economy_test_lab/examples/infra_s4.json \
+  --out "$OUT" \
+  --json
+python3 -B -m tools.economy_test_lab resume \
+  --plan tools/economy_test_lab/examples/infra_s4.json \
+  --out "$OUT" \
+  --json
+
+期待値（B02実測基準）:
+- `exit_code: 0`, `final_day: 127`, `final_rng: 197902706`
+- `final_digest: 770ba3e74dedbd5b19678ab07ce234c88010bbe25eb5524d2144116b7cff4a09`
+- `master.fingerprint: 54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2`
+- `geo: a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55`
+- `external_5d_audit: OK`（assert有効の別プロセスで無改変 `5d_audit.read` 実行）
+- 2回目以降の `run` / `resume`: `godot_runs: 0`, `godot_version_probes: 0`, `reused_conditions: 1`
+
+4. ET-1 回帰確認
+python3 -B -m tools.economy_test_lab export \
+  --plan tools/economy_test_lab/examples/infra_queue.json \
+  --out "/tmp/et2_b03_et1/ET 例" \
+  --json
+期待値: 終了値 `0`、全36検査 OK、2回目再利用で `validate=0, metrics=0, render=1` かつ3出力byte一致。
+
+5. 注意・ロック復旧
+- 異常終了で `.et1_lock` が残留した場合、ツールは自動削除しません。PID 停止を確認後に手動削除して `resume` してください。
+- 実行後の生ログ・`s4.jsonl`・一時ディレクトリは Git に登録しません。
