@@ -1,5 +1,17 @@
 ET-3a　2026-12-23　基準main 6cd0d8b88efad9cabf52111ca08c78de302c403c
-ブランチ tools/et3a-economy-audit-20261223　設計・検証票登録。実装・試験未着手。再開点U0。
+ブランチ tools/et3a-economy-audit-20261223 / PR #110 / 開始head 8c4e0c879f30e30ce58ef15278bf3c165271a508
+仕様 others/specs/gom_et3a_economy_audit_spec_2026-12-23.txt
+検証 others/tests/gom_et3a_economy_audit_test_2026-12-23.txt
 U0 既存監査対応と入力例 / U1 CLI / U2 回帰比較 / U3 独立検算 / U4 回帰・提出
 各Uで対象SHA、完了・未達、結果位置、再開点を更新。全工程Godot起動0、更新0。
 #106の実原本接続・実一致確認はET-3b。原本の保持状況と同一環境での照合可否を引き渡す。
+
+[完了] U0 基準確認・既存監査対応整理・最小入力例と期待値固定（開始SHA 8c4e0c879f30e30ce58ef15278bf3c165271a508 / Godot起動0・更新0）
+- 環境・基準確認: Linux Ubuntu 24.04 x86_64 / Python 3.12.16（標準ライブラリのみ）。基準 `origin/main` `6cd0d8b88efad9cabf52111ca08c78de302c403c`（#107/#109統合済）確認。既存ET-1/ET-2単体試験 **34/34 OK (13.780s)** 無改変確認。#106 `caa6eee2e1ca744f066664887da3887dfe4d6d4f` の検証票U2〜U4は参照のみ（取り込みなし）。
+- 5a/5c/5d 対応と不足列整理（詳細: `tools/economy_test_lab/README.md`）:
+  - 5a (`accounts`/`physical`/`ledger`/`compare`)・5c (`Escrow.step`/`immediate`)・5d (`infra_queue_audit.py` `read`/`replay`/`verify`) とET-3a中間表現（日次状態＋次RNG、期首・期末残高、取引イベント、予約、預託・決済明細、元ファイル相対パス＋行番号）を対応付け。
+  - 不足列を確認: ①既存5a/5c/5d JSONLは末尾 `footer.rng` のみで各日行の非消費 `next_rng` が未出力、②背景 `bg` 取引に明示的 `escrow_id`/`settlement_id`/`delivery_id`（分納識別）列がない、③予約のイベント履歴列（`reserve`/`release`）がスナップショット（`receipts`/`protected`）から分離されていない、④#106固有の出荷元キー別容量台帳は5d `shipment.ticks` に未収録。
+- 最小入力例と独立期待値の事前固定:
+  - `tools/economy_test_lab/examples/et3a_audit_minimal.json` および `examples/fixtures/et3a_minimal/*`（8更新: Day119初期 A現金100/在庫10・B現金20 → Day120 A在庫7/輸送中3・B現金14/預託6/予約3 → Day121〜127 A現金106/在庫7・B現金14/在庫3/預託0/予約0、C01次RNG `197902701..197902708`）。
+  - 定数・スキーマ定義: `tools/economy_test_lab/audit/__init__.py`, `tools/economy_test_lab/audit/constants.py`。
+- 未達・再開点: 次は **U1**（計画検証・入出力隔離・公開CLI `audit` 実装とU1異常系検証）。

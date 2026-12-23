@@ -108,3 +108,57 @@ python3 -B -m tools.economy_test_lab resume --plan /tmp/infra_s4_budget0.json --
 - **時間・容量監視**: ポーリング間隔は `0.1s`（100ms）のため、タイムアウト・容量超過打切り時に微小な超過が発生し得ます（実測秒・実測 bytes をそのまま記録）。超過・割込み時は終了値 `3` となり、予約済み予算は消費されたまま維持されます。
 - **異常終了で残るロック（`.et1_lock`）**: 生存不明なロックをツールが自動破棄することはありません。`.et1_lock` 内の PID が完全に停止していることを手動確認してから削除し、`resume` で継続してください。
 - **禁止事項**: `analyze`/`compare`/`export` を v2 計画で呼ぶ、または `run`/`resume` を v1 計画で呼ぶと終了値 `2` です。`python -O`（assert 無効）での `run`/`resume` も終了値 `2` で拒否されます。
+
+## ET-3a: 全日比較・独立検算エンジン（`audit` / `schema = "et3-audit-v1"`）
+
+既存の実行・予算管理（ET-2 `runner`）から分離された、読取専用の全日回帰比較（C01）および期首＋取引明細からの独立残高・預託・予約・決済検算（C02）エンジンです。
+
+- **Godot 起動 0（版確認含む）・新規経済更新 0・Git 操作なし・ネットワーク通信なし**。
+- **ET-3a の対象**: 登録済み模擬形式（`data_class: "fixture"`, `observation_version: "et3a-sim-obs-v1"`）のみ。実データを `fixture` 扱いで認定しません。`#106`（`MR-5b-2e-1a-5d-2`）の実原本変換と既存監査との実照合は **ET-3b** で別途実施します（ET-3a 合格は実案件 C01〜C03 の保証を含みません）。
+- **出力隔離**: `--out` はリポジトリ外の新規（または空）ディレクトリ専用です。入力ディレクトリとの同一・親子関係、シンボリックリンク（中間経路含む）、既存結果の上書きはディレクトリ作成・ロック取得前に終了値 `2` で拒否します。出力物に端末絶対パス・生ログは含めません。
+
+```bash
+python3 -B -m tools.economy_test_lab audit \
+  --plan tools/economy_test_lab/examples/et3a_audit_minimal.json \
+  --out "/tmp/et3a_out/日本語 空白" \
+  --json
+```
+
+### 既存監査（5a / 5c / 5d）との概念対応と不足列（U0 整理）
+
+| 中間表現・検査項目 | 既存監査の対応実装 | 既存出力で充足される情報 | 既存出力の不足列・ET-3b / `#106` 接続時の注意点 |
+| --- | --- | --- | --- |
+| 日次共通状態・完了確認（C01 `state` / `footer`） | `5a_infra_audit.compare`、`5b2e1a2_carrier_position_check.compare`（`OMIT`）、`5d_infra_queue_audit.read` | JSONL 各日 `frame()`（`funds`, `stock`, `book`, `bg`, `receipts`, `contracts`, `fleet`, `player`, `digest`）と末尾 `footer`（`complete`, `day`, `rng`） | 集計 CSV（`*_daily.csv` 等）には日次 `state`・`digest` が存在しない（原本 JSONL 必須）。除外列は `OMIT` 相当の時刻・計測負荷パスのみをコード側で事前登録する。 |
+| 全日の次乱数（C01 `next_rng`） | `5a` / `5d` の末尾 `footer["rng"]`（終了時に `randi()` 1回消費） | 最終日終了時点の `rng` のみ | **不足列**: 既存 5a/5c/5d の日次 JSONL 行には**各日の非消費 `next_rng`（乱数内部状態）がない**。終端一致だけでは途中日の乱数乖離→再収束や初差日を特定できないため、全日乱数比較には各日行の非消費 `next_rng` 記録が必要。 |
+| 現金・預託残高（C02 `cash` / `escrow`） | `5b2a_relay_foundation_check.accounts`・`physical`、`5a_infra_audit.activity`・`ledger`、`5c Escrow.step`・`immediate` | JSONL `funds`（`player`, `private`, `public`）、`fleet[*].cash`、`contracts[*].cash`、`bg[*].reserved_goods` / `freight`（総資金 `94,700G` 検算） | 背景物流（`bg`）の預託拘束・解放は `shipment.jobs` / `received.jobs` / `received.edges` から暗黙再構成されており、中継契約 `events[*].legs` のような**明示的な単一決済台帳 ID（`escrow_id` / `settlement_id`）列がない**。集計 `settlement.csv` は20日窓集計のみで日次明細を持たない。 |
+| 現物在庫・輸送中・中継・分納（C02 `stock` / `in_transit`） | `5b2a.physical`、`5b2e1a2.transport`、`5a.replay`、`5d.replay` | JSONL `stock[city][pid]`、`flows`、`shipment.jobs`、`received.jobs`、`bg`（`state='transit'/'waiting'`、`index`、`edge_eta`） | 既存背景 job は `quantity == 1` 固定前提のため、分納を扱う場合は**分納明細 ID（`delivery_id`）と `shipment_id` 残量対応**が必要。中継辺通過（`received.edges` / `shipment.resumed`）は再出荷・最終納品と区別する。 |
+| 予約拘束と解除（C02 `reserved`） | `5b2a.physical`（`stock` の `protected` および `receipts`）、`5c Escrow.step`（`reservations` 突合） | JSONL `receipts[job_id]`（`remaining`, `eta`, `city`, `pid`, `state='reserved'`）および `stock` の `protected` | 買手到着予約（`receipts`）と売手保護在庫（`protected`）が別構造で保持され、明示的な予約変更イベント列（`reservation_id` 単位の `reserve` / `release` 履歴）がない（日次スナップショット差からの変換が ET-3b で必要）。また `#106` 固有の出荷元キー別容量台帳は 5d `shipment.ticks`（辺スカラー）には未収録。 |
+
+### 入力仕様（`et3-audit-v1`）と照合単位・終了値
+
+- **計画 JSON（`schema: "et3-audit-v1"`）**:
+  - 必須トップキー: `schema`, `data_class`, `case_id`, `comparison_kind`, `observation_version`, `input_dir`, `check_scopes`, `roles`（未知キー・重複キー・`NaN`/`Infinity`・`bool` 数値は終了値 `2`）。
+  - `comparison_kind`（コード固定ルール）:
+    - `legacy_vs_disabled_120d`: `initial_day=119`, `updates=120`（Day `120..239`）。役割別 `source_sha` と許可済み `mode` ペア（`legacy`/`disabled` 等）のみ差異可。除外パスは事前登録された時刻系（`timing.us`, `timing.logistics_us`, `timing.elapsed_us`, `timing.wall_clock_utc`, `detail.elapsed`）のみ。
+    - `instrumentation_on_off_8d`: `updates=8`、同一 `source_sha`・同一 `mode`・同一 `seed`、`instrumentation.enabled` のみ差異可。
+    - `detail_off_8d`: `updates=8`、同一 `source_sha`・同一 `mode`・同一 `seed`、`instrumentation`（`detail` ON/OFF）のみ差異可。事前登録された `detail.{classes,industry,public,elapsed}` と時刻系のみ除外。
+    - `c02_only`: `check_scopes: ["c02"]` 専用。
+  - 各役割（`baseline`, 必要に応じて `candidate`）は `source_sha`（40桁16進）、`seed`、`initial_day`、`updates`、`mode`、`instrumentation`（`enabled`, `detail`）、`artifacts`（`input_dir` からの厳密相対パス `path` と 64桁 `sha256`）を持つ。`..` や絶対パス等の参照逸脱は終了値 `2`。
+- **登録済み模擬データ形式（`observation_version: "et3a-sim-obs-v1"`）**:
+  - `daily_trace`（UTF-8 JSONL）: `record_type="header"`（1行）＋ `record_type="daily"`（各日 `day`, `next_rng`, `state_digest`, `state`, `timing`, `detail`）＋ `record_type="footer"`（1行）。終端のみの資料（`trace_granularity="terminal_only"`）は全日保証不可（`未実施` → 終了値 `3`）。
+  - C02 4表（UTF-8 CSV、未知列・重複見出し・列数不一致・`bool`/`NaN` は終了値 `2`）:
+    - `balances`: `day,owner,asset_kind,asset_id,opening,closing,unit`（`asset_kind` は `cash`/`escrow` [`unit=G`] または `stock`/`in_transit`/`reserved` [`unit=qty`]）
+    - `transactions`: `tx_id,day,event_type,shipment_id,delivery_id,product,qty,from_owner,to_owner,edge_id,cash_amount,notes`
+    - `reservations`: `event_id,day,action,reservation_id,kind,owner,product,qty,shipment_id,delivery_id`
+    - `settlements`: `settlement_id,day,action,escrow_id,shipment_id,delivery_id,payer,payee,amount`
+- **照合単位・丸め**: 途中丸めなし。既存 5a/5c/5d に合わせ、金額（`G`: `cash`, `escrow`）は絶対許容差 `1e-7`（`5a eq` 準拠）、物量・予約数（`qty` / 個: `stock`, `in_transit`, `reserved`）は絶対許容差 `1e-8`（`5a/5d` 準拠）で所有者別・商品別・日別に突合します（総額一致のみで合格としません）。
+- **同梱最小例（[`examples/et3a_audit_minimal.json`](examples/et3a_audit_minimal.json)）の事前固定期待値**:
+  - Day 119 初期: `A cash=100G, stock(P1)=10`, `B cash=20G, stock(P1)=0`（預託・輸送中・予約すべて `0`）。
+  - Day 120 期末: `A` が `B` へ `P1` 3個出荷（`SH1`）、`B` が `6G` 預託（`ESC1`）・到着予約3個（`RES1`）→ `A cash=100G, stock=7, in_transit=3`, `B cash=14G, escrow=6G, stock=0, reserved=3`。
+  - Day 121〜127 期末: `SH1` 全着（`DL1`）・予約解除・売手決済完了 → `A cash=106G, escrow=0G, stock=7, in_transit=0`, `B cash=14G, escrow=0G, stock=3, reserved=0`。C01 は8日とも共通状態・`next_rng`（`197902701..197902708`）完全一致。
+- **終了値優先順位（`2 -> 1 -> 3 -> 0`）**: `2`=計画/入力形式不正・未知列・パス逸脱・リンク・上書き・IO障害、`1`=比較不一致・検算NG・欠番/重複/逆順、`3`=原本欠落・SHA-256不一致・必須資料一式欠落・終端のみで全日証拠不足、`0`=要求検査（1件以上）全件成功。
+
+### C03 / ET-3b 実案件（`#106`）への引渡し条件
+
+- `#106` 担当は原本削除前に同一環境で照合できるよう、**対象コード SHA・起動設定・実行終了記録・原本 JSONL/ログの SHA-256・既存監査結果と原本の対応**を保全してください（巨大原本は Git 非登録）。
+- ET-3b では同一原本を既存監査と本ツール（専用変換アダプタ経由）の双方へ渡し、判定・初差・集計値を突合します。原本が不在の場合は `未実施` とし、無断での再走・再生成や指標採否・期待値の自動変更は行いません（60更新走行を T3 と呼ばず、T3/T4 は正式採用検討時に別途判断）。
