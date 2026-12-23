@@ -1,12 +1,12 @@
 ET-2 Economy Test Lab Godot共通実行管理 再現手順（2026-12-23）
-実装SHA: 1d1e2eae4f6a1c32a4084ca8806b8e0a85cf154a（R1修正後／B02実走対象 4396768）
+実装SHA: 51c98dc88fd173518e6e2554b3db1e51a230f8fe（R2修正後／B02実走対象 4396768）
 対象ゲームSHA: #104 7f06935e68c31c13466115318bce682b4ea9f788
 環境: Linux Ubuntu 24.04 x86_64 / Python 3.12.16（標準ライブラリのみ） / Godot 4.3.stable.official.77dcf97d8
 ※ Windows実走は対象外。ET-1非実走機能は他OSでも利用可能。
 
-1. 自動試験（Godot起動0、ET-1既存21件＋ET-2模擬9件）
+1. 自動試験（Godot起動0、ET-1既存21件＋ET-2模擬11件）
 python3 -B -m unittest discover -s tools/economy_test_lab/tests -v
-期待値: `Ran 30 tests` / `OK` / 終了値 `0`
+期待値: `Ran 32 tests` / `OK` / 終了値 `0`
 
 2. Godot 4.3 事前確認（自動取得なし）
 G="$(bash tools/godot/resolve_godot43.sh --check)"
@@ -37,6 +37,32 @@ python3 -B -m tools.economy_test_lab resume \
   --plan tools/economy_test_lab/examples/infra_s4.json \
   --out "$OUT" \
   --json
+
+3b. 予算0の別計画による再利用（通常操作・台帳手修正不要・元証拠読取専用）
+# 1) max_runs=0, max_updates=0 の計画JSONを作成（例: /tmp/infra_s4_budget0.json）
+python3 -c "import json, pathlib; d=json.loads(pathlib.Path('tools/economy_test_lab/examples/infra_s4.json').read_text()); d['max_runs']=0; d['max_updates']=0; pathlib.Path('/tmp/infra_s4_budget0.json').write_text(json.dumps(d, ensure_ascii=False, indent=2))"
+
+# 2) 既存の $OUT と別の出力先 ZERO_OUT を指定し、--reuse-from "$OUT" で plan → run → resume
+ZERO_OUT="/tmp/et2_zero_reuse/ET 例"
+python3 -B -m tools.economy_test_lab plan \
+  --plan /tmp/infra_s4_budget0.json \
+  --out "$ZERO_OUT" \
+  --reuse-from "$OUT" \
+  --json
+python3 -B -m tools.economy_test_lab run \
+  --plan /tmp/infra_s4_budget0.json \
+  --out "$ZERO_OUT" \
+  --reuse-from "$OUT" \
+  --json
+python3 -B -m tools.economy_test_lab resume \
+  --plan /tmp/infra_s4_budget0.json \
+  --out "$ZERO_OUT" \
+  --reuse-from "$OUT" \
+  --json
+期待値:
+- 同一 `$OUT` に予算0計画を適用した場合: `plan`→終了値 `2`（上書き禁止、`plan.json` 削除後も `ledger.json` 指紋不一致で `2`）、`run`→終了値 `3`。
+- 別 `$ZERO_OUT` + `--reuse-from "$OUT"` の場合: `plan`/`run`/`resume` すべて終了値 `0`、`godot_runs: 0`, `godot_version_probes: 0`, `max_additional_runs: 0`, `reused_conditions: 1`, `budget.runs_reserved: 0`、かつ `$OUT` は完全不変（ロック作成・書込・mtime変更ゼロ）。
+- ※ 本手順の実走部分（Godot起動を伴う初回 `$OUT` 作成）は B02 予算消化済みのため R2 では再実行していません。公開 CLI の `--reuse-from` 動作は `TestET2R2Fixes` の模擬証跡＋実サブプロセスで検証済みです。
 
 期待値（B02実測基準）:
 - `exit_code: 0`, `final_day: 127`, `final_rng: 197902706`

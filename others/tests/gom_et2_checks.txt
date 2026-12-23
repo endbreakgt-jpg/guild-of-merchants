@@ -60,3 +60,14 @@ Godot binary SHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50
   - `runner/ledger.py`・`runner/engine.py`: `audit_complete.json` 保存時に SHA-256 を `ledger.json` の `attempts[].audit_complete_sha256` と `conditions[].audit_complete_sha256` へ独立保存。`verify_audit_complete()` でハッシュ一致、schema/key/version、`observed` 型、非空 `checks`、必須ID網羅、重複ID禁止、`status` と `checks` 内 `NG` 件数の整合（`OK` 時は `NG==0` かつ `exec_status==OK`、外部監査有効時は `external_5d_audit==OK`、`NG` 時は `NG>=1`）を検証。
   - 試験（`TestET2R1Fixes.test_r1_audit_complete_missing_checks_hash_and_contradiction_detected`）: `checks=[]`・必須ID欠落・`OK`+`NG`混在・`NG`+`NG`ゼロを直接検証で拒否。`audit_complete.json` の `checks=[]` 改竄時に再利用せず再検算のみで12検査を復元（`godot_runs=0, probes=0, reaudited=1`）。正当 `NG` は再利用で `exit=1` を保持し、偽 `OK` 改竄時は再検算で真の `NG`（`exit=1`）へ復元することを確認。
 - 回帰: `python3 -B -m unittest discover -s tools/economy_test_lab/tests -v` → **30/30 OK (11.938s)**（ET-1既存21件無改変＋ET-2模擬9件）。B02実走は `4396768` 時点で消化済み（今回再走なし）。
+
+[R2 レビュー指摘修正・模擬回帰]（対象 68b22af / 修正実装SHA 51c98dc88fd173518e6e2554b3db1e51a230f8fe / Godot追加起動0）
+- 1. B03a 予算0の別計画による再利用（OK）:
+  - `cli.py`・`runner/engine.py`: v2 `plan`/`run`/`resume` に読取専用 `--reuse-from <既存out>` を追加（参照元へのロック作成・書込・削除なし。`v1` 計画・同一/包含dir・symlinkは `2`、参照元欠落/台帳欠落/未突合証跡は `3`）。`plan` 時も `plan.json` 単独削除後の `ledger.json` 計画指紋不一致を終了値 `2` で拒否し、上書き禁止を維持。
+  - `runner/engine.py`: 外部再利用時は `out_zero/ledger.json` の `attempts` を空・`budget` を `0/0/0/0` に保ちつつ `conditions[id].reused_from_external=True` を記録。監査定義版変更時も参照元へ書き込まず読取専用で再検算（一時展開先は `out_dir/_reaudit_project`）。
+  - 試験（`TestET2R2Fixes.test_r2_b03a_budget_zero_reuse_via_readonly_source_and_public_cli` および更新後 `TestET2R1Fixes` Scenario E）: 同一outへの予算0計画で `plan`→`2`/`run`→`3`、`plan.json` 単独削除後の再 `plan`→`2`（非再生成）を確認。別out＋`--reuse-from`（台帳手修正なし・公開CLIサブプロセス含む）で `plan`/`run`/`resume` すべて `exit=0, godot_runs=0, probes=0, max_additional_runs=0, reused_conditions=1, budget=0/0`、参照元の全ファイルSHA-256/サイズ/mtime完全不変、読取専用再検算、NG証跡保持(`exit=1`)、不正 `--reuse-from` 拒否(`2`/`3`)を確認。手順は `gom_et2_reproduce.txt` 3b および `tools/economy_test_lab/README.md` に明文化。
+- 2. B04b 古い台帳への巻戻し時の予算復活防止（OK）:
+  - `runner/ledger.py`: `find_untracked_attempts()`・`has_unreconciled_evidence()` を追加し、`load_ledger()` で `attempt_rel_dir` の安全性・重複を検証。
+  - `runner/engine.py`: 台帳が存在する場合も `plan`/`run`/`resume` すべてでディスク上の既存試行・完了レポートと台帳を突合し、未記載試行や不整合があれば新規起動・版確認前に終了値 `3` で保留（既存証跡保持、`plan.json`/`ledger.json` 非変更）。Step 7 予約前展開失敗時の空 `attempt_dir` も自動削除。
+  - 試験（`TestET2R2Fixes.test_r2_b04b_rolled_back_ledger_holds_without_budget_resurrection`）: 同一指紋・同一sourceの `empty_ledger` へ巻き戻し→`plan`/`run`/`resume` すべて `3`・0起動/0 probe・全ファイル不変。`conditions/` 削除＋レポート残存のみ→すべて `3`。2条件部分巻戻し（`c1`のみ台帳記載、`c2`がディスク残存）→すべて `3`・0起動/0 probe・全ファイル不変。不正 `attempt_rel_dir`（`..`）→`2` を確認。
+- 回帰: `python3 -B -m unittest discover -s tools/economy_test_lab/tests -v` → **32/32 OK (12.975s)**（ET-1既存21件無改変＋ET-2模擬11件）。B02実走は `4396768` 時点で消化済み（今回再走なし）。

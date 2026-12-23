@@ -92,10 +92,17 @@ python3 -B -m tools.economy_test_lab run --plan tools/economy_test_lab/examples/
 
 # 3. 台帳ベースの再開・再検算・再利用
 python3 -B -m tools.economy_test_lab resume --plan tools/economy_test_lab/examples/infra_s4.json --out /tmp/et2_out --json
+
+# 4. 予算0の別計画で既存証拠を読取専用再利用（別 --out を指定。元ディレクトリは無変更・ロック作成なし）
+python3 -B -m tools.economy_test_lab plan --plan /tmp/infra_s4_budget0.json --out /tmp/et2_zero_out --reuse-from /tmp/et2_out --json
+python3 -B -m tools.economy_test_lab run --plan /tmp/infra_s4_budget0.json --out /tmp/et2_zero_out --reuse-from /tmp/et2_out --json
+python3 -B -m tools.economy_test_lab resume --plan /tmp/infra_s4_budget0.json --out /tmp/et2_zero_out --reuse-from /tmp/et2_out --json
 ```
 
 ### 運用ルール・既知の挙動
-- `plan` は `max_runs` / `max_updates` 等の予算と `#104` ローカル Git オブジェクトの有無を確認し、既存の異なる `plan.json` を上書きしません。
+- `plan` は `max_runs` / `max_updates` 等の予算と `#104` ローカル Git オブジェクトの有無を確認し、既存の異なる `plan.json` および `ledger.json` の計画指紋と異なる計画の上書きを拒否します（`plan.json` を単独削除しても `ledger.json` 不一致で終了値 `2`）。
+- `--reuse-from` は `ET-2 v2` 計画専用で、`--out` と別（かつ非包含関係）の既存出力先を読取専用で参照します。参照元へロック作成・書込・削除は一切行いません。`v1` 計画への指定・同一ディレクトリ・シンボリックリンクは終了値 `2`、参照元や台帳の欠落・未突合証跡は終了値 `3` です。
+- 既存試行ディレクトリや完了レポートに対して `ledger.json` が欠落・古い状態へ巻き戻され未記載の試行が存在する場合、`plan` / `run` / `resume` すべて終了値 `3` で保留し、既存証跡を保持したまま新規起動・版確認を行いません。
 - 実行前に `GODOT_BIN` または `tools/godot/resolve_godot43.sh --check` で公式版を解決します（自動ダウンロードなし）。
 - 出力ルートはリポジトリ外専用です。ET-1 と同じく絶対・相対の中間経路 symlink および管理下 symlink を拒否します。
 - **時間・容量監視**: ポーリング間隔は `0.1s`（100ms）のため、タイムアウト・容量超過打切り時に微小な超過が発生し得ます（実測秒・実測 bytes をそのまま記録）。超過・割込み時は終了値 `3` となり、予約済み予算は消費されたまま維持されます。

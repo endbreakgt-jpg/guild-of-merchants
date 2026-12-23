@@ -2,7 +2,7 @@ ET-2 Economy Test Lab Godot共通実行管理 サマリー（2026-12-23）
 ブランチ: tools/et2-economy-runner-20261223 / PR: #109
 基準main: ff15b1e669c6545abbb08cde78fef13223ca4b71（作業時origin/main 17f201bf5c1762ad93374d784eb728d7dc078bf7）
 開始head: 27417490cf716acab48d9596874a26e4acf2ac9a
-実装SHA: 1d1e2eae4f6a1c32a4084ca8806b8e0a85cf154a（R1修正後／B02実走対象 4396768）
+実装SHA: 51c98dc88fd173518e6e2554b3db1e51a230f8fe（R2修正後／B02実走対象 4396768）
 対象ゲームSHA: #104 7f06935e68c31c13466115318bce682b4ea9f788（固定・ローカルgit archive展開）
 上位設計: #107 0916361d976171378e96976349db5dca1d2fb308（未統合・参照のみ）
 
@@ -11,13 +11,13 @@ ET-2 Economy Test Lab Godot共通実行管理 サマリー（2026-12-23）
   共通実行管理を `tools/economy_test_lab/runner/` へ追加（ET-1既存21試験無改変）。
 - 環境: Linux Ubuntu 24.04 x86_64 / Python 3.12.16（標準ライブラリのみ）
 - Godot: `4.3.stable.official.77dcf97d8`（`resolve_godot43.sh --check`、binary SHA-256 `6e100966...756ddd`）
-- 累計実走: **Godot 1/1 走・8/8 更新**（R1修正後の追加起動 **0**、再利用時は版確認含め起動 0）。
+- 累計実走: **Godot 1/1 走・8/8 更新**（R1/R2修正後の追加起動 **0**、再利用時は版確認含め起動 0）。
 
 2. 検証ID別判定（詳細: others/tests/gom_et2_checks.txt）
 - B01 計画・隔離・Plan v2拒否・異版操作拒否・argv一致: OK（Linux）
-- B04 模擬異常系（04a〜04d＋R1予算復活防止/検査証拠整合）: OK（Linux、Godot起動0）
+- B04 模擬異常系（04a〜04d＋R1予算復活防止/検査証拠整合＋R2旧台帳巻戻し保留）: OK（Linux、Godot起動0）
 - B02 唯一の実走（4396768 / #104 I4 s4・1走8更新・12/12検査・既存`audit.read` OK）: OK（Linux、再走なし）
-- B03 再利用（run再要求・resume・予算0計画とも起動0/版確認0/原本不変）＆ET-1回帰: OK（Linux）
+- B03 再利用（run再要求・resume・別out＋`--reuse-from`予算0計画とも起動0/版確認0/元証拠不変）＆ET-1回帰: OK（Linux）
 - Windows 実走: 対象外（ET-1非実走機能は他OS互換維持）。
 - T1〜T4全経済保証: 対象外（ET-2は実行管理基盤の保証に限定）。
 
@@ -31,12 +31,12 @@ ET-2 Economy Test Lab Godot共通実行管理 サマリー（2026-12-23）
 - 外部検算: 無改変 `5d_audit.read(attempt_dir, 's4', 8)`（assert有効別プロセス）OK
 - クラスキャッシュ: 検証済 `.godot/global_script_class_cache.cfg`（2,142B、SHA-256 `7ef69d74...c2963`）を隔離複製
 
-4. 回帰・衛生（R1修正後）
-- 単体試験: `unittest` **30/30 OK**（11.938s、ET-1既存21件無改変＋ET-2模擬9件／R1回帰2件含む）
+4. 回帰・衛生（R2修正後）
+- 単体試験: `unittest` **32/32 OK**（12.975s、ET-1既存21件無改変＋ET-2模擬11件／R1・R2回帰4件含む）
 - 既存ゲーム・経済設定・監査スクリプト・共有資料・CI: 変更ゼロ。
 
 5. 制約・申し送り
-- R1修正（台帳欠落/budget破損による予算再付与防止・`audit_complete.json` SHA-256とchecks整合）は模擬試験で検証済み。B02予算消化済みのためGodot追加起動なし。
+- R2修正（`--reuse-from`読取専用による台帳手修正不要な予算0別計画再利用・`plan.json`単独削除時の`ledger.json`指紋拒否・旧台帳巻戻しと未記載試行突合による`exit 3`保留）は模擬試験・公開CLIサブプロセスで検証済み。B02予算消化済みのためGodot追加起動なし。
 - 軽微な表示注記: `__init__.py` の `TOOL_VERSION` は `0.1.0-et1` のまま。
 - 100ms監視間隔のため打切り時に微小な時間・容量超過が起こり得ます（実測値を記録）。
 - 異常終了残留ロック `.et1_lock` は自動破棄せず、PID停止確認後に手動削除する運用です。
