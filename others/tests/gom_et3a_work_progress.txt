@@ -46,4 +46,10 @@ U0 既存監査対応と入力例 / U1 CLI / U2 回帰比較 / U3 独立検算 /
 - 別出力先再分析一致: `TestU4DeterminismAndAuditHygiene`（OK例・Day150/151再収束NG例）および同梱最小例CLI 2回実行（`31.42ms` / `31.11ms`, 入力 `15,213B`, 出力 `24,035B`, `summary.txt` `39行`）で判定・初差・`checks.json` 完全一致、元ツリー不変を確認。
 - 衛生・境界: `audit/*.py` の禁止importなし、`git diff --check` クリーン、変更は許可範囲（`tools/economy_test_lab/` と `others/tests/gom_et3a_*`）に厳密限定。
 - 成果物: `others/tests/gom_et3a_summary.txt`（<=80行）, `others/tests/gom_et3a_checks.txt`, `others/tests/gom_et3a_reproduce.txt`, `others/tests/gom_et3a_work_progress.txt`, `tools/economy_test_lab/README.md`。
-- 未達・申し送り: 実案件(#106)原本接続・T2/既存監査との実照合は **ET-3b** 対象（今回未実施）。3a合格は実案件C01〜C03の保証を含まない。PR #110 を Ready for review 化しレビュー待ち（`main` 未マージ）。
+- 未達・申し送り: 実案件(#106)原本接続・T2/既存監査との実照合は **ET-3b** 対象（今回未実施）。3a合格は実案件C01〜C03の保証を含まない。
+
+[完了] R1 レビュー指摘2件修正・公開CLI回帰（対象 37e1fc2 / 修正実装SHA a9c41dee05f1d04e6d34d0cc050d8413742eadae / Godot起動0・更新0）
+- 1. 出荷紐づき予約の買手/売手 `owner` 照合: `audit/c02_reconcile.py` で `buyer_order` は `sh["buyer"]`、`seller_stock` は `sh["seller"]` と `rv.owner` を照合（`reserve_shipment_owner_mismatch`）。`rv_issues` ソートで予約イベント根本原因を同日残高差より先頭へ配置。
+- 2. 解除行 `release` の `shipment_id` 突合: `audit/c02_reconcile.py` で任意列 `rv.shipment_id` 非空時に出荷存在・商品・買手/売手・予約元 `rs["shipment_id"]`・納品 `dl["shipment_id"]` を突合（未存在 `SH999`・別出荷 `SH2` を各 `exit=1` 検出、空欄時は既存仕様維持）。
+- 回帰: 公開CLI回帰 `TestET3aR1Fixes` 2件追加。`unittest` **44/44 OK (32.108s)**（既存42件・正常分納維持）。
+- 次: R1 再レビュー待ち（PR #110、ET-3b/#106未着手、`main` 未マージ）。

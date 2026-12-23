@@ -55,7 +55,16 @@ Godot起動数: 0（版確認含む） / 新規経済更新数: 0 / データ区
 - 対象SHA: 未実施（ET-3b対象）
 - 条件: 未実施（ET-3b対象。実T2・#106 I5復元/I6/I7/条件付きI8は別依頼）
 - 原本hash: 未実施（ET-3b対象。原本なしで既存監査との実一致を主張しない）
-- 既存監査版 / 新監査版: 新監査版 `et3a-audit-engine-v1`（code_fp `7996244eeecde78efb9305d4df112adb6b6726050c74eb6f3db3be6b35472592`）／既存監査との実照合は未実施
+- 既存監査版 / 新監査版: 新監査版 `et3a-audit-engine-v1`（R1修正後 code_fp `176dff9a5c519176a3353cc59b93fe1917387e1025994eb7eb3b7e2f6f3ffef6`）／既存監査との実照合は未実施
 - 各判定・検出差 / 集計差: 未実施（ET-3b対象）
 - 実走数・更新数 / 再利用数: ET-3aでは実走 `0`・更新 `0`（実案件の比較対象なし）
-- 処理時間 / 実装差分量・レビュー回数: ET-3a最小例 `31.42ms` / 全42試験 `29.038s`（実案件比較対象なしのため削減率は未測定）
+- 処理時間 / 実装差分量・レビュー回数: ET-3a最小例 `31.42ms` / 全44試験 `32.108s`（実案件比較対象なしのため削減率は未測定）
+
+[R1 レビュー指摘修正・公開CLI回帰]（対象 37e1fc2 / 修正実装SHA a9c41dee05f1d04e6d34d0cc050d8413742eadae / Godot起動0・更新0）
+- 1. 出荷紐づき予約の買手/売手 `owner` 照合（OK）:
+  - `audit/c02_reconcile.py`: `reserve` 時に `rv.shipment_id` が指定された場合、`buyer_order` は `sh["buyer"]`、`seller_stock` は `sh["seller"]` と `rv.owner` を照合し、不一致を `reserve_shipment_owner_mismatch` として検出。`rv_issues` ソートでも `reservation_id` 付き根本原因を同日残高差より先頭へ配置。
+  - 試験（`TestET3aR1Fixes.test_r1_1_buyer_order_and_seller_stock_owner_mismatch_via_public_cli`）: 同梱最小例の一時コピーで `candidate` のみ `buyer_order` 予約/解除 `B→A`・`reserved` 残高A/B交換＋plan SHA-256再計算を公開CLI実行し、`exit=1`, `c02_reservations:baseline=OK`, `c02_reservations:candidate=NG`, `first_diff`（`day=120`, `reservation_id=RES1`, `shipment_id=SH1`, `owner=A`, `expected_owner=B`, `reason=reserve_shipment_owner_mismatch`, `source=candidate_reservations.csv:2`）と入力不変を確認。対称の `seller_stock` 買手誤保有も公開CLIで `exit=1` 確認。
+- 2. 解除行 `release` の `shipment_id` 突合（OK）:
+  - `audit/c02_reconcile.py`: `release` 行に任意列 `rv.shipment_id` が指定されている場合、存在確認・商品/出荷日・買手/売手 `owner`・予約元 `rs["shipment_id"]`・納品 `dl["shipment_id"]` と突合（未存在は `release_unknown_or_mismatched_shipment`、別出荷は `release_shipment_mismatch`、納品不整合は `release_delivery_mismatch`）。任意列が空の場合は既存仕様を維持。
+  - 試験（`TestET3aR1Fixes.test_r1_2_release_shipment_id_unknown_different_and_empty_via_public_cli`）: 同梱最小例の一時コピーで `candidate` Day121 `release` 行のみ `SH1→SH999`＋plan SHA-256再計算を公開CLI実行し、`exit=1`, `c02_reservations:candidate=NG`, `first_diff`（`day=121`, `reservation_id=RES1`, `shipment_id=SH999`, `expected_shipment_id=SH1`, `reason=release_unknown_or_mismatched_shipment`, `source=candidate_reservations.csv:3`）を確認。別既存出荷 `SH2` 指定→`exit=1`（`release_shipment_mismatch`, `reservations.csv:4`）、任意列空 `""` →`exit=0` を公開CLIで確認。
+- 回帰: `python3 -B -m unittest discover -s tools/economy_test_lab/tests -v` → **44/44 OK (32.108s)**（既存42件＋R1公開CLI回帰2件、正常分納ケース含む）。

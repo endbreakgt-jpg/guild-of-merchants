@@ -1,16 +1,16 @@
 ET-3a Economy Test Lab 全日比較・独立検算 再現手順（2026-12-23）
-実装SHA: d76e6665eb0e37287d2ed69364f471e0df31b304
+実装SHA: a9c41dee05f1d04e6d34d0cc050d8413742eadae（R1修正後）
 基準main: 6cd0d8b88efad9cabf52111ca08c78de302c403c / PR: #110
 環境: Linux Ubuntu 24.04 x86_64 / Python 3.12.16（標準ライブラリのみ）
 ※ Godot起動 0（版確認含む）・新規経済更新 0・模擬(fixture)データのみ。
 
-1. 全自動試験（ET-1既存21件＋ET-2既存13件＋ET-3a新規8件＝計42件）
+1. 全自動試験（ET-1既存21件＋ET-2既存13件＋ET-3a新規10件＝計44件）
 python3 -B -m unittest discover -s tools/economy_test_lab/tests -v
-期待値: `Ran 42 tests` / `OK` / 終了値 `0`
+期待値: `Ran 44 tests` / `OK` / 終了値 `0`
 
 2. ET-3a 専用試験のみ実行
 python3 -B -m unittest tools/economy_test_lab/tests/test_et3a.py -v
-期待値: `Ran 8 tests` / `OK` / 終了値 `0`
+期待値: `Ran 10 tests` / `OK` / 終了値 `0`
 
 3. 同梱最小例による公開CLI実行および別出力先での再分析一致確認
 OUT_A="/tmp/et3a_repro/日本語 空白 A"
