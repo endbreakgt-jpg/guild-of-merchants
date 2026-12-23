@@ -170,6 +170,119 @@ def _compute_metrics_stage(
     }
 
 
+def _reorder_validation_checks_to_plan(
+    plan: ValidatedPlan,
+    checks: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    """Order per-mode validation checks to match plan.selected_modes deterministically."""
+    mode_rank = {m: i for i, m in enumerate(plan.selected_modes)}
+    per_mode_prefixes = (
+        "csv_structure:",
+        "daily_values:",
+        "daily_order:",
+        "daily_continuity:",
+        "reconcile_sent_arrived:",
+        "daily_balance:",
+        "window_balance_20d:",
+    )
+    prefix_rank = {p: i for i, p in enumerate(per_mode_prefixes)}
+
+    head: list[dict[str, Any]] = []
+    mode_bucket: list[tuple[int, int, dict[str, Any]]] = []
+    tail: list[dict[str, Any]] = []
+
+    for chk in checks:
+        cid = str(chk.get("check_id", ""))
+        matched_mode: str | None = None
+        matched_prefix: str | None = None
+        for p in per_mode_prefixes:
+            if cid.startswith(p):
+                suffix = cid[len(p):]
+                if suffix in mode_rank:
+                    matched_mode = suffix
+                    matched_prefix = p
+                    break
+                if p == "csv_structure:" and suffix.endswith("_daily.csv"):
+                    m_name = suffix[: -len("_daily.csv")]
+                    if m_name in mode_rank:
+                        matched_mode = m_name
+                        matched_prefix = p
+                        break
+        if matched_mode is not None and matched_prefix is not None:
+            mode_bucket.append((mode_rank[matched_mode], prefix_rank[matched_prefix], chk))
+        elif cid.startswith("csv_structure:comparison.csv") or cid.startswith("comparison_"):
+            tail.append(chk)
+        elif cid == "economy_continuity":
+            norm_chk = dict(chk)
+            norm_chk["scope"] = ",".join(plan.selected_modes)
+            ex = [dict(e) for e in norm_chk.get("examples", [])]
+            if ex:
+                ex.sort(key=lambda e: (mode_rank.get(str(e.get("mode", "")), len(mode_rank)), int(e.get("day", 0))))
+                norm_chk["examples"] = ex
+                norm_chk["first_diff"] = ex[0]
+            head.append(norm_chk)
+        else:
+            head.append(chk)
+
+    mode_bucket.sort(key=lambda item: (item[0], item[1]))
+    return head + [item[2] for item in mode_bucket] + tail
+
+
+def _reorder_metrics_stage_to_plan(
+    plan: ValidatedPlan,
+    m_payload: dict[str, Any],
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
+    """Reorder cached or freshly computed metrics, comparison rows, and ref checks to plan order."""
+    mode_rank = {m: i for i, m in enumerate(plan.selected_modes)}
+    cand_rank = {m: i for i, m in enumerate(plan.candidates)}
+    win_rank = {(lo, hi): i for i, (lo, hi) in enumerate(plan.windows)}
+    metric_rank = {m: i for i, m in enumerate(plan.metrics)}
+
+    metric_rows = sorted(
+        (dict(r) for r in m_payload["metric_rows"]),
+        key=lambda r: (
+            mode_rank.get(str(r["mode"]), len(mode_rank)),
+            win_rank.get((int(r["lo"]), int(r["hi"])), len(win_rank)),
+            metric_rank.get(str(r["metric"]), len(metric_rank)),
+        ),
+    )
+    comparison_rows = sorted(
+        (dict(r) for r in m_payload["comparison_rows"]),
+        key=lambda r: (
+            cand_rank.get(str(r["candidate"]), len(cand_rank)),
+            win_rank.get((int(r["lo"]), int(r["hi"])), len(win_rank)),
+            metric_rank.get(str(r["metric"]), len(metric_rank)),
+        ),
+    )
+
+    ref_checks: list[dict[str, Any]] = []
+    for raw_chk in m_payload["ref_checks"]:
+        chk = dict(raw_chk)
+        ex = [dict(e) for e in chk.get("examples", [])]
+        if chk.get("check_id") == "reference_compare" and ex:
+            ex.sort(
+                key=lambda e: (
+                    mode_rank.get(str(e.get("mode", "")), len(mode_rank)),
+                    win_rank.get((int(e.get("lo", 0)), int(e.get("hi", 0))), len(win_rank)),
+                    metric_rank.get(str(e.get("column", "")), len(metric_rank)),
+                )
+            )
+            chk["examples"] = ex
+            chk["first_diff"] = ex[0]
+        elif chk.get("check_id") == "reference_window_coverage" and ex:
+            ex.sort(
+                key=lambda e: (
+                    mode_rank.get(str(e.get("mode", "")), len(mode_rank)),
+                    win_rank.get((int(e.get("lo", 0)), int(e.get("hi", 0))), len(win_rank)),
+                )
+            )
+            chk["examples"] = ex
+            chk["first_diff"] = ex[0]
+        ref_checks.append(chk)
+
+    return metric_rows, comparison_rows, ref_checks
+
+
 def _check_input_fingerprints_only(plan: ValidatedPlan) -> tuple[dict[str, LoadedCsv], list[str], list[str]]:
     """Read selected CSV files cleanly, reporting missing (3) or IO errors (2)."""
     loaded: dict[str, LoadedCsv] = {}
@@ -391,69 +504,89 @@ def execute_command(
                 code_fp=validate_code_fp,
             )
 
-            if command == "plan":
-                # plan checks metadata, fingerprints, comparability, and reuse potential without daily aggregation
-                fp_chk = check_source_fingerprints(loaded_csvs)
-                checks_all.append(fp_chk)
-                if fp_chk["status"] == "NG":
-                    exit_breakdown["1"].append("source_hash mismatch")
-                cached_v, v_reason = cache.try_load("validate", v_key, v_def)
-                if cached_v is not None:
-                    stage_status["validate"] = {"status": "reused_available", "reason": v_reason}
+            try:
+                if command == "plan":
+                    # plan checks metadata, fingerprints, comparability, and reuse potential without daily aggregation
+                    fp_chk = check_source_fingerprints(loaded_csvs)
+                    checks_all.append(fp_chk)
+                    if fp_chk["status"] == "NG":
+                        exit_breakdown["1"].append("source_hash mismatch")
+                    cached_v, v_reason = cache.try_load("validate", v_key, v_def)
+                    if cached_v is not None:
+                        stage_status["validate"] = {"status": "reused_available", "reason": v_reason}
+                    else:
+                        stage_status["validate"] = {"status": "未実施", "reason": f"plan_only ({v_reason})"}
+                    stage_status["metrics"] = {"status": "未実施", "reason": "plan_only"}
                 else:
-                    stage_status["validate"] = {"status": "未実施", "reason": f"plan_only ({v_reason})"}
-                stage_status["metrics"] = {"status": "未実施", "reason": "plan_only"}
-            else:
-                # Stage 1: validate
-                cached_v, v_reason = cache.try_load("validate", v_key, v_def)
-                if cached_v is not None:
-                    stage_status["validate"] = {"status": "reused", "reason": v_reason}
-                    v_checks, eco_parsed, daily_parsed, ref_parsed = _restore_validation_payload(cached_v)
-                else:
-                    stage_executions["validate"] += 1
-                    stage_status["validate"] = {"status": "computed", "reason": v_reason}
-                    v_payload = _compute_validation_stage(plan, loaded_csvs)
-                    if not v_payload["has_ng"]:
-                        cache.save("validate", v_key, v_payload, v_def)
-                    v_checks, eco_parsed, daily_parsed, ref_parsed = _restore_validation_payload(v_payload)
+                    # Stage 1: validate
+                    cached_v, v_reason = cache.try_load("validate", v_key, v_def)
+                    if cached_v is not None:
+                        stage_status["validate"] = {"status": "reused", "reason": v_reason}
+                        v_checks, eco_parsed, daily_parsed, ref_parsed = _restore_validation_payload(cached_v)
+                    else:
+                        stage_executions["validate"] += 1
+                        stage_status["validate"] = {"status": "computed", "reason": v_reason}
+                        v_payload = _compute_validation_stage(plan, loaded_csvs)
+                        if not v_payload["has_ng"]:
+                            cache.save("validate", v_key, v_payload, v_def)
+                        v_checks, eco_parsed, daily_parsed, ref_parsed = _restore_validation_payload(v_payload)
 
-                checks_all.extend(v_checks)
-                for chk in v_checks:
-                    if chk["status"] == "NG":
-                        exit_breakdown["1"].append(f"{chk['check_id']}: {chk['actual']}")
+                    v_checks = _reorder_validation_checks_to_plan(plan, v_checks)
+                    checks_all.extend(v_checks)
+                    for chk in v_checks:
+                        if chk["status"] == "NG":
+                            exit_breakdown["1"].append(f"{chk['check_id']}: {chk['actual']}")
 
-                # Stage 2: metrics & reference reconciliation (needed for analyze/compare/export)
-                m_key = build_metrics_key(
-                    validate_key=v_key,
-                    selected_metrics=plan.metrics,
-                    windows=plan.windows,
-                    baseline=plan.baseline,
-                    candidates=plan.candidates,
-                    def_version=m_def,
-                    code_fp=metrics_code_fp,
-                )
-                cached_m, m_reason = cache.try_load("metrics", m_key, m_def)
-                if cached_m is not None:
-                    stage_status["metrics"] = {"status": "reused", "reason": m_reason}
-                    m_payload = cached_m
-                else:
-                    stage_executions["metrics"] += 1
-                    stage_status["metrics"] = {"status": "computed", "reason": m_reason}
-                    m_payload = _compute_metrics_stage(plan, eco_parsed, daily_parsed, ref_parsed)
-                    if not m_payload["has_ng"] and not any(c["status"] == "NG" for c in v_checks):
-                        cache.save("metrics", m_key, m_payload, m_def)
-
-                metric_rows = list(m_payload["metric_rows"])
-                comparison_rows = list(m_payload["comparison_rows"])
-                ref_checks = list(m_payload["ref_checks"])
-                checks_all.extend(ref_checks)
-                for chk in ref_checks:
-                    if chk["status"] == "NG":
-                        exit_breakdown["1"].append(f"{chk['check_id']}: {chk['actual']}")
-                if m_payload["missing_windows"]:
-                    exit_breakdown["3"].append(
-                        f"reference_window_missing: {len(m_payload['missing_windows'])} window(s)"
+                    # Stage 2: metrics & reference reconciliation (needed for analyze/compare/export)
+                    m_key = build_metrics_key(
+                        validate_key=v_key,
+                        selected_metrics=plan.metrics,
+                        windows=plan.windows,
+                        baseline=plan.baseline,
+                        candidates=plan.candidates,
+                        def_version=m_def,
+                        code_fp=metrics_code_fp,
                     )
+                    cached_m, m_reason = cache.try_load("metrics", m_key, m_def)
+                    if cached_m is not None:
+                        stage_status["metrics"] = {"status": "reused", "reason": m_reason}
+                        m_payload = cached_m
+                    else:
+                        stage_executions["metrics"] += 1
+                        stage_status["metrics"] = {"status": "computed", "reason": m_reason}
+                        m_payload = _compute_metrics_stage(plan, eco_parsed, daily_parsed, ref_parsed)
+                        if not m_payload["has_ng"] and not any(c["status"] == "NG" for c in v_checks):
+                            cache.save("metrics", m_key, m_payload, m_def)
+
+                    metric_rows, comparison_rows, ref_checks = _reorder_metrics_stage_to_plan(plan, m_payload)
+                    checks_all.extend(ref_checks)
+                    for chk in ref_checks:
+                        if chk["status"] == "NG":
+                            exit_breakdown["1"].append(f"{chk['check_id']}: {chk['actual']}")
+                    if m_payload["missing_windows"]:
+                        exit_breakdown["3"].append(
+                            f"reference_window_missing: {len(m_payload['missing_windows'])} window(s)"
+                        )
+            except OutputSafetyError as exc:
+                msg = str(exc)
+                exit_breakdown["2"].append(msg)
+                diagnostics.append(msg)
+                return {
+                    "tool": TOOL_NAME,
+                    "tool_version": TOOL_VERSION,
+                    "command": command,
+                    "exit_code": 2,
+                    "status": _status_label(2),
+                    "exit_breakdown": exit_breakdown,
+                    "godot_runs": 0,
+                    "new_updates": 0,
+                    "stage_status": stage_status,
+                    "stage_executions": stage_executions,
+                    "errors": [msg],
+                    "diagnostics": diagnostics,
+                    "files": [],
+                    "run_dir": None,
+                }
 
         # Write artifacts for the requested command (and safe partial evidence on failure)
         plan_out = {

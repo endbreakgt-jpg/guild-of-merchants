@@ -59,16 +59,42 @@ class OutputSafetyError(OSError):
     """Raised when output path validation or locking fails (exit code 2)."""
 
 
-def _has_symlink_on_target(out_dir: Path) -> bool:
-    """Return True if out_dir itself or any existing sub-directory used by ET-1 is a symlink."""
-    cur = out_dir
-    if cur.is_symlink():
-        return True
+def _scan_dir_for_symlinks(root: Path) -> str | None:
+    """Walk directory without following symlinks and return the first symlink path found."""
+    stack = [root]
+    while stack:
+        cur = stack.pop()
+        try:
+            with os.scandir(cur) as it:
+                for entry in it:
+                    if entry.is_symlink():
+                        return entry.path
+                    if entry.is_dir(follow_symlinks=False):
+                        stack.append(Path(entry.path))
+        except OSError as exc:
+            raise OutputSafetyError(f"出力先管理領域の検査に失敗しました: {cur}: {exc}") from exc
+    return None
+
+
+def _has_symlink_on_target(out_dir: Path) -> str | None:
+    """Return offending path string if out_dir or any managed path/descendant is a symlink."""
+    if out_dir.is_symlink():
+        return str(out_dir)
     for name in ("cache", "runs", ".et1_lock"):
         sub = out_dir / name
         if sub.is_symlink():
-            return True
-    return False
+            return str(sub)
+    for stage_parent in (out_dir / "cache" / "validate", out_dir / "cache" / "metrics"):
+        if stage_parent.is_symlink():
+            return str(stage_parent)
+    for managed in (out_dir / "cache", out_dir / "runs"):
+        if managed.exists():
+            if not managed.is_dir():
+                raise OutputSafetyError(f"出力先管理パスがディレクトリではありません: {managed}")
+            bad = _scan_dir_for_symlinks(managed)
+            if bad is not None:
+                return bad
+    return None
 
 
 def validate_output_root(out_dir: Path, input_dir: Path) -> None:
@@ -76,16 +102,17 @@ def validate_output_root(out_dir: Path, input_dir: Path) -> None:
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in str(out_dir)):
         raise OutputSafetyError("出力先パスに制御文字が含まれています")
 
-    if _has_symlink_on_target(out_dir):
-        raise OutputSafetyError("出力先または管理下に危険なシンボリックリンクが含まれています")
-
-    # Also check intermediate parent inside cwd if relative
+    # Check intermediate path components inside cwd when relative
     if not out_dir.is_absolute():
         cur = Path.cwd()
         for part in out_dir.parts:
             cur = cur / part
             if cur.is_symlink():
                 raise OutputSafetyError(f"出力先経路にシンボリックリンクが含まれています: {part}")
+
+    bad_link = _has_symlink_on_target(out_dir)
+    if bad_link is not None:
+        raise OutputSafetyError(f"出力先または管理下に危険なシンボリックリンクが含まれています: {bad_link}")
 
     if out_dir.exists() and not out_dir.is_dir():
         raise OutputSafetyError("出力先がディレクトリではありません")
@@ -182,7 +209,7 @@ def allocate_run_dir(out_dir: Path, plan_fingerprint: str) -> tuple[str, Path]:
 
 
 def write_strict_json(path: Path, obj: Any) -> int:
-    data = json.dumps(obj, ensure_ascii=False, allow_nan=False, indent=2) + "\n"
+    data = json.dumps(obj, ensure_ascii=False, allow_nan=False, sort_keys=True, indent=2) + "\n"
     raw = data.encode("utf-8")
     tmp = path.parent / f".tmp_{os.getpid()}_{path.name}"
     tmp.write_bytes(raw)

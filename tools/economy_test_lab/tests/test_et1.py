@@ -639,5 +639,178 @@ class TestA08Isolation(unittest.TestCase):
             self.assertTrue((Path(res_ok["run_dir"]) / "manifest.json").is_file())
 
 
+class TestR1ReviewFixes(unittest.TestCase):
+    def test_r1_cache_symlinks_rejected_exit_2_abs_and_rel(self) -> None:
+        from tools.economy_test_lab.cache import COMPLETE_MARKER, PAYLOAD_FILE, StageCache
+
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            inp = tdir / "inp"
+            _copy_104_inputs(inp)
+            cfg = _load_example_dict()
+            cfg["input_dir"] = str(inp)
+            pf = _write_json(tdir / "plan.json", cfg)
+
+            # 1) Direct symlink at cache/validate and cache/metrics (abs & rel --out)
+            for stage in ("validate", "metrics"):
+                for use_rel in (False, True):
+                    with self.subTest(stage=stage, rel=use_rel):
+                        out = tdir / f"sym_{stage}_{'rel' if use_rel else 'abs'}"
+                        target = tdir / f"target_{stage}_{'rel' if use_rel else 'abs'}"
+                        target.mkdir(parents=True)
+                        (out / "cache").mkdir(parents=True)
+                        (out / "cache" / stage).symlink_to(target)
+
+                        out_arg = str(out)
+                        cwd = str(REPO)
+                        env = dict(os.environ)
+                        if use_rel:
+                            cwd = str(tdir)
+                            out_arg = out.name
+                            env["PYTHONPATH"] = str(REPO)
+                        cp = subprocess.run(
+                            [sys.executable, "-B", "-m", "tools.economy_test_lab", "export", "--plan", str(pf), "--out", out_arg, "--json"],
+                            cwd=cwd,
+                            env=env,
+                            capture_output=True,
+                            text=True,
+                            encoding="utf-8",
+                            check=False,
+                        )
+                        self.assertEqual(cp.returncode, 2, f"stderr={cp.stderr} stdout={cp.stdout}")
+                        parsed = json.loads(cp.stdout)
+                        self.assertEqual(parsed["exit_code"], 2)
+                        self.assertEqual(list(target.iterdir()), [], "symlink target must remain untouched")
+
+            # 2) Key-dir and file-level symlinks after a valid run (both validate & metrics)
+            for stage in ("validate", "metrics"):
+                for kind in ("key_dir", "payload", "marker"):
+                    with self.subTest(stage=stage, kind=kind):
+                        out = tdir / f"deep_{stage}_{kind}"
+                        ext_dir = tdir / f"ext_{stage}_{kind}"
+                        ext_dir.mkdir(parents=True)
+                        ext_file = ext_dir / "untouched.json"
+                        ext_file.write_text('{"keep": true}', encoding="utf-8")
+
+                        res0 = engine.execute_command("export", pf, out, base_root=REPO)
+                        self.assertEqual(res0["exit_code"], 0)
+                        key_dir = next((out / "cache" / stage).iterdir())
+
+                        if kind == "key_dir":
+                            shutil.rmtree(key_dir)
+                            key_dir.symlink_to(ext_dir)
+                        elif kind == "payload":
+                            (key_dir / PAYLOAD_FILE).unlink()
+                            (key_dir / PAYLOAD_FILE).symlink_to(ext_file)
+                        else:
+                            (key_dir / COMPLETE_MARKER).unlink()
+                            (key_dir / COMPLETE_MARKER).symlink_to(ext_file)
+
+                        # Direct StageCache calls must fail closed (never cache miss / overwrite)
+                        sc = StageCache(out)
+                        with self.assertRaises(output.OutputSafetyError):
+                            sc.try_load(stage, key_dir.name, "et1-validate-v1" if stage == "validate" else "et1-metrics-v1")
+                        with self.assertRaises(output.OutputSafetyError):
+                            sc.save(stage, key_dir.name, {"x": 1}, "et1-validate-v1" if stage == "validate" else "et1-metrics-v1")
+
+                        # Full CLI must return exit 2 with strict JSON stdout and untouched target
+                        cp = _run_cli(["export", "--plan", str(pf), "--out", str(out), "--json"])
+                        self.assertEqual(cp.returncode, 2, f"stderr={cp.stderr} stdout={cp.stdout}")
+                        self.assertEqual(json.loads(cp.stdout)["exit_code"], 2)
+                        self.assertEqual(ext_file.read_text(encoding="utf-8"), '{"keep": true}')
+                        if kind == "key_dir":
+                            self.assertEqual(sorted(p.name for p in ext_dir.iterdir()), ["untouched.json"])
+
+    def test_r1_cache_invalid_utf8_marker_and_payload_recover_json(self) -> None:
+        from tools.economy_test_lab.cache import COMPLETE_MARKER, PAYLOAD_FILE
+
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            out = tdir / "out"
+            cp0 = _run_cli(["export", "--plan", str(EXAMPLE_PLAN), "--out", str(out), "--json"])
+            self.assertEqual(cp0.returncode, 0, cp0.stderr)
+            baseline_run = Path(json.loads(cp0.stdout)["run_dir"])
+            base_metrics = (baseline_run / "metrics.csv").read_bytes()
+            base_comp = (baseline_run / "comparison.csv").read_bytes()
+
+            cases = [
+                ("validate", COMPLETE_MARKER, b"\xff\xfe\x80invalid"),
+                ("validate", PAYLOAD_FILE, b"\xff\xfe\x80invalid"),
+                ("metrics", COMPLETE_MARKER, b"\xff\xfe\x80invalid"),
+                ("metrics", PAYLOAD_FILE, b"\xff\xfe\x80invalid"),
+                ("validate", COMPLETE_MARKER, b'{"stage":"validate","payload_sha256":NaN}'),
+            ]
+            for stage, filename, bad_bytes in cases:
+                with self.subTest(stage=stage, file=filename, bad=bad_bytes):
+                    entry = next((out / "cache" / stage).iterdir())
+                    (entry / filename).write_bytes(bad_bytes)
+                    cp = _run_cli(["export", "--plan", str(EXAMPLE_PLAN), "--out", str(out), "--json"])
+                    self.assertEqual(cp.returncode, 0, f"stderr={cp.stderr} stdout={cp.stdout}")
+                    parsed = json.loads(cp.stdout)
+                    self.assertEqual(parsed["exit_code"], 0)
+                    self.assertEqual(parsed["stage_executions"][stage], 1)
+                    run_dir = Path(parsed["run_dir"])
+                    self.assertEqual((run_dir / "metrics.csv").read_bytes(), base_metrics)
+                    self.assertEqual((run_dir / "comparison.csv").read_bytes(), base_comp)
+
+    def test_r1_reordered_candidates_metrics_windows_cold_warm_identical(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            tdir = Path(td)
+            warm_out = tdir / "warm"
+            base_cfg = _load_example_dict()
+
+            # 1) Default order -> reversed candidates & reversed metrics
+            p_default = _write_json(tdir / "p_default.json", base_cfg)
+            r0 = engine.execute_command("export", p_default, warm_out, base_root=REPO)
+            self.assertEqual(r0["exit_code"], 0)
+
+            rev_cfg = json.loads(json.dumps(base_cfg))
+            rev_cfg["candidates"] = list(reversed(base_cfg["candidates"]))
+            rev_cfg["metrics"] = list(reversed(base_cfg["metrics"]))
+            p_rev = _write_json(tdir / "p_rev.json", rev_cfg)
+
+            r_warm = engine.execute_command("export", p_rev, warm_out, base_root=REPO)
+            r_cold = engine.execute_command("export", p_rev, tdir / "cold_rev", base_root=REPO)
+            self.assertEqual(r_warm["exit_code"], 0)
+            self.assertEqual(r_cold["exit_code"], 0)
+            self.assertEqual(r_warm["stage_executions"], {"validate": 0, "metrics": 0, "render": 1})
+            for fname in ("metrics.csv", "comparison.csv", "checks.json"):
+                self.assertEqual(
+                    (Path(r_warm["run_dir"]) / fname).read_bytes(),
+                    (Path(r_cold["run_dir"]) / fname).read_bytes(),
+                    f"mismatch in {fname} for reversed candidates/metrics",
+                )
+
+            # Verify first comparison row matches reversed candidate & reversed metric
+            comp_rows = _read_csv_dicts(Path(r_warm["run_dir"]) / "comparison.csv")
+            self.assertEqual(comp_rows[0]["candidate"], "I5")
+            self.assertEqual(comp_rows[0]["metric"], "logistics_us_max")
+
+            # 2) Multi-window order: [[120,139],[140,159]] -> [[140,159],[120,139]]
+            win_out = tdir / "win_warm"
+            w_cfg = json.loads(json.dumps(base_cfg))
+            w_cfg["windows"] = [[120, 139], [140, 159]]
+            pw1 = _write_json(tdir / "pw1.json", w_cfg)
+            rw0 = engine.execute_command("export", pw1, win_out, base_root=REPO)
+            self.assertEqual(rw0["exit_code"], 0)
+
+            w_rev = json.loads(json.dumps(w_cfg))
+            w_rev["windows"] = [[140, 159], [120, 139]]
+            pw2 = _write_json(tdir / "pw2.json", w_rev)
+            rw_warm = engine.execute_command("export", pw2, win_out, base_root=REPO)
+            rw_cold = engine.execute_command("export", pw2, tdir / "win_cold", base_root=REPO)
+            self.assertEqual(rw_warm["exit_code"], 0)
+            self.assertEqual(rw_cold["exit_code"], 0)
+            self.assertEqual(rw_warm["stage_executions"], {"validate": 0, "metrics": 0, "render": 1})
+            for fname in ("metrics.csv", "comparison.csv", "checks.json"):
+                self.assertEqual(
+                    (Path(rw_warm["run_dir"]) / fname).read_bytes(),
+                    (Path(rw_cold["run_dir"]) / fname).read_bytes(),
+                    f"mismatch in {fname} for reversed windows",
+                )
+            m_rows = _read_csv_dicts(Path(rw_warm["run_dir"]) / "metrics.csv")
+            self.assertEqual((m_rows[0]["lo"], m_rows[0]["hi"]), ("140", "159"))
+
+
 if __name__ == "__main__":
     unittest.main()
