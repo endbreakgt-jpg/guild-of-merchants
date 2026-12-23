@@ -49,3 +49,14 @@ Godot binary SHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50
 - Windows 実走: 対象外（仕様上 Linux x86_64 限定）。
 - T1〜T4全経済保証・60日比較・ET-3接続: 対象外。
 - 捕捉不能SIGKILL後の実プロセス残存・再起動復旧の実地検証: 未実施（ロック非自動破棄・手動復旧手順をREADME記載）。
+
+[R1 レビュー指摘修正・模擬回帰]（対象 35c8d0f / 修正実装SHA 1d1e2eae4f6a1c32a4084ca8806b8e0a85cf154a / Godot追加起動0）
+- 1. 予算の再付与防止（OK）:
+  - `runner/ledger.py`: `has_existing_run_evidence()` 追加。`load_ledger()` で `plan_fingerprint`・`source_sha` 非空、`budget` 必須4キーの厳密非負整数（bool拒否）、および `attempts` との整合（`runs_reserved >= len(attempts)`, `runs_launched <= runs_reserved`, `updates_reserved >= sum(updates_requested)`）を強制。
+  - `runner/engine.py`: `ledger.json` 欠落かつ既存試行証跡ありの場合は `plan`/`run`/`resume` とも終了値 `3`（残予算不明保留・再planでも復活しない・`ledger.json` 非再生成）。`run` 時も `ledger.plan_fingerprint` 不一致は終了値 `3`。予算読取の `.get(..., 0)` を廃止。
+  - 試験（`TestET2R1Fixes.test_r1_missing_ledger_and_budget_tamper_never_resurrect_budget`）: `ledger.json` 削除（`plan`/`run`/`resume` 全て `3`、0起動/0 probe）、`budget={}`＋`s4.jsonl` 欠落（`run`/`resume` とも `2`、0起動/0 probe）、bool/負値/試行件数下回り/launched超過/updates不足（全て `2`）、`plan_fingerprint` 不一致（`3`）、正常初回および正当な予算0別計画の再利用（`0`、`reused=1`、0起動/0 probe）を確認。
+- 2. 検査証拠の欠落・破損・判定矛盾検出（OK）:
+  - `runner/adapters/infra_queue_s4.py`: `required_check_ids`（全12検査ID）を定義。
+  - `runner/ledger.py`・`runner/engine.py`: `audit_complete.json` 保存時に SHA-256 を `ledger.json` の `attempts[].audit_complete_sha256` と `conditions[].audit_complete_sha256` へ独立保存。`verify_audit_complete()` でハッシュ一致、schema/key/version、`observed` 型、非空 `checks`、必須ID網羅、重複ID禁止、`status` と `checks` 内 `NG` 件数の整合（`OK` 時は `NG==0` かつ `exec_status==OK`、外部監査有効時は `external_5d_audit==OK`、`NG` 時は `NG>=1`）を検証。
+  - 試験（`TestET2R1Fixes.test_r1_audit_complete_missing_checks_hash_and_contradiction_detected`）: `checks=[]`・必須ID欠落・`OK`+`NG`混在・`NG`+`NG`ゼロを直接検証で拒否。`audit_complete.json` の `checks=[]` 改竄時に再利用せず再検算のみで12検査を復元（`godot_runs=0, probes=0, reaudited=1`）。正当 `NG` は再利用で `exit=1` を保持し、偽 `OK` 改竄時は再検算で真の `NG`（`exit=1`）へ復元することを確認。
+- 回帰: `python3 -B -m unittest discover -s tools/economy_test_lab/tests -v` → **30/30 OK (11.938s)**（ET-1既存21件無改変＋ET-2模擬9件）。B02実走は `4396768` 時点で消化済み（今回再走なし）。

@@ -3,8 +3,8 @@ ET-2 作業進捗　2026-12-23
 ブランチ tools/et2-economy-runner-20261223。U0で該当Draft PR番号・開始headを記録する。main統合は責任者。
 仕様 others/specs/gom_et2_economy_runner_spec_2026-12-23.txt
 検証 others/tests/gom_et2_economy_runner_test_2026-12-23.txt
-実装担当 Antigravity。U0〜U4完了（B01/B04/B02/B03 OK）。累計実走1/1、更新8/8（再利用時は追加起動0）。
-実装SHA 4396768fa6673656aa0845ca43d396f5f7601077。PR #109（レビュー可能化対象）。
+実装担当 Antigravity。U0〜U4・R1完了（B01/B04/B02/B03 OK）。累計実走1/1、更新8/8（R1追加起動0）。
+実装SHA 1d1e2eae4f6a1c32a4084ca8806b8e0a85cf154a（R1修正後／B02実走対象 4396768）。PR #109。
 実走開始前に予約と対象コードSHAを保存し、環境消失時に無断で再走しない。原本消失は明記。最新headはPR参照。
 
 [完了] U0 基準・資産・環境確認（PR #109 / 開始head 27417490cf716acab48d9596874a26e4acf2ac9a）
@@ -27,5 +27,10 @@ ET-2 作業進捗　2026-12-23
 - B03再利用: 同一plan `run` 再要求 / `resume` / 予算0別計画の3ケースとも `exit=0, godot_runs=0, probes=0, reused=1`、原本・ログSHA-256不変
 - B03回帰: ET-1 `export` 初回36/36 OK・再利用3出力byte一致、一時領域削除済
 - 成果物: `others/tests/gom_et2_summary.txt`, `others/tests/gom_et2_checks.txt`, `others/tests/gom_et2_reproduce.txt`
-- 注記: `__init__.py` の `TOOL_VERSION` は `0.1.0-et1` のまま（実走済みSHA維持）。Windows実走対象外。
-- 次: PR #109 レビュー待ち（ET-3未着手、main未マージ）。
+- 注記: `__init__.py` の `TOOL_VERSION` は `0.1.0-et1` のまま。Windows実走対象外。
+
+[完了] R1 レビュー指摘2件修正・模擬回帰（対象 35c8d0f / 修正実装SHA 1d1e2eae4f6a1c32a4084ca8806b8e0a85cf154a / Godot追加起動0）
+- 1. 予算再付与防止: `ledger.py` に `has_existing_run_evidence()` 追加＋`load_ledger()` で必須4キー非負整数・bool拒否・試行整合・`plan_fingerprint`/`source_sha` 検証。`engine.py` で既存証跡あり台帳欠落は `plan`/`run`/`resume` とも終了値 `3`（残予算不明保留・再生成/復活禁止）、`run` も `plan_fingerprint` 不一致は `3`、`.get(...,0)` 廃止。
+- 2. 検査証拠整合: `audit_complete.json` の SHA-256 を `ledger.json` へ独立保存し、`verify_audit_complete()` でハッシュ・必須ID・非空 `checks`・`status` と `NG` 件数整合を検証。`checks=[]` や偽 `OK` 改竄は再検算のみ（0起動）で真の結果を復元し、正当 `NG` は保持。
+- 回帰: `unittest` **30/30 OK (11.938s)**（ET-1既存21件無改変＋ET-2模擬9件）。
+- 次: R1 再レビュー待ち（PR #109、ET-3未着手、main未マージ）。
