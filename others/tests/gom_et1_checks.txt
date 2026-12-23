@@ -78,3 +78,8 @@ ET-1 検証ID別チェック根拠（2026-12-23）
 - 3. A07 出力の再現性（OK）: `engine.py` に計画順整列（`_reorder_validation_checks_to_plan` / `_reorder_metrics_stage_to_plan`）を追加し、`output.py:write_strict_json` でキー順を正規化（`sort_keys=True`）。既定export後の `candidates`・`metrics` 逆順および複数 `windows` 逆順で、再利用側が `validate=0, metrics=0, render=1` のまま `metrics.csv`・`comparison.csv`・`checks.json` が新規実行（cold）と byte 完全一致（`TestR1ReviewFixes.test_r1_reordered_candidates_metrics_windows_cold_warm_identical`）。
 - I4 `us_p50`: レビュー判定に従い実装値 `4527851.5` を正として確定（既存検証手順書は未変更）。
 - 回帰確認: `unittest` 20/20 OK（5.002s）、実データ `export` 初回 39.31ms / 2回目再利用 23.89ms（36/36 OK、`metrics.csv`・`comparison.csv`・`checks.json` byte一致、`summary.txt` 46行 / 計41,022 bytes）、`#104` CSV 6点 Git blob SHA-1 不変。
+
+[R2 レビュー指摘修正・追加検証]（レビュー対象 fd2c40f / 修正実装SHA bf82cdc68a3c3a4157e56679486ded64405242ff）
+- A08 絶対パス中間ディレクトリsymlink拒否（OK）: `output.py:validate_output_root()` の中間経路走査を絶対・相対の両経路で共通化（絶対時は `Path(out_dir.anchor)` から `out_dir.parts[1:]` を走査、相対時は `Path.cwd()` から `out_dir.parts` を走査）。`resolve()`・ディレクトリ作成・ロック取得より前に既存symlinkを検出して終了値 `2` で拒否。
+- 追加試験（`TestR1ReviewFixes.test_r2_parent_symlink_with_nonexistent_child_abs_and_rel`）: 実ディレクトリ `dest` を指すリンク `alias` 配下の未作成 `alias/subdir`（絶対・相対両方）および多段未作成 `alias/nested/deep_child`（絶対）で、終了値 `2`・厳密JSON stdout・`run_dir=None`・`dest` 無変更を確認。通常の実ディレクトリ＋未作成の子（`dest/normal_subdir`）は終了値 `0`・`manifest.json` 作成を確認。
+- 回帰確認: `unittest` 21/21 OK（5.626s）、通常 `export` 初回 36.38ms（`validate=1, metrics=1, render=1`、36/36 OK）／2回目再利用 23.62ms（`validate=0, metrics=0, render=1`、`metrics.csv`・`comparison.csv`・`checks.json` byte一致、`summary.txt` 46行）。集計ロジック・Godot・原本は無変更。

@@ -2,7 +2,7 @@ ET-1 Economy Test Lab 実装・検証サマリー（2026-12-23）
 ブランチ: tools/et1-economy-test-lab-20261223 / PR: #108
 基準main: 7f06935e68c31c13466115318bce682b4ea9f788
 開始head: c046bd459239d5a3061db03686ead88af556b0bb
-実装SHA: 16b7060600339cad7e5e571eff6e19bc0c1defdb（R1修正後／初回 f83a159）
+実装SHA: bf82cdc68a3c3a4157e56679486ded64405242ff（R2修正後／R1 16b7060／初回 f83a159）
 上位設計: #107 0916361d976171378e96976349db5dca1d2fb308（未統合・参照のみ）
 
 1. 目的と実行環境
@@ -19,7 +19,7 @@ ET-1 Economy Test Lab 実装・検証サマリー（2026-12-23）
 - A05 入力品質・任意欠測許容・CRLF正規化・欠落(3)/障害(2): OK（Linux）
 - A06 証拠（raw_audit=3・部分出力・絶対パス非露出）: OK（Linux）
 - A07 再利用・不正UTF-8復旧・計画順再現性: OK（Linux、R1修正済）
-- A08 隔離・cache配下リンク拒否(絶対/相対)・二重実行・要約80行以内: OK（Linux、R1修正済）
+- A08 隔離・中間経路およびcache配下リンク拒否(絶対/相対)・二重実行・要約80行以内: OK（Linux、R1/R2修正済）
 - Windows 実機確認: 未実施（互換パス・改行・UTF-8 採用済み）
 - 原本台帳監査・T1〜T4保証: 対象外（ET-1は既存CSV再分析のみ）
 
@@ -31,12 +31,11 @@ ET-1 Economy Test Lab 実装・検証サマリー（2026-12-23）
 - I5−I2: sent +149 / arrived +111 / end_pending +38 / fill +2.95pt（自動採否・因果断定なし）
 - 確定事項: I4 `us_p50` は実装値 `4527851.5` を正として確定（既存検証手順書は未変更）。
 
-4. 実行性能・出力規模（R1修正後実測）
-- 単体試験: `unittest` 20/20 OK / 5.002s（既存17件＋R1回帰3件）
-- `export` 初回（全計算）: 39.31ms（`validate=1, metrics=1, render=1`、36/36 OK）
-- `export` 2回目（再利用）: 23.89ms（`validate=0, metrics=0, render=1`、`metrics.csv`/`comparison.csv`/`checks.json` byte一致）
-- 出力6点計: 41,022 bytes（`summary.txt` 46行 / 2,456 bytes）
-- 既存 `#104` CSV 6点の Git blob SHA-1: 実行前後で完全一致。
+4. 実行性能・出力規模（R2修正後実測）
+- 単体試験: `unittest` 21/21 OK / 5.626s（既存20件＋R2回帰1件）
+- `export` 初回（全計算）: 36.38ms（`validate=1, metrics=1, render=1`、36/36 OK）
+- `export` 2回目（再利用）: 23.62ms（`validate=0, metrics=0, render=1`、`metrics.csv`/`comparison.csv`/`checks.json` byte一致、`summary.txt` 46行）
+- 既存 `#104` CSV 6点の Git blob SHA-1: 集計ロジック・原本とも未変更（R1時点確認済みと同一）。
 
 5. 制約・申し送り
 - AIリソース削減率は実測未取得のため推定値を記載せず（次工程以降で評価）。

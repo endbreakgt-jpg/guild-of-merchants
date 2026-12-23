@@ -5,8 +5,8 @@ PRは本ブランチからmain向けの既存Draftを使用。U0で番号と開�
 設計 #107 0916361d976171378e96976349db5dca1d2fb308（承認済み）
 仕様 others/specs/gom_et1_economy_test_lab_spec_2026-12-23.txt
 検証 others/tests/gom_et1_economy_test_lab_test_2026-12-23.txt
-実装SHA 16b7060600339cad7e5e571eff6e19bc0c1defdb（R1修正後／初回 f83a159）。担当 Antigravity。
-U0〜U4・R1 完了。A01〜A08 OK（Linux）。Windows実機は未実施。Godot実行は対象外（実走0）。
+実装SHA bf82cdc68a3c3a4157e56679486ded64405242ff（R2修正後／R1 16b7060／初回 f83a159）。担当 Antigravity。
+U0〜U4・R1・R2 完了。A01〜A08 OK（Linux）。Windows実機は未実施。Godot実行は対象外（実走0）。
 設計側では#104保存表の各60日・4方式から日次残、充足率、処理時間を確認済み。ET-1実装後の合否とは別。
 各単位で対象コードSHA、変更範囲、実行条件・コマンド、検査別判定、成果物、残件、次の再開点を更新。最終headはPRで確認。
 
@@ -31,4 +31,9 @@ U0〜U4・R1 完了。A01〜A08 OK（Linux）。Windows実機は未実施。Godo
 - 3. A07 出力再現性: `engine.py` の計画順整列（`candidates`/`metrics`/`windows`・`economy_continuity` scope）＋ `output.py:write_strict_json` `sort_keys=True` により、再利用時も `validate=0, metrics=0, render=1` のまま cold/warm の `metrics.csv`・`comparison.csv`・`checks.json` が byte 一致。
 - 確定事項: `I4 us_p50` は実装値 `4527851.5` を正として確定（既存検証手順書は未変更）。
 - 回帰: `unittest` 20/20 OK (5.002s)、実データ `export` 初回 39.31ms / 再利用 23.89ms（36/36 OK、出力3点 byte一致、`summary.txt` 46行）、`#104` CSV 6点 blob SHA-1 不変。
-- 次: R1 再レビュー待ち（PR #108、main未マージ、ET-2未着手）。
+
+[完了] R2 A08 絶対パス中間ディレクトリsymlink検査漏れ修正（対象 fd2c40f / 修正実装SHA bf82cdc68a3c3a4157e56679486ded64405242ff）
+- `output.py:validate_output_root()` の中間経路走査を絶対・相対の両経路で共通化（`Path(out_dir.anchor)` から `out_dir.parts[1:]` を走査）。`resolve()`・作成・ロック前に検出して終了値 `2`。
+- `test_et1.py`: `alias/subdir`（絶対・相対・多段未作成）の拒否（終了値 `2`・厳密JSON・リンク先不変）と実ディレクトリ＋未作成の子の成功（終了値 `0`）を追加。
+- 回帰: `unittest` 21/21 OK (5.626s)、通常 `export` 初回 36.38ms / 再利用 23.62ms（36/36 OK、出力3点 byte一致、`summary.txt` 46行）。集計ロジック・Godot・原本は無変更。
+- 次: R2 再レビュー待ち（PR #108、main未マージ、ET-2未着手）。
