@@ -5,7 +5,23 @@ PRは本ブランチからmain向けの既存Draftを使用。U0で番号と開�
 設計 #107 0916361d976171378e96976349db5dca1d2fb308（承認済み）
 仕様 others/specs/gom_et1_economy_test_lab_spec_2026-12-23.txt
 検証 others/tests/gom_et1_economy_test_lab_test_2026-12-23.txt
-実装SHA 未作成。担当 Antigravity。次はU0。
-U0〜U4 未着手。A01〜A08 未実施。Godot実行は対象外。
+実装SHA f83a159791f46596ad242e82b6eebaaf6e57efed。担当 Antigravity。
+U0〜U4 完了。A01〜A08 OK（Linux）。Windows実機は未実施。Godot実行は対象外（実走0）。
 設計側では#104保存表の各60日・4方式から日次残、充足率、処理時間を確認済み。ET-1実装後の合否とは別。
 各単位で対象コードSHA、変更範囲、実行条件・コマンド、検査別判定、成果物、残件、次の再開点を更新。最終headはPRで確認。
+
+[完了] U0 規約・範囲・基準・入力照合（開始head c046bd459239d5a3061db03686ead88af556b0bb）
+- PR: #108 (OPEN) / ブランチ: tools/et1-economy-test-lab-20261223
+- 環境: Linux (Ubuntu 24.04) / Python 3.12.16（標準ライブラリのみ、Godot実行=0）
+- 参照済み: AGENTS.md, others/はじめに.txt, others/引継.txt, others/並行作業ルール.txt, others/tests/economy_test_policy.txt, ET-1仕様書・検証手順書, ET-0設計/受入案（0916361）, tools/economy_summary/README.md, 5d schema.txt / report.py
+- #104保存表6ファイルのGit blob SHA-1完全一致（economy/comparison/I2〜I5_daily、すべてLF・BOMなし）
+- 事前実値確認: I4 `us_p50` は `comparison.csv` および `I4_daily.csv` 再計算とも厳密値 `4527851.5`（検証手順書表の `4527851` は `.5` 転記漏れと記録。検証手順書本体は未変更）
+
+[完了] U1〜U4 実装・検証・提出資料作成（実装SHA f83a159791f46596ad242e82b6eebaaf6e57efed）
+- U1 計画とCSV読取: `constants.py`, `plan.py`（重複キー/bool整数/未知キー/範囲外/run・resume拒否）, `csv_io.py`（UTF-8 BOM許容、CRLF正規化、Git blob SHA-1 + SHA-256、厳密数値パース）
+- U2 検算・比較: `checks.py`（構造/値/順序/連続性/cross-table/日次・20日窓残高/comparisonキー重複）, `metrics.py`（丸め前exact値・分母0未定義・p95 ceil(0.95N)）, `compare.py`（参照照合・基準0相対未定義・版不一致拒否・自動採否なし）
+- U3 再利用・安全出力: `cache.py`（完了印 `_COMPLETE.json` + SHA-256検証付き段階別キャッシュ）, `output.py`（symlink/入力内出力/排他ロック、絶対パス非露出、46行要約 <=80行、manifest確定）, `engine.py`, `cli.py`, `__main__.py`, `examples/infra_queue.json`, `README.md`
+- U4 自動試験・実データ確認: `tests/test_et1.py` 17/17 OK (1.549s)、A01〜A08全OK（Linux）。`export` 初回36.65ms / 再利用19.18ms（`validate=0, metrics=0, render=1`、metrics/comparison byte一致）。原本#104 blob SHA-1完全不変。Godot実走=0 / 新規更新=0。
+- 成果物: `others/tests/gom_et1_summary.txt`, `others/tests/gom_et1_checks.txt`, `others/tests/gom_et1_reproduce.txt`
+- 未実施: Windows実機確認。対象外: 原本台帳監査・T1〜T4保証・AI削減率実測。
+- 次: 責任者レビュー待ち（PR #108、main未マージ、ET-2未着手）。
