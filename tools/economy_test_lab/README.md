@@ -1,4 +1,19 @@
-# Economy Test Lab (ET-1)
+# Economy Test Lab
+
+経済検証を始めるときは[試験規約](../../others/tests/economy_test_policy.txt)と個別検証票を確認し、保存済みの結果と入力形式から使う機能を選びます。各機能は単独で利用できます。
+
+| 目的 | 入口 | 対応範囲 |
+|---|---|---|
+| 保存表を再集計・比較する | ET-1 `analyze` / `compare` / `export` | #104 形式のCSV。原本台帳の監査は含みません。 |
+| 実行計画・再利用・条件別復旧を管理する | ET-2 `plan` / `run` / `resume` | #104 固定版の短期 I4（s4、8更新）限定。新規実走は Linux x86_64、公式 Godot 4.3 限定。 |
+| 人工データで回帰比較と検算を試す | ET-3a `audit` | `et3-audit-v1` の fixture 専用。 |
+| インフラ物流の原本と既存監査を照合する | ET-3b `infra-audit` | #106 等の対応する `5d-jsonl-v1` と実行証跡。C01 全日比較、C02 台帳検算、C03 新旧照合。 |
+
+ET-1・3a・3bはGodotを起動しません。ET-2で再利用だけを行う場合は、走数・更新数の上限を両方0にした別計画と、新しい `--out`、既存出力を指す `--reuse-from` を使います。通常の `run` や `resume` は予算が残っていれば起動し得ます。
+
+未対応の実走には工程別runnerを使います。実走前に必要な原本列を確認し、実走後は要約と不一致箇所から確認してください。[実案件の照合例](../../others/tests/gom_et3b_summary.txt)では、終端乱数の一致と日次乱数の未実施を分けています。
+
+## ET-1 既存CSVの再分析
 
 既存の経済試験 CSV（#104 `MR-5b-2e-1a-5d` 形式）を読取専用で独立集計・検算・比較し、再現可能な証拠一式と 80 行以内の要約を出力する支援ツールです。
 
@@ -7,7 +22,7 @@
 - **Godot の取得・起動、経済シミュレーション実行、Git 操作、ネットワーク通信は行いません。**
 - 既存 CSV の再分析であり、資金・現物・予約・決済の原本監査（T1〜T4）の代替にはなりません。
 
-## クイックスタート
+## ET-1 クイックスタート
 
 リポジトリ直下から実行します。出力先 `--out` はリポジトリ外または一時領域の専用ディレクトリを指定してください（原本や無関係な既存ファイルは上書きしません）。
 
@@ -31,7 +46,7 @@ py -3 -B -m tools.economy_test_lab export `
 
 ※ Windows 実機での実行確認は ET-1 では未実施です。
 
-## サブコマンド
+## ET-1 サブコマンド
 
 同じ引数（`--plan`, `--out`, 任意の `--json`）で指定できます。不足する前段は内部で自動実行されます。
 
@@ -42,7 +57,7 @@ py -3 -B -m tools.economy_test_lab export `
 - `run` / `resume`: **ET-1 未対応**（終了値 `2` を返し、ET-2 で隔離 Godot 実行管理として拡張予定）
 - 引数なし: ヘルプ表示
 
-## 終了値（優先順位: `2 -> 1 -> 3 -> 0`）
+## ET-1 終了値（優先順位: `2 -> 1 -> 3 -> 0`）
 
 - `0`: 依頼された範囲で成功
 - `1`: 検査 NG（データ破損、欠落・重複・順序違反、未着残不整合、参照表不一致、出典 hash 不一致など）
@@ -51,7 +66,7 @@ py -3 -B -m tools.economy_test_lab export `
 
 `--json` 指定時は厳密 JSON を標準出力に返し、診断メッセージは標準エラーに出力します。
 
-## 出力構成
+## ET-1 出力構成
 
 `<out>/runs/run_XXXX_<plan8>/` に新規試行単位で保存します。`manifest.json` を最後に確定します。
 
@@ -68,12 +83,12 @@ py -3 -B -m tools.economy_test_lab export `
 - `metrics` や `windows` の変更: `validate` を再利用し `metrics` / `render` を実行
 - 入力ファイル変更・処理版更新・完了印消失・出力破損: 該当段階以降を自動再計算
 
-## 既存ツールとの使い分け
+## ET-1 既存ツールとの使い分け
 
 - **#104（`MR-5b-2e-1a-5d`）**: 本ツール `tools/economy_test_lab/` を使用
 - **#89（`MR-5b-2c` 中継区間 `contracts.csv`）/ #91（`MR-5b-2d` 担当区間 `legs.csv`）**: 既存の [`tools/economy_summary/summarize.py`](../economy_summary/summarize.py) を使用（互換コードは複製していません。[economy_summary README](../economy_summary/README.md) 参照）
 
-## 自動テスト
+## ET-1 自動テスト
 
 ```bash
 python3 -B -m unittest discover -s tools/economy_test_lab/tests
