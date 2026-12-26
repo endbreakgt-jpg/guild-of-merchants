@@ -1,12 +1,23 @@
-MR-5b-2e-1a-5d-2　進捗　2026-12-22
+MR-5b-2e-1a-5d-2　進捗　2026-12-26
 基準main 7f06935e68c31c13466115318bce682b4ea9f788
-作業 docs/phase4c02c-mr5b2e1a5d2-infra-origin-20261222
+作業 docs/phase4c02c-mr5b2e1a5d2-infra-origin-20261222（再開時head 2356ec5b5682abcd45a39971b15c863eb8eaf365）
 仕様 others/specs/gom_phase4c02c_mr5b2e1a5d2_infra_origin_spec_2026-12-22.txt
 検証 others/tests/gom_phase4c02c_mr5b2e1a5d2_infra_origin_test_2026-12-22.txt
-設計承認済み。仕様登録完了。実装・検証未着手。再開点 U0。
-U0 未着手　環境・原本確認
-U1 未着手　産地別枠と局所試験
-U2 未着手　回帰・計測非干渉
-U3 未着手　I5比較、I6/I7走行、I8条件判定
-U4 未着手　独立監査、集計、採用候補、レビュー準備
-各単位で実施内容、証跡、未達、次の再開点を更新。正式採用・主要街道補正は未決定。
+参照ET-3b: PR #111 SHA 87ab1da42f4e3ac5ca82e01559393a8fa0bf68d8（読取専用、#106取込・変更なし）
+
+U0 完了（環境・原本・境界・ET-3b契約確認）
+- 作業ツリークリーン確認（未コミット作業なし）。Godot 4.3.stable.official.77dcf97d8 確認（SHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd）。
+- #104 確定集計CSV確認。既存 I5 原本 JSONL は当環境不在（再生成禁止のため未生成）。
+- ET-3b（87ab1da）出力契約との照合・ギャップ整理を gom_c02c_mr5b2e1a5d2_infra_origin_u1_checks.txt に記録。
+
+U1 完了（産地別16刻み輸送能力 I6/I7/I8 実装・T1局所試験）
+- scripts/mr5b_infra_queue.gd / mr5b_infra_plan.gd / mr5b_infra.gd を更新（i2-i5後方互換維持、8/16刻み分離、遅延累積台帳、不変src事前検証、原子的コミット、ET-3b用 origin_ticks 5列生成）。
+- 新規T1試験: gom_c02c_mr5b2e1a5d2_infra_origin_unit.gd / _fault.gd
+- 実行結果（Godot 4.3ヘッドレス）: 12件すべて PASS（ERROR/Assertion failed 0件）: 5d2_unit, フラグ拒否4種, 5d2_fault(i6/i7/i8), Day143 r1(i4/i6), 5a_transport(i4), 5d_fault(i4)。
+- 旧5d単体テスト（gom_c02c_mr5b2e1a5d_infra_queue_unit.gd L81）は i6 を invalid 期待のため仕様差でFAIL（旧テスト無改変）。
+
+停止点（中間レビュー待ち）
+- U2 未着手　回帰・計測非干渉（本依頼外。実走前5d2_run.gd整備・ET-3bギャップ対応後に実施予定）
+- U3 未着手　I6/I7走行・I8条件判定（I5原本不在の扱いは責任者判断待ち）
+- U4 未着手　独立監査、集計、採用候補、レビュー準備
+- 次の再開点: U0〜U1中間報告のレビュー確認、I5原本の扱い判断、U2〜U3実施承認後。

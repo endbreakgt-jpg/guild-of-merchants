@@ -5,8 +5,11 @@ extends "res://scripts/mr5bb_background.gd"
 const Plan = preload("res://scripts/mr5b_infra_plan.gd")
 const QueueRule = preload("res://scripts/mr5b_infra_queue.gd")
 var queue_mode := "i2"
+var origin_mode := false
+var unit_ticks := 8
 var daily_factor := 1
 var preserve := false
+var origin_ledger := {}
 var planner := Plan.new()
 var ages := {}
 var measured := true
@@ -21,11 +24,26 @@ func configure(w: World, factor := 1) -> bool:
     if factor != 1 or goods_filter.is_empty() or not super.configure(w,factor):
         return false
     queue_mode = QueueRule.mode(OS.get_cmdline_user_args(),"infra8")
+    origin_mode = QueueRule.is_origin(queue_mode)
+    unit_ticks = QueueRule.unit_ticks(queue_mode)
     daily_factor = QueueRule.multiplier(queue_mode)
-    preserve = queue_mode in ["i4","i5"]
-    if queue_mode == "invalid" or not QueueRule.valid(roads,goods_filter,daily_factor):
+    preserve = QueueRule.preserve_enabled(queue_mode)
+    if queue_mode == "invalid" or not QueueRule.valid(roads,goods_filter,daily_factor,queue_mode):
         return false
+    origin_ledger = Plan.new_origin_ledger() if origin_mode else {}
     planner.refresh(roads,closed_edges)
+    return true
+
+
+func _valid_origin_pending(pending: Dictionary) -> bool:
+    for j in pending.values():
+        if not j is Dictionary or not j.get("src") is String or j.src.is_empty():
+            return false
+        var p = j.get("path")
+        if not p is Dictionary or not p.get("cities") is Array or p.cities.is_empty() or p.cities.front() != j.src:
+            return false
+        if j.get("sell") != Book.key(j.src, "free", j.get("pid", ""), "sell"):
+            return false
     return true
 
 
@@ -33,6 +51,8 @@ func _valid_unit(j: Dictionary, day: int) -> bool:
     if not j.has_all(["quantity","contract","job_id","src","dest","size","pid","ask","fee","bid",
             "goods","reserved_goods","payer","purpose","buy","sell","path","index","elapsed","freight",
             "eta","state","entered","edge_eta","departure_day","buy_id","sell_id"]):
+        return false
+    if not j.src is String or j.src.is_empty():
         return false
     if j.quantity != 1 or j.contract > j.job_id or j.contract < 1 or j.src == j.dest \
             or j.size != goods_filter.get(j.pid,0) or j.ask <= 0 or j.ask+j.fee > j.bid \
@@ -128,17 +148,64 @@ func resume_waiting(pending: Dictionary, event: Dictionary) -> Dictionary:
     queue.sort_custom(waiting_first)
     for j in queue:
         var id: String = j.path.edges[j.index]
-        var cost: int = 8*j.size
-        if id in closed_edges or held.has(id) or event.ticks.get(id,0)<cost:
-            if preserve and not id in closed_edges and event.day-j.wait_since >= QueueRule.WAIT:
-                held[id] = true
-            j.eta = event.day+1+j.path.days-j.elapsed
-            event.delayed[str(j.job_id)] = j.eta
-            continue
-        event.ticks[id] -= cost
+        var cost: int = unit_ticks * j.size
+        if origin_mode:
+            var okey := Plan.origin_key(id, j.src)
+            var bal := Plan.settle_origin(event.origin_ledger, id, j.src)
+            if id in closed_edges or held.has(okey) or bal < cost:
+                if preserve and not id in closed_edges and event.day - j.wait_since >= QueueRule.WAIT:
+                    held[okey] = true
+                j.eta = event.day + 1 + j.path.days - j.elapsed
+                event.delayed[str(j.job_id)] = j.eta
+                continue
+            Plan.consume_origin(event.origin_ledger, id, j.src, cost)
+            if event.has("origin_used"):
+                event.origin_used[okey] = int(event.origin_used.get(okey, 0)) + cost
+        else:
+            if id in closed_edges or held.has(id) or event.ticks.get(id,0)<cost:
+                if preserve and not id in closed_edges and event.day-j.wait_since >= QueueRule.WAIT:
+                    held[id] = true
+                j.eta = event.day+1+j.path.days-j.elapsed
+                event.delayed[str(j.job_id)] = j.eta
+                continue
+            event.ticks[id] -= cost
         enter(j,event.day)
         event.resumed.append(j.job_id)
     return held
+
+
+func _build_origin_ticks(
+    prev_ledger: Dictionary,
+    next_ledger: Dictionary,
+    current_roads: Dictionary,
+    used_by_key: Dictionary,
+) -> Dictionary:
+    var out := {}
+    for okey in next_ledger.keys:
+        var sep: int = okey.find("|")
+        if sep <= 0:
+            return {"_invalid": true}
+        var edge: String = okey.substr(0, sep)
+        var src: String = okey.substr(sep + 1)
+        if not current_roads.has(edge):
+            return {"_invalid": true}
+        var prev_bal := 0 if prev_ledger.is_empty() or not prev_ledger.roads.has(edge) else Plan.settle_origin(prev_ledger, edge, src)
+        var added := 0 if edge in closed_edges else daily_factor * int(current_roads[edge].rank2)
+        var cap := maxi(160, 7 * added)
+        var overflow := 0 if edge in closed_edges else maxi(0, prev_bal + added - cap)
+        var used := int(used_by_key.get(okey, 0))
+        var closing := prev_bal + added - overflow - used
+        var actual_closing := Plan.settle_origin(next_ledger, edge, src)
+        if closing < 0 or closing != actual_closing:
+            return {"_invalid": true}
+        out[okey] = {
+            "prev": prev_bal,
+            "added": added,
+            "overflow": overflow,
+            "used": used,
+            "closing": closing,
+        }
+    return out
 
 
 static func pocket(id: int, freight: bool) -> Array:
@@ -281,6 +348,9 @@ func process(m, delivery: bool, fault := "", reference := false) -> bool:
     var legs := []
     var next_ages := ages
     var next_plan := planner
+    var next_ledger := origin_ledger
+    if origin_mode and not _valid_origin_pending(pending):
+        return false
     if delivery:
         unload(pending,event,legs)
     else:
@@ -293,14 +363,46 @@ func process(m, delivery: bool, fault := "", reference := false) -> bool:
             next_plan = Plan.new()
             next_plan.rebuilds = planner.rebuilds
             next_plan.refresh(current,closed_edges)
-        event["ticks"] = Plan.charge(ticks,current,closed_edges,daily_factor)
-        var held := resume_waiting(pending,event)
-        var supplied = _supplied(m)
-        if supplied == null:
-            return false
-        var selected := next_plan.plan(m,goods_filter,event.ticks,ages,supplied,held)
-        if selected.is_empty():
-            return false
+        var held := {}
+        var selected := {}
+        if origin_mode:
+            next_ledger = Plan.charge_origin(origin_ledger,current,closed_edges,daily_factor,day)
+            if next_ledger.is_empty():
+                return false
+            event["ticks"] = {}
+            event["origin_ledger"] = next_ledger
+            event["origin_used"] = {}
+            event["origin_unit"] = "16ticks"
+            event["blocked_edges"] = closed_edges.duplicate()
+            held = resume_waiting(pending,event)
+            var supplied = _supplied(m)
+            if supplied == null:
+                return false
+            var cap_view := {}
+            selected = next_plan.plan(m,goods_filter,cap_view,ages,supplied,held,unit_ticks,true,next_ledger)
+            if selected.is_empty():
+                return false
+            for o in selected.orders:
+                var first_edge: String = o.path.edges[0]
+                var cost: int = int(o.quantity) * int(o.size) * unit_ticks
+                if not Plan.consume_origin(next_ledger,first_edge,o.src,cost):
+                    return false
+                var okey := Plan.origin_key(first_edge,o.src)
+                event.origin_used[okey] = int(event.origin_used.get(okey,0)) + cost
+            var oticks := _build_origin_ticks(origin_ledger,next_ledger,current,event.origin_used)
+            if oticks.has("_invalid"):
+                return false
+            event["origin_ticks"] = oticks
+            event["materialized_keys"] = next_ledger.keys.size()
+        else:
+            event["ticks"] = Plan.charge(ticks,current,closed_edges,daily_factor)
+            held = resume_waiting(pending,event)
+            var supplied = _supplied(m)
+            if supplied == null:
+                return false
+            selected = next_plan.plan(m,goods_filter,event.ticks,ages,supplied,held)
+            if selected.is_empty():
+                return false
         next_ages = selected.ages
         event["candidates"] = selected.candidates
         event["skipped"] = selected.skipped
@@ -319,7 +421,13 @@ func process(m, delivery: bool, fault := "", reference := false) -> bool:
         planner = next_plan
         roads = planner.network
         ages = next_ages
-        ticks = event.ticks
+        if origin_mode:
+            origin_ledger = next_ledger
+            event.erase("origin_ledger")
+            event.erase("origin_used")
+            ticks = {}
+        else:
+            ticks = event.ticks
         last_day = day
         shipment = event
     return true

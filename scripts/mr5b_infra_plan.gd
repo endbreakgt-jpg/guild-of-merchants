@@ -63,6 +63,105 @@ static func charge(old: Dictionary, roads: Dictionary, closed: Array, factor := 
     return result
 
 
+# Origin-keyed lazy accumulator (16 ticks/size, cap = max(160, 7 * add), add = factor * rank2).
+# Key format matches ET-3b contract: "<edge_id>|<origin_city_id>".
+# Only road states (30 roads) are updated daily; individual (edge, origin) keys materialize on demand.
+static func origin_key(edge: String, origin: String) -> String:
+    return edge + "|" + origin
+
+
+static func new_origin_ledger() -> Dictionary:
+    return {"roads": {}, "keys": {}, "unit_ticks": 16}
+
+
+static func _ensure_road_state(ledger: Dictionary, edge: String, day: int) -> Dictionary:
+    if not ledger.roads.has(edge):
+        ledger.roads[edge] = {
+            "last_day": day - 1,
+            "open_day": 0,
+            "unused_bal": 0,
+            "last_add": 0,
+            "last_cap": 160,
+            "segments": [],
+        }
+    return ledger.roads[edge]
+
+
+static func charge_origin(old: Dictionary, roads: Dictionary, closed: Array, factor: int, day: int) -> Dictionary:
+    var next: Dictionary = new_origin_ledger() if old.is_empty() else old.duplicate(true)
+    if next.get("unit_ticks", 16) != 16:
+        return {}
+    for id in roads:
+        var r: Dictionary = roads[id]
+        var add: int = factor * int(r.rank2)
+        var cap: int = maxi(160, 7 * add)
+        var rs: Dictionary = _ensure_road_state(next, id, day)
+        # Same-day re-invocation guard: never double-add.
+        if rs.last_day == day:
+            continue
+        rs.last_add = add
+        rs.last_cap = cap
+        if not id in closed:
+            rs.unused_bal = mini(cap, int(rs.unused_bal) + add)
+            var segs: Array = rs.segments
+            if segs.is_empty() or segs.back().add != add or segs.back().cap != cap:
+                segs.append({"start": rs.open_day, "end": rs.open_day + 1, "add": add, "cap": cap})
+            else:
+                segs.back().end += 1
+            rs.open_day += 1
+        rs.last_day = day
+    return next
+
+
+static func settle_origin(ledger: Dictionary, edge: String, origin: String) -> int:
+    if origin.is_empty() or not ledger.roads.has(edge):
+        return -1
+    var key := origin_key(edge, origin)
+    var rs: Dictionary = ledger.roads[edge]
+    if not ledger.keys.has(key):
+        return int(rs.unused_bal)
+    var rec: Dictionary = ledger.keys[key]
+    var bal: int = int(rec.bal)
+    var cur: int = int(rec.open_day)
+    if cur < int(rs.open_day):
+        for seg in rs.segments:
+            if seg.end > cur:
+                var steps: int = int(seg.end) - maxi(cur, int(seg.start))
+                bal = mini(int(seg.cap), bal + steps * int(seg.add))
+                cur = int(seg.end)
+    return bal
+
+
+static func materialize_origin(ledger: Dictionary, edge: String, origin: String) -> int:
+    var bal := settle_origin(ledger, edge, origin)
+    if bal < 0:
+        return -1
+    var key := origin_key(edge, origin)
+    ledger.keys[key] = {"bal": bal, "open_day": int(ledger.roads[edge].open_day)}
+    return bal
+
+
+static func consume_origin(ledger: Dictionary, edge: String, origin: String, cost: int) -> bool:
+    if cost < 0:
+        return false
+    var bal := settle_origin(ledger, edge, origin)
+    if bal < cost:
+        return false
+    var key := origin_key(edge, origin)
+    ledger.keys[key] = {"bal": bal - cost, "open_day": int(ledger.roads[edge].open_day)}
+    return true
+
+
+static func origin_capacity_map(ledger: Dictionary, options: Array) -> Dictionary:
+    var out := {}
+    for v in options:
+        var edge: String = v.path.edges[0]
+        var key := origin_key(edge, v.src)
+        if not out.has(key):
+            out[key] = settle_origin(ledger, edge, v.src)
+    return out
+
+
 static func higher(a: Dictionary, b: Dictionary) -> bool:
     if a.score != b.score:
         return a.score > b.score
@@ -79,7 +178,14 @@ static func score(ask: float, bid: float, fee: float, age: int) -> float:
     return (bid-ask-fee)/maxf(ask, 1e-9)+0.01*mini(age,20)
 
 
-static func allocate(options: Array, capacity: Dictionary, left: Dictionary, cash: Dictionary) -> Array:
+static func allocate(
+    options: Array,
+    capacity: Dictionary,
+    left: Dictionary,
+    cash: Dictionary,
+    unit_ticks := 8,
+    origin_mode := false,
+) -> Array:
     options.sort_custom(higher)
     var picked := {}
     var first := {}
@@ -88,12 +194,13 @@ static func allocate(options: Array, capacity: Dictionary, left: Dictionary, cas
             if pass_index == 0 and first.has(v.buy):
                 continue
             var edge: String = v.path.edges[0]
+            var cap_key: String = origin_key(edge, v.src) if origin_mode else edge
             var cost: float = v.ask+v.fee
-            var units: int = v.size*8
+            var units: int = v.size*unit_ticks
             if cost > v.bid:
                 continue
             var n := mini(left[v.buy], left[v.sell])
-            n = mini(n, floori(float(capacity[edge])/units))
+            n = mini(n, floori(float(capacity.get(cap_key, 0))/units))
             n = mini(n, floori(cash[v.payer]/cost))
             if n <= 0:
                 continue
@@ -105,7 +212,7 @@ static func allocate(options: Array, capacity: Dictionary, left: Dictionary, cas
             order.quantity += n
             left[v.buy] -= n
             left[v.sell] -= n
-            capacity[edge] -= units*n
+            capacity[cap_key] -= units*n
             cash[v.payer] -= cost*n
     return picked.values()
 
@@ -116,7 +223,17 @@ static func age(previous: Dictionary, key: String, arrived: Dictionary) -> int:
     return previous.get(key,-1)+1
 
 
-func plan(m, sizes: Dictionary, capacity: Dictionary, previous: Dictionary, arrived: Dictionary, held := {}) -> Dictionary:
+func plan(
+    m,
+    sizes: Dictionary,
+    capacity: Dictionary,
+    previous: Dictionary,
+    arrived: Dictionary,
+    held := {},
+    unit_ticks := 8,
+    origin_mode := false,
+    origin_ledger := {},
+) -> Dictionary:
     var orders: Dictionary = m.core._purpose_book.open
     var offers: Dictionary = m.core._regional_offers
     var sellers := {}
@@ -168,15 +285,19 @@ func plan(m, sizes: Dictionary, capacity: Dictionary, previous: Dictionary, arri
             var bid: float = offers[key].price
             var size: int = sizes[b.pid]
             var fee: float = 0.05*size*path.root_days
+            var first_edge: String = path.edges[0]
+            var cap_key: String = origin_key(first_edge, s.city) if origin_mode else first_edge
+            if origin_mode and not origin_ledger.is_empty() and not capacity.has(cap_key):
+                capacity[cap_key] = settle_origin(origin_ledger, first_edge, s.city)
             if ask+fee > bid:
                 skip.price += 1
             elif cash[b.payer] < ask+fee:
                 skip.funds += 1
-            elif held.has(path.edges[0]) or capacity[path.edges[0]] < size*8:
+            elif held.has(cap_key) or capacity.get(cap_key, 0) < size*unit_ticks:
                 skip.capacity += 1
             else:
                 options.append({"buy":key,"sell":sell,"src":s.city,"dest":b.city,"purpose":b.purpose,
                     "buy_id":b.id,"sell_id":s.id,"pid":b.pid,"payer":b.payer,"issued":b.issued,
                     "size":size,"path":path,"fee":fee,"ask":ask,"bid":bid,"need":b.open_qty,
                     "score":score(ask,bid,fee,ages[key])})
-    return {"orders":allocate(options,capacity,left,cash),"ages":ages,"candidates":options.size(),"skipped":skip}
+    return {"orders":allocate(options,capacity,left,cash,unit_ticks,origin_mode),"ages":ages,"candidates":options.size(),"skipped":skip}
