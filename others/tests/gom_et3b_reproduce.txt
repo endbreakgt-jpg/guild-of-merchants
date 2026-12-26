@@ -14,17 +14,17 @@ python3 -B -m tools.economy_test_lab infra-audit \
 - /tmp/et3b_smoke/summary.txt が 80行以内（実測 40行）
 - /tmp/et3b_smoke/manifest.json が最後確定し、artifact_sha256 が他4出力ファイルと一致
 
-2. ET-3b U1/U2 単体・変異・既存5c Escrow照合試験のみ実行
+2. ET-3b U1/U2/R1 単体・変異・既存5c Escrow照合試験のみ実行
 python3 -B -m unittest tools/economy_test_lab/tests/test_et3b.py -v
 
 期待結果:
-- Ran 10 tests ... OK（終了コード 0）
+- Ran 13 tests ... OK（終了コード 0）
 
-3. Economy Test Lab 全件回帰試験（既存44件無改変＋ET-3b 10件）
+3. Economy Test Lab 全件回帰試験（既存44件無改変＋ET-3b 13件）
 python3 -B -m unittest discover -s tools/economy_test_lab/tests -v
 
 期待結果:
-- Ran 54 tests ... OK（終了コード 0、実測 39.335s）
+- Ran 57 tests ... OK（終了コード 0、実測 52.709s）
 
 4. 差分・境界・禁止import確認
 git diff --check

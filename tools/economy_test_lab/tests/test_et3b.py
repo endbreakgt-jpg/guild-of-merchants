@@ -646,5 +646,199 @@ class TestET3bU2Mutations(unittest.TestCase):
         run_5c_escrow(swap_recs)  # passes silently in 5c; ET-3b detects it above!
 
 
+class TestET3bR1Fixes(unittest.TestCase):
+    def test_r1_1_origin_tick_carryover_mismatch_and_lazy_first_materialization(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            p, in_dir, plan = _copy_fixture(root / "carryover")
+            recs = _read_jsonl(in_dir / "candidate.jsonl")
+            # Day 121 (index 2, line 3): single-day equation 14+20-0-0==34 holds, but Day 120 closing was 4!
+            recs[2]["origin_ticks"]["RT01|RE0001"]["prev"] = 14
+            recs[2]["origin_ticks"]["RT01|RE0001"]["closing"] = 34
+            _write_jsonl(in_dir / "candidate.jsonl", recs)
+            _refresh_role_artifact(in_dir, plan, "candidate", "raw_jsonl")
+            plan["check_scopes"] = ["c02", "c03"]
+            _save_plan(p, plan)
+
+            cp = _run_cli(["infra-audit", "--plan", str(p), "--out", str(root / "o_carry"), "--json"])
+            self.assertEqual(cp.returncode, 1, cp.stdout)
+            chk = {c["check_id"]: c for c in json.loads((root / "o_carry" / "checks.json").read_text(encoding="utf-8"))["checks"]}
+            cap = chk["c02:candidate:capacity_ledger"]
+            self.assertEqual(cap["status"], "NG")
+            self.assertEqual(cap["first_diff"]["reason"], "origin_tick_carryover_mismatch")
+            self.assertEqual(cap["first_diff"]["day"], 121)
+            self.assertEqual(cap["first_diff"]["source_line"], 3)
+            self.assertEqual(cap["first_diff"]["target_id"], "RT01|RE0001")
+            self.assertEqual(cap["first_diff"]["expected_prev"], 4.0)
+            self.assertEqual(cap["first_diff"]["actual_prev"], 14)
+
+            # First materialization with prev > 0 (lazy addition per #106) MUST remain valid (exit 0)
+            p_lazy, in_lazy, plan_lazy = _copy_fixture(root / "lazy")
+            lrecs = _read_jsonl(in_lazy / "candidate.jsonl")
+            # RT02|RE0001 first materializes on Day 122 (index 3) with prev=40 (not 0), closing=44
+            lrecs[3]["origin_ticks"]["RT02|RE0001"] = {"prev": 40, "added": 20, "overflow": 0, "used": 16, "closing": 44}
+            for idx in range(4, 9):
+                if idx == 4:
+                    lrecs[idx]["origin_ticks"]["RT02|RE0001"] = {"prev": 44, "added": 20, "overflow": 0, "used": 0, "closing": 64}
+                else:
+                    pv = 64 + (idx - 5) * 20
+                    lrecs[idx]["origin_ticks"]["RT02|RE0001"] = {"prev": pv, "added": 20, "overflow": 0, "used": 0, "closing": pv + 20}
+            _write_jsonl(in_lazy / "candidate.jsonl", lrecs)
+            _refresh_role_artifact(in_lazy, plan_lazy, "candidate", "raw_jsonl")
+            plan_lazy["check_scopes"] = ["c02", "c03"]
+            _save_plan(p_lazy, plan_lazy)
+            cp_lazy = _run_cli(["infra-audit", "--plan", str(p_lazy), "--out", str(root / "o_lazy"), "--json"])
+            self.assertEqual(cp_lazy.returncode, 0, cp_lazy.stdout)
+
+    def test_r1_2_daily_ledger_required_fields_and_blocked_edges_types(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+
+            # 2a) Day 121 origin_ticks removed: c02 alone -> exit 3 (欠測)
+            p1, in1, plan1 = _copy_fixture(root / "drop_ot")
+            r1 = _read_jsonl(in1 / "candidate.jsonl")
+            del r1[2]["origin_ticks"]
+            _write_jsonl(in1 / "candidate.jsonl", r1)
+            _refresh_role_artifact(in1, plan1, "candidate", "raw_jsonl")
+            plan1["check_scopes"] = ["c02"]
+            _save_plan(p1, plan1)
+            cp1 = _run_cli(["infra-audit", "--plan", str(p1), "--out", str(root / "o1"), "--json"])
+            self.assertEqual(cp1.returncode, 3, cp1.stdout)
+            chk1 = {c["check_id"]: c for c in json.loads((root / "o1" / "checks.json").read_text(encoding="utf-8"))["checks"]}
+            self.assertEqual(chk1["c02:candidate:capacity_ledger"]["status"], "未実施")
+            self.assertEqual(chk1["c02:candidate:capacity_ledger"]["first_diff"]["reason"], "origin_ticks_missing_on_day")
+            self.assertEqual(chk1["c02:candidate:capacity_ledger"]["first_diff"]["day"], 121)
+
+            # 2b) Same missing Day 121 origin_ticks with legacy verdict=OK in c02+c03 -> exit 1 (完備宣言との矛盾)
+            plan1["check_scopes"] = ["c02", "c03"]
+            _save_plan(p1, plan1)
+            cp1b = _run_cli(["infra-audit", "--plan", str(p1), "--out", str(root / "o1b"), "--json"])
+            self.assertEqual(cp1b.returncode, 1, cp1b.stdout)
+
+            # 2c) Day 121 RT01|RE0001 overflow column removed -> exit 3 (no silent 0 fill)
+            p2, in2, plan2 = _copy_fixture(root / "drop_ov")
+            r2 = _read_jsonl(in2 / "candidate.jsonl")
+            del r2[2]["origin_ticks"]["RT01|RE0001"]["overflow"]
+            _write_jsonl(in2 / "candidate.jsonl", r2)
+            _refresh_role_artifact(in2, plan2, "candidate", "raw_jsonl")
+            plan2["check_scopes"] = ["c02"]
+            _save_plan(p2, plan2)
+            cp2 = _run_cli(["infra-audit", "--plan", str(p2), "--out", str(root / "o2"), "--json"])
+            self.assertEqual(cp2.returncode, 3, cp2.stdout)
+            chk2 = {c["check_id"]: c for c in json.loads((root / "o2" / "checks.json").read_text(encoding="utf-8"))["checks"]}
+            self.assertEqual(chk2["c02:candidate:capacity_ledger"]["status"], "未実施")
+            self.assertEqual(chk2["c02:candidate:capacity_ledger"]["first_diff"]["reason"], "missing_origin_tick_fields")
+            self.assertEqual(chk2["c02:candidate:capacity_ledger"]["first_diff"]["missing_fields"], ["overflow"])
+            self.assertEqual(chk2["c02:candidate:capacity_ledger"]["first_diff"]["day"], 121)
+
+            # 2d) Day 121 blocked_edges key removed -> exit 3
+            p3, in3, plan3 = _copy_fixture(root / "drop_be")
+            r3 = _read_jsonl(in3 / "candidate.jsonl")
+            del r3[2]["blocked_edges"]
+            _write_jsonl(in3 / "candidate.jsonl", r3)
+            _refresh_role_artifact(in3, plan3, "candidate", "raw_jsonl")
+            plan3["check_scopes"] = ["c02"]
+            _save_plan(p3, plan3)
+            cp3 = _run_cli(["infra-audit", "--plan", str(p3), "--out", str(root / "o3"), "--json"])
+            self.assertEqual(cp3.returncode, 3, cp3.stdout)
+            chk3 = {c["check_id"]: c for c in json.loads((root / "o3" / "checks.json").read_text(encoding="utf-8"))["checks"]}
+            self.assertEqual(chk3["c02:candidate:capacity_ledger"]["first_diff"]["reason"], "blocked_edges_missing_on_day")
+
+            # 2e) Type errors -> exit 2 (blocked_edges non-list, overflow non-number)
+            for tag, mutator in (
+                ("bad_be", lambda rr: rr[2].__setitem__("blocked_edges", "RT01")),
+                ("bad_ov", lambda rr: rr[2]["origin_ticks"]["RT01|RE0001"].__setitem__("overflow", "0")),
+                ("bad_ot", lambda rr: rr[2].__setitem__("origin_ticks", [])),
+            ):
+                pt, intd, plant = _copy_fixture(root / tag)
+                rt = _read_jsonl(intd / "candidate.jsonl")
+                mutator(rt)
+                _write_jsonl(intd / "candidate.jsonl", rt)
+                _refresh_role_artifact(intd, plant, "candidate", "raw_jsonl")
+                plant["check_scopes"] = ["c02"]
+                _save_plan(pt, plant)
+                cpt = _run_cli(["infra-audit", "--plan", str(pt), "--out", str(root / f"o_{tag}"), "--json"])
+                self.assertEqual(cpt.returncode, 2, f"{tag}: {cpt.stdout}")
+
+    def test_r1_3_c03_duplicate_extra_missing_windows_and_verdict_first_diff(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+
+            def write_leg(in_dir: Path, plan: dict[str, Any], leg_doc: dict[str, Any]) -> None:
+                lp = in_dir / "candidate_legacy.json"
+                lb = (json.dumps(leg_doc, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+                lp.write_bytes(lb)
+                plan["roles"]["candidate"]["artifacts"]["legacy_audit"]["size_bytes"] = len(lb)
+                plan["roles"]["candidate"]["artifacts"]["legacy_audit"]["sha256"] = hashlib.sha256(lb).hexdigest()
+
+            # 3a) Duplicate window prepended with shipped=999 (must NOT be overwritten by later valid entry)
+            p1, in1, plan1 = _copy_fixture(root / "dup_win")
+            leg1 = json.loads((in1 / "candidate_legacy.json").read_text(encoding="utf-8"))
+            leg1["windows"].insert(0, {"window": "120-127", "shipped": 999, "final_arrived": 2, "end_pending": 0, "end_waiting": 0})
+            write_leg(in1, plan1, leg1)
+            plan1["check_scopes"] = ["c02", "c03"]
+            _save_plan(p1, plan1)
+            cp1 = _run_cli(["infra-audit", "--plan", str(p1), "--out", str(root / "o1"), "--json"])
+            self.assertEqual(cp1.returncode, 1, cp1.stdout)
+            chk1 = {c["check_id"]: c for c in json.loads((root / "o1" / "checks.json").read_text(encoding="utf-8"))["checks"]}
+            self.assertEqual(chk1["c03:candidate:windows"]["status"], "NG")
+            self.assertEqual(chk1["c03:candidate:windows"]["first_diff"]["field"], "duplicate_window")
+
+            # 3b) Extra window appended
+            p2, in2, plan2 = _copy_fixture(root / "extra_win")
+            leg2 = json.loads((in2 / "candidate_legacy.json").read_text(encoding="utf-8"))
+            leg2["windows"].append({"window": "128-135", "shipped": 0, "final_arrived": 0, "end_pending": 0, "end_waiting": 0})
+            write_leg(in2, plan2, leg2)
+            plan2["check_scopes"] = ["c02", "c03"]
+            _save_plan(p2, plan2)
+            cp2 = _run_cli(["infra-audit", "--plan", str(p2), "--out", str(root / "o2"), "--json"])
+            self.assertEqual(cp2.returncode, 1, cp2.stdout)
+            chk2 = {c["check_id"]: c for c in json.loads((root / "o2" / "checks.json").read_text(encoding="utf-8"))["checks"]}
+            self.assertEqual(chk2["c03:candidate:windows"]["first_diff"]["field"], "extra_window")
+
+            # 3c) summary_only=false, verdict=OK with non-null first_diff -> NG (exit 1)
+            p3, in3, plan3 = _copy_fixture(root / "ok_fd")
+            leg3 = json.loads((in3 / "candidate_legacy.json").read_text(encoding="utf-8"))
+            leg3["summary_only"] = False
+            leg3["verdict"] = "OK"
+            leg3["first_diff"] = {"day": 121, "reason": "mismatch"}
+            write_leg(in3, plan3, leg3)
+            plan3["check_scopes"] = ["c02", "c03"]
+            _save_plan(p3, plan3)
+            cp3 = _run_cli(["infra-audit", "--plan", str(p3), "--out", str(root / "o3"), "--json"])
+            self.assertEqual(cp3.returncode, 1, cp3.stdout)
+            chk3 = {c["check_id"]: c for c in json.loads((root / "o3" / "checks.json").read_text(encoding="utf-8"))["checks"]}
+            self.assertEqual(chk3["c03:candidate:full_period"]["status"], "NG")
+            self.assertEqual(chk3["c03:candidate:full_period"]["first_diff"]["field"], "legacy_verdict_first_diff_conflict")
+
+            # 3d) Both NG in detailed mode: matching vs mismatching vs missing vs non-overlapping first_diff
+            for tag, fd_val, exp_status in (
+                ("ng_match", {"day": 121, "source_line": 3, "target_id": "RT01|RE0001", "reason": "origin_tick_carryover_mismatch"}, "OK"),
+                ("ng_diff", {"day": 125, "source_line": 3, "target_id": "RT01|RE0001", "reason": "origin_tick_carryover_mismatch"}, "NG"),
+                ("ng_miss", None, "NG"),
+                ("ng_nook", {"custom_note": "unmapped"}, "未実施"),
+            ):
+                pd, ind, pland = _copy_fixture(root / tag)
+                rd = _read_jsonl(ind / "candidate.jsonl")
+                rd[2]["origin_ticks"]["RT01|RE0001"]["prev"] = 14
+                rd[2]["origin_ticks"]["RT01|RE0001"]["closing"] = 34
+                _write_jsonl(ind / "candidate.jsonl", rd)
+                _refresh_role_artifact(ind, pland, "candidate", "raw_jsonl")
+                legd = json.loads((ind / "candidate_legacy.json").read_text(encoding="utf-8"))
+                legd["summary_only"] = False
+                legd["verdict"] = "NG"
+                if fd_val is not None:
+                    legd["first_diff"] = fd_val
+                else:
+                    legd.pop("first_diff", None)
+                write_leg(ind, pland, legd)
+                pland["check_scopes"] = ["c02", "c03"]
+                _save_plan(pd, pland)
+                cpd = _run_cli(["infra-audit", "--plan", str(pd), "--out", str(root / f"o_{tag}"), "--json"])
+                self.assertEqual(cpd.returncode, 1, f"{tag}: {cpd.stdout}")
+                chkd = {c["check_id"]: c for c in json.loads((root / f"o_{tag}" / "checks.json").read_text(encoding="utf-8"))["checks"]}
+                self.assertEqual(chkd["c03:candidate:first_diff"]["status"], exp_status, tag)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -42,6 +42,20 @@ ET-3b U0〜U2 検査マトリクス　2026-12-26
   - 非対応（5c側）: 予約者入替（5c Escrow.step は ticket['owner'] を検証しない）、中継時出荷元変更（received.edges の src を検証しない）、封鎖時凍結（blocked_edges 非入力）、I6/I7 の16刻み産地別 origin_ticks 残高式（5c対象外）
   - 非対応（ET-3b模擬段階の既存5a/5d full verify）: gom_c02c_mr5b2e1a5d_infra_queue_audit.read()/replay() および 5a ledger() は実世界の全30街道・rank・book・94,700G初期状態・固有digestを前提とするため、小型人工fixtureには直接適用不可（U3〜U4の実原本接続時に照合予定）。
 
+[R1 中間レビュー修正・公開CLI回帰（対象 e97bb46）]
+- #1 実体化済み同一キーの連続日前日closing!=当日prev(Day121 prev 4->14, closing 24->34): OK (exit 1, origin_tick_carryover_mismatch, target_id=RT01|RE0001, expected_prev=4.0, actual_prev=14, source_line=3)
+- #1 初実体化キーのprev>0許容(#106遅延加算尊重): OK (exit 0)
+- #2 Day121 origin_ticks全体削除 (c02単独): OK (exit 3, origin_ticks_missing_on_day, day=121)
+- #2 Day121 origin_ticks全体削除 + legacy OK宣言 (c02+c03): OK (exit 1, 完備宣言との矛盾)
+- #2 Day121 overflow欠落 (0補完禁止, c02単独): OK (exit 3, missing_origin_tick_fields, missing_fields=["overflow"], day=121)
+- #2 Day121 blocked_edges欠落 (c02単独): OK (exit 3, blocked_edges_missing_on_day)
+- #2 型不正 (blocked_edges非配列 / overflow文字列 / origin_ticks配列): OK (すべて exit 2)
+- #2 正常な明示0・空配列blocked_edges[]: OK (exit 0)
+- #3 windows重複(先頭へ120-127 shipped=999追加): OK (exit 1, duplicate_window)
+- #3 windows余分(128-135追加): OK (exit 1, extra_window)
+- #3 summary_only=false, verdict=OK + first_diff非null: OK (exit 1, legacy_verdict_first_diff_conflict)
+- #3 双方NG時(summary_only=false) first_diff突合 (一致=OK / 日不一致=NG / 旧側欠落=NG / 比較可能キーなし=未実施): OK
+
 [未実施項目（U3〜U4）]
 - #106 実原本(I5/I6/I7、該当時I8)への C01/C02/C03 接続・照合: 未実施
 - 20更新窓×60更新自然走行での実データ新旧突合: 未実施

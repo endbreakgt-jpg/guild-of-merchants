@@ -15,8 +15,14 @@ from .constants import (
     SHARED_ROAD_MODES,
     make_infra_check as make_check,
 )
-from .io_stream import iter_jsonl_records
+from .io_stream import InfraFormatError, iter_jsonl_records
 from .plan import InfraRole
+
+REQUIRED_ORIGIN_TICK_FIELDS = ("prev", "added", "overflow", "used", "closing")
+
+
+def _is_strict_num(val: Any) -> bool:
+    return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(float(val))
 
 
 def _is_header(obj: dict[str, Any], line_no: int) -> bool:
@@ -136,7 +142,10 @@ def run_c02_for_role(
     cap_count = 0
     cap_seen_ledger = False
     cap_unit_mismatch = False
+    cap_missing_first: dict[str, Any] | None = None
+    cap_missing_count = 0
     materialized_keys: set[str] = set()
+    last_closing_by_key: dict[str, tuple[float, int]] = {}
 
     seen_jobs: dict[str, dict[str, Any]] = {}
     open_jobs: dict[str, dict[str, Any]] = {}
@@ -450,12 +459,33 @@ def run_c02_for_role(
 
         # 7. Capacity ledger (#106 I6/I7/I8 origin_ticks, or I2-I5 shared ticks)
         dep_by_origin, dep_by_road = _extract_edge_departures(sent_jobs, resumed_ids, prev_bg, unit_ticks)
-        blocked_raw = obj.get("blocked_edges", [])
-        blocked_edges = {e for e in blocked_raw if isinstance(e, str)} if isinstance(blocked_raw, list) else set()
+        has_blocked_edges = "blocked_edges" in obj
+        blocked_edges: set[str] = set()
+        if has_blocked_edges:
+            blocked_raw = obj["blocked_edges"]
+            if not isinstance(blocked_raw, list) or any(not isinstance(e, str) or e.strip() == "" for e in blocked_raw):
+                raise InfraFormatError(f"{rel}:{ln}: blocked_edges は空でない文字列の配列である必要があります")
+            blocked_edges = set(blocked_raw)
+        elif is_origin_mode:
+            cap_missing_count += 1
+            if cap_missing_first is None:
+                cap_missing_first = {
+                    "day": day, "source_line": ln, "run_id": role.run_id,
+                    "reason": "blocked_edges_missing_on_day",
+                }
 
         if is_origin_mode:
-            origin_ticks = obj.get("origin_ticks")
-            if isinstance(origin_ticks, dict):
+            if "origin_ticks" not in obj:
+                cap_missing_count += 1
+                if cap_missing_first is None:
+                    cap_missing_first = {
+                        "day": day, "source_line": ln, "run_id": role.run_id,
+                        "reason": "origin_ticks_missing_on_day",
+                    }
+            else:
+                origin_ticks = obj["origin_ticks"]
+                if not isinstance(origin_ticks, dict):
+                    raise InfraFormatError(f"{rel}:{ln}: origin_ticks はJSONオブジェクトである必要があります")
                 cap_seen_ledger = True
                 # Detect missing previously-materialized or departing keys (distinguished from unmaterialized)
                 for (edge_id, src_city), dep_cost in dep_by_origin.items():
@@ -477,8 +507,9 @@ def run_c02_for_role(
                             }
                 for okey, rec in sorted(origin_ticks.items()):
                     if not isinstance(rec, dict):
-                        cap_ng += 1
-                        continue
+                        raise InfraFormatError(f"{rel}:{ln}: origin_ticks[{okey}] はJSONオブジェクトである必要があります")
+                    if "materialized" in rec and not isinstance(rec["materialized"], bool):
+                        raise InfraFormatError(f"{rel}:{ln}: origin_ticks[{okey}].materialized はboolである必要があります")
                     if rec.get("materialized") is False:
                         # Explicitly unmaterialized — skip balance equation unless departure occurred
                         parts = okey.split("|", 1)
@@ -495,16 +526,54 @@ def run_c02_for_role(
                     parts = okey.split("|", 1)
                     edge_id = parts[0]
                     src_city = parts[1] if len(parts) == 2 else ""
-                    prev_t = rec.get("prev", 0)
-                    added_t = rec.get("added", 0)
-                    overflow_t = rec.get("overflow", 0)
-                    used_t = rec.get("used", 0)
-                    closing_t = rec.get("closing", 0)
-                    if not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in (prev_t, added_t, overflow_t, used_t, closing_t)):
-                        cap_ng += 1
-                        if cap_first is None:
-                            cap_first = {"day": day, "source_line": ln, "target_id": okey, "run_id": role.run_id, "reason": "invalid_origin_tick_type"}
+
+                    missing_cols = [k for k in REQUIRED_ORIGIN_TICK_FIELDS if k not in rec]
+                    if missing_cols:
+                        # Validate types of any present columns first (type error -> exit 2)
+                        for k in REQUIRED_ORIGIN_TICK_FIELDS:
+                            if k in rec and not _is_strict_num(rec[k]):
+                                raise InfraFormatError(
+                                    f"{rel}:{ln}: origin_ticks[{okey}].{k} は真偽値ではない有限数値である必要があります"
+                                )
+                        cap_missing_count += 1
+                        if cap_missing_first is None:
+                            cap_missing_first = {
+                                "day": day, "source_line": ln, "target_id": okey, "run_id": role.run_id,
+                                "reason": "missing_origin_tick_fields",
+                                "missing_fields": missing_cols,
+                            }
                         continue
+
+                    for k in REQUIRED_ORIGIN_TICK_FIELDS:
+                        if not _is_strict_num(rec[k]):
+                            raise InfraFormatError(
+                                f"{rel}:{ln}: origin_ticks[{okey}].{k} は真偽値ではない有限数値である必要があります"
+                            )
+
+                    prev_t = rec["prev"]
+                    added_t = rec["added"]
+                    overflow_t = rec["overflow"]
+                    used_t = rec["used"]
+                    closing_t = rec["closing"]
+
+                    # Carryover check for previously materialized keys on consecutive days
+                    # (first materialization respects #106 lazy addition; missing intervening days return exit 3)
+                    if okey in last_closing_by_key:
+                        prev_closing, prev_closing_day = last_closing_by_key[okey]
+                        if prev_closing_day == day - 1 and not math.isclose(
+                            float(prev_t), float(prev_closing), rel_tol=0.0, abs_tol=QTY_ABS_TOL
+                        ):
+                            cap_ng += 1
+                            if cap_first is None:
+                                cap_first = {
+                                    "day": day, "source_line": ln, "target_id": okey, "run_id": role.run_id,
+                                    "reason": "origin_tick_carryover_mismatch",
+                                    "prev_day": prev_closing_day,
+                                    "expected_prev": prev_closing,
+                                    "actual_prev": prev_t,
+                                }
+                    last_closing_by_key[okey] = (float(closing_t), day)
+
                     if closing_t < -QTY_ABS_TOL or prev_t < -QTY_ABS_TOL:
                         cap_ng += 1
                         if cap_first is None:
@@ -544,7 +613,9 @@ def run_c02_for_role(
                 cap_seen_ledger = True
                 for edge_id, bal in sorted(ticks.items()):
                     cap_count += 1
-                    if isinstance(bal, (int, float)) and not isinstance(bal, bool) and bal < -QTY_ABS_TOL:
+                    if not _is_strict_num(bal):
+                        raise InfraFormatError(f"{rel}:{ln}: shipment.ticks[{edge_id}] は真偽値ではない有限数値である必要があります")
+                    if bal < -QTY_ABS_TOL:
                         cap_ng += 1
                         if cap_first is None:
                             cap_first = {
@@ -626,7 +697,33 @@ def run_c02_for_role(
         ))
 
     if is_origin_mode:
-        if not cap_seen_ledger and not cap_unit_mismatch:
+        if cap_ng > 0:
+            ev_ng = {**ev, "missing_count": cap_missing_count}
+            if cap_missing_first is not None:
+                ev_ng["missing_first"] = cap_missing_first
+            checks.append(make_check(
+                f"{prefix}:capacity_ledger", "c02", "NG",
+                expected="prev + added - overflow - used == closing, carryover match, non-negative, blockade frozen (16ticks/size)",
+                actual=f"checked={cap_count}, ng={cap_ng}, materialized_keys={len(materialized_keys)}",
+                count=cap_count, ng_count=cap_ng, first_diff=cap_first, evidence=ev_ng,
+            ))
+        elif cap_missing_count > 0:
+            if not cap_seen_ledger and not cap_unit_mismatch:
+                checks.append(make_check(
+                    f"{prefix}:capacity_ledger", "c02", "未実施",
+                    expected="16-tick origin_ticks ledger (edge|origin)",
+                    actual="origin_ticks_ledger_missing",
+                    count=0, ng_count=0, evidence=ev,
+                ))
+            else:
+                reason = str(cap_missing_first.get("reason")) if isinstance(cap_missing_first, dict) else "origin_ticks_incomplete"
+                checks.append(make_check(
+                    f"{prefix}:capacity_ledger", "c02", "未実施",
+                    expected="all days with origin_ticks (5 required fields) and blocked_edges",
+                    actual=reason,
+                    count=cap_count, ng_count=cap_missing_count, first_diff=cap_missing_first, evidence=ev,
+                ))
+        elif not cap_seen_ledger and not cap_unit_mismatch:
             checks.append(make_check(
                 f"{prefix}:capacity_ledger", "c02", "未実施",
                 expected="16-tick origin_ticks ledger (edge|origin)",
@@ -635,10 +732,10 @@ def run_c02_for_role(
             ))
         else:
             checks.append(make_check(
-                f"{prefix}:capacity_ledger", "c02", "OK" if cap_ng == 0 else "NG",
-                expected="prev + added - overflow - used == closing, non-negative, blockade frozen (16ticks/size)",
-                actual=f"checked={cap_count}, ng={cap_ng}, materialized_keys={len(materialized_keys)}",
-                count=cap_count, ng_count=cap_ng, first_diff=cap_first, evidence=ev,
+                f"{prefix}:capacity_ledger", "c02", "OK",
+                expected="prev + added - overflow - used == closing, carryover match, non-negative, blockade frozen (16ticks/size)",
+                actual=f"checked={cap_count}, ng=0, materialized_keys={len(materialized_keys)}",
+                count=cap_count, ng_count=0, first_diff=None, evidence=ev,
             ))
     elif is_shared_mode:
         if not cap_seen_ledger and not cap_unit_mismatch:
