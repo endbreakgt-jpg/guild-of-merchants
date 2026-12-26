@@ -1,0 +1,9 @@
+label,mode,lo,hi,bg_sent_commercial,bg_sent_commercial_household,bg_sent_commercial_public,bg_sent_infra,bg_arr_commercial,bg_arr_commercial_household,bg_arr_commercial_public,bg_arr_infra
+A_I7_arrival,arrival,120,139,104,102,2,44,76,75,1,33
+A_I7_arrival,arrival,140,159,100,100,0,42,99,98,1,44
+A_I7_arrival,arrival,160,179,104,104,0,38,106,106,0,38
+A_I7_arrival,arrival,120,179,308,306,2,124,281,279,2,115
+B_I7_dispatch,dispatch,120,139,104,102,2,44,76,75,1,33
+B_I7_dispatch,dispatch,140,159,100,100,0,42,99,98,1,44
+B_I7_dispatch,dispatch,160,179,104,104,0,38,106,106,0,38
+B_I7_dispatch,dispatch,120,179,308,306,2,124,281,279,2,115

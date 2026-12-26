@@ -1,37 +1,49 @@
-MR-5b-2e-1a-5d-3　U1 局所T1 再現手順　2026-12-26
+MR-5b-2e-1a-5d-3　再現手順（U0〜U3反映版）　2026-12-26
 環境: Linux x86_64, Bash, Python 3.12（-B, assert有効）, Godot 4.3.stable.official.77dcf97d8
 GodotバイナリSHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd
-※U2以降の経済実走（T2 120更新 / B 60更新等）は予算承認待ちのため本手順には含まない。
+実行ディレクトリ: リポジトリルート。既存原本 `/tmp/gom_5d2_runs/`・今回原本 `/tmp/gom_5d3_runs/` は最終レビューまで保全。
 
-1. 5d-3 単体・起動拒否7例・実シーンA/B故障注入
-G=$(bash tools/godot/resolve_godot43.sh --check)
-BASE=(--mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=guard_v1 --mr5bb=background_v1 --mr5bb-factor=0.025 --mr5b2e1a2=reposition_v1)
+1. 独立監査の再実行（Godot起動0）
 t=others/tests
-mkdir -p /tmp/gom_5d3_t1
-
-timeout 60 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_unit.gd
-for extra in \
-  "--mr5b2e1a5=infra8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5d3=dispatch" \
-  "--mr5b2e1a5=infra8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=arrival" \
-  "--mr5b2e1a5=infra8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=foo" \
-  "--mr5b2e1a5=infra8 --mr5b2e1a5d=i7 --mr5b2e1a5d3" \
-  "--mr5b2e1a5=infra8 --mr5b2e1a5d=i6 --mr5b2e1a5d3=dispatch" \
-  "--mr5b2e1a5=infra8 --mr5b2e1a5d=i5 --mr5b2e1a5d3=dispatch" \
-  "--mr5b2e1a5=legacy --mr5b2e1a5d3=dispatch"; do
-  read -r -a arr <<< "$extra"
-  timeout 60 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_fault.gd -- "${BASE[@]}" "${arr[@]}" --expect-reject
-done
-timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_fault.gd -- "${BASE[@]}" --mr5b2e1a5=infra8 --mr5b2e1a5d=i7 --trace=/tmp/gom_5d3_t1/A_t1.jsonl
-timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_fault.gd -- "${BASE[@]}" --mr5b2e1a5=infra8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --trace=/tmp/gom_5d3_t1/B_t1.jsonl
-
-2. 独立Python検算（自己試験＋T1トレースA/B）
+d2=/tmp/gom_5d2_runs
+d3=/tmp/gom_5d3_runs
+# 自己試験（正常 + 7故障 + python -O 拒否）
 python3 -B ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_check.py --self-test
+# assert無効時は非0終了することを確認
+python3 -O -B ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_check.py --self-test
+# 60日比較・58勘定独立監査・CSV再現性
+python3 -B ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_check.py --compare \
+  "$d2/I7/I7.jsonl" "$d2/I7/I7.log" "$d3/B/B.jsonl" "$d3/B/B.log" \
+  "${t}/gom_c02c_mr5b2e1a5d3_infra_payment_"
+sha256sum -c "$d3/repeat.sha"
+# B先頭8更新 vs B_quiet vs B_light パリティ照合
+python3 -B ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_check.py --parity \
+  "$d3/B/B.jsonl" "$d3/B_quiet/B_quiet.jsonl" "$d3/B_light/B_light.jsonl" 8
+# T2 ET-3b c01 照合（出力先は入力 /tmp と分離）
+python3 -B -m tools.economy_test_lab infra-audit \
+  --plan "$d3/et3b_plan_t2_120d.json" --out <isolated_out_dir> --json
+
+2. U2〜U3 実走コマンド（予算消化済・再実行不要）
+# 1/4: T2 new_omitted (120更新, old101は /tmp/gom_5d2_runs/t2_120/old101.jsonl 再利用)
+mkdir -p "$d3/t2_120"
+bash ${t}/gom_c02c_mr5b2e1a5a_infra_run.sh "$d3/t2_120" . new_omitted 120
+# 2/4: B (60更新, Aは /tmp/gom_5d2_runs/I7/I7.jsonl [SHA 3e7a279] 再利用)
+bash ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_run.sh "$d3" . B 60 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch
+# 3/4: B_quiet (8更新, B[0..8] と照合)
+bash ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_run.sh "$d3" . B_quiet 8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --infra-no-metrics
+# 4/4: B_light (8更新, B[0..8] と照合)
+bash ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_run.sh "$d3" . B_light 8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --infra-no-metrics --infra-light --quiet-position
+
+3. U1 局所T1試験（参考）
+G=$(bash tools/godot/resolve_godot43.sh --check)
+args=(--mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=guard_v1 --mr5bb=background_v1 --mr5bb-factor=0.025 --mr5b2e1a2=reposition_v1 --mr5b2e1a5=infra8)
+timeout 60 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_unit.gd
+timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_fault.gd -- "${args[@]}" --mr5b2e1a5d=i7 /tmp/gom_5d3_t1/A_t1.jsonl
+timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_fault.gd -- "${args[@]}" --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch /tmp/gom_5d3_t1/B_t1.jsonl
 python3 -B ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_check.py /tmp/gom_5d3_t1/A_t1.jsonl arrival
 python3 -B ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_check.py /tmp/gom_5d3_t1/B_t1.jsonl dispatch
-
-3. 既存 5d-2 / 5d 局所回帰（計5件）
 timeout 60 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d2_infra_origin_unit.gd
 timeout 60 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d_infra_queue_unit.gd
 for m in i6 i7 i8; do
-  timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d2_infra_origin_fault.gd -- "${BASE[@]}" --mr5b2e1a5=infra8 --mr5b2e1a5d=$m
+  timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d2_infra_origin_fault.gd -- "${args[@]}" --mr5b2e1a5d=$m
 done
