@@ -28,7 +28,14 @@ U3 完了（B 60更新・A再利用比較・独立監査・再現性確認）
 - 主要結果: 出荷432/到着396/期末未着36は同一。`goods_escrow` 期末 `275.6165G -> 0.0G`（平均 `219.1379G -> 0.0G`）、`freight_escrow` は `15.5486G` 不変、回収遅延 `p50=4.0d/max=20d -> 0.0d`、売り手期末現金差 `+275.6165G`（純粋な入金時期解放、利益増ではない）。`skipped_funds=0` のため実体経済指標は同一。
 - 詳細: `gom_c02c_mr5b2e1a5d3_infra_payment_summary.txt` / `_reproduce.txt`。
 
-停止点（最終レビュー待ち）
+R1 完了（最終レビュー R1 指摘2件修正・追加Godot起動0・新規経済更新0）
+- 対象SHA: `d45f208ae904369f4386fed7b7dcf4584d2a005e`
+- R1-1: `gom_c02c_mr5b2e1a5d3_infra_payment_check.py` の木炭製鉄用途集計を `startswith("industry:")` から `purpose == IRON`（`industry:RE0016:IRON`）へ修正（`count_coal_14_16()`）。`#106 I7` 全4窓完全一致（120-139 `0/0/0/0`, 140-159 `4/2/4/2`, 160-179 `5/2/4/1`, 120-179 `9/4/8/3`、`TIN` 3件を除外）。他工業用途混在の回帰試験追加。
+- R1-2: `compare_ab()` で `EXPECTED_60D_UPDATES = 60` を明示指定し、`validate_day_sequence()` で `Day 120..179` 連続性・終端 `footer.day == 179` を厳密検証。短縮・欠落・重複・余分な日・終端日不一致の9異常回帰試験追加。
+- 既存保全原本から再集計し、変更は `comparison.csv` の `coal_14_16_iron_sent` / `coal_14_16_iron_arr` のみ。全10ファイル `r1_repeat.sha` SHA-256 完全一致。
+- `--self-test`: PASS（正常 + 7故障 + `python -O` 拒否 + R1-1他工業混在 + R1-2 9異常）。
+
+停止点（最終再レビュー待ち）
 - 既存原本 `/tmp/gom_5d2_runs/`（1.3G）・今回原本 `/tmp/gom_5d3_runs/`（464M）を Git 外保全中。
 - 未実施: `c01:daily_rng`（Godot 4.3 制約）。
 - 保留: T3/T4、5e、5f、正式採用、mainマージ。PR #113 Draft 維持。

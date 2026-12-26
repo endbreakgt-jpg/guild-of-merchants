@@ -1,21 +1,22 @@
-MR-5b-2e-1a-5d-3　再現手順（U0〜U3反映版）　2026-12-26
+MR-5b-2e-1a-5d-3　再現手順（U0〜U3・R1反映版）　2026-12-26
 環境: Linux x86_64, Bash, Python 3.12（-B, assert有効）, Godot 4.3.stable.official.77dcf97d8
 GodotバイナリSHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd
 実行ディレクトリ: リポジトリルート。既存原本 `/tmp/gom_5d2_runs/`・今回原本 `/tmp/gom_5d3_runs/` は最終レビューまで保全。
+※R1は既存保全原本のみ使用（追加Godot起動0・新規経済更新0）。
 
 1. 独立監査の再実行（Godot起動0）
 t=others/tests
 d2=/tmp/gom_5d2_runs
 d3=/tmp/gom_5d3_runs
-# 自己試験（正常 + 7故障 + python -O 拒否）
+# 自己試験（正常 + 7故障 + python -O 拒否 + R1-1他工業用途混在 + R1-2連続性9異常）
 python3 -B ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_check.py --self-test
 # assert無効時は非0終了することを確認
 python3 -O -B ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_check.py --self-test
-# 60日比較・58勘定独立監査・CSV再現性
+# 60日比較（Day 120..179・60更新明示）・58勘定独立監査・CSV再現性
 python3 -B ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_check.py --compare \
   "$d2/I7/I7.jsonl" "$d2/I7/I7.log" "$d3/B/B.jsonl" "$d3/B/B.log" \
   "${t}/gom_c02c_mr5b2e1a5d3_infra_payment_"
-sha256sum -c "$d3/repeat.sha"
+sha256sum -c "$d3/r1_repeat.sha"
 # B先頭8更新 vs B_quiet vs B_light パリティ照合
 python3 -B ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_check.py --parity \
   "$d3/B/B.jsonl" "$d3/B_quiet/B_quiet.jsonl" "$d3/B_light/B_light.jsonl" 8

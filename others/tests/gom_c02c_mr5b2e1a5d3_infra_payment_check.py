@@ -34,6 +34,7 @@ EXPECTED_GEO = "a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55
 EXPECTED_SEED = 40401
 EXPECTED_RNG = 197902706
 EXPECTED_TOTAL_CASH = 94700.0
+EXPECTED_60D_UPDATES = 60
 OMIT_WALL = {"us", "usec", "elapsed", "match_usec", "session", "usec_quote", "usec_search"}
 LIGHT_DROP = {"detail", "npc", "arrivals", "flows", "decisions", "morning", "projection"}
 
@@ -390,6 +391,47 @@ def audit_trace(rows: list[dict], expected_mode: str, check_full_stock: bool = F
     }
 
 
+def count_coal_14_16(jobs: list[dict], coal_pid: str, iron_purpose: str) -> tuple[int, int]:
+    """Counts RE0014->RE0016 charcoal jobs: (all_purposes, exact_iron_purpose_only)."""
+    total_coal = 0
+    iron_coal = 0
+    for j in jobs:
+        if j["src"] == "RE0014" and j["dest"] == "RE0016" and j["pid"] == coal_pid:
+            total_coal += 1
+            if j["purpose"] == iron_purpose:
+                iron_coal += 1
+    return total_coal, iron_coal
+
+
+def validate_day_sequence(
+    rows: list[dict],
+    initial_day: int,
+    expected_updates: int,
+    footer: dict,
+    expected_rng: int = EXPECTED_RNG,
+) -> None:
+    """Enforces exact row count, contiguous daily sequence, and terminal footer day."""
+    _check(expected_updates > 0, f"expected_updates must be positive: {expected_updates}")
+    expected_days = list(range(initial_day + 1, initial_day + 1 + expected_updates))
+    actual_days = [r.get("day") for r in rows]
+    _check(len(rows) == expected_updates, f"Expected {expected_updates} updates, got {len(rows)}")
+    if actual_days != expected_days:
+        seen: set[int] = set()
+        dups: list[int] = []
+        for d in actual_days:
+            if d in seen:
+                dups.append(d)
+            seen.add(d)
+        missing = [d for d in expected_days if d not in seen]
+        extra = [d for d in actual_days if d not in expected_days]
+        raise AssertionError(
+            f"Day sequence mismatch: expected {expected_days[0]}..{expected_days[-1]} ({expected_updates}d), "
+            f"got {len(actual_days)} rows, missing={missing[:5]}, dups={dups[:5]}, extra={extra[:5]}"
+        )
+    expected_footer = {"complete": True, "day": initial_day + expected_updates, "rng": expected_rng}
+    _check(footer == expected_footer, f"bad footer: expected={expected_footer}, actual={footer}")
+
+
 def load_full_run(jsonl_path: Path, log_path: Path, expected_mode: str, n: int | None = None) -> tuple[dict, list[dict], dict, str]:
     _require_asserts()
     log_text = log_path.read_text(encoding="utf-8")
@@ -399,16 +441,14 @@ def load_full_run(jsonl_path: Path, log_path: Path, expected_mode: str, n: int |
         sha = hashlib.file_digest(f, "sha256").hexdigest()
     with jsonl_path.open(encoding="utf-8") as f:
         h, *rows, ft = map(json.loads, f)
-    if n is None:
-        n = len(rows)
-    _check(len(rows) == n, f"Expected {n} rows, got {len(rows)}")
-    _check(f"autonomy PASS {119 + n}" in log_text, f"Missing autonomy PASS {119 + n} in {log_path}")
+    expected_n = len(rows) if n is None else n
+    validate_day_sequence(rows, 119, expected_n, ft, EXPECTED_RNG)
+    _check(f"autonomy PASS {119 + expected_n}" in log_text, f"Missing autonomy PASS {119 + expected_n} in {log_path}")
     _check(h["master"]["fingerprint"] == EXPECTED_MASTER, "master fingerprint mismatch")
     _check(h["geo"] == EXPECTED_GEO, "geo fingerprint mismatch")
     _check(h["seed"] == EXPECTED_SEED, f"seed mismatch: {h['seed']}")
     _check(h["scale"] == "infra8", f"scale mismatch: {h['scale']}")
     _check(h["initial"]["day"] == 119 and not h["initial"]["bg"], "bad initial state")
-    _check(ft == {"complete": True, "day": 119 + n, "rng": EXPECTED_RNG}, f"bad footer: {ft}")
     q = h["initial"]["launch"]["queue"]
     for k, v in [("mode", "i7"), ("factor", 4), ("preserve", True), ("threshold", 7), ("capacity_unit", "16ticks"), ("origin_mode", True)]:
         _check(q.get(k) == v, f"queue setting mismatch {k}: {q.get(k)} != {v}")
@@ -419,9 +459,15 @@ def load_full_run(jsonl_path: Path, log_path: Path, expected_mode: str, n: int |
     return h, rows, ft, sha
 
 
-def audit_full_file(jsonl_path: Path, log_path: Path, expected_mode: str, label: str) -> dict:
-    """Strict full 60d audit: 58 accounts + physical stock + receipts + separate escrow + origin_ticks + per-job payment."""
-    h, rows, ft, sha = load_full_run(jsonl_path, log_path, expected_mode)
+def audit_full_file(
+    jsonl_path: Path,
+    log_path: Path,
+    expected_mode: str,
+    label: str,
+    expected_updates: int | None = None,
+) -> dict:
+    """Strict full-period audit: day continuity + 58 accounts + physical stock + receipts + separate escrow + origin_ticks + per-job payment."""
+    h, rows, ft, sha = load_full_run(jsonl_path, log_path, expected_mode, n=expected_updates)
     # Build synthetic initial wrapper compatible with audit_trace
     init_row = dict(h["initial"])
     init_row["initial"] = True
@@ -510,8 +556,8 @@ def _save_csv(path: Path, rows: list[dict]) -> None:
 def compare_ab(a_jsonl: Path, a_log: Path, b_jsonl: Path, b_log: Path, out_prefix: Path) -> None:
     """Audits reused A (I7) and new B (I7 + dispatch) and emits full 60d + 20d-window comparison CSVs."""
     _require_asserts()
-    aud_a = audit_full_file(a_jsonl, a_log, "arrival", "A_I7_reused")
-    aud_b = audit_full_file(b_jsonl, b_log, "dispatch", "B_I7_dispatch")
+    aud_a = audit_full_file(a_jsonl, a_log, "arrival", "A_I7_reused", expected_updates=EXPECTED_60D_UPDATES)
+    aud_b = audit_full_file(b_jsonl, b_log, "dispatch", "B_I7_dispatch", expected_updates=EXPECTED_60D_UPDATES)
 
     from gom_c02c_mr5b2e1a5a_infra_report import daily as base_daily
     from gom_c02c_mr5b2e1a5c_infra_evaluation_build import (
@@ -656,19 +702,13 @@ def compare_ab(a_jsonl: Path, a_log: Path, b_jsonl: Path, b_log: Path, out_prefi
                 "goods_paid_delivery": de["goods_paid_delivery"],
                 "below50_cities": below50_day,
             })
-            # Check RE0014->RE0016 charcoal flow
-            day_rec["coal_14_16_sent"] = sum(
-                1 for j in r["shipment"]["jobs"] if j["src"] == "RE0014" and j["dest"] == "RE0016" and j["pid"] == COAL
-            )
-            day_rec["coal_14_16_arr"] = sum(
-                1 for j in r["received"]["jobs"] if j["src"] == "RE0014" and j["dest"] == "RE0016" and j["pid"] == COAL
-            )
-            day_rec["coal_14_16_iron_sent"] = sum(
-                1 for j in r["shipment"]["jobs"] if j["src"] == "RE0014" and j["dest"] == "RE0016" and j["pid"] == COAL and j["purpose"].startswith("industry:")
-            )
-            day_rec["coal_14_16_iron_arr"] = sum(
-                1 for j in r["received"]["jobs"] if j["src"] == "RE0014" and j["dest"] == "RE0016" and j["pid"] == COAL and j["purpose"].startswith("industry:")
-            )
+            # Check RE0014->RE0016 charcoal flow (exact purpose == IRON matching #106 5d-2)
+            c_sent, c_iron_sent = count_coal_14_16(r["shipment"]["jobs"], COAL, IRON)
+            c_arr, c_iron_arr = count_coal_14_16(r["received"]["jobs"], COAL, IRON)
+            day_rec["coal_14_16_sent"] = c_sent
+            day_rec["coal_14_16_arr"] = c_arr
+            day_rec["coal_14_16_iron_sent"] = c_iron_sent
+            day_rec["coal_14_16_iron_arr"] = c_iron_arr
             days_agg.append(day_rec)
 
             wanted_tot = sum(cities_agg[c][-1]["wanted"] for c in C)
@@ -1007,7 +1047,45 @@ def run_self_test() -> None:
     _check(proc.returncode != 0 and "Assertions required" in (proc.stderr + proc.stdout),
            f"python -O was not rejected! rc={proc.returncode} out={proc.stdout} err={proc.stderr}")
 
-    print("5d3 CHECK SELF_TEST PASS (normal + 7 faults + python -O rejection caught)")
+    # R1-1 regression: RE0014->RE0016 charcoal must count ONLY exact purpose == IRON (not TIN or other industry)
+    mixed_jobs = [
+        {"src": "RE0014", "dest": "RE0016", "pid": "PR053", "purpose": "industry:RE0016:IRON"},
+        {"src": "RE0014", "dest": "RE0016", "pid": "PR053", "purpose": "industry:RE0016:IRON"},
+        {"src": "RE0014", "dest": "RE0016", "pid": "PR053", "purpose": "industry:RE0016:TIN"},
+        {"src": "RE0014", "dest": "RE0016", "pid": "PR053", "purpose": "industry:RE0016:SMITH"},
+        {"src": "RE0014", "dest": "RE0016", "pid": "PR053", "purpose": "household"},
+        {"src": "RE0014", "dest": "RE0016", "pid": "PR003", "purpose": "industry:RE0016:IRON"},
+        {"src": "RE0010", "dest": "RE0016", "pid": "PR053", "purpose": "industry:RE0016:IRON"},
+        {"src": "RE0014", "dest": "RE0018", "pid": "PR053", "purpose": "industry:RE0016:IRON"},
+    ]
+    c_all, c_iron = count_coal_14_16(mixed_jobs, "PR053", "industry:RE0016:IRON")
+    _check(c_all == 5 and c_iron == 2, f"R1-1 mixed industry filter failed: all={c_all}, iron={c_iron}")
+
+    # R1-2 regression: strict 60-day sequence (Day 120..179, footer day=179)
+    ok_rows = [{"day": d} for d in range(120, 180)]
+    ok_ft = {"complete": True, "day": 179, "rng": EXPECTED_RNG}
+    validate_day_sequence(ok_rows, 119, EXPECTED_60D_UPDATES, ok_ft)
+    # Shortened (59 rows, both footer 178 and 179)
+    _must_fail("shortened 59d footer=178", lambda: validate_day_sequence(ok_rows[:-1], 119, EXPECTED_60D_UPDATES, {"complete": True, "day": 178, "rng": EXPECTED_RNG}))
+    _must_fail("shortened 59d footer=179", lambda: validate_day_sequence(ok_rows[:-1], 119, EXPECTED_60D_UPDATES, ok_ft))
+    # Gap / missing day 150 (both 59 rows and 60 rows shifted to 180)
+    gap_59 = [r for r in ok_rows if r["day"] != 150]
+    gap_60 = gap_59 + [{"day": 180}]
+    _must_fail("gap 59d missing 150", lambda: validate_day_sequence(gap_59, 119, EXPECTED_60D_UPDATES, ok_ft))
+    _must_fail("gap 60d missing 150 extra 180", lambda: validate_day_sequence(gap_60, 119, EXPECTED_60D_UPDATES, ok_ft))
+    # Duplicate day 150 (both 61 rows and 60 rows dropping 179)
+    dup_61 = ok_rows[:31] + [{"day": 150}] + ok_rows[31:]
+    dup_60 = dup_61[:-1]
+    _must_fail("duplicate 61d dup 150", lambda: validate_day_sequence(dup_61, 119, EXPECTED_60D_UPDATES, ok_ft))
+    _must_fail("duplicate 60d dup 150 drop 179", lambda: validate_day_sequence(dup_60, 119, EXPECTED_60D_UPDATES, ok_ft))
+    # Extra day 180 (61 rows, both footer 180 and 179)
+    extra_61 = ok_rows + [{"day": 180}]
+    _must_fail("extra 61d footer=180", lambda: validate_day_sequence(extra_61, 119, EXPECTED_60D_UPDATES, {"complete": True, "day": 180, "rng": EXPECTED_RNG}))
+    _must_fail("extra 61d footer=179", lambda: validate_day_sequence(extra_61, 119, EXPECTED_60D_UPDATES, ok_ft))
+    # Wrong terminal footer day even with valid 60 rows
+    _must_fail("bad footer day=178", lambda: validate_day_sequence(ok_rows, 119, EXPECTED_60D_UPDATES, {"complete": True, "day": 178, "rng": EXPECTED_RNG}))
+
+    print("5d3 CHECK SELF_TEST PASS (normal + 7 faults + python -O rejection + R1-1 mixed industry + R1-2 9 day-sequence faults caught)")
 
 
 def main() -> None:
@@ -1015,8 +1093,9 @@ def main() -> None:
     args = sys.argv[1:]
     if args == ["--self-test"]:
         run_self_test()
-    elif len(args) == 5 and args[0] == "--audit-full":
-        audit_full_file(Path(args[1]), Path(args[2]), args[3], args[4])
+    elif len(args) in (5, 6) and args[0] == "--audit-full":
+        exp_u = int(args[5]) if len(args) == 6 else EXPECTED_60D_UPDATES
+        audit_full_file(Path(args[1]), Path(args[2]), args[3], args[4], expected_updates=exp_u)
     elif len(args) == 6 and args[0] == "--compare":
         compare_ab(Path(args[1]), Path(args[2]), Path(args[3]), Path(args[4]), Path(args[5]))
     elif len(args) == 5 and args[0] == "--parity":

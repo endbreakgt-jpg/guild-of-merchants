@@ -36,7 +36,10 @@ Godot: 4.3.stable.official.77dcf97d8（バイナリ SHA-256: 6e100966e49c69a2d4c
     6. **無フラグ二重決済（総資金 175G 保存）**: 納品時に `RE0001` +10G・`RE0003` -10G
     7. **無フラグ架空返金（総資金 175G 保存）**: 納品時に `RE0001` -10G・`RE0002` +10G
     8. `python3 -O -B ... --self-test` の非0終了拒否
+  - **R1-1（木炭製鉄用途集計）**: `startswith("industry:")` を `purpose == IRON`（`industry:RE0016:IRON`）へ修正（`count_coal_14_16()` 抽出）。実データ内訳は `IRON`（出荷4・到着3）、`TIN`（出荷3・到着3）、`household`（出荷2・到着2）の計出荷9・到着8で、`#106 I7` と全4窓で完全一致。他工業用途（`TIN`, `SMITH`）混在の回帰試験を `--self-test` に追加。
+  - **R1-2（60日比較の連続性・終端検証）**: `compare_ab()` で `EXPECTED_60D_UPDATES = 60` を明示指定し、`validate_day_sequence()` で `Day 120..179` の件数・連続性・終端 `footer.day == 179` を厳密検証。短縮・欠落（59日/60日シフト）・重複（61日/60日末尾欠落）・余分な日・終端日不一致の計9異常系を `--self-test` に追加。
   - 物理在庫保存（`stock` + `cargo` + `bg` + `carrier_job` + `contracts` vs 期首 + `flows`）、`receipts` 完全一致、`origin_ticks` 保存式、運賃計算式・`ask+fee<=bid`・支払先整合、全期間 `94,700.0G` 保存を検査。
+  - R1再集計は既存保全原本のみ使用（追加Godot起動0・新規経済更新0・`scripts/` 無変更）。
 
 3. U2 結果（T2 非干渉120更新・B 計測差/light 8更新）
 - **T2 非干渉120更新（`old101` 対 `new_omitted`）**: **PASS**
@@ -49,8 +52,8 @@ Godot: 4.3.stable.official.77dcf97d8（バイナリ SHA-256: 6e100966e49c69a2d4c
   - ※`B` の即時決済は ET-3b `c02` 預託前提と異なるため、B 側の検証は専用独立検算 `gom_c02c_mr5b2e1a5d3_infra_payment_check.py` を使用。
 
 4. U3 結果（A 再利用 vs B 出荷時決済・60更新 Day 120〜179・seed=40401）
-- **独立監査**: `A_I7_reused`・`B_I7_dispatch` 双方で **58勘定個別日末・物理在庫・`receipts` 完全一致・`origin_ticks`・`94,700.0G` 保存・`job_id` 別支払先/額/時点 すべて PASS**。
-- **出力再現性**: `comparison.csv` 他 全10ファイル（9 CSV + `audit_summary.json`）が再実行で SHA-256 完全一致（`sha256sum -c` 全件 OK）。
+- **独立監査**: `A_I7_reused`・`B_I7_dispatch` 双方で **60日連続性（Day 120..179, footer=179）・58勘定個別日末・物理在庫・`receipts` 完全一致・`origin_ticks`・`94,700.0G` 保存・`job_id` 別支払先/額/時点 すべて PASS**。
+- **出力再現性**: `comparison.csv` 他 全10ファイル（9 CSV + `audit_summary.json`）が R1 再集計の再実行でも SHA-256 完全一致（`r1_repeat.sha` 全件 OK）。
 - **初差（A 対 B）**:
   - Day 120: 出荷0・同一 `funds` / 同一 `digest`
   - Day 121: `job_id=1`（`RE0014 -> RE0015`, 18G, 1日便）が出荷・当日着のため期末残荷0・同一 `funds` / 同一 `digest`
@@ -73,7 +76,7 @@ Godot: 4.3.stable.official.77dcf97d8（バイナリ SHA-256: 6e100966e49c69a2d4c
     - A: `82,985.4308G` / B: `83,261.0473G`（差 **`+275.6165G`**＝A の期末 `goods_escrow` と都市別にも誤差 `<=0.0001G` で完全一致。**利益増ではなく純粋な入金時期前倒しによる流動性解放**）
     - 主な都市別解放額: `RE0022 +52.0674G`, `RE0010 +44.9242G`, `RE0008 +37.3250G`, `RE0004 +34.0000G`, `RE0006 +24.0000G`, `RE0019 +23.0000G`, `RE0014 +22.3000G`
   - **資金不足不成立 `skipped_funds` / 最小都市現金**:
-    - A/B ともに全期間 `skipped_funds = 0`（`min_cash` A/B とも `1275.1508G`）。このため Day 120〜179 では資金制約が発火せず、`skipped_capacity=7198`, `skipped_price=517`, `fill_pct=67.9944%`, `below50_city_days=375`, `net_prod_pct=83.0558%`, `coal_only_days=29`, `coal_14_16_sent=9 (iron=7)`, `coal_14_16_arr=8 (iron=6)`, `positive_opp_days=81`, `zero_opp_days=14`, `npc_cash_change=+366.9693G`, `waiting_days=926`, `delayed=94`, `resumed=817`, `oldest_wait=11`, `materialized_keys_end=157`, `overflow_ticks=136020` は **すべて A/B 同一**。
+    - A/B ともに全期間 `skipped_funds = 0`（`min_cash` A/B とも `1275.1508G`）。このため Day 120〜179 では資金制約が発火せず、`skipped_capacity=7198`, `skipped_price=517`, `fill_pct=67.9944%`, `below50_city_days=375`, `net_prod_pct=83.0558%`, `coal_only_days=29`, `coal_14_16_sent=9 (iron=4)`, `coal_14_16_arr=8 (iron=3)`（`#106 I7` 全4窓完全一致: 120-139 `0/0/0/0`, 140-159 `4/2/4/2`, 160-179 `5/2/4/1`, 120-179 `9/4/8/3`）, `positive_opp_days=81`, `zero_opp_days=14`, `npc_cash_change=+366.9693G`, `waiting_days=926`, `delayed=94`, `resumed=817`, `oldest_wait=11`, `materialized_keys_end=157`, `overflow_ticks=136020` は **すべて A/B 同一**。
   - **処理時間（全期間 Day 120〜179）**:
     - 日次 `us` p50/p95/max: A=`7.39s / 8.95s / 10.88s`、B=`7.34s / 8.94s / 10.86s`
     - インフラ `log_us` p50/p95/max: A=`1.26s / 1.87s / 3.06s`、B=`1.26s / 1.80s / 1.99s`（劣化なし）
