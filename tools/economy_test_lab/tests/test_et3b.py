@@ -839,6 +839,159 @@ class TestET3bR1Fixes(unittest.TestCase):
                 chkd = {c["check_id"]: c for c in json.loads((root / f"o_{tag}" / "checks.json").read_text(encoding="utf-8"))["checks"]}
                 self.assertEqual(chkd["c03:candidate:first_diff"]["status"], exp_status, tag)
 
+    def _build_mixed_union_case(self, case_dir: Path) -> tuple[Path, Path, dict[str, Any], list[dict[str, Any]]]:
+        plan_path, in_dir, plan = _copy_fixture(case_dir)
+        recs = _read_jsonl(in_dir / "candidate.jsonl")
+        # Normalize bg jobs to carry real-format buy/buy_id fields on every day
+        for rec in recs[1:]:
+            for bjid, bj in rec.get("bg", {}).items():
+                bj.setdefault("buy", f"{bj['dest']}/{bj['purpose']}/{bj['pid']}/buy")
+                bj.setdefault("buy_id", 100 + int(bj["job_id"]))
+                rec["receipts"][bjid] = {
+                    "id": bj["job_id"],
+                    "city": bj["dest"],
+                    "key": bj["buy"],
+                    "buy_id": bj["buy_id"],
+                    "purpose": bj["purpose"],
+                    "pid": bj["pid"],
+                    "eta": bj["eta"],
+                    "remaining": bj["quantity"],
+                    "state": "reserved",
+                }
+        # Day 120 (recs[1]) adds carrier_job (fleet id=90, player id=91),
+        # active contract (id=92), and delivered contract (id=93, must NOT require receipt).
+        cj_fleet = {
+            "job_id": 90, "dest": "RE0003", "buy": "RE0003/household/PR059/buy",
+            "buy_id": 301, "purpose": "household", "pid": "PR059", "eta": 122, "quantity": 1,
+        }
+        cj_player = {
+            "job_id": 91, "dest": "RE0004", "buy": "RE0004/household/PR016/buy",
+            "buy_id": 302, "purpose": "household", "pid": "PR016", "eta": 123, "quantity": 2,
+        }
+        ct_active = {
+            "job_id": 92, "state": "moving", "dest": "RE0005",
+            "buy": "RE0005/industry:RE0005:MILL/PR010/buy", "buy_id": 303,
+            "purpose": "industry:RE0005:MILL", "pid": "PR010", "eta": 125, "quantity": 3,
+        }
+        ct_done = {
+            "job_id": 93, "state": "delivered", "dest": "RE0006",
+            "buy": "RE0006/household/PR010/buy", "buy_id": 304,
+            "purpose": "household", "pid": "PR010", "eta": 120, "quantity": 1,
+        }
+        for idx, rec in enumerate(recs[1:], start=1):
+            if idx == 1:
+                rec["fleet"] = [{"id": "NPC08", "carrier_job": {"jobs": [cj_fleet]}}]
+                rec["player"] = {"id": "PLAYER", "carrier_job": {"jobs": [cj_player]}}
+                rec["contracts"] = {"92": ct_active, "93": ct_done}
+                for item in (cj_fleet, cj_player, ct_active):
+                    rec["receipts"][str(item["job_id"])] = {
+                        "id": item["job_id"], "city": item["dest"], "key": item["buy"],
+                        "buy_id": item["buy_id"], "purpose": item["purpose"],
+                        "pid": item["pid"], "eta": item["eta"],
+                        "remaining": item["quantity"], "state": "reserved",
+                    }
+            else:
+                rec["fleet"] = [{"id": "NPC08"}]
+                rec["player"] = {"id": "PLAYER"}
+                rec["contracts"] = {"93": ct_done}
+        plan["check_scopes"] = ["c02"]
+        return plan_path, in_dir, plan, recs
+
+    def test_u3_reservation_union_normal_mixed_ok(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            plan_path, in_dir, plan, recs = self._build_mixed_union_case(root / "ok")
+            _write_jsonl(in_dir / "candidate.jsonl", recs)
+            _refresh_role_artifact(in_dir, plan, "candidate", "raw_jsonl")
+            _save_plan(plan_path, plan)
+            cp = _run_cli(["infra-audit", "--plan", str(plan_path), "--out", str(root / "out"), "--json"])
+            self.assertEqual(cp.returncode, 0, cp.stdout + cp.stderr)
+            chk = {c["check_id"]: c for c in json.loads((root / "out" / "checks.json").read_text(encoding="utf-8"))["checks"]}
+            rc = chk["c02:candidate:reservations"]
+            self.assertEqual(rc["status"], "OK")
+            self.assertEqual(rc["evidence"]["reservation_scope"], "union_bg_carrier_contract")
+            self.assertFalse(rc["evidence"]["derived_owner_used"])
+            self.assertEqual(rc["evidence"]["source_counts"]["carrier_job"], 2)
+            self.assertEqual(rc["evidence"]["source_counts"]["contract"], 1)
+            # BG escrow must remain strictly isolated and OK
+            self.assertEqual(chk["c02:candidate:escrow_and_settlement"]["status"], "OK")
+
+    def test_u3_reservation_union_abnormal_cases(self) -> None:
+        cases = (
+            ("duplicate_id", "c02:candidate:reservations", "duplicate_reservation_job_id"),
+            ("orphan_extra", "c02:candidate:reservations", "receipts_keys_mismatch_union"),
+            ("missing_carrier", "c02:candidate:reservations", "receipts_keys_mismatch_union"),
+            ("mismatch_contract", "c02:candidate:reservations", "reservation_ticket_mismatch"),
+            ("mix_into_bg_escrow", "c02:candidate:jobs_and_flow", "pending_flow_mismatch"),
+            ("mix_value_into_bg_escrow", "c02:candidate:escrow_and_settlement", "escrow_balance_mismatch_by_origin"),
+        )
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for tag, target_cid, exp_reason in cases:
+                plan_path, in_dir, plan, recs = self._build_mixed_union_case(root / tag)
+                d120 = recs[1]
+                if tag == "duplicate_id":
+                    dup = copy.deepcopy(d120["fleet"][0]["carrier_job"]["jobs"][0])
+                    dup["job_id"] = 1  # collides with bg job_id 1
+                    d120["fleet"][0]["carrier_job"]["jobs"].append(dup)
+                elif tag == "orphan_extra":
+                    d120["receipts"]["999"] = {
+                        "id": 999, "city": "RE0009", "key": "RE0009/household/PR053/buy",
+                        "buy_id": 999, "purpose": "household", "pid": "PR053",
+                        "eta": 130, "remaining": 1, "state": "reserved",
+                    }
+                elif tag == "missing_carrier":
+                    del d120["receipts"]["90"]
+                elif tag == "mismatch_contract":
+                    d120["receipts"]["92"]["eta"] = 129  # tampered ETA
+                elif tag == "mix_into_bg_escrow":
+                    # Injecting non-bg carrier_job into bg breaks flow & duplicate reservation id
+                    fake_bg = copy.deepcopy(d120["bg"]["1"])
+                    fake_bg["job_id"] = 90
+                    fake_bg["reserved_goods"] = 50.0
+                    d120["bg"]["90"] = fake_bg
+                elif tag == "mix_value_into_bg_escrow":
+                    # Mixing non-bg amount into bg job reserved_goods breaks bg origin escrow
+                    d120["bg"]["1"]["reserved_goods"] = float(d120["bg"]["1"]["reserved_goods"]) + 50.0
+                _write_jsonl(in_dir / "candidate.jsonl", recs)
+                _refresh_role_artifact(in_dir, plan, "candidate", "raw_jsonl")
+                _save_plan(plan_path, plan)
+                cp = _run_cli(["infra-audit", "--plan", str(plan_path), "--out", str(root / f"o_{tag}"), "--json"])
+                self.assertEqual(cp.returncode, 1, f"{tag}: {cp.stdout}")
+                chk = {c["check_id"]: c for c in json.loads((root / f"o_{tag}" / "checks.json").read_text(encoding="utf-8"))["checks"]}
+                self.assertEqual(chk[target_cid]["status"], "NG", tag)
+                self.assertEqual(chk[target_cid]["first_diff"]["reason"], exp_reason, tag)
+                if tag == "mix_into_bg_escrow":
+                    self.assertEqual(chk["c02:candidate:reservations"]["status"], "NG")
+                    self.assertEqual(chk["c02:candidate:reservations"]["first_diff"]["reason"], "duplicate_reservation_job_id")
+
+    def test_u3_reservation_union_missing_evidence_unmet(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            # 1) Missing fleet collection while player/contracts present -> 未実施 (exit 3)
+            p1, in1, plan1, recs1 = self._build_mixed_union_case(root / "miss_col")
+            del recs1[1]["fleet"]
+            _write_jsonl(in1 / "candidate.jsonl", recs1)
+            _refresh_role_artifact(in1, plan1, "candidate", "raw_jsonl")
+            _save_plan(p1, plan1)
+            cp1 = _run_cli(["infra-audit", "--plan", str(p1), "--out", str(root / "o1"), "--json"])
+            self.assertEqual(cp1.returncode, 3, cp1.stdout)
+            chk1 = {c["check_id"]: c for c in json.loads((root / "o1" / "checks.json").read_text(encoding="utf-8"))["checks"]}
+            self.assertEqual(chk1["c02:candidate:reservations"]["status"], "未実施")
+            self.assertEqual(chk1["c02:candidate:reservations"]["actual"], "reservation_source_collections_missing")
+
+            # 2) Missing required ticket field (buy_id) on carrier_job -> 未実施 (exit 3)
+            p2, in2, plan2, recs2 = self._build_mixed_union_case(root / "miss_field")
+            del recs2[1]["fleet"][0]["carrier_job"]["jobs"][0]["buy_id"]
+            _write_jsonl(in2 / "candidate.jsonl", recs2)
+            _refresh_role_artifact(in2, plan2, "candidate", "raw_jsonl")
+            _save_plan(p2, plan2)
+            cp2 = _run_cli(["infra-audit", "--plan", str(p2), "--out", str(root / "o2"), "--json"])
+            self.assertEqual(cp2.returncode, 3, cp2.stdout)
+            chk2 = {c["check_id"]: c for c in json.loads((root / "o2" / "checks.json").read_text(encoding="utf-8"))["checks"]}
+            self.assertEqual(chk2["c02:candidate:reservations"]["status"], "未実施")
+            self.assertEqual(chk2["c02:candidate:reservations"]["actual"], "reservation_source_fields_missing")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -136,6 +136,9 @@ def run_c02_for_role(
     res_first: dict[str, Any] | None = None
     res_count = 0
     res_missing_detail = False
+    res_missing_first: dict[str, Any] | None = None
+    res_source_counts: Counter[str] = Counter()
+    res_union_seen = False
 
     cap_ng = 0
     cap_first: dict[str, Any] | None = None
@@ -411,51 +414,219 @@ def run_c02_for_role(
                                     }
 
         # 6. Check reservations: receipts (buyer arrival) vs protected (seller stock)
+        # Real format (per gom_c02c_mr5b2a_relay_foundation_check.py L51-69):
+        #   union of bg + fleet/player carrier_job.jobs + undelivered contracts, unique by job_id.
+        #   BG escrow tracking above strictly excludes carrier_job and contracts.
         if isinstance(obj.get("protected"), dict):
             protected_seen = True
         if not isinstance(receipts, dict):
-            if bg_map:
+            if bg_map or any(k in obj for k in ("fleet", "player", "contracts")):
                 res_missing_detail = True
+                if res_missing_first is None:
+                    res_missing_first = {
+                        "day": day, "source_line": ln, "run_id": role.run_id,
+                        "reason": "receipts_detail_missing",
+                    }
         else:
-            if set(receipts.keys()) != set(bg_map.keys()):
+            has_any_real_col = any(k in obj for k in ("fleet", "player", "contracts"))
+            expected_claims: dict[str, tuple[str, dict[str, Any]]] = {}
+            union_complete = True
+
+            for jid, j in bg_map.items():
+                expected_claims[jid] = ("bg", j)
+                res_source_counts["bg"] += 1
+
+            if has_any_real_col:
+                res_union_seen = True
+                missing_cols = [k for k in ("fleet", "player", "contracts") if k not in obj]
+                if missing_cols:
+                    union_complete = False
+                    res_missing_detail = True
+                    if res_missing_first is None:
+                        res_missing_first = {
+                            "day": day, "source_line": ln, "run_id": role.run_id,
+                            "reason": "reservation_source_collections_missing",
+                            "missing_collections": missing_cols,
+                        }
+                actors_to_scan: list[Any] = []
+                if "fleet" in obj:
+                    if not isinstance(obj["fleet"], list):
+                        raise InfraFormatError(f"{rel}:{ln}: fleet は配列である必要があります")
+                    actors_to_scan.extend(obj["fleet"])
+                if "player" in obj:
+                    if not isinstance(obj["player"], dict):
+                        raise InfraFormatError(f"{rel}:{ln}: player はJSONオブジェクトである必要があります")
+                    actors_to_scan.append(obj["player"])
+                for actor in actors_to_scan:
+                    if not isinstance(actor, dict):
+                        raise InfraFormatError(f"{rel}:{ln}: fleet/player 要素はJSONオブジェクトである必要があります")
+                    cj = actor.get("carrier_job")
+                    if cj is None:
+                        continue
+                    if not isinstance(cj, dict):
+                        raise InfraFormatError(f"{rel}:{ln}: carrier_job はJSONオブジェクトである必要があります")
+                    cjobs = cj.get("jobs", [])
+                    if not isinstance(cjobs, list):
+                        raise InfraFormatError(f"{rel}:{ln}: carrier_job.jobs は配列である必要があります")
+                    for j in cjobs:
+                        if not isinstance(j, dict):
+                            raise InfraFormatError(f"{rel}:{ln}: carrier_job.jobs 要素はJSONオブジェクトである必要があります")
+                        if "job_id" not in j:
+                            union_complete = False
+                            res_missing_detail = True
+                            if res_missing_first is None:
+                                res_missing_first = {
+                                    "day": day, "source_line": ln, "run_id": role.run_id,
+                                    "reason": "reservation_source_fields_missing",
+                                    "source": "carrier_job", "missing_fields": ["job_id"],
+                                }
+                            continue
+                        jid = str(j["job_id"])
+                        res_source_counts["carrier_job"] += 1
+                        if jid in expected_claims:
+                            res_ng += 1
+                            if res_first is None:
+                                res_first = {
+                                    "day": day, "source_line": ln, "target_id": jid, "run_id": role.run_id,
+                                    "reason": "duplicate_reservation_job_id",
+                                    "sources": [expected_claims[jid][0], "carrier_job"],
+                                }
+                        else:
+                            expected_claims[jid] = ("carrier_job", j)
+
+                if "contracts" in obj:
+                    if not isinstance(obj["contracts"], dict):
+                        raise InfraFormatError(f"{rel}:{ln}: contracts はJSONオブジェクトである必要があります")
+                    for _ck, ct in obj["contracts"].items():
+                        if not isinstance(ct, dict):
+                            raise InfraFormatError(f"{rel}:{ln}: contracts 要素はJSONオブジェクトである必要があります")
+                        if ct.get("state") == "delivered":
+                            continue
+                        if "job_id" not in ct:
+                            union_complete = False
+                            res_missing_detail = True
+                            if res_missing_first is None:
+                                res_missing_first = {
+                                    "day": day, "source_line": ln, "run_id": role.run_id,
+                                    "reason": "reservation_source_fields_missing",
+                                    "source": "contract", "missing_fields": ["job_id"],
+                                }
+                            continue
+                        jid = str(ct["job_id"])
+                        res_source_counts["contract"] += 1
+                        if jid in expected_claims:
+                            res_ng += 1
+                            if res_first is None:
+                                res_first = {
+                                    "day": day, "source_line": ln, "target_id": jid, "run_id": role.run_id,
+                                    "reason": "duplicate_reservation_job_id",
+                                    "sources": [expected_claims[jid][0], "contract"],
+                                }
+                        else:
+                            expected_claims[jid] = ("contract", ct)
+
+            exp_keys = set(expected_claims.keys())
+            rcpt_keys = set(receipts.keys())
+            if union_complete and exp_keys != rcpt_keys:
                 res_ng += 1
                 if res_first is None:
                     res_first = {
                         "day": day, "source_line": ln, "run_id": role.run_id,
-                        "reason": "receipts_keys_mismatch_bg",
-                        "missing": sorted(set(bg_map.keys()) - set(receipts.keys()))[:5],
-                        "extra": sorted(set(receipts.keys()) - set(bg_map.keys()))[:5],
+                        "reason": "receipts_keys_mismatch_union" if has_any_real_col else "receipts_keys_mismatch_bg",
+                        "missing": sorted(exp_keys - rcpt_keys)[:5],
+                        "extra": sorted(rcpt_keys - exp_keys)[:5],
                     }
-            for jid, j in bg_map.items():
+
+            req_src_fields = ("job_id", "dest", "buy", "buy_id", "purpose", "pid", "eta", "quantity")
+            for jid, (src_kind, j) in expected_claims.items():
                 tkt = receipts.get(jid)
                 if not isinstance(tkt, dict):
                     continue
                 res_count += 1
-                exp_owner = seen_jobs[jid]["payer"] if jid in seen_jobs else _owner_from_payer(j)
-                tkt_owner = tkt.get("owner", tkt.get("buyer"))
-                if exp_owner is not None and tkt_owner is not None and tkt_owner != exp_owner:
-                    res_ng += 1
-                    if res_first is None:
-                        res_first = {
-                            "day": day, "source_line": ln, "target_id": jid, "run_id": role.run_id,
-                            "reason": "reservation_owner_swap",
-                            "expected_owner": exp_owner,
-                            "actual_owner": tkt_owner,
-                        }
-                elif (
-                    not math.isclose(float(tkt.get("remaining", -1)), float(j.get("quantity", 1)), rel_tol=0.0, abs_tol=QTY_ABS_TOL)
-                    or tkt.get("eta") != j.get("eta")
-                    or tkt.get("city") != j.get("dest")
-                    or tkt.get("pid") != j.get("pid")
-                ):
-                    res_ng += 1
-                    if res_first is None:
-                        res_first = {
-                            "day": day, "source_line": ln, "target_id": jid, "run_id": role.run_id,
-                            "reason": "reservation_ticket_mismatch",
-                            "expected": {"remaining": j.get("quantity", 1), "eta": j.get("eta"), "city": j.get("dest"), "pid": j.get("pid")},
-                            "actual": tkt,
-                        }
+                if has_any_real_col:
+                    miss_f = [k for k in req_src_fields if k not in j]
+                    if miss_f:
+                        res_missing_detail = True
+                        if res_missing_first is None:
+                            res_missing_first = {
+                                "day": day, "source_line": ln, "target_id": jid, "run_id": role.run_id,
+                                "reason": "reservation_source_fields_missing",
+                                "source": src_kind, "missing_fields": miss_f,
+                            }
+                        continue
+                    exp_tkt = {
+                        "id": j["job_id"],
+                        "city": j["dest"],
+                        "key": j["buy"],
+                        "buy_id": j["buy_id"],
+                        "purpose": j["purpose"],
+                        "pid": j["pid"],
+                        "eta": j["eta"],
+                        "remaining": j["quantity"],
+                        "state": "reserved",
+                    }
+                    # Note: derived owner is NOT treated as an independent guarantee.
+                    if src_kind == "bg":
+                        exp_owner = seen_jobs[jid]["payer"] if jid in seen_jobs else _owner_from_payer(j)
+                        tkt_owner = tkt.get("owner", tkt.get("buyer"))
+                        if exp_owner is not None and tkt_owner is not None and tkt_owner != exp_owner:
+                            res_ng += 1
+                            if res_first is None:
+                                res_first = {
+                                    "day": day, "source_line": ln, "target_id": jid, "run_id": role.run_id,
+                                    "reason": "reservation_owner_swap",
+                                    "source": src_kind,
+                                    "expected_owner": exp_owner,
+                                    "actual_owner": tkt_owner,
+                                }
+                            continue
+                    if (
+                        tkt.get("id") != exp_tkt["id"]
+                        or tkt.get("city") != exp_tkt["city"]
+                        or tkt.get("key") != exp_tkt["key"]
+                        or tkt.get("buy_id") != exp_tkt["buy_id"]
+                        or tkt.get("purpose") != exp_tkt["purpose"]
+                        or tkt.get("pid") != exp_tkt["pid"]
+                        or tkt.get("eta") != exp_tkt["eta"]
+                        or tkt.get("state") != exp_tkt["state"]
+                        or not _is_strict_num(tkt.get("remaining"))
+                        or not math.isclose(float(tkt["remaining"]), float(exp_tkt["remaining"]), rel_tol=0.0, abs_tol=QTY_ABS_TOL)
+                    ):
+                        res_ng += 1
+                        if res_first is None:
+                            res_first = {
+                                "day": day, "source_line": ln, "target_id": jid, "run_id": role.run_id,
+                                "reason": "reservation_ticket_mismatch",
+                                "source": src_kind,
+                                "expected": exp_tkt,
+                                "actual": tkt,
+                            }
+                else:
+                    exp_owner = seen_jobs[jid]["payer"] if jid in seen_jobs else _owner_from_payer(j)
+                    tkt_owner = tkt.get("owner", tkt.get("buyer"))
+                    if exp_owner is not None and tkt_owner is not None and tkt_owner != exp_owner:
+                        res_ng += 1
+                        if res_first is None:
+                            res_first = {
+                                "day": day, "source_line": ln, "target_id": jid, "run_id": role.run_id,
+                                "reason": "reservation_owner_swap",
+                                "expected_owner": exp_owner,
+                                "actual_owner": tkt_owner,
+                            }
+                    elif (
+                        not math.isclose(float(tkt.get("remaining", -1)), float(j.get("quantity", 1)), rel_tol=0.0, abs_tol=QTY_ABS_TOL)
+                        or tkt.get("eta") != j.get("eta")
+                        or tkt.get("city") != j.get("dest")
+                        or tkt.get("pid") != j.get("pid")
+                    ):
+                        res_ng += 1
+                        if res_first is None:
+                            res_first = {
+                                "day": day, "source_line": ln, "target_id": jid, "run_id": role.run_id,
+                                "reason": "reservation_ticket_mismatch",
+                                "expected": {"remaining": j.get("quantity", 1), "eta": j.get("eta"), "city": j.get("dest"), "pid": j.get("pid")},
+                                "actual": tkt,
+                            }
 
         # 7. Capacity ledger (#106 I6/I7/I8 origin_ticks, or I2-I5 shared ticks)
         dep_by_origin, dep_by_road = _extract_edge_departures(sent_jobs, resumed_ids, prev_bg, unit_ticks)
@@ -681,19 +852,37 @@ def run_c02_for_role(
         actual=f"checked={escrow_count}, ng={escrow_ng}",
         count=escrow_count, ng_count=escrow_ng, first_diff=escrow_first, evidence=ev,
     ))
-    if res_missing_detail:
+    res_scope = "union_bg_carrier_contract" if res_union_seen else "bg_only_no_fleet_player_contracts"
+    res_ev: dict[str, Any] = {
+        **ev,
+        "protected_seen": protected_seen,
+        "reservation_scope": res_scope,
+        "derived_owner_used": False,
+        "source_counts": {k: res_source_counts[k] for k in ("bg", "carrier_job", "contract")},
+    }
+    if res_ng > 0:
+        if res_missing_first is not None:
+            res_ev["missing_first"] = res_missing_first
+        checks.append(make_check(
+            f"{prefix}:reservations", "c02", "NG",
+            expected="receipts matching unique union of bg + fleet/player carrier_job.jobs + undelivered contracts (protected separated)",
+            actual=f"checked={res_count}, ng={res_ng}",
+            count=res_count, ng_count=res_ng, first_diff=res_first, evidence=res_ev,
+        ))
+    elif res_missing_detail:
+        miss_reason = str(res_missing_first.get("reason")) if isinstance(res_missing_first, dict) else "receipts_detail_missing"
         checks.append(make_check(
             f"{prefix}:reservations", "c02", "未実施",
-            expected="receipts matching pending bg (protected separated)",
-            actual="receipts_detail_missing",
-            count=res_count, ng_count=0, evidence={**ev, "protected_seen": protected_seen},
+            expected="receipts matching unique union of bg + fleet/player carrier_job.jobs + undelivered contracts (protected separated)",
+            actual=miss_reason,
+            count=res_count, ng_count=0, first_diff=res_missing_first, evidence=res_ev,
         ))
     else:
         checks.append(make_check(
-            f"{prefix}:reservations", "c02", "OK" if res_ng == 0 else "NG",
-            expected="receipts matching pending bg & owner (protected separated)",
-            actual=f"checked={res_count}, ng={res_ng}",
-            count=res_count, ng_count=res_ng, first_diff=res_first, evidence={**ev, "protected_seen": protected_seen},
+            f"{prefix}:reservations", "c02", "OK",
+            expected="receipts matching unique union of bg + fleet/player carrier_job.jobs + undelivered contracts (protected separated)",
+            actual=f"checked={res_count}, ng=0",
+            count=res_count, ng_count=0, first_diff=None, evidence=res_ev,
         ))
 
     if is_origin_mode:

@@ -38,6 +38,16 @@ ET-3b U0〜U2 中間提出要約　2026-12-26
 - #2 c02.py: 全日でorigin_ticks・必須5列(prev/added/overflow/used/closing)・blocked_edgesの存在と型を検証（欠測3・矛盾1・型不正2・明示0/空配列OK）
 - #3 c03.py: windows重複/余分/欠落を拒否し、OK+非null first_diff矛盾と双方NG時first_diff突合を厳格化（summary_onlyは集計一致に限定）
 
-5. 保証範囲と次工程（中間再レビュー待ち）
-- 本結果の保証範囲は模擬データ(fixture)接続検証のみ。実案件(#106 MR-5b-2e-1a-5d-2)のT2/C01〜C03合格を含まない。
-- U3〜U4・#106再開・mainマージは未実施。本Draft PR #111の中間再レビュー後に次指示を待つ。
+5. U3〜U4 実原本接続・予約和集合修正・独立監査照合（開始 87ab1da / 参照 #106 b6e54fc）
+- 実原本保全先（Git外・不変確認済）: `/tmp/gom_5d2_runs/`（I5/I6/I7 SHA-256不変確認済、Godot起動=0、新規更新=0）。
+- Day122 予約差の帰属確認（原本）: `I6 extra=1` および `I7 extra=7` は両方 `NPC08` の `carrier_job`（`PR059`, `RE0023/household/PR059/buy`）。
+- `c02.py` 予約監査対象範囲を修正: `gom_c02c_mr5b2a_relay_foundation_check.py` L51–69 に準拠し、`bg + fleet/player carrier_job.jobs + 未納品 contracts` の `job_id` 一意和集合と照合（重複・孤立・欠落・内容不一致は NG、集合/必須列欠測は 未実施、`bg`預託分離、派生 `owner` 非依存）。
+- 全件回帰試験: `Ran 60 tests in 53.158s / OK`（既存57件無改変維持＋予約和集合3メソッド追加）。
+- 実原本 C01/C02/C03 照合結果:
+  - `i6_8d`（`c01+c02`, 40.7 MB, 8.63s）: `exit=3`, `OK=21, NG=0, 未実施=1 [c01:daily_rng], 対象外=1`。予約 `OK 77/77`（`bg 53 / carrier_job 24 / contract 0`）。
+  - `I5_60d`（`c02+c03`, 156.2 MB, 6.63s）: **`exit=0`, `OK=12, NG=0, 未実施=0, 対象外=1`**。予約 `OK 3,063/3,063`（`bg 2,778 / carrier_job 247 / contract 38`）、`c03:windows 12/12 OK`（`#106` R2 `comparison.csv` 完全一致）。
+  - `I6_60d`（`c02+c03`, 155.4 MB, 6.80s）: **`exit=0`, `OK=12, NG=0, 未実施=0, 対象外=1`**。予約 `OK 1,434/1,434`（`bg 1,129 / carrier_job 279 / contract 26`）、`capacity_ledger 6,182/6,182 [134キー]`、`c03:windows 12/12 OK`。
+  - `I7_60d`（`c02+c03`, 156.3 MB, 6.97s）: **`exit=0`, `OK=12, NG=0, 未実施=0, 対象外=1`**。予約 `OK 1,993/1,993`（`bg 1,714 / carrier_job 255 / contract 24`）、`capacity_ledger 7,249/7,249 [157キー]`、`c03:windows 12/12 OK`。
+- 未実施・対象外: `c01:daily_rng`（Godot 4.3 非消費観測不可）、`I8`（`#106` 条件不成立・対象外）、Windows実機。
+- 旧 `87ab1da` 出力と新 U3〜U4 出力の SHA-256 指紋は `gom_et3b_checks.txt` に固定記録。
+- 本PR #111 は Draft 維持・`main` 未マージ・`#106` 無変更。最終レビュー待ち。

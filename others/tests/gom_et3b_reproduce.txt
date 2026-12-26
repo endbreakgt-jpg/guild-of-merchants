@@ -14,19 +14,33 @@ python3 -B -m tools.economy_test_lab infra-audit \
 - /tmp/et3b_smoke/summary.txt が 80行以内（実測 40行）
 - /tmp/et3b_smoke/manifest.json が最後確定し、artifact_sha256 が他4出力ファイルと一致
 
-2. ET-3b U1/U2/R1 単体・変異・既存5c Escrow照合試験のみ実行
+2. ET-3b U1/U2/R1/U3 単体・変異・予約和集合回帰・既存5c Escrow照合試験のみ実行
 python3 -B -m unittest tools/economy_test_lab/tests/test_et3b.py -v
 
 期待結果:
-- Ran 13 tests ... OK（終了コード 0）
+- Ran 16 tests ... OK（終了コード 0）
 
-3. Economy Test Lab 全件回帰試験（既存44件無改変＋ET-3b 13件）
+3. Economy Test Lab 全件回帰試験（既存44件無改変＋ET-3b 16件）
 python3 -B -m unittest discover -s tools/economy_test_lab/tests -v
 
 期待結果:
-- Ran 57 tests ... OK（終了コード 0、実測 52.709s）
+- Ran 60 tests ... OK（終了コード 0、実測 53.158s）
 
-4. 差分・境界・禁止import確認
+4. U3〜U4 #106保全原本（/tmp/gom_5d2_runs/）との再照合（Godot起動0）
+python3 -B -m tools.economy_test_lab infra-audit \
+  --plan /tmp/gom_5d2_runs/et3b_plan_i6_8d.json --out /tmp/gom_5d2_et3b_out_u3u4/i6_8d --json
+python3 -B -m tools.economy_test_lab infra-audit \
+  --plan /tmp/gom_5d2_runs/et3b_plan_I5_60d.json --out /tmp/gom_5d2_et3b_out_u3u4/I5_60d --json
+python3 -B -m tools.economy_test_lab infra-audit \
+  --plan /tmp/gom_5d2_runs/et3b_plan_I6_60d.json --out /tmp/gom_5d2_et3b_out_u3u4/I6_60d --json
+python3 -B -m tools.economy_test_lab infra-audit \
+  --plan /tmp/gom_5d2_runs/et3b_plan_I7_60d.json --out /tmp/gom_5d2_et3b_out_u3u4/I7_60d --json
+
+期待結果:
+- `i6_8d`: exit=3 (OK=21, NG=0, 未実施=1 [c01:daily_rng], 対象外=1)
+- `I5_60d` / `I6_60d` / `I7_60d`: exit=0 (OK=12, NG=0, 未実施=0, 対象外=1)
+
+5. 差分・境界・禁止import確認
 git diff --check
 git diff 702f49b64c59085ea0fc8d19d18602945289c15c -- \
   tools/economy_test_lab/tests/test_et1.py \

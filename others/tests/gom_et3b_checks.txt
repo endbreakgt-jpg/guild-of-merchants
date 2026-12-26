@@ -56,7 +56,43 @@ ET-3b U0〜U2 検査マトリクス　2026-12-26
 - #3 summary_only=false, verdict=OK + first_diff非null: OK (exit 1, legacy_verdict_first_diff_conflict)
 - #3 双方NG時(summary_only=false) first_diff突合 (一致=OK / 日不一致=NG / 旧側欠落=NG / 比較可能キーなし=未実施): OK
 
-[未実施項目（U3〜U4）]
-- #106 実原本(I5/I6/I7、該当時I8)への C01/C02/C03 接続・照合: 未実施
-- 20更新窓×60更新自然走行での実データ新旧突合: 未実施
+[U3〜U4 予約和集合修正・実原本接続・独立監査照合（2026-12-26、開始 87ab1da / 参照 #106 b6e54fc）]
+- 予約監査対象範囲修正 (`tools/economy_test_lab/infra_audit/c02.py`):
+  - `bg + fleet/player carrier_job.jobs + 未納品 contracts` の `job_id` 一意和集合と照合（`5b2a_relay_foundation_check.py` L51–69 準拠）。`derived_owner_used=False` 明示。
+  - 追加回帰試験（公開CLI `test_et3b.py`）:
+    - 正常混在（bg + fleet carrier_job + player carrier_job + active contract + delivered contract除外）: OK (exit 0, `source_counts={bg, carrier_job:2, contract:1}`, `escrow_and_settlement=OK`)
+    - 重複 `job_id` (carrier_jobがbg id=1と衝突): OK検出 (exit 1, `duplicate_reservation_job_id`)
+    - 孤立余剰receipt (`999`): OK検出 (exit 1, `receipts_keys_mismatch_union`)
+    - carrier_job receipt欠落 (`90`): OK検出 (exit 1, `receipts_keys_mismatch_union`)
+    - active contract内容不一致 (`92` eta改竄): OK検出 (exit 1, `reservation_ticket_mismatch`)
+    - bgへの非bg混入 (`bg["90"]`): OK検出 (exit 1, `pending_flow_mismatch` + `duplicate_reservation_job_id`)
+    - bg預託額への非bg金額混入 (`bg["1"].reserved_goods+50`): OK検出 (exit 1, `escrow_balance_mismatch_by_origin`)
+    - 集合欠落 (`fleet`削除): OK (exit 3, `未実施`, `reservation_source_collections_missing`)
+    - 必須列欠落 (`buy_id`削除): OK (exit 3, `未実施`, `reservation_source_fields_missing`)
+- 全件回帰試験: `Ran 60 tests in 53.158s / OK`（既存57件維持＋新規3メソッド）。
+- Day122 予約差の帰属確認:
+  - `I6`: `extra=["1"]` = `NPC08` `carrier_job` (`PR059`, `RE0023/household/PR059/buy`)
+  - `I7`: `extra=["7"]` = `NPC08` `carrier_job` (`PR059`, `RE0023/household/PR059/buy`)
+- 実原本 SHA-256 不変確認（`/tmp/gom_5d2_runs/`）:
+  - `I5/I5.jsonl`: `0323b32eaf57fbc26831b7ae4c1fd2323b67b11c985aab00a88886c70cc0373d` (156,158,039 B)
+  - `I6/I6.jsonl`: `00a2cc30035dc5143fdd4eacb787dc91614a0df4d9316ac6d3cac80da987ec14` (155,397,944 B)
+  - `I7/I7.jsonl`: `97d44af6d70005fdff998a524ce518b5a08b1a6a3eda2ed983ef3b3df01ba5c3` (156,263,403 B)
+- 実データ照合結果（U3〜U4、Godot=0, 更新=0）:
+  - `i6_8d` (`c01+c02`, 40.7 MB, 8,630.51 ms): exit=3, OK=21 / NG=0 / 未実施=1 (`c01:daily_rng`) / 対象外=1, reservations OK 77/77 (`bg=53, carrier_job=24, contract=0`)
+  - `I5_60d` (`c02+c03`, 156.2 MB, 6,628.49 ms): exit=0, OK=12 / NG=0 / 未実施=0 / 対象外=1, reservations OK 3,063/3,063 (`bg=2,778, carrier_job=247, contract=38`), capacity_ledger OK 1,800/1,800, c03:windows OK 12/12
+  - `I6_60d` (`c02+c03`, 155.4 MB, 6,801.39 ms): exit=0, OK=12 / NG=0 / 未実施=0 / 対象外=1, reservations OK 1,434/1,434 (`bg=1,129, carrier_job=279, contract=26`), capacity_ledger OK 6,182/6,182 (134 keys), c03:windows OK 12/12
+  - `I7_60d` (`c02+c03`, 156.3 MB, 6,974.75 ms): exit=0, OK=12 / NG=0 / 未実施=0 / 対象外=1, reservations OK 1,993/1,993 (`bg=1,714, carrier_job=255, contract=24`), capacity_ledger OK 7,249/7,249 (157 keys), c03:windows OK 12/12
+- 固定指紋比較（旧 `87ab1da` `/tmp/gom_5d2_et3b_out/` 対 新 U3〜U4 `/tmp/gom_5d2_et3b_out_u3u4/`）:
+  - 旧 `i6_8d`: checks `a81158d94e0dc5f29b5d3106be0df443675ef64715e1e1f98f4c8ac00b0d598c`, summary `5a29452bfc8fc48f951f8732e3ec2dd00bea50563cb5a64173a5a9e0290d8b49`, manifest `ecc6539cc2811640749bcd2c1111ae0b9ca80f5e98b897f41059e72223898111`
+  - 旧 `I6_60d`: checks `b7f4dce8dda79d8e3058b3c0ffe7572924569c575a8efee57f05fdfa5a3120a9`, summary `c2714486800e5706f76124f46cee4e57d099e75995f27979d27e875eb3150a0c`, manifest `d4e9d93507c265b77bc781e578be93a9525fce55fe1216584edd1b044839f81d`
+  - 旧 `I7_60d`: checks `88925cada0a252ca017f44e681d8b48ada666df757d46c70157e8d0eb2c98676`, summary `5d5a4ad7ea34a14fc7702e6fe99933cab9bef4a348bc4d3a1f714e2986a5285d`, manifest `a35e448689034dd198da84a945b136c66255fc2bbfa0f2950f8b6e6e6dcf3a0d`
+  - 新 `i6_8d`: checks `79e8bf9bc5a4066f20b7caafff2706276c0244cff8833da66f02d0d972ee12d3`, summary `c6f4bbfbd1d11c0bf9d4d51a334bb74a183e5f7e8a274671a47e36fe3e209f68`, manifest `d5f46749b49603d3c3e060984a8c7bfc5aa6648bdffbab81ebf1d3e8586f245a`
+  - 新 `I5_60d`: checks `f9b1248b1f1b2c888a2db1affc10facb546c28f28647d1dad8ebb3fac3b46848`, summary `c45cd801658bdf86d519bb1033ce1839d393bfdc4edf0421117bc8f653448f96`, manifest `58f7fc0dd90c86e44d50f82fa7bd35d05d933b6a3aafd4497bd797669ae4f0c7`
+  - 新 `I6_60d`: checks `5e749cbfd44d9d1cf70ac294c7af0f29a4aceb63be6edeab613a9b1f244cc28e`, summary `980a073b6bc08632b50b85af499ae05e9efba174eecea82194d9fabc22473bd4`, manifest `d14e14b83894a05c2cc465891a821f272601a67d3c4fa0b9d340cc087312a664`
+  - 新 `I7_60d`: checks `219476cec6b7afe3e1bede8a6b0ca9c80d6f1c3a5f0fdb12902ad6a3c13dd525`, summary `197d5dbadabc12129a85a21afac8a12266341dbfc0606532794a44611bf5f1d9`, manifest `7e95ebdf164eb11d988ba04195475ee2d8e59ecb9bc64df183d6f335c9b78acf`
+
+[未実施・対象外項目]
+- `c01:daily_rng`: 未実施（Godot 4.3 グローバルRNG非消費観測不可）
+- `I8`: 対象外（`#106` 発動条件不成立）
 - Windows実機実行確認: 未実施
+- AI使用量削減率・回避走行数: 未測定
