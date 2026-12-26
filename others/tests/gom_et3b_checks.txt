@@ -91,8 +91,39 @@ ET-3b U0〜U2 検査マトリクス　2026-12-26
   - 新 `I6_60d`: checks `5e749cbfd44d9d1cf70ac294c7af0f29a4aceb63be6edeab613a9b1f244cc28e`, summary `980a073b6bc08632b50b85af499ae05e9efba174eecea82194d9fabc22473bd4`, manifest `d14e14b83894a05c2cc465891a821f272601a67d3c4fa0b9d340cc087312a664`
   - 新 `I7_60d`: checks `219476cec6b7afe3e1bede8a6b0ca9c80d6f1c3a5f0fdb12902ad6a3c13dd525`, summary `197d5dbadabc12129a85a21afac8a12266341dbfc0606532794a44611bf5f1d9`, manifest `7e95ebdf164eb11d988ba04195475ee2d8e59ecb9bc64df183d6f335c9b78acf`
 
+[最終レビュー R2 修正・追加照合（2026-12-26、開始 222e50b / #106 b6e54fc 無変更）]
+- R2-1 `c02.py` 予約明細 `null`/非オブジェクト読み飛ばし修正:
+  - `receipts` の全要素が `dict` であることを `exp_keys` 比較前に厳格検証（`null`/文字列/配列/数値、さらに余剰キーの `null` も `InfraFormatError` exit `2`）。
+  - 公開 CLI 回帰 `test_r2_receipts_null_and_non_dict_rejected_exit_2`:
+    - `receipts["90"] = None / "bad" / [] / 123`: すべて exit `2`
+    - 余剰キー `receipts["999"] = None`: exit `2`
+    - キー欠落 `del receipts["90"]`: exit `1`（`NG`, `receipts_keys_mismatch_union`）
+    - `receipts` 全体欠落: exit `3`（`未実施`, `receipts_detail_missing`）
+  - 全件回帰試験: **`Ran 61 tests in 56.124s / OK`**（既存60件維持＋新規1メソッド）。
+  - 既存4条件再照合の `checks.json` SHA-256 が U3〜U4 と完全一致（実原本の `receipts` に `null`/非オブジェクト読み飛ばし `0` 件を確認）:
+    - `i6_8d`: `79e8bf9bc5a4066f20b7caafff2706276c0244cff8833da66f02d0d972ee12d3`（exit `3`, OK=21, NG=0, 未実施=1[`c01:daily_rng`], 対象外=1）
+    - `I5_60d`: `f9b1248b1f1b2c888a2db1affc10facb546c28f28647d1dad8ebb3fac3b46848`（exit `0`, OK=12, NG=0, 未実施=0, 対象外=1）
+    - `I6_60d`: `5e749cbfd44d9d1cf70ac294c7af0f29a4aceb63be6edeab613a9b1f244cc28e`（exit `0`, OK=12, NG=0, 未実施=0, 対象外=1）
+    - `I7_60d`: `219476cec6b7afe3e1bede8a6b0ca9c80d6f1c3a5f0fdb12902ad6a3c13dd525`（exit `0`, OK=12, NG=0, 未実施=0, 対象外=1）
+- R2-2 U3/U4 追加実原本照合（`/tmp/gom_5d2_et3b_out_r2/`、Godot=0, 更新=0）:
+  - `t2_120d`（`old101` 対 `new101`, `c01`, 615,514,624 B, 101,453.91 ms）: exit `3`, OK=9 / NG=0 / 未実施=1 (`c01:daily_rng`) / 対象外=2 (`c02`, `c03`)
+    - 内訳: `c01:provenance OK (2)`, `c01:terminal OK (1)`, `c01:day_continuity OK (120/120)`, `c01:daily_state OK (120/120)`, `c01:excluded_diff OK (2,974)`
+    - `excluded_paths`: `['timing.us', 'timing.logistics_us', 'timing.elapsed_us', 'timing.wall_clock_utc', 'us', 'usec', 'elapsed', 'detail.elapsed']`
+    - SHA-256: checks `9506972e9d81df2043339768c434b8162a4c90149d0791b4603194e8fbddd26a`, summary `56055bb699d7d3db24b5d2e59998fc27995a852e1b71b32c9186bd62f84a1abd`, manifest `6f4de723ee2b06aa254ece4a0ebe788da47519a2d7352541135a45e6cad80f46`
+  - `i6_light_8d`（`i6_s` 対 `i6_light`, `c01`, 21,393,912 B, 1,310.99 ms）: exit `3`, OK=9 / NG=0 / 未実施=1 (`c01:daily_rng`) / 対象外=2 (`c02`, `c03`)
+    - 内訳: `c01:provenance OK (2)`, `c01:terminal OK (1)`, `c01:day_continuity OK (8/8)`, `c01:daily_state OK (8/8)`, `c01:excluded_diff OK (80)`
+    - `excluded_paths`: `['timing.us', 'timing.logistics_us', 'timing.elapsed_us', 'timing.wall_clock_utc', 'timing.probe_us', 'us', 'usec', 'elapsed', 'detail.elapsed', 'detail', 'npc', 'arrivals', 'flows', 'decisions', 'morning', 'projection']`
+    - SHA-256: checks `f016cfaf8af603ff28cbcc81a57e6d2520073c58b728c5160e61cb640067cf9b`, summary `6bb12f343c895440c7ac1181b317f5b4702bcb452b1aa168603683ca5ab9df28`, manifest `20ce2ddc0ce33f22def22e96d79ae0065f9c4326f7d6ba817ca9441f300296c0`
+  - 参考 `i6_8d` `excluded_paths`: `['timing.us', 'timing.logistics_us', 'timing.elapsed_us', 'timing.wall_clock_utc', 'timing.probe_us', 'us', 'usec', 'elapsed', 'detail.elapsed']`
+- 証拠範囲の明確化:
+  - `c03:windows` 一致は **4指標（`shipped`, `final_arrived`, `end_pending`, `end_waiting`）× 3窓（`120-139`, `140-159`, `160-179`）＝12件** に限定。`#106` `comparison.csv` 全列の独立保証ではない。
+  - `c01:daily_rng`（未実施）と `c01:terminal`（`footer.rng=197902706`, OK）を分離。
+  - U4 既存監査との故障別対照は U2 の `5c Escrow` 隔離コピー対照（本ファイル `[既存監査との照合結果と非対応理由]`）を参照。実原本への追加故障注入は未実施。
+
 [未実施・対象外項目]
 - `c01:daily_rng`: 未実施（Godot 4.3 グローバルRNG非消費観測不可）
+- `s2〜s5`（ET-3b側）: 未実施（`#106` `5d replay/ledger`＋`#104` 8日CSV照合済み）
 - `I8`: 対象外（`#106` 発動条件不成立）
+- 実原本に対する追加故障注入: 未実施（U2隔離コピー対照のみ実施済み）
 - Windows実機実行確認: 未実施
 - AI使用量削減率・回避走行数: 未測定

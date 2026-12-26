@@ -33,6 +33,10 @@ U3〜U4 完了（予約和集合修正・#106保全原本再照合、開始 87ab
   - `I5_60d` / `I6_60d` / `I7_60d`: すべて exit=0（OK=12, NG=0, 未実施=0, 対象外=1）、予約 OK 3,063 / 1,434 / 1,993、c03:windows 12/12 OK
 - 旧 `87ab1da` / 新 U3〜U4 の出力SHA-256指紋を `gom_et3b_checks.txt` に固定。
 
-停止点（U3〜U4最終レビュー待ち）
+最終レビュー R2 完了（開始 222e50b / #106 Ready for review b6e54fc 無変更）
+- R2-1: `c02.py` で `receipts` 全要素の `dict` 型検証を追加し、`null`/非オブジェクト（余剰キー含む）を exit `2` で拒否。欠落キー（exit `1`）・`receipts` 全体欠落（exit `3`）維持。`test_r2_receipts_null_and_non_dict_rejected_exit_2` 追加、全61試験 OK（56.124s）。既存4条件の `checks.json` SHA-256 が U3〜U4 と完全一致（読み飛ばし0確認）。
+- R2-2: `t2_120d`（exit `3`, 120/120 OK, 時刻8列除外）および `i6_light_8d`（exit `3`, 8/8 OK, 時刻+detail等除外）を追加照合。`c03:windows` は4指標×3窓＝12件に限定、`c01:daily_rng` と `c01:terminal` を分離、U4 故障別対照は U2 の `5c Escrow` 対照記録を参照、未実施項目（`s2〜s5` ET側、`daily_rng`、`I8` 対象外、Windows実機）を明記。
+
+停止点（R2最終再レビュー待ち）
 - 本PR #111 は Draft 維持（`main` 未マージ、`#106` 無変更、Godot起動=0、新規更新=0）。
 - `/tmp/gom_5d2_runs/` は最終レビュー完了まで保全継続。

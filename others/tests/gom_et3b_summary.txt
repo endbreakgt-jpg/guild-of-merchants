@@ -50,4 +50,17 @@ ET-3b U0〜U2 中間提出要約　2026-12-26
   - `I7_60d`（`c02+c03`, 156.3 MB, 6.97s）: **`exit=0`, `OK=12, NG=0, 未実施=0, 対象外=1`**。予約 `OK 1,993/1,993`（`bg 1,714 / carrier_job 255 / contract 24`）、`capacity_ledger 7,249/7,249 [157キー]`、`c03:windows 12/12 OK`。
 - 未実施・対象外: `c01:daily_rng`（Godot 4.3 非消費観測不可）、`I8`（`#106` 条件不成立・対象外）、Windows実機。
 - 旧 `87ab1da` 出力と新 U3〜U4 出力の SHA-256 指紋は `gom_et3b_checks.txt` に固定記録。
-- 本PR #111 は Draft 維持・`main` 未マージ・`#106` 無変更。最終レビュー待ち。
+
+6. 最終レビュー R2 修正・追加照合（開始 222e50b / #106は Ready for review b6e54fc 無変更）
+- R2-1 `c02.py` 予約明細の `null`/非オブジェクト読み飛ばし修正:
+  - `receipts` の全値を検証し、`null`/文字列/配列/数値等は形式不正（`InfraFormatError`, exit `2`）で必ず拒否するよう修正。欠落キー（exit `1` `NG`）と `receipts` 全体欠落（exit `3` `未実施`）は維持。
+  - 公開 CLI 回帰 `test_r2_receipts_null_and_non_dict_rejected_exit_2` を追加。全件回帰試験: **`Ran 61 tests in 56.124s / OK`**（既存60件維持＋新規1メソッド）。
+  - 既存4条件（`i6_8d`, `I5_60d`, `I6_60d`, `I7_60d`）再照合の `checks.json` SHA-256 が U3〜U4 と完全一致し、実原本に `null`/非オブジェクト読み飛ばしがないことを確認。
+- R2-2 U3/U4 検証範囲・未実施項目の明確化（Godot起動 `0`・新規経済更新 `0`）:
+  - `t2_120d`（`old101` 対 `new101`, `c01`, 615.5 MB, 101.45s）: `exit=3`, `OK=9, NG=0, 未実施=1 [c01:daily_rng], 対象外=2`（`c01:terminal OK`, `day_continuity 120/120 OK`, `daily_state 120/120 OK`, `excluded_diff 2,974` は時刻系8列のみ）。
+  - `i6_light_8d`（`i6_s` 対 `i6_light`, `c01`, 21.4 MB, 1.31s）: `exit=3`, `OK=9, NG=0, 未実施=1 [c01:daily_rng], 対象外=2`（`c01:terminal OK`, `day_continuity 8/8 OK`, `daily_state 8/8 OK`, `excluded_diff 80` は時刻系＋`detail/npc/arrivals/flows/decisions/morning/projection`）。
+  - `s2〜s5` 短期回帰: ET-3b側 `未実施`（`#106` `5d replay/ledger`＋`#104` 8日CSV照合でカバー済み）。
+  - `c01:daily_rng`（Godot 4.3 非消費観測不可のため `未実施`）と `c01:terminal`（`footer.rng=197902706`, `OK`）を厳格に分離。
+  - `c03:windows` 一致保証は **4指標（`shipped`, `final_arrived`, `end_pending`, `end_waiting`）× 3窓（`120-139`, `140-159`, `160-179`）＝12件** に限定（`#106` `comparison.csv` 全列の保証とは別掲）。
+  - U4 既存監査との故障別対照は、U2 の隔離コピー対照記録（`gom_et3b_checks.txt` `[既存監査との照合結果と非対応理由]`: `5c Escrow` 対照）を参照。実原本に対する追加の故障注入は未実施（原本無改変）。
+- 本PR #111 は Draft 維持・`main` 未マージ・`#106` 無変更。`/tmp/gom_5d2_runs/` 保全継続。最終再レビュー待ち。

@@ -992,6 +992,52 @@ class TestET3bR1Fixes(unittest.TestCase):
             self.assertEqual(chk2["c02:candidate:reservations"]["status"], "未実施")
             self.assertEqual(chk2["c02:candidate:reservations"]["actual"], "reservation_source_fields_missing")
 
+    def test_r2_receipts_null_and_non_dict_rejected_exit_2(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            # Reviewer repro: receipts["90"] = None / non-dict -> exit 2 (never silently skipped!)
+            for tag, bad_val in (("null", None), ("str", "bad"), ("list", []), ("int", 123)):
+                p, ind, plan, recs = self._build_mixed_union_case(root / f"bad_{tag}")
+                recs[1]["receipts"]["90"] = bad_val
+                _write_jsonl(ind / "candidate.jsonl", recs)
+                _refresh_role_artifact(ind, plan, "candidate", "raw_jsonl")
+                _save_plan(p, plan)
+                cp = _run_cli(["infra-audit", "--plan", str(p), "--out", str(root / f"o_{tag}"), "--json"])
+                self.assertEqual(cp.returncode, 2, f"{tag}: {cp.stdout} {cp.stderr}")
+
+            # Non-dict value on an extra orphan key must also return exit 2
+            p_ex, in_ex, plan_ex, recs_ex = self._build_mixed_union_case(root / "bad_extra_null")
+            recs_ex[1]["receipts"]["999"] = None
+            _write_jsonl(in_ex / "candidate.jsonl", recs_ex)
+            _refresh_role_artifact(in_ex, plan_ex, "candidate", "raw_jsonl")
+            _save_plan(p_ex, plan_ex)
+            cp_ex = _run_cli(["infra-audit", "--plan", str(p_ex), "--out", str(root / "o_ex"), "--json"])
+            self.assertEqual(cp_ex.returncode, 2, cp_ex.stdout + cp_ex.stderr)
+
+            # Missing key stays NG (exit 1)
+            p_m, in_m, plan_m, recs_m = self._build_mixed_union_case(root / "miss_key")
+            del recs_m[1]["receipts"]["90"]
+            _write_jsonl(in_m / "candidate.jsonl", recs_m)
+            _refresh_role_artifact(in_m, plan_m, "candidate", "raw_jsonl")
+            _save_plan(p_m, plan_m)
+            cp_m = _run_cli(["infra-audit", "--plan", str(p_m), "--out", str(root / "o_m"), "--json"])
+            self.assertEqual(cp_m.returncode, 1, cp_m.stdout)
+            chk_m = {c["check_id"]: c for c in json.loads((root / "o_m" / "checks.json").read_text(encoding="utf-8"))["checks"]}
+            self.assertEqual(chk_m["c02:candidate:reservations"]["status"], "NG")
+            self.assertEqual(chk_m["c02:candidate:reservations"]["first_diff"]["reason"], "receipts_keys_mismatch_union")
+
+            # Missing entire receipts dict stays 未実施 (exit 3)
+            p_r, in_r, plan_r, recs_r = self._build_mixed_union_case(root / "miss_rcpt")
+            recs_r[1].pop("receipts", None)
+            _write_jsonl(in_r / "candidate.jsonl", recs_r)
+            _refresh_role_artifact(in_r, plan_r, "candidate", "raw_jsonl")
+            _save_plan(p_r, plan_r)
+            cp_r = _run_cli(["infra-audit", "--plan", str(p_r), "--out", str(root / "o_r"), "--json"])
+            self.assertEqual(cp_r.returncode, 3, cp_r.stdout)
+            chk_r = {c["check_id"]: c for c in json.loads((root / "o_r" / "checks.json").read_text(encoding="utf-8"))["checks"]}
+            self.assertEqual(chk_r["c02:candidate:reservations"]["status"], "未実施")
+            self.assertEqual(chk_r["c02:candidate:reservations"]["actual"], "receipts_detail_missing")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -525,6 +525,10 @@ def run_c02_for_role(
                         else:
                             expected_claims[jid] = ("contract", ct)
 
+            for rk, rv in receipts.items():
+                if not isinstance(rv, dict):
+                    raise InfraFormatError(f"{rel}:{ln}: receipts[{rk}] はJSONオブジェクトである必要があります")
+
             exp_keys = set(expected_claims.keys())
             rcpt_keys = set(receipts.keys())
             if union_complete and exp_keys != rcpt_keys:
@@ -539,9 +543,11 @@ def run_c02_for_role(
 
             req_src_fields = ("job_id", "dest", "buy", "buy_id", "purpose", "pid", "eta", "quantity")
             for jid, (src_kind, j) in expected_claims.items():
-                tkt = receipts.get(jid)
-                if not isinstance(tkt, dict):
+                if jid not in receipts:
                     continue
+                tkt = receipts[jid]
+                if not isinstance(tkt, dict):
+                    raise InfraFormatError(f"{rel}:{ln}: receipts[{jid}] はJSONオブジェクトである必要があります")
                 res_count += 1
                 if has_any_real_col:
                     miss_f = [k for k in req_src_fields if k not in j]
