@@ -1,0 +1,2 @@
+mode,day,ship_day,first_raw_diff_index,raw_expected,observed,candidates
+I7,123,122,1,"('RE0018/industry:RE0018:B_SALT/PR053/buy', 'RE0014/free/PR053/sell')","('RE0019/household/PR053/buy', 'RE0014/free/PR053/sell')",127

@@ -1,63 +1,53 @@
-MR-5b-2e-1a-5d-2　U0〜U4 検証結果・指紋・ET-3b照合記録　2026-12-26
-基準main: 7f06935e68c31c13466115318bce682b4ea9f788 / 再開head: 3e7a279e93dc155e0f3f97a4cc174adaed720ee8
-Godot: 4.3.stable.official.77dcf97d8
+MR-5b-2e-1a-5d-2　U0〜U4＋R2 検証結果・指紋・前後差分記録　2026-12-26
+基準main: 7f06935e68c31c13466115318bce682b4ea9f788 / 実行コードSHA: 3e7a279e93dc155e0f3f97a4cc174adaed720ee8
+R2開始head: d764def1394aa31c08b14020a07512101efd09c4 / Godot: 4.3.stable.official.77dcf97d8
 GodotバイナリSHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd
-参照ET-3b: PR #111 固定SHA 87ab1da42f4e3ac5ca82e01559393a8fa0bf68d8（別作業ツリー /tmp/et3b_readonly_87ab1da・無変更）
+R2追加Godot起動: 0 / 新規経済更新: 0 / ゲーム本体・経済係数・マスター変更: 0
 
-1. U0〜U1（合格済み・3e7a279）
-- T1 13/13 PASS（ERROR/Assertion failed 0件）、規約違反0件（タブ0・三項0）。詳細: gom_c02c_mr5b2e1a5d2_infra_origin_u1_checks.txt。
+1. U0〜U2（合格済み・変更なし）
+- T1 13/13 PASS（u1_checks.txt）。
+- U2: 120更新 T2（old101 vs new101）`T2 PASS`（digest `58beef3c...`, `rng=197902706`）、短期回帰 `s2〜s5` 全4件 `PASS 127`（`#104` 先頭8日一致）、`i6` 計測ON/OFF・detail OFF一致、`I6[0..8]==i6_s[0..8]` 一致。
 
-2. U2 非干渉・T2・短期回帰・計測差（すべて PASS、ERROR 0）
-- 120更新 T2（Day 120〜239、5a_infra_run.sh + 5d_infra_queue_test.py long）:
-  - old101（7f06935, --mr5b2e1a5省略）: 307,755,068 B / SHA-256 4b7c6135c6696f3acdd326ed818f9ac2fbc94a0d25b9dc2bc90d30780cc18bf2 / final_digest 58beef3c561a8079b2dc3901f9aa7bed466cfb9a3229ec8b936f9a5350d029de / rng 197902706
-  - new101（3e7a279, --mr5b2e1a5=legacy）: 307,755,058 B / SHA-256 9d24f654160a4dd028064045db458bb95075bdc7cddc4298dd5b7c9181afe9d5 / final_digest 58beef3c561a8079b2dc3901f9aa7bed466cfb9a3229ec8b936f9a5350d029de / rng 197902706
-  - 判定: `equal old101.jsonl new101.jsonl 120` / `T2 PASS`（全日共通状態・終端digest・終端rng完全一致。日次非消費RNGは未実施）。
-- 短期回帰 8更新（s2〜s5、既存5d replay + ledger + #104 daily.csv 先頭8日照合）:
-  - s2 (I2): 20,312,024 B / sha 4274834675829669bc265bdcce215ec21fc72fa25b291155fc70fa11c28b9bdf / PASS 127 / #104先頭8日完全一致
-  - s3 (I3): 20,361,291 B / sha 57744afd4aded9e91ebe31d06c12b11e2791256852a3d8339ab3e060334a8b44 / PASS 127 / #104先頭8日完全一致
-  - s4 (I4): 20,312,026 B / sha 5cbc80a98c772a3fd13a6455b1f1dd789c451daf3699d9eb79a1755a54dc173d / PASS 127 / #104先頭8日完全一致
-  - s5 (I5): 20,361,301 B / sha 4789365641e714f38d36425c2c79453a7697d8bfd1edb24eed66b6b6be2d2c72 / PASS 127 / #104先頭8日完全一致
-- 代表新方式 i6 計測ON/OFF・detail OFF（8更新）:
-  - i6_s: 20,338,794 B / sha a0f6dc76c9a82df94dfef882a96f20d91fd8e32b2448e5ac96e082f923140985 / PASS 127
-  - i6_quiet (--infra-no-metrics): 20,338,587 B / sha f3ad3e91fab9275ba173727b0517706cb83a5d89e636c267d8e5d79dfe1dc970 / PASS 127 / i6_sと全日非時刻列・終端rng完全一致
-  - i6_light (--infra-no-metrics --infra-light --quiet-position): 1,054,796 B / sha a34cd28a0f8ca75430fe53acf9545043b3daa67515913c5923414ddf37452fd0 / PASS 127 / i6_sと全日非時刻・非detail列・終端rng完全一致
-  - 先頭区間一致: I6[0..8] == i6_s[0..8] 完全一致
+2. U3 保全原本・来歴（Git外 /tmp/gom_5d2_runs/）
+- I5（実行コードSHA: `3e7a279e93dc155e0f3f97a4cc174adaed720ee8`, 無変更 `gom_c02c_mr5b2e1a5d_infra_queue_run.sh` 使用 / 設定基準: `#104` 固定条件 `seed=40401, Day 119→179, factor=2, preserve=true, 8ticks`）:
+  - 156,158,039 B / sha `0323b32eaf57fbc26831b7ae4c1fd2323b67b11c985aab00a88886c70cc0373d` / digest `13156f306ff051fddf0bcb7e31318ad60a2d6359e4b1d24038a00a2ff8377bf9` / rng `197902706` / `#104` 確定値完全一致
+- I6（実行コードSHA: `3e7a279`, `gom_c02c_mr5b2e1a5d2_infra_origin_run.sh`, `16ticks, factor=2(2S), preserve=true`）:
+  - 155,397,944 B / sha `00a2cc30035dc5143fdd4eacb787dc91614a0df4d9316ac6d3cac80da987ec14` / digest `84a134e7a9c14a1902e7519e033b2a1536b1b2da4ac03391ef4011439626154f` / rng `197902706` / wall_ms=460662
+- I7（実行コードSHA: `3e7a279`, `gom_c02c_mr5b2e1a5d2_infra_origin_run.sh`, `16ticks, factor=4(4S), preserve=true`）:
+  - 156,263,403 B / sha `97d44af6d70005fdff998a524ce518b5a08b1a6a3eda2ed983ef3b3df01ba5c3` / digest `705533864c4e6ad16da81408227b414d01c46198b1095140fdbdcf76394f515f` / rng `197902706` / wall_ms=478124
+- I8: 条件不成立（`npc_cash_change` 386.30G >= 219.41G）のため未実施（対象外）。
+- 旧 `d764def` CSV退避・hash: `/tmp/gom_5d2_runs/old_d764def_outputs/MANIFEST.sha256`（`#111` 参照用に保全）。
 
-3. U3 自然走行（seed=40401, Day 119->179, 各60更新1回, Git外 /tmp/gom_5d2_runs/）
-- I5（原本不在のため#104固定条件で1回復元、5d_infra_queue_run.sh使用）:
-  - 156,158,039 B / sha 0323b32eaf57fbc26831b7ae4c1fd2323b67b11c985aab00a88886c70cc0373d / digest 13156f306ff051fddf0bcb7e31318ad60a2d6359e4b1d24038a00a2ff8377bf9 / rng 197902706 / ERROR 0 / PASS 179
-  - #104確定値照合: sent=284, arrived=203, end_pending=81, end_waiting=69, delayed=1949, opp=75, npc_cash_change=219.4117G（完全一致）
-- I6（gom_c02c_mr5b2e1a5d2_infra_origin_run.sh, 16ticks, factor=2(2S), preserve=true）:
-  - 155,397,944 B / sha 00a2cc30035dc5143fdd4eacb787dc91614a0df4d9316ac6d3cac80da987ec14 / digest 84a134e7a9c14a1902e7519e033b2a1536b1b2da4ac03391ef4011439626154f / rng 197902706 / wall_ms=460662 / ERROR 0 / PASS 179
-- I7（gom_c02c_mr5b2e1a5d2_infra_origin_run.sh, 16ticks, factor=4(4S), preserve=true）:
-  - 156,263,403 B / sha 97d44af6d70005fdff998a524ce518b5a08b1a6a3eda2ed983ef3b3df01ba5c3 / digest 705533864c4e6ad16da81408227b414d01c46198b1095140fdbdcf76394f515f / rng 197902706 / wall_ms=478124 / ERROR 0 / PASS 179
-- I8 条件判定（仕様§検証票 U3）:
-  - I6 final_arrived (211) > I5 (203): 真
-  - I6 positive_opp_days (72) < I5 (75): 真
-  - I6 npc_cash_change (386.30G) < I5 (219.41G): 偽（+166.89G増）
-  - 判定: **条件不成立 → I8 は未実施（対象外）**
+3. R2 監査・再集計検証（gom_c02c_mr5b2e1a5d2_infra_origin_audit.py）
+- R2-1 産地別候補順位・二巡配分再現:
+  - `--self-test`: `SELF_TEST PASS`（正常 2候補/1採択を受理、下位スコア候補への順位入替を `dispatch replay mismatch` / index 0 で拒否）。
+  - I6: 60/60日一致（完全59・`1e-12`丸め同点1 [Day127]）、候補2,954・採択238、`IRON`候補83（`RE0014`: capacity 46, competition 11）。
+  - I7: 60/60日一致（完全59・`1e-12`丸め同点1 [Day123]）、候補4,433・採択432、`IRON`候補75（`RE0014`: capacity 32, competition 21, selected 4）。
+  - I5: 既存 `5d dispatch.replay` 60/60日一致（完全59・丸め同点1 [Day123]）、`IRON`候補84（`RE0014`: capacity 33, competition 22, selected 2）。
+- R2-2 出発記録ベースNPC進入・全30辺×4期間:
+  - `r["npc"]` (`trip` / `edge`) および `r["events"]`（累積のため `e["day"]==r["day"]` 厳密フィルタ: `accept`, `depart`, `pickup`, `empty_depart`）から算出。役割は `scripts/world.gd:4242-4250` に準拠（logistics: NPC01/03/05/07/08/09, profit: NPC02/04/06）。
+  - `roads.csv`: 3条件×30辺×4期間＝**360行**（ゼロ含む、`edge_id`基準。現マップ同一都市ペア重複辺0件を確認）。
+  - `road_compare.csv`: RT07/RT10/RT15 対 他27辺（平均・合計）。
+- R2-3 詳細内訳・欠測明記・保存則:
+  - `comparison.csv`: `coal_14_to_16_iron_selected` / `coal_14_to_16_sent` / `coal_14_to_16_iron_sent` / `coal_14_to_16_arr` / `coal_14_to_16_iron_arr` を I5/I6/I7 全件で原本抽出。
+  - `origin_flows.csv`: 出荷元×商品×需要先×用途区分×チャネルの実距離・数量・初日（非bgの出荷数/未着数は `NA`）。
+  - `purpose_split.csv`: 途中発見した `infra` 二重計上を修正し、`bg_sent/bg_arr_commercial + infra == sent/arrived` および `commercial == household + public` の assert を追加し全件一致。
+  - `wait_dist.csv` / `seller_collect.csv`: 待機日数分布・売手都市別回収日数（非bgは `NA(background_escrow_only)` 明記）。
+  - `products.csv`: 従来意味維持のため `distance_basis=nearest_rated_origin_mixed_arrivals` 列を追加。
+- 再生成決定性: 全28CSVについて `sha256sum -c /tmp/gom_5d2_runs/r2_repeat.sha` **全件 OK（`R2_ALL_PASS`）**。
 
-4. U4 独立監査・再生成一致（gom_c02c_mr5b2e1a5d2_infra_origin_audit.py）
-- I5: 既存5d replay + 5a ledger（94,700G/現物/予約/預託/契約/還流/NPC） PASS
-- I6: 独立5d2 replay_origin（16ticks/5列/繰越/封鎖凍結/不変src/同一キー7日以上追越0/Escrow）+ 5a ledger PASS
-- I7: 独立5d2 replay_origin + 5a ledger PASS
-- 出力13CSVの再生成一致（sha256sum -c repeat.sha）: 全件 OK（DETERMINISTIC_REGEN_PASS）
-- 全30街道収録確認: I6=30行 / I7=30行（120-179）
-- 遠隔6日以上固定6組（#104実値: RE0009/PR053, RE0018/PR016, RE0018/PR053, RE0019/PR053, RE0021/PR053, RE0023/PR053）: I5/I6/I7 とも 6/6 初着あり（新規遠隔需要 0）
+4. 旧 `d764def` 対 新 R2 数値差分
+- `comparison.csv` 共通列差分（12セル、すべて I5 の旧 `NA` → 原本実値化のみ。I6/I7 既存数値の変動0）:
+  - I5 `overflow_ticks`: 120-139 `NA→958`, 140-159 `NA→1524`, 160-179 `NA→1648`, 120-179 `NA→4130`
+  - I5 `coal_14_to_16_sent`: 120-139 `NA→0`, 140-159 `NA→4`, 160-179 `NA→5`, 120-179 `NA→9`
+  - I5 `coal_14_to_16_arr`: 120-139 `NA→0`, 140-159 `NA→2`, 160-179 `NA→2`, 120-179 `NA→4`
+- `roads.csv`（120-179合計、都市差+`cargo`→出発記録+`carrier_job`/中継`events`へ変更）:
+  - I6: `npc_entries` `285 → 294`、`npc_empty_entries` `242 → 149`（運送実荷102/空荷84・商人実荷43/空荷65）
+  - I7: `npc_entries` `292 → 301`、`npc_empty_entries` `235 → 137`（運送実荷107/空荷85・商人実荷57/空荷52）
+  - I5: 旧未収録 → 新規 `npc_entries=306`、`npc_empty_entries=144`（運送実荷111/空荷89・商人実荷51/空荷55）
+- 完全一致（バイト同一）: `cities.csv`, `perf.csv`, `remote.csv`, `settlement.csv`。
 
-5. ET-3b（87ab1da・読取専用）実データ照合結果
-- i6_s vs i6_quiet（c01+c02, 40.7 MB, 13.97秒）:
-  - OK: raw_artifact(4), c01:provenance, c01:terminal, c01:day_continuity(8/8), c01:daily_state(8/8), c01:excluded_diff(180), c02:*:day_continuity(8/8), jobs_and_flow(68/68), origin_immutability(93/93), escrow_and_settlement(460/460), capacity_ledger(110/110, 43キー)
-  - 未実施: c01:daily_rng（Godot 4.3 非消費観測不可のため仕様通り未実施）
-  - NG（ET-3b側前提差）: c02:*:reservations（Day122 extra=["1"] = 非背景直送予約 PR059）
-- I6 60d（c02+c03, 155.4 MB, 6.84秒）:
-  - OK: day_continuity(60/60), jobs_and_flow(1033/1033), origin_immutability(1578/1578), escrow_and_settlement(3934/3934), capacity_ledger(6182/6182, 134キー), c03:provenance, c03:windows(12/12)
-  - NG（ET-3b側前提差）: c02:baseline:reservations（Day122 extra=["1"]）→ 連鎖して c03:full_period verdict のみNG（4数値合計は一致）
-- I7 60d（c02+c03, 156.3 MB, 7.37秒）:
-  - OK: day_continuity(60/60), jobs_and_flow(1705/1705), origin_immutability(2542/2542), escrow_and_settlement(4331/4331), capacity_ledger(7249/7249, 157キー), c03:provenance, c03:windows(12/12)
-  - NG（ET-3b側前提差）: c02:baseline:reservations（Day122 extra=["7"]）→ 連鎖して c03:full_period verdict のみNG（4数値合計は一致）
-※ET-3b（#111）側コードは一切変更していない。receipts に背景以外（直送・中継）予約が含まれる実構造への対応要否を #111 側へ報告する。
-
-6. 原本保全（Git非登録）・未実施項目
-- 保全先: /tmp/gom_5d2_runs/（old101, new101, s2〜s5, i6_s, i6_quiet, i6_light, I5, I6, I7, meta.json, et3b_plan_*.json）
-- 未実施: c01:daily_rng（取得不能）, I8（条件不成立）, T3/T4, 5d-3/5e/5f, 正式切替, main統合。
+5. 未実施項目・外部連携
+- `c01:daily_rng`: Godot 4.3 で非消費観測不可のため未実施（`footer.rng` 終端照合のみ）。
+- Day122 予約差（`I6 extra=1` / `I7 extra=7`）: 両方 `NPC08` の `carrier_job`（`PR059`, `RE0023/household/PR059/buy`）であることを原本で確認済み。ET-3b 側の修正・再照合は PR #111 で実施。
+- 正式採否・5d-3/5e/5f・T3/T4・main統合は未実施。

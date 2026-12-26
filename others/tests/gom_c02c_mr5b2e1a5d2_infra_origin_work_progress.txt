@@ -26,5 +26,12 @@ U4 完了（独立監査・集計CSV・ET-3b照合・提出文書）
 - ET-3b（87ab1da 読取専用別ツリー）で i6_s vs i6_quiet・I6 60d・I7 60d を照合。capacity_ledger（6,182/7,249件）と c03:windows（12/12）等OK。c02:reservations のみ非背景直送予約（PR059等）の extra で NG（#111側前提差として報告、ET-3b無改変）。
 - summary / checks / reproduce 登録完了。巨大原本は Git 外 /tmp/gom_5d2_runs/ で保全中。
 
-停止点（レビュー待ち）
-- 本PR #106 の全工程 U0〜U4 完了。正式採否・5d-3/5e/5f・T3/T4・#111側のreservations前提修正・main統合は責任者判断待ち。
+R2 完了（レビュー指摘3件修正・既存原本再監査・Godot起動0）
+- R2-1: 産地別全候補順位・二巡配分再現（未採択候補・丸め同点・共有注文残/資金・7日温存・中継後残）を audit.py へ追加。`--self-test`（順位入替 index 0 検出）PASS。I5/I6/I7 とも 60/60日一致（各1日のみ1e-12丸め同点）。
+- R2-2: 出発記録（`npc.trip/edge` + 当日フィルタ済 `events` `accept/depart/pickup/empty_depart`）ベースで運送/商人×実荷/空荷を算出。I5含む3条件×30辺×4期間＝360行（ゼロ含む）および `road_compare.csv`（RT07/10/15 対 他27辺）を出力。
+- R2-3: I5/I6/I7 の `RE0014→RE0016` 木炭（IRON採択/出荷/着荷）、実距離 `origin_flows.csv`、`purpose_split.csv`（infra二重計上修正＋保存則assert済）、`wait_dist.csv`、`seller_collect.csv` を追加。`summary.txt` の「NPC利益」→「NPC現金増減」訂正、I5実行コードSHA（`3e7a279`）と設定基準（`#104`）を分離明記。
+- 全28CSV再生成 `sha256sum -c r2_repeat.sha` 全件OK。旧 `d764def` CSV退避・hash は `/tmp/gom_5d2_runs/old_d764def_outputs/` に保持。
+
+停止点（R2再レビュー待ち・PR #111 U3〜U4へ引継）
+- 本PR #106 は Draft 維持（`main` 未マージ）。巨大原本 `/tmp/gom_5d2_runs/` は保全継続。
+- 正式採否・5d-3/5e/5f・T3/T4・main統合は責任者判断待ち。
