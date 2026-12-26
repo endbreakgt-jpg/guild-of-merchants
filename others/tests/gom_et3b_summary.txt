@@ -1,0 +1,66 @@
+ET-3b U0〜U2 中間提出要約　2026-12-26
+対象PR: #111（Draft維持） / ブランチ: tools/et3b-infra-audit-20261226
+基準main: ccce3430de9aff0ad7aad76d02b71902cca365db / 開始head: 702f49b64c59085ea0fc8d19d18602945289c15c
+参照PR（読取専用・無変更）: #106 head 2356ec5b5682abcd45a39971b15c863eb8eaf365
+
+1. 実施範囲と予算実績
+- 実施済み: U0（対応表・境界・#106取得項目）、U1（専用CLI infra-audit・変換/比較・模擬原本）、U2（変異試験・既存5c Escrow照合）
+- 未実施（別依頼・#106再開後のみ）: U3（実原本接続）、U4（#106独立監査との実データC03突合）
+- ET-3b 実走数: Godot版確認=0 / 起動=0 / 新規経済更新=0 / 再利用数=0
+- AI使用量削減率・回避走行数: 未測定（実案件接続前の模擬段階のため）
+
+2. 実装内容（Python 3.11+ 標準ライブラリのみ / 禁止importなし）
+- 新規サブパッケージ: tools/economy_test_lab/infra_audit/（8ファイル, 3103行）
+  - __init__.py / constants.py / plan.py / io_stream.py / c01.py / c02.py / c03.py / engine.py
+- 入口追加: tools/economy_test_lab/cli.py（+5/-1行）に infra-audit サブコマンドを追加
+- 既存契約維持: ET-1/ET-2/ET-3a（audit fixture限定）、既存44試験、ゲーム本体、マスター、既存監査、CI は無改変
+- 模擬原本: tools/economy_test_lab/examples/et3b_infra_minimal.json + fixtures/et3b_minimal/（data_class=fixture明示）
+- 追加試験: tools/economy_test_lab/tests/test_et3b.py（10試験、650行）
+- 文書: tools/economy_test_lab/README.md（ET-3b対応表・#106取得項目追記）
+
+3. 検証結果
+- 最小模擬スモーク: exit_code=0, OK=30/30, NG=0, 未実施=0, 対象外=0, summary.txt=40行, 34.53ms
+- 全体回帰試験: python3 -B -m unittest discover -s tools/economy_test_lab/tests -v -> Ran 57 tests in 52.709s / OK
+  - 既存44件（test_et1:21, test_et2:13, test_et3a:10）無改変OK
+  - ET-3b 13件（U1 5件 + U2 5件 + R1回帰 3件）OK
+- 隔離/異常系: 同一・親子・symlink・既存out・未知形式・I6へ8ticks混在・型不正(blocked_edges/origin_ticks/数値列) -> exit 2
+- 証拠不足/由来不一致: 原本欠落・旧監査raw hash不一致・全日乱数欠落・terminal_only・RNG状態/出力混在・全日origin_ticks/必須5列/blocked_edges欠測(c02単独) -> exit 3
+- 意図的方式差: I5対I7はc01:daily_state/daily_rngを対象外化（状態一致を課さない）
+- 検出確認: 120更新途中乖離＆再収束、8更新未知差分、日欠落、中継/待機/翌窓繰越、
+  実体化済みキーの前日closing->当日prev繰越不一致(初実体化prev>0は許容)、封鎖時変動、予約者入替、決済重複、
+  中継時出荷元変更、残高不足(負残)、既実体化キー欠測、完備OK宣言との欠測矛盾、
+  旧監査windows重複/余分/欠落、詳細モードOK+first_diff矛盾、双方NG時のfirst_diff突合、旧集計1件差 -> 期待exit 1/2/3一致
+- 既存監査照合: gom_c02c_mr5b2e1a5c_infra_evaluation_audit.Escrow と同一模擬JSONLで照合
+  - 正常OK・決済重複NG・予約欠落NGで双方一致。予約者入替/出荷元変更/封鎖凍結/16刻みorigin_ticksは5c非対応（ET-3bで補完）
+
+4. R1レビュー修正履歴（対象 e97bb46）
+- #1 c02.py: 連続日の同一キー前日closing==当日prev突合を追加（初実体化は#106遅延加算を尊重しprev=0非強制）
+- #2 c02.py: 全日でorigin_ticks・必須5列(prev/added/overflow/used/closing)・blocked_edgesの存在と型を検証（欠測3・矛盾1・型不正2・明示0/空配列OK）
+- #3 c03.py: windows重複/余分/欠落を拒否し、OK+非null first_diff矛盾と双方NG時first_diff突合を厳格化（summary_onlyは集計一致に限定）
+
+5. U3〜U4 実原本接続・予約和集合修正・独立監査照合（開始 87ab1da / 参照 #106 b6e54fc）
+- 実原本保全先（Git外・不変確認済）: `/tmp/gom_5d2_runs/`（I5/I6/I7 SHA-256不変確認済、Godot起動=0、新規更新=0）。
+- Day122 予約差の帰属確認（原本）: `I6 extra=1` および `I7 extra=7` は両方 `NPC08` の `carrier_job`（`PR059`, `RE0023/household/PR059/buy`）。
+- `c02.py` 予約監査対象範囲を修正: `gom_c02c_mr5b2a_relay_foundation_check.py` L51–69 に準拠し、`bg + fleet/player carrier_job.jobs + 未納品 contracts` の `job_id` 一意和集合と照合（重複・孤立・欠落・内容不一致は NG、集合/必須列欠測は 未実施、`bg`預託分離、派生 `owner` 非依存）。
+- 全件回帰試験: `Ran 60 tests in 53.158s / OK`（既存57件無改変維持＋予約和集合3メソッド追加）。
+- 実原本 C01/C02/C03 照合結果:
+  - `i6_8d`（`c01+c02`, 40.7 MB, 8.63s）: `exit=3`, `OK=21, NG=0, 未実施=1 [c01:daily_rng], 対象外=1`。予約 `OK 77/77`（`bg 53 / carrier_job 24 / contract 0`）。
+  - `I5_60d`（`c02+c03`, 156.2 MB, 6.63s）: **`exit=0`, `OK=12, NG=0, 未実施=0, 対象外=1`**。予約 `OK 3,063/3,063`（`bg 2,778 / carrier_job 247 / contract 38`）、`c03:windows 12/12 OK`（`#106` R2 `comparison.csv` 完全一致）。
+  - `I6_60d`（`c02+c03`, 155.4 MB, 6.80s）: **`exit=0`, `OK=12, NG=0, 未実施=0, 対象外=1`**。予約 `OK 1,434/1,434`（`bg 1,129 / carrier_job 279 / contract 26`）、`capacity_ledger 6,182/6,182 [134キー]`、`c03:windows 12/12 OK`。
+  - `I7_60d`（`c02+c03`, 156.3 MB, 6.97s）: **`exit=0`, `OK=12, NG=0, 未実施=0, 対象外=1`**。予約 `OK 1,993/1,993`（`bg 1,714 / carrier_job 255 / contract 24`）、`capacity_ledger 7,249/7,249 [157キー]`、`c03:windows 12/12 OK`。
+- 未実施・対象外: `c01:daily_rng`（Godot 4.3 非消費観測不可）、`I8`（`#106` 条件不成立・対象外）、Windows実機。
+- 旧 `87ab1da` 出力と新 U3〜U4 出力の SHA-256 指紋は `gom_et3b_checks.txt` に固定記録。
+
+6. 最終レビュー R2 修正・追加照合（開始 222e50b / #106は Ready for review b6e54fc 無変更）
+- R2-1 `c02.py` 予約明細の `null`/非オブジェクト読み飛ばし修正:
+  - `receipts` の全値を検証し、`null`/文字列/配列/数値等は形式不正（`InfraFormatError`, exit `2`）で必ず拒否するよう修正。欠落キー（exit `1` `NG`）と `receipts` 全体欠落（exit `3` `未実施`）は維持。
+  - 公開 CLI 回帰 `test_r2_receipts_null_and_non_dict_rejected_exit_2` を追加。全件回帰試験: **`Ran 61 tests in 56.124s / OK`**（既存60件維持＋新規1メソッド）。
+  - 既存4条件（`i6_8d`, `I5_60d`, `I6_60d`, `I7_60d`）再照合の `checks.json` SHA-256 が U3〜U4 と完全一致し、実原本に `null`/非オブジェクト読み飛ばしがないことを確認。
+- R2-2 U3/U4 検証範囲・未実施項目の明確化（Godot起動 `0`・新規経済更新 `0`）:
+  - `t2_120d`（`old101` 対 `new101`, `c01`, 615.5 MB, 101.45s）: `exit=3`, `OK=9, NG=0, 未実施=1 [c01:daily_rng], 対象外=2`（`c01:terminal OK`, `day_continuity 120/120 OK`, `daily_state 120/120 OK`, `excluded_diff 2,974` は時刻系8列のみ）。
+  - `i6_light_8d`（`i6_s` 対 `i6_light`, `c01`, 21.4 MB, 1.31s）: `exit=3`, `OK=9, NG=0, 未実施=1 [c01:daily_rng], 対象外=2`（`c01:terminal OK`, `day_continuity 8/8 OK`, `daily_state 8/8 OK`, `excluded_diff 80` は時刻系＋`detail/npc/arrivals/flows/decisions/morning/projection`）。
+  - `s2〜s5` 短期回帰: ET-3b側 `未実施`（`#106` `5d replay/ledger`＋`#104` 8日CSV照合でカバー済み）。
+  - `c01:daily_rng`（Godot 4.3 非消費観測不可のため `未実施`）と `c01:terminal`（`footer.rng=197902706`, `OK`）を厳格に分離。
+  - `c03:windows` 一致保証は **4指標（`shipped`, `final_arrived`, `end_pending`, `end_waiting`）× 3窓（`120-139`, `140-159`, `160-179`）＝12件** に限定（`#106` `comparison.csv` 全列の保証とは別掲）。
+  - U4 既存監査との故障別対照は、U2 の隔離コピー対照記録（`gom_et3b_checks.txt` `[既存監査との照合結果と非対応理由]`: `5c Escrow` 対照）を参照。実原本に対する追加の故障注入は未実施（原本無改変）。
+- 本PR #111 は Draft 維持・`main` 未マージ・`#106` 無変更。`/tmp/gom_5d2_runs/` 保全継続。最終再レビュー待ち。

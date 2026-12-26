@@ -1,0 +1,129 @@
+ET-3b U0〜U2 検査マトリクス　2026-12-26
+区分: 模擬データ(fixture)検証結果。実原本(data_class=real)およびU3/U4はすべて未実施。
+
+[U0 準備・境界]
+- 基準SHA/変更境界確認: OK (main=ccce3430, start=702f49b6, 既存44試験・audit/runner/本体/既存監査/CI 無改変)
+- #106参照確認(読取専用): OK (head=2356ec5b, 5d2仕様・補遺2026-12-26確認、変更なし)
+- 5d run.gd継承元確認: OK (5d -> 5b2e1a2 -> 5b2e1 -> 5b2d -> 5b2a)
+- 原本キー対応表・#106取得項目・最小入力例: OK (tools/economy_test_lab/README.md)
+- 実原本の未生成維持: OK (既存原本不在のため生成なし)
+
+[U1 専用CLI・隔離・変換/比較]
+- 最小fixtureスモーク (c01/c02/c03): OK (exit 0, 30/30 OK, summary.txt 40行<=80行)
+- 別out再分析の決定性・入力ツリー不変・絶対パス/生ログ非漏洩: OK (test_u1_minimal_fixture_determinism_and_immutability)
+- 同一/親子/symlink/既存out/未知raw_format/I6+8ticks混在: OK (すべて exit 2, test_u1_isolation_and_format_errors_exit_2)
+- 原本欠落 / legacy_audit raw hash不一致 / footer.rngのみ: OK (すべて exit 3, test_u1_evidence_errors_exit_3)
+- terminal_only原本でc01:terminal=OKかつdaily_state/daily_rng=未実施(exit 3): OK (test_u1_terminal_only_and_rng_separation)
+- next_rng_state対next_rng_output混在拒否(未実施・exit 3): OK (test_u1_terminal_only_and_rng_separation)
+- 意図的方式差(I5対I7)でc01:daily_state/daily_rng=対象外: OK (test_u1_intentional_mode_diff_i5_vs_i7)
+
+[U2 変異試験（変異後SHA-256・size_bytes再計算・公開CLI）]
+- 120更新 途中のみ状態/次乱数乖離(day150-151)と再収束(day152): OK (exit 1, first_diff.day=150, candidate_line=32, reconverged_day=152)
+- 8更新 許可済み時刻差(timing.us): OK (exit 0, excluded_diff_count=8)
+- 8更新 未知差分(day124): OK (exit 1, first_diff.day=124, candidate_line=6)
+- 8更新 日欠落(day125): OK (exit 1, c01/c02 day_continuity NG, first_diff.day=125)
+- 中継・待機・翌窓到着繰越(120-139 -> 140-144): OK (exit 0, carry_in_pending=1 検証)
+- 同一街道2産地(RT01|RE0001, RT01|RE0004) 残高式整合: OK (最小fixture 22件検査NG=0)
+- 封鎖時変動(blockade_freeze_violation, day123 line5): OK (exit 1)
+- 予約者入替(reservation_owner_swap, day120 line2): OK (exit 1)
+- 決済重複(duplicate_settlement, day124 line6): OK (exit 1)
+- 中継時出荷元変更(origin_changed_on_relay, day121 line3): OK (exit 1)
+- 残高不足/負残(negative_capacity_balance, day120 line2): OK (exit 1)
+- 既実体化キー欠測(missing_previously_materialized_origin_key, day122 line4): OK (exit 1)
+- origin_ticks台帳欠落(明細不足): OK (exit 3, 未実施)
+- receipts明細欠落(明細不足): OK (exit 3, 未実施)
+- 旧集計だけ1件差(legacy_off_by_1, day127 line9): OK (exit 1, expected_new=2, legacy_reported=3)
+
+[既存監査との照合結果と非対応理由]
+- 対象: others/tests/gom_c02c_mr5b2e1a5c_infra_evaluation_audit.py の Escrow クラス（同一 baseline.jsonl を入力）
+  - 正常例: 双方 OK
+  - 決済重複: 双方検出（5c=AssertionError / ET-3b=exit 1 duplicate_settlement）
+  - 予約欠落: 双方検出（5c=KeyError / ET-3b=exit 1 receipts_keys_mismatch_bg）
+  - 非対応（5c側）: 予約者入替（5c Escrow.step は ticket['owner'] を検証しない）、中継時出荷元変更（received.edges の src を検証しない）、封鎖時凍結（blocked_edges 非入力）、I6/I7 の16刻み産地別 origin_ticks 残高式（5c対象外）
+  - 非対応（ET-3b模擬段階の既存5a/5d full verify）: gom_c02c_mr5b2e1a5d_infra_queue_audit.read()/replay() および 5a ledger() は実世界の全30街道・rank・book・94,700G初期状態・固有digestを前提とするため、小型人工fixtureには直接適用不可（U3〜U4の実原本接続時に照合予定）。
+
+[R1 中間レビュー修正・公開CLI回帰（対象 e97bb46）]
+- #1 実体化済み同一キーの連続日前日closing!=当日prev(Day121 prev 4->14, closing 24->34): OK (exit 1, origin_tick_carryover_mismatch, target_id=RT01|RE0001, expected_prev=4.0, actual_prev=14, source_line=3)
+- #1 初実体化キーのprev>0許容(#106遅延加算尊重): OK (exit 0)
+- #2 Day121 origin_ticks全体削除 (c02単独): OK (exit 3, origin_ticks_missing_on_day, day=121)
+- #2 Day121 origin_ticks全体削除 + legacy OK宣言 (c02+c03): OK (exit 1, 完備宣言との矛盾)
+- #2 Day121 overflow欠落 (0補完禁止, c02単独): OK (exit 3, missing_origin_tick_fields, missing_fields=["overflow"], day=121)
+- #2 Day121 blocked_edges欠落 (c02単独): OK (exit 3, blocked_edges_missing_on_day)
+- #2 型不正 (blocked_edges非配列 / overflow文字列 / origin_ticks配列): OK (すべて exit 2)
+- #2 正常な明示0・空配列blocked_edges[]: OK (exit 0)
+- #3 windows重複(先頭へ120-127 shipped=999追加): OK (exit 1, duplicate_window)
+- #3 windows余分(128-135追加): OK (exit 1, extra_window)
+- #3 summary_only=false, verdict=OK + first_diff非null: OK (exit 1, legacy_verdict_first_diff_conflict)
+- #3 双方NG時(summary_only=false) first_diff突合 (一致=OK / 日不一致=NG / 旧側欠落=NG / 比較可能キーなし=未実施): OK
+
+[U3〜U4 予約和集合修正・実原本接続・独立監査照合（2026-12-26、開始 87ab1da / 参照 #106 b6e54fc）]
+- 予約監査対象範囲修正 (`tools/economy_test_lab/infra_audit/c02.py`):
+  - `bg + fleet/player carrier_job.jobs + 未納品 contracts` の `job_id` 一意和集合と照合（`5b2a_relay_foundation_check.py` L51–69 準拠）。`derived_owner_used=False` 明示。
+  - 追加回帰試験（公開CLI `test_et3b.py`）:
+    - 正常混在（bg + fleet carrier_job + player carrier_job + active contract + delivered contract除外）: OK (exit 0, `source_counts={bg, carrier_job:2, contract:1}`, `escrow_and_settlement=OK`)
+    - 重複 `job_id` (carrier_jobがbg id=1と衝突): OK検出 (exit 1, `duplicate_reservation_job_id`)
+    - 孤立余剰receipt (`999`): OK検出 (exit 1, `receipts_keys_mismatch_union`)
+    - carrier_job receipt欠落 (`90`): OK検出 (exit 1, `receipts_keys_mismatch_union`)
+    - active contract内容不一致 (`92` eta改竄): OK検出 (exit 1, `reservation_ticket_mismatch`)
+    - bgへの非bg混入 (`bg["90"]`): OK検出 (exit 1, `pending_flow_mismatch` + `duplicate_reservation_job_id`)
+    - bg預託額への非bg金額混入 (`bg["1"].reserved_goods+50`): OK検出 (exit 1, `escrow_balance_mismatch_by_origin`)
+    - 集合欠落 (`fleet`削除): OK (exit 3, `未実施`, `reservation_source_collections_missing`)
+    - 必須列欠落 (`buy_id`削除): OK (exit 3, `未実施`, `reservation_source_fields_missing`)
+- 全件回帰試験: `Ran 60 tests in 53.158s / OK`（既存57件維持＋新規3メソッド）。
+- Day122 予約差の帰属確認:
+  - `I6`: `extra=["1"]` = `NPC08` `carrier_job` (`PR059`, `RE0023/household/PR059/buy`)
+  - `I7`: `extra=["7"]` = `NPC08` `carrier_job` (`PR059`, `RE0023/household/PR059/buy`)
+- 実原本 SHA-256 不変確認（`/tmp/gom_5d2_runs/`）:
+  - `I5/I5.jsonl`: `0323b32eaf57fbc26831b7ae4c1fd2323b67b11c985aab00a88886c70cc0373d` (156,158,039 B)
+  - `I6/I6.jsonl`: `00a2cc30035dc5143fdd4eacb787dc91614a0df4d9316ac6d3cac80da987ec14` (155,397,944 B)
+  - `I7/I7.jsonl`: `97d44af6d70005fdff998a524ce518b5a08b1a6a3eda2ed983ef3b3df01ba5c3` (156,263,403 B)
+- 実データ照合結果（U3〜U4、Godot=0, 更新=0）:
+  - `i6_8d` (`c01+c02`, 40.7 MB, 8,630.51 ms): exit=3, OK=21 / NG=0 / 未実施=1 (`c01:daily_rng`) / 対象外=1, reservations OK 77/77 (`bg=53, carrier_job=24, contract=0`)
+  - `I5_60d` (`c02+c03`, 156.2 MB, 6,628.49 ms): exit=0, OK=12 / NG=0 / 未実施=0 / 対象外=1, reservations OK 3,063/3,063 (`bg=2,778, carrier_job=247, contract=38`), capacity_ledger OK 1,800/1,800, c03:windows OK 12/12
+  - `I6_60d` (`c02+c03`, 155.4 MB, 6,801.39 ms): exit=0, OK=12 / NG=0 / 未実施=0 / 対象外=1, reservations OK 1,434/1,434 (`bg=1,129, carrier_job=279, contract=26`), capacity_ledger OK 6,182/6,182 (134 keys), c03:windows OK 12/12
+  - `I7_60d` (`c02+c03`, 156.3 MB, 6,974.75 ms): exit=0, OK=12 / NG=0 / 未実施=0 / 対象外=1, reservations OK 1,993/1,993 (`bg=1,714, carrier_job=255, contract=24`), capacity_ledger OK 7,249/7,249 (157 keys), c03:windows OK 12/12
+- 固定指紋比較（旧 `87ab1da` `/tmp/gom_5d2_et3b_out/` 対 新 U3〜U4 `/tmp/gom_5d2_et3b_out_u3u4/`）:
+  - 旧 `i6_8d`: checks `a81158d94e0dc5f29b5d3106be0df443675ef64715e1e1f98f4c8ac00b0d598c`, summary `5a29452bfc8fc48f951f8732e3ec2dd00bea50563cb5a64173a5a9e0290d8b49`, manifest `ecc6539cc2811640749bcd2c1111ae0b9ca80f5e98b897f41059e72223898111`
+  - 旧 `I6_60d`: checks `b7f4dce8dda79d8e3058b3c0ffe7572924569c575a8efee57f05fdfa5a3120a9`, summary `c2714486800e5706f76124f46cee4e57d099e75995f27979d27e875eb3150a0c`, manifest `d4e9d93507c265b77bc781e578be93a9525fce55fe1216584edd1b044839f81d`
+  - 旧 `I7_60d`: checks `88925cada0a252ca017f44e681d8b48ada666df757d46c70157e8d0eb2c98676`, summary `5d5a4ad7ea34a14fc7702e6fe99933cab9bef4a348bc4d3a1f714e2986a5285d`, manifest `a35e448689034dd198da84a945b136c66255fc2bbfa0f2950f8b6e6e6dcf3a0d`
+  - 新 `i6_8d`: checks `79e8bf9bc5a4066f20b7caafff2706276c0244cff8833da66f02d0d972ee12d3`, summary `c6f4bbfbd1d11c0bf9d4d51a334bb74a183e5f7e8a274671a47e36fe3e209f68`, manifest `d5f46749b49603d3c3e060984a8c7bfc5aa6648bdffbab81ebf1d3e8586f245a`
+  - 新 `I5_60d`: checks `f9b1248b1f1b2c888a2db1affc10facb546c28f28647d1dad8ebb3fac3b46848`, summary `c45cd801658bdf86d519bb1033ce1839d393bfdc4edf0421117bc8f653448f96`, manifest `58f7fc0dd90c86e44d50f82fa7bd35d05d933b6a3aafd4497bd797669ae4f0c7`
+  - 新 `I6_60d`: checks `5e749cbfd44d9d1cf70ac294c7af0f29a4aceb63be6edeab613a9b1f244cc28e`, summary `980a073b6bc08632b50b85af499ae05e9efba174eecea82194d9fabc22473bd4`, manifest `d14e14b83894a05c2cc465891a821f272601a67d3c4fa0b9d340cc087312a664`
+  - 新 `I7_60d`: checks `219476cec6b7afe3e1bede8a6b0ca9c80d6f1c3a5f0fdb12902ad6a3c13dd525`, summary `197d5dbadabc12129a85a21afac8a12266341dbfc0606532794a44611bf5f1d9`, manifest `7e95ebdf164eb11d988ba04195475ee2d8e59ecb9bc64df183d6f335c9b78acf`
+
+[最終レビュー R2 修正・追加照合（2026-12-26、開始 222e50b / #106 b6e54fc 無変更）]
+- R2-1 `c02.py` 予約明細 `null`/非オブジェクト読み飛ばし修正:
+  - `receipts` の全要素が `dict` であることを `exp_keys` 比較前に厳格検証（`null`/文字列/配列/数値、さらに余剰キーの `null` も `InfraFormatError` exit `2`）。
+  - 公開 CLI 回帰 `test_r2_receipts_null_and_non_dict_rejected_exit_2`:
+    - `receipts["90"] = None / "bad" / [] / 123`: すべて exit `2`
+    - 余剰キー `receipts["999"] = None`: exit `2`
+    - キー欠落 `del receipts["90"]`: exit `1`（`NG`, `receipts_keys_mismatch_union`）
+    - `receipts` 全体欠落: exit `3`（`未実施`, `receipts_detail_missing`）
+  - 全件回帰試験: **`Ran 61 tests in 56.124s / OK`**（既存60件維持＋新規1メソッド）。
+  - 既存4条件再照合の `checks.json` SHA-256 が U3〜U4 と完全一致（実原本の `receipts` に `null`/非オブジェクト読み飛ばし `0` 件を確認）:
+    - `i6_8d`: `79e8bf9bc5a4066f20b7caafff2706276c0244cff8833da66f02d0d972ee12d3`（exit `3`, OK=21, NG=0, 未実施=1[`c01:daily_rng`], 対象外=1）
+    - `I5_60d`: `f9b1248b1f1b2c888a2db1affc10facb546c28f28647d1dad8ebb3fac3b46848`（exit `0`, OK=12, NG=0, 未実施=0, 対象外=1）
+    - `I6_60d`: `5e749cbfd44d9d1cf70ac294c7af0f29a4aceb63be6edeab613a9b1f244cc28e`（exit `0`, OK=12, NG=0, 未実施=0, 対象外=1）
+    - `I7_60d`: `219476cec6b7afe3e1bede8a6b0ca9c80d6f1c3a5f0fdb12902ad6a3c13dd525`（exit `0`, OK=12, NG=0, 未実施=0, 対象外=1）
+- R2-2 U3/U4 追加実原本照合（`/tmp/gom_5d2_et3b_out_r2/`、Godot=0, 更新=0）:
+  - `t2_120d`（`old101` 対 `new101`, `c01`, 615,514,624 B, 101,453.91 ms）: exit `3`, OK=9 / NG=0 / 未実施=1 (`c01:daily_rng`) / 対象外=2 (`c02`, `c03`)
+    - 内訳: `c01:provenance OK (2)`, `c01:terminal OK (1)`, `c01:day_continuity OK (120/120)`, `c01:daily_state OK (120/120)`, `c01:excluded_diff OK (2,974)`
+    - `excluded_paths`: `['timing.us', 'timing.logistics_us', 'timing.elapsed_us', 'timing.wall_clock_utc', 'us', 'usec', 'elapsed', 'detail.elapsed']`
+    - SHA-256: checks `9506972e9d81df2043339768c434b8162a4c90149d0791b4603194e8fbddd26a`, summary `56055bb699d7d3db24b5d2e59998fc27995a852e1b71b32c9186bd62f84a1abd`, manifest `6f4de723ee2b06aa254ece4a0ebe788da47519a2d7352541135a45e6cad80f46`
+  - `i6_light_8d`（`i6_s` 対 `i6_light`, `c01`, 21,393,912 B, 1,310.99 ms）: exit `3`, OK=9 / NG=0 / 未実施=1 (`c01:daily_rng`) / 対象外=2 (`c02`, `c03`)
+    - 内訳: `c01:provenance OK (2)`, `c01:terminal OK (1)`, `c01:day_continuity OK (8/8)`, `c01:daily_state OK (8/8)`, `c01:excluded_diff OK (80)`
+    - `excluded_paths`: `['timing.us', 'timing.logistics_us', 'timing.elapsed_us', 'timing.wall_clock_utc', 'timing.probe_us', 'us', 'usec', 'elapsed', 'detail.elapsed', 'detail', 'npc', 'arrivals', 'flows', 'decisions', 'morning', 'projection']`
+    - SHA-256: checks `f016cfaf8af603ff28cbcc81a57e6d2520073c58b728c5160e61cb640067cf9b`, summary `6bb12f343c895440c7ac1181b317f5b4702bcb452b1aa168603683ca5ab9df28`, manifest `20ce2ddc0ce33f22def22e96d79ae0065f9c4326f7d6ba817ca9441f300296c0`
+  - 参考 `i6_8d` `excluded_paths`: `['timing.us', 'timing.logistics_us', 'timing.elapsed_us', 'timing.wall_clock_utc', 'timing.probe_us', 'us', 'usec', 'elapsed', 'detail.elapsed']`
+- 証拠範囲の明確化:
+  - `c03:windows` 一致は **4指標（`shipped`, `final_arrived`, `end_pending`, `end_waiting`）× 3窓（`120-139`, `140-159`, `160-179`）＝12件** に限定。`#106` `comparison.csv` 全列の独立保証ではない。
+  - `c01:daily_rng`（未実施）と `c01:terminal`（`footer.rng=197902706`, OK）を分離。
+  - U4 既存監査との故障別対照は U2 の `5c Escrow` 隔離コピー対照（本ファイル `[既存監査との照合結果と非対応理由]`）を参照。実原本への追加故障注入は未実施。
+
+[未実施・対象外項目]
+- `c01:daily_rng`: 未実施（Godot 4.3 グローバルRNG非消費観測不可）
+- `s2〜s5`（ET-3b側）: 未実施（`#106` `5d replay/ledger`＋`#104` 8日CSV照合済み）
+- `I8`: 対象外（`#106` 発動条件不成立）
+- 実原本に対する追加故障注入: 未実施（U2隔離コピー対照のみ実施済み）
+- Windows実機実行確認: 未実施
+- AI使用量削減率・回避走行数: 未測定
