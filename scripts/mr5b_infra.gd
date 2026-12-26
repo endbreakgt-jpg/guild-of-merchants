@@ -5,6 +5,8 @@ extends "res://scripts/mr5bb_background.gd"
 const Plan = preload("res://scripts/mr5b_infra_plan.gd")
 const QueueRule = preload("res://scripts/mr5b_infra_queue.gd")
 var queue_mode := "i2"
+var payment_mode := "arrival"
+var dispatch_payment := false
 var origin_mode := false
 var unit_ticks := 8
 var daily_factor := 1
@@ -24,11 +26,13 @@ func configure(w: World, factor := 1) -> bool:
     if factor != 1 or goods_filter.is_empty() or not super.configure(w,factor):
         return false
     queue_mode = QueueRule.mode(OS.get_cmdline_user_args(),"infra8")
+    payment_mode = QueueRule.payment_mode(OS.get_cmdline_user_args(),"infra8",queue_mode)
+    dispatch_payment = payment_mode == QueueRule.PAY_DISPATCH
     origin_mode = QueueRule.is_origin(queue_mode)
     unit_ticks = QueueRule.unit_ticks(queue_mode)
     daily_factor = QueueRule.multiplier(queue_mode)
     preserve = QueueRule.preserve_enabled(queue_mode)
-    if queue_mode == "invalid" or not QueueRule.valid(roads,goods_filter,daily_factor,queue_mode):
+    if queue_mode == "invalid" or payment_mode == "invalid" or not QueueRule.valid(roads,goods_filter,daily_factor,queue_mode):
         return false
     if origin_mode:
         origin_ledger = Plan.new_origin_ledger()
@@ -57,9 +61,15 @@ func _valid_unit(j: Dictionary, day: int) -> bool:
         return false
     if not j.src is String or j.src.is_empty():
         return false
+    var unit_pay_mode: String = j.get("payment_mode", QueueRule.PAY_ARRIVAL)
+    if unit_pay_mode != payment_mode:
+        return false
+    var expected_reserved := float(j.goods)
+    if dispatch_payment:
+        expected_reserved = 0.0
     if j.quantity != 1 or j.contract > j.job_id or j.contract < 1 or j.src == j.dest \
             or j.size != goods_filter.get(j.pid,0) or j.ask <= 0 or j.ask+j.fee > j.bid \
-            or not is_finite(j.ask+j.bid+j.fee) or j.goods != j.ask or j.reserved_goods != j.goods \
+            or not is_finite(j.ask+j.bid+j.fee) or j.goods != j.ask or j.reserved_goods != expected_reserved \
             or j.payer != Demand.account(j.dest,j.purpose) or j.buy != Book.key(j.dest,j.purpose,j.pid,"buy") \
             or j.sell != Book.key(j.src,"free",j.pid,"sell"):
         return false
@@ -95,7 +105,7 @@ func escrow(m, receipts: Dictionary, seen: Dictionary) -> float:
                 or j.departure_day>last_day or receipts.get(key,{})!=Dispatch.receipt(j):
             return NAN
         seen[key] = true
-        sum += j.goods+j.freight
+        sum += j.reserved_goods+j.freight
     return sum
 
 
@@ -224,7 +234,14 @@ static func pocket(id: int, freight: bool) -> Array:
     return ["escrow","mr5bb:"+key,"goods"]
 
 
-static func issue(orders: Array, seq: int, event: Dictionary, pending: Dictionary, legs: Array) -> bool:
+static func issue(
+    orders: Array,
+    seq: int,
+    event: Dictionary,
+    pending: Dictionary,
+    legs: Array,
+    pay_dispatch := false,
+) -> bool:
     for o in orders:
         var first := seq
         for i in o.quantity:
@@ -234,16 +251,20 @@ static func issue(orders: Array, seq: int, event: Dictionary, pending: Dictionar
             j.quantity = 1
             j.merge({"contract":first,"job_id":seq,"goods":o.ask,"reserved_goods":0.0,"freight":0.0,
                 "state":"transit","departure_day":event.day,"index":0,"elapsed":0,"eta":0})
+            if pay_dispatch:
+                j["payment_mode"] = QueueRule.PAY_DISPATCH
+                legs.append(Finance.leg(j.payer,Finance.private_account(j.src),j.goods,"infra_goods_dispatch"))
+            else:
+                legs.append(Finance.leg(j.payer,pocket(seq,false),j.goods,"infra_goods"))
             enter(j,event.day)
             pending[str(seq)] = j
             event.jobs.append(j)
-            legs.append(Finance.leg(j.payer,pocket(seq,false),j.goods,"infra_goods"))
             legs.append(Finance.leg(j.payer,pocket(seq,true),j.fee,"infra_freight"))
             seq += 1
     return true
 
 
-static func unload(pending: Dictionary, event: Dictionary, legs: Array) -> void:
+static func unload(pending: Dictionary, event: Dictionary, legs: Array, pay_dispatch := false) -> void:
     for j in pending.values():
         if j.state!="transit" or j.edge_eta!=event.day:
             continue
@@ -260,7 +281,11 @@ static func unload(pending: Dictionary, event: Dictionary, legs: Array) -> void:
         legs.append(Finance.leg(source,Finance.private_account(p.cities[k+1]),amount-half,"infra_to"))
         event.edges.append([j.job_id,p.edges[k],p.cities[k],p.cities[k+1],half,amount-half])
         if j.index==p.edges.size():
-            legs.append(Finance.leg(pocket(j.job_id,false),Finance.private_account(j.src),j.goods,"infra_goods"))
+            var unit_is_dispatch: bool = j.get("payment_mode", QueueRule.PAY_ARRIVAL) == QueueRule.PAY_DISPATCH
+            if pay_dispatch != unit_is_dispatch:
+                j["payment_mismatch"] = true
+            elif not unit_is_dispatch:
+                legs.append(Finance.leg(pocket(j.job_id,false),Finance.private_account(j.src),j.goods,"infra_goods"))
             j.state = "delivered"
             event.jobs.append(j)
         else:
@@ -307,6 +332,8 @@ func _prepare(m, event: Dictionary, pending: Dictionary, legs: Array, delivery: 
             writes.append(entry)
     for key in pending:
         var unit: Dictionary = pending[key]
+        if unit.has("payment_mismatch"):
+            return {}
         unit.freight = bindings["fee_"+key].reserved_goods
         if unit.state=="delivered":
             if unit.reserved_goods!=0 or absf(unit.freight)>1e-9 or book.reservations.has(key):
@@ -360,8 +387,13 @@ func process(m, delivery: bool, fault := "", reference := false) -> bool:
     var next_ledger := origin_ledger
     if origin_mode and not _valid_origin_pending(pending):
         return false
+    for pending_unit in pending.values():
+        if not pending_unit is Dictionary or pending_unit.get("payment_mode", QueueRule.PAY_ARRIVAL) != payment_mode:
+            return false
+    if dispatch_payment:
+        event["payment_mode"] = payment_mode
     if delivery:
-        unload(pending,event,legs)
+        unload(pending,event,legs,dispatch_payment)
     else:
         var current := {}
         for r in w.routes:
@@ -416,7 +448,7 @@ func process(m, delivery: bool, fault := "", reference := false) -> bool:
         event["candidates"] = selected.candidates
         event["skipped"] = selected.skipped
         event["rebuilds"] = next_plan.rebuilds
-        if not issue(selected.orders,m.core._purpose_book.next_reservation,event,pending,legs):
+        if not issue(selected.orders,m.core._purpose_book.next_reservation,event,pending,legs,dispatch_payment):
             return false
     var result := _prepare(m,event,pending,legs,delivery,fault,reference)
     if result.is_empty() or result.has("conflict"):

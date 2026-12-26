@@ -1,0 +1,37 @@
+MR-5b-2e-1a-5d-3　U1 局所T1 再現手順　2026-12-26
+環境: Linux x86_64, Bash, Python 3.12（-B, assert有効）, Godot 4.3.stable.official.77dcf97d8
+GodotバイナリSHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd
+※U2以降の経済実走（T2 120更新 / B 60更新等）は予算承認待ちのため本手順には含まない。
+
+1. 5d-3 単体・起動拒否7例・実シーンA/B故障注入
+G=$(bash tools/godot/resolve_godot43.sh --check)
+BASE=(--mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=guard_v1 --mr5bb=background_v1 --mr5bb-factor=0.025 --mr5b2e1a2=reposition_v1)
+t=others/tests
+mkdir -p /tmp/gom_5d3_t1
+
+timeout 60 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_unit.gd
+for extra in \
+  "--mr5b2e1a5=infra8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5d3=dispatch" \
+  "--mr5b2e1a5=infra8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=arrival" \
+  "--mr5b2e1a5=infra8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=foo" \
+  "--mr5b2e1a5=infra8 --mr5b2e1a5d=i7 --mr5b2e1a5d3" \
+  "--mr5b2e1a5=infra8 --mr5b2e1a5d=i6 --mr5b2e1a5d3=dispatch" \
+  "--mr5b2e1a5=infra8 --mr5b2e1a5d=i5 --mr5b2e1a5d3=dispatch" \
+  "--mr5b2e1a5=legacy --mr5b2e1a5d3=dispatch"; do
+  read -r -a arr <<< "$extra"
+  timeout 60 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_fault.gd -- "${BASE[@]}" "${arr[@]}" --expect-reject
+done
+timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_fault.gd -- "${BASE[@]}" --mr5b2e1a5=infra8 --mr5b2e1a5d=i7 --trace=/tmp/gom_5d3_t1/A_t1.jsonl
+timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_fault.gd -- "${BASE[@]}" --mr5b2e1a5=infra8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --trace=/tmp/gom_5d3_t1/B_t1.jsonl
+
+2. 独立Python検算（自己試験＋T1トレースA/B）
+python3 -B ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_check.py --self-test
+python3 -B ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_check.py /tmp/gom_5d3_t1/A_t1.jsonl arrival
+python3 -B ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_check.py /tmp/gom_5d3_t1/B_t1.jsonl dispatch
+
+3. 既存 5d-2 / 5d 局所回帰（計5件）
+timeout 60 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d2_infra_origin_unit.gd
+timeout 60 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d_infra_queue_unit.gd
+for m in i6 i7 i8; do
+  timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d2_infra_origin_fault.gd -- "${BASE[@]}" --mr5b2e1a5=infra8 --mr5b2e1a5d=$m
+done
