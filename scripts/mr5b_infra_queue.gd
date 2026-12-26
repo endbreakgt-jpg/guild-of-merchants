@@ -1,6 +1,9 @@
 extends RefCounted
 
 const FLAG = "--mr5b2e1a5d"
+const PAY_FLAG = "--mr5b2e1a5d3"
+const PAY_ARRIVAL = "arrival"
+const PAY_DISPATCH = "dispatch"
 const WAIT = 7
 const MODES = ["i2", "i3", "i4", "i5", "i6", "i7", "i8"]
 const ORIGIN_MODES = ["i6", "i7", "i8"]
@@ -17,6 +20,18 @@ static func mode(args: PackedStringArray, freight: String) -> String:
             value = arg.get_slice("=", 1)
     if value.is_empty():
         return "i2"
+    return value
+
+
+static func payment_mode(args: PackedStringArray, freight: String, queue_mode_value: String) -> String:
+    var value := ""
+    for arg in args:
+        if arg == PAY_FLAG or arg.begins_with(PAY_FLAG+"="):
+            if freight != "infra8" or queue_mode_value != "i7" or value != "" or arg != PAY_FLAG+"="+PAY_DISPATCH:
+                return "invalid"
+            value = PAY_DISPATCH
+    if value.is_empty():
+        return PAY_ARRIVAL
     return value
 
 

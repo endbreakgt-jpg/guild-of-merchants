@@ -158,7 +158,8 @@ func _ready() -> void:
         $Status.text = startup_error
         return
     var freight := preload("res://scripts/mr5b_infra_config.gd").mode(OS.get_cmdline_user_args())
-    if preload("res://scripts/mr5b_infra_queue.gd").mode(OS.get_cmdline_user_args(), freight) == "invalid":
+    var queue_mode := preload("res://scripts/mr5b_infra_queue.gd").mode(OS.get_cmdline_user_args(), freight)
+    if queue_mode == "invalid" or preload("res://scripts/mr5b_infra_queue.gd").payment_mode(OS.get_cmdline_user_args(), freight, queue_mode) == "invalid":
         startup_error = "invalid infrastructure configuration"
         $Status.text = startup_error
         return
