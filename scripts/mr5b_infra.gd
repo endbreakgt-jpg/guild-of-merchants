@@ -30,7 +30,10 @@ func configure(w: World, factor := 1) -> bool:
     preserve = QueueRule.preserve_enabled(queue_mode)
     if queue_mode == "invalid" or not QueueRule.valid(roads,goods_filter,daily_factor,queue_mode):
         return false
-    origin_ledger = Plan.new_origin_ledger() if origin_mode else {}
+    if origin_mode:
+        origin_ledger = Plan.new_origin_ledger()
+    else:
+        origin_ledger = {}
     planner.refresh(roads,closed_edges)
     return true
 
@@ -189,10 +192,16 @@ func _build_origin_ticks(
         var src: String = okey.substr(sep + 1)
         if not current_roads.has(edge):
             return {"_invalid": true}
-        var prev_bal := 0 if prev_ledger.is_empty() or not prev_ledger.roads.has(edge) else Plan.settle_origin(prev_ledger, edge, src)
-        var added := 0 if edge in closed_edges else daily_factor * int(current_roads[edge].rank2)
+        var prev_bal := 0
+        if not prev_ledger.is_empty() and prev_ledger.roads.has(edge):
+            prev_bal = Plan.settle_origin(prev_ledger, edge, src)
+        var added := 0
+        if not edge in closed_edges:
+            added = daily_factor * int(current_roads[edge].rank2)
         var cap := maxi(160, 7 * added)
-        var overflow := 0 if edge in closed_edges else maxi(0, prev_bal + added - cap)
+        var overflow := 0
+        if not edge in closed_edges:
+            overflow = maxi(0, prev_bal + added - cap)
         var used := int(used_by_key.get(okey, 0))
         var closing := prev_bal + added - overflow - used
         var actual_closing := Plan.settle_origin(next_ledger, edge, src)

@@ -80,15 +80,37 @@ static func _ensure_road_state(ledger: Dictionary, edge: String, day: int) -> Di
             "last_day": day - 1,
             "open_day": 0,
             "unused_bal": 0,
-            "last_add": 0,
-            "last_cap": 160,
-            "segments": [],
+            "seg_start": 0,
+            "seg_add": 0,
+            "seg_cap": 160,
+            "has_seg": false,
         }
     return ledger.roads[edge]
 
 
+static func _flush_road_keys(ledger: Dictionary, edge: String, rs: Dictionary) -> void:
+    if not rs.has_seg:
+        return
+    var prefix := edge + "|"
+    var target_day := int(rs.open_day)
+    var seg_add := int(rs.seg_add)
+    var seg_cap := int(rs.seg_cap)
+    for okey in ledger.keys:
+        if not okey.begins_with(prefix):
+            continue
+        var rec: Dictionary = ledger.keys[okey]
+        var steps := target_day - int(rec.open_day)
+        if steps > 0:
+            rec.bal = mini(seg_cap, int(rec.bal) + steps * seg_add)
+            rec.open_day = target_day
+
+
 static func charge_origin(old: Dictionary, roads: Dictionary, closed: Array, factor: int, day: int) -> Dictionary:
-    var next: Dictionary = new_origin_ledger() if old.is_empty() else old.duplicate(true)
+    var next: Dictionary
+    if old.is_empty():
+        next = new_origin_ledger()
+    else:
+        next = old.duplicate(true)
     if next.get("unit_ticks", 16) != 16:
         return {}
     for id in roads:
@@ -99,15 +121,18 @@ static func charge_origin(old: Dictionary, roads: Dictionary, closed: Array, fac
         # Same-day re-invocation guard: never double-add.
         if rs.last_day == day:
             continue
-        rs.last_add = add
-        rs.last_cap = cap
         if not id in closed:
+            if rs.has_seg and (int(rs.seg_add) != add or int(rs.seg_cap) != cap):
+                _flush_road_keys(next, id, rs)
+                rs.seg_start = int(rs.open_day)
+                rs.seg_add = add
+                rs.seg_cap = cap
+            elif not rs.has_seg:
+                rs.seg_start = int(rs.open_day)
+                rs.seg_add = add
+                rs.seg_cap = cap
+                rs.has_seg = true
             rs.unused_bal = mini(cap, int(rs.unused_bal) + add)
-            var segs: Array = rs.segments
-            if segs.is_empty() or segs.back().add != add or segs.back().cap != cap:
-                segs.append({"start": rs.open_day, "end": rs.open_day + 1, "add": add, "cap": cap})
-            else:
-                segs.back().end += 1
             rs.open_day += 1
         rs.last_day = day
     return next
@@ -121,14 +146,10 @@ static func settle_origin(ledger: Dictionary, edge: String, origin: String) -> i
     if not ledger.keys.has(key):
         return int(rs.unused_bal)
     var rec: Dictionary = ledger.keys[key]
-    var bal: int = int(rec.bal)
-    var cur: int = int(rec.open_day)
-    if cur < int(rs.open_day):
-        for seg in rs.segments:
-            if seg.end > cur:
-                var steps: int = int(seg.end) - maxi(cur, int(seg.start))
-                bal = mini(int(seg.cap), bal + steps * int(seg.add))
-                cur = int(seg.end)
+    var bal := int(rec.bal)
+    var steps := int(rs.open_day) - int(rec.open_day)
+    if steps > 0 and rs.has_seg:
+        bal = mini(int(rs.seg_cap), bal + steps * int(rs.seg_add))
     return bal
 
 
@@ -194,7 +215,9 @@ static func allocate(
             if pass_index == 0 and first.has(v.buy):
                 continue
             var edge: String = v.path.edges[0]
-            var cap_key: String = origin_key(edge, v.src) if origin_mode else edge
+            var cap_key: String = edge
+            if origin_mode:
+                cap_key = origin_key(edge, v.src)
             var cost: float = v.ask+v.fee
             var units: int = v.size*unit_ticks
             if cost > v.bid:
@@ -286,7 +309,9 @@ func plan(
             var size: int = sizes[b.pid]
             var fee: float = 0.05*size*path.root_days
             var first_edge: String = path.edges[0]
-            var cap_key: String = origin_key(first_edge, s.city) if origin_mode else first_edge
+            var cap_key: String = first_edge
+            if origin_mode:
+                cap_key = origin_key(first_edge, s.city)
             if origin_mode and not origin_ledger.is_empty() and not capacity.has(cap_key):
                 capacity[cap_key] = settle_origin(origin_ledger, first_edge, s.city)
             if ask+fee > bid:

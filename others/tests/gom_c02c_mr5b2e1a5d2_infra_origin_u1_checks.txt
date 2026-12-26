@@ -30,8 +30,20 @@ GodotバイナリSHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2
   - 旧セーブ互換（save_to_slot(1) unsupported維持）
 - Day143契約参照回帰 (5c_infra_evaluation_r1.gd i4/i6): 各 R1 PASS
 - 既存回帰 (5a_transport i4 / 5d_fault i4): U2 PASS / held fault PASS
-- 既知の旧テスト仕様差（無改変・報告のみ）:
-  - others/tests/gom_c02c_mr5b2e1a5d_infra_queue_unit.gd L81 は 5d 時点で i6 を invalid として assert しているため、i6 追加後の 5d-2 では期待通り当該1行で Assertion failed（テスト本体は無改変）。
+- 既知の旧テスト仕様差（R1にて整合確認済み）:
+  - others/tests/gom_c02c_mr5b2e1a5d_infra_queue_unit.gd L80 の無効例のみ flag+"i6" -> flag+"i9" へ置換（#104固定版・監査期待値は無変更）。既存12件とは別枠で全項目実行し `5d PASS`（ERROR/Assertion failed 0件）。
+
+3b. R1 中間レビュー修正・追加検証（対象 3a0876a）
+- #1 履歴肥大化防止 (scripts/mr5b_infra_plan.gd):
+  - 累積 segments 配列を廃止し、各街道の単一有効区間スカラー（seg_start, seg_add, seg_cap, has_seg）に置換。
+  - 開通日に (add, cap) が変化した際のみ当該辺の既実体化キー（"<edge>|" 前方一致）を旧区間末まで _flush_road_keys() で清算して旧区間を破棄。封鎖中の変更では清算・残高切詰めなし。settle_origin() は O(1) ループなし。
+  - 連日ランク交替（60日間で毎開通日 5<->13 交替）＋封鎖/再開＋封鎖中ランク変更（3）＋長期未使用（C を45日目初実体化）＋類似辺ID（x と x2）を逐日参照計算と照合し、ledger.roads.x のキー数・var_to_bytes サイズが Day1〜60 で完全不変（segments なし）を確認（test_alternating_rank_bounded_history PASS）。
+- #2 旧5d単体試験整合 (gom_c02c_mr5b2e1a5d_infra_queue_unit.gd L80):
+  - i6 -> i9 の1点置換のみで全項目 `5d PASS`。既存12件＋旧5d単体1件＝計13件すべて PASS（ERROR/Assertion failed 0件）。
+- #3 コーディング規約 (AGENTS.md):
+  - 新規 unit/fault.gd のタブを4スペース化。
+  - mr5b_infra.gd（L33,192,193,195 相当）、mr5b_infra_plan.gd（L91,197,289 相当）、mr5b_infra_queue.gd（L28,32）の三項演算子をすべて明示 if/else へ置換。
+  - rg 検査で対象6ファイルのタブ・三項演算子 0件を確認（STYLE_OK_ZERO_TABS_ZERO_TERNARIES）。
 
 4. ET-3b（87ab1da）原本出力契約との照合・実走前ギャップ
 [充足]
@@ -41,10 +53,10 @@ GodotバイナリSHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2
 
 [取得不足・U2/U3前に整備が必要]
 1) トップレベル昇格（必須）: ET-3b R1 #2 は全日トップレベルに origin_ticks（必須5列）・blocked_edges（空配列[]含む）を要求する。既存 5d_run.gd は無改変とし、新 5d2_run.gd（継承）で row["origin_ticks"] / row["blocked_edges"] / row["capacity_unit"] および header.initial.launch.queue.capacity_unit を出力する必要がある。
-2) 非消費の日次乱数（取得不能・仕様通り報告）: Godot 4.3 のグローバルRNGを非消費観測できない（randi()追加は乱数列変更のため禁止）。U2/U3では footer.rng のみで終端照合し、ET-3b c01:daily_rng は「未実施」として扱う。
-3) 予約者owner（任意補助）: Dispatch.receipt(j) には owner 列がないため、ET-3b 予約者入替の直接検証を有効化する場合は 5d2_run.gd 出力コピー側で payer から補助付与する（本体・セーブ無改変）。
+2) 非消費の日次乱数（取得不能・仕様通り報告）: Godot 4.3 のグローバルRNGを非消費観測できない（randi()追加は乱数列変更のため禁止）。U2/U3では footer.rng のみで終端照合し、全日共通状態とは別判定、ET-3b c01:daily_rng は「未実施」として明示する。
+3) 予約者owner（任意補助・派生値）: Dispatch.receipt(j) には owner 列がないため、出力コピー側で payer から補助付与する場合は「派生値」と明記し独立照合の証拠としない。
 4) プロヴェナンス出力（必須）: 既存 5d_run.sh は JSONL と log のみ。U2/U3 用スクリプトで Git 外に run_id 別ディレクトリ・et3b-infra-v1 計画JSON（コードSHA、Godot版・バイナリSHA-256、サイズ・SHA-256）を保存する。
-5) 既存I5原本不在（要責任者判断）: 当環境に I5.jsonl が存在せず再生成も禁止。U3〜U4 での I5 実原本接続は現時点で「不在・未実施」。#104 確定CSV基準参照とするか、別途原本提供/再走許可を得るか判断が必要。
+5) 既存I5原本不在（R1にて方針確定・未実行）: 再確認して不在なら U3 で #104 固定条件の60更新1回のみ復元対象（今回のR1では実行しない）。ET専用列のための追加復元は禁止。
 
 5. U2〜U3 実行計画（未実施・承認後に着手）
 - 実行環境: Linux x86_64、Godot 4.3.stable.official.77dcf97d8、seed=40401、初期Day119、営業回送R1、無外乱

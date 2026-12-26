@@ -77,7 +77,7 @@ func _initialize():
         assert(Rule.mode([flag+mode,flag+mode],"infra8")=="invalid")
         for other in ["legacy","adjacent8"]:
             assert(Rule.mode([flag+mode],other)=="invalid")
-    for bad in [Rule.FLAG,flag,flag+"i6",flag+"i3=1"]:
+    for bad in [Rule.FLAG,flag,flag+"i9",flag+"i3=1"]:
         assert(Rule.mode([bad],"infra8")=="invalid")
     var roads := {"x":{"rank2":8},"y":{"rank2":8}}
     assert(not Rule.valid(roads,{"bad":11},1))

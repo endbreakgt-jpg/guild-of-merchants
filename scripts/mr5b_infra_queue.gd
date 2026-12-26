@@ -25,11 +25,15 @@ static func is_origin(value: String) -> bool:
 
 
 static func unit_ticks(value: String) -> int:
-    return 16 if is_origin(value) else 8
+    if is_origin(value):
+        return 16
+    return 8
 
 
 static func min_cap(value: String) -> int:
-    return 160 if is_origin(value) else 80
+    if is_origin(value):
+        return 160
+    return 80
 
 
 # Legacy (8-tick): i2/i4=1, i3/i5=2.
