@@ -1,4 +1,4 @@
-Guild of Merchants 引継（2026-12-18、main 8ae0cbb / #89 時点）
+Guild of Merchants 引継（本編記録は2026-12-18、#89時点。経済検証の運用は2026-12-26更新）
 運用は others/はじめに.txt。PRの状態と検証対象SHAは作業時に更新確認する。
 変更履歴・過去の実験値は archive/引継_2026-12-18_before_ENV.txt に保存。旧版の次工程・判定は流用しない。
 
@@ -77,4 +77,4 @@ G. イベント
 - 設計判断と結果レビューは原則元チャット、実装・検証は別ウインドウ。別担当へはPRと固有条件を渡す。main統合は責任者。
 - TEST INVのテスト品はplayer.cargoに入り、追加分のみ積載除外。保存スロットを分ける。
 - UIは責務と入力制御を先に成立させ、装飾は後から。
-- 経済検証は tests/economy_test_policy.txt。観測ビューアは tools/economy_observer/README.md。要約から必要な行を追い、監査は原データと独立検算で行う。
+- 経済検証は tests/economy_test_policy.txt。Economy Test Lab（ET-1〜3b、#108〜111）を導入済み。tools/economy_test_lab/README.md 冒頭で用途と入力形式を確認する。#106の実原本照合例は tests/gom_et3b_summary.txt。観測ビューアは tools/economy_observer/README.md。要約から必要な行を追い、監査は原データと独立検算で行う。
