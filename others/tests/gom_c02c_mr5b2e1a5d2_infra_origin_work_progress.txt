@@ -1,30 +1,30 @@
 MR-5b-2e-1a-5d-2　進捗　2026-12-26
 基準main 7f06935e68c31c13466115318bce682b4ea9f788
-作業 docs/phase4c02c-mr5b2e1a5d2-infra-origin-20261222（再開時head 2356ec5b5682abcd45a39971b15c863eb8eaf365）
+作業 docs/phase4c02c-mr5b2e1a5d2-infra-origin-20261222（開始head 3e7a279e93dc155e0f3f97a4cc174adaed720ee8）
 仕様 others/specs/gom_phase4c02c_mr5b2e1a5d2_infra_origin_spec_2026-12-22.txt
 検証 others/tests/gom_phase4c02c_mr5b2e1a5d2_infra_origin_test_2026-12-22.txt
-参照ET-3b: PR #111 SHA 87ab1da42f4e3ac5ca82e01559393a8fa0bf68d8（読取専用、#106取込・変更なし）
+参照ET-3b: PR #111 固定SHA 87ab1da42f4e3ac5ca82e01559393a8fa0bf68d8（読取専用・#106取込・変更なし）
 
 U0 完了（環境・原本・境界・ET-3b契約確認）
-- 作業ツリークリーン確認（未コミット作業なし）。Godot 4.3.stable.official.77dcf97d8 確認（SHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd）。
-- #104 確定集計CSV確認。既存 I5 原本 JSONL は当環境不在（再生成禁止のため未生成）。
-- ET-3b（87ab1da）出力契約との照合・ギャップ整理を gom_c02c_mr5b2e1a5d2_infra_origin_u1_checks.txt に記録。
+U1 完了（産地別16刻み輸送能力 I6/I7/I8・R1修正・T1 13/13 PASS、3e7a279 合格）
+U2 完了（非干渉120更新・短期回帰・計測差8更新）
+- gom_c02c_mr5b2e1a5d2_infra_origin_run.gd / _light.gd / _run.sh を整備（既存5d_run.gd無改変）
+- 120更新 T2（old101 vs new101）: `T2 PASS`（全日共通状態・digest・rng=197902706完全一致、ERROR 0）
+- 短期回帰 s2〜s5（8更新）: 既存5d replay + ledger + #104 daily.csv 先頭8日完全一致
+- i6計測ON/OFF・detail OFF（8更新）: 全日非時刻/非detail列・rng完全一致。日次非消費RNGは取得不能のため未実施
+- 先頭区間一致: I6[0..8] == i6_s[0..8] 完全一致
 
-U1 完了（産地別16刻み輸送能力 I6/I7/I8 実装・T1局所試験）
-- scripts/mr5b_infra_queue.gd / mr5b_infra_plan.gd / mr5b_infra.gd を更新（i2-i5後方互換維持、8/16刻み分離、遅延累積台帳、不変src事前検証、原子的コミット、ET-3b用 origin_ticks 5列生成）。
-- 新規T1試験: gom_c02c_mr5b2e1a5d2_infra_origin_unit.gd / _fault.gd
-- 実行結果（Godot 4.3ヘッドレス）: 12件すべて PASS（ERROR/Assertion failed 0件）: 5d2_unit, フラグ拒否4種, 5d2_fault(i6/i7/i8), Day143 r1(i4/i6), 5a_transport(i4), 5d_fault(i4)。
-- 旧5d単体テスト（gom_c02c_mr5b2e1a5d_infra_queue_unit.gd L81）は i6 を invalid 期待のため仕様差でFAIL（旧テスト無改変）。
+U3 完了（I5 1回復元・I6/I7自然走行・I8条件判定）
+- I5（原本不在のため#104固定条件60更新1回復元）: PASS 179、#104確定値（284/203/81/69/1949/75/219.41G）と完全一致
+- I6（60更新1回）: PASS 179（出荷238/最終211/未着27/待機14/遅延136/商機72/NPC+386.30G/実体化134）
+- I7（60更新1回）: PASS 179（出荷432/最終396/未着36/待機15/遅延94/商機81/NPC+366.97G/実体化157）
+- I8 条件判定: arr増(211>203)真 / opp減(72<75)真 / NPC現金増減(386.30<219.41)偽 → 未実施（対象外）
 
-R1 完了（中間レビュー指摘3件修正、対象 3a0876a）
-- #1 mr5b_infra_plan.gd: segments 履歴配列を廃止し単一有効区間スカラー（O(1)固定長）へ置換。加算/上限変更時のみ当該辺の既実体化キーを清算して旧区間破棄（封鎖中変更は切詰めなし）。60日連日ランク交替＋封鎖/再開＋長期未使用(45日)＋類似辺ID(x/x2)で逐日参照一致・道路状態バイト数不変を確認。
-- #2 gom_c02c_mr5b2e1a5d_infra_queue_unit.gd L80: i6 -> i9 の1点置換のみで全項目 `5d PASS`（既存12件と区別して記録）。
-- #3 規約適合: 新規unit/fault.gdのタブを4スペース化、infra/plan/queueの三項演算子をすべて明示if/elseへ置換（対象6ファイル違反0件）。
-- T1 回帰（Godot 4.3ヘッドレス）: 既存12件＋旧5d単体1件＝計13/13 PASS（ERROR/Assertion failed 0件）。
-- I5原本方針: U3で再確認して不在なら#104固定条件60更新1回のみ復元対象（本R1では未実行・ET専用列の追加復元禁止）。
+U4 完了（独立監査・集計CSV・ET-3b照合・提出文書）
+- gom_c02c_mr5b2e1a5d2_infra_origin_audit.py で I5/I6/I7 全件の独立監査（94,700G/現物/予約/預託/origin_ticks 5列/繰越/封鎖凍結/不変src/7日以上同一キー追越0）確定 PASS
+- 13集計CSV出力および再生成 sha256sum 完全一致（DETERMINISTIC_REGEN_PASS）。全30街道・遠隔固定6組(#104実値 6/6)確認
+- ET-3b（87ab1da 読取専用別ツリー）で i6_s vs i6_quiet・I6 60d・I7 60d を照合。capacity_ledger（6,182/7,249件）と c03:windows（12/12）等OK。c02:reservations のみ非背景直送予約（PR059等）の extra で NG（#111側前提差として報告、ET-3b無改変）。
+- summary / checks / reproduce 登録完了。巨大原本は Git 外 /tmp/gom_5d2_runs/ で保全中。
 
-停止点（中間再レビュー待ち）
-- U2 未着手　回帰・計測非干渉（本依頼外。5d2_run.gd整備・承認後に実施）
-- U3 未着手　I5復元判定・I6/I7走行・I8条件判定（本R1では未実行）
-- U4 未着手　独立監査、集計、採用候補、レビュー準備
-- 次の再開点: R1再レビューによる実走可否判定後。
+停止点（レビュー待ち）
+- 本PR #106 の全工程 U0〜U4 完了。正式採否・5d-3/5e/5f・T3/T4・#111側のreservations前提修正・main統合は責任者判断待ち。
