@@ -1,0 +1,37 @@
+ET-3b U0〜U2 中間提出要約　2026-12-26
+対象PR: #111（Draft維持） / ブランチ: tools/et3b-infra-audit-20261226
+基準main: ccce3430de9aff0ad7aad76d02b71902cca365db / 開始head: 702f49b64c59085ea0fc8d19d18602945289c15c
+参照PR（読取専用・無変更）: #106 head 2356ec5b5682abcd45a39971b15c863eb8eaf365
+
+1. 実施範囲と予算実績
+- 実施済み: U0（対応表・境界・#106取得項目）、U1（専用CLI infra-audit・変換/比較・模擬原本）、U2（変異試験・既存5c Escrow照合）
+- 未実施（別依頼・#106再開後のみ）: U3（実原本接続）、U4（#106独立監査との実データC03突合）
+- ET-3b 実走数: Godot版確認=0 / 起動=0 / 新規経済更新=0 / 再利用数=0
+- AI使用量削減率・回避走行数: 未測定（実案件接続前の模擬段階のため）
+
+2. 実装内容（Python 3.11+ 標準ライブラリのみ / 禁止importなし）
+- 新規サブパッケージ: tools/economy_test_lab/infra_audit/（8ファイル, 3103行）
+  - __init__.py / constants.py / plan.py / io_stream.py / c01.py / c02.py / c03.py / engine.py
+- 入口追加: tools/economy_test_lab/cli.py（+5/-1行）に infra-audit サブコマンドを追加
+- 既存契約維持: ET-1/ET-2/ET-3a（audit fixture限定）、既存44試験、ゲーム本体、マスター、既存監査、CI は無改変
+- 模擬原本: tools/economy_test_lab/examples/et3b_infra_minimal.json + fixtures/et3b_minimal/（data_class=fixture明示）
+- 追加試験: tools/economy_test_lab/tests/test_et3b.py（10試験、650行）
+- 文書: tools/economy_test_lab/README.md（ET-3b対応表・#106取得項目追記）
+
+3. 検証結果
+- 最小模擬スモーク: exit_code=0, OK=30/30, NG=0, 未実施=0, 対象外=0, summary.txt=40行, 34.53ms
+- 全体回帰試験: python3 -B -m unittest discover -s tools/economy_test_lab/tests -v -> Ran 54 tests in 39.335s / OK
+  - 既存44件（test_et1:21, test_et2:13, test_et3a:10）無改変OK
+  - 新規10件（test_et3b: U1 5件 + U2 5件・9サブテスト変異＋5c Escrow照合）OK
+- 隔離/異常系: 同一・親子・symlink・既存out・未知形式・I6へ8ticks混在 -> すべてexit 2
+- 証拠不足/由来不一致: 原本欠落・旧監査raw hash不一致・全日乱数欠落(footer.rngのみ)・terminal_only・next_rng_state/output混在 -> exit 3
+- 意図的方式差: I5対I7はc01:daily_state/daily_rngを対象外化（状態一致を課さない）
+- 検出確認: 120更新途中乖離＆再収束(day150->152)、8更新未知差分、日欠落、中継/待機/翌窓繰越(120-139->140-144)、
+  封鎖時変動、予約者入替、決済重複、中継時出荷元変更、残高不足(負残)、既実体化キー欠測、旧集計1件差 -> 期待exit 1/3と初差・元行一致
+- 既存監査照合: gom_c02c_mr5b2e1a5c_infra_evaluation_audit.Escrow と同一模擬JSONLで照合
+  - 正常OK・決済重複NG・予約欠落NGで双方一致。予約者入替/出荷元変更/封鎖凍結/16刻みorigin_ticksは5c非対応（ET-3bで補完）
+
+4. 保証範囲と次工程（中間レビュー待ち）
+- 本結果の保証範囲は模擬データ(fixture)接続検証のみ。実案件(#106 MR-5b-2e-1a-5d-2)のT2/C01〜C03合格を含まない。
+- #106側へ渡す取得項目（条件別メタデータ、16刻みorigin_ticks/blocked_edges、非消費日次RNG、legacy_audit）はREADME.mdに明記済み。
+- U3〜U4・#106再開・mainマージは未実施。本Draft PR #111の中間レビュー後に次指示を待つ。

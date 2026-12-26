@@ -1,0 +1,40 @@
+ET-3b U0〜U2 再現手順　2026-12-26
+環境: Python 3.11+（標準ライブラリのみ、検証環境 Python 3.12）、Godot起動不要（0回）
+
+1. 最小模擬データでの公開CLI実行（出力先はリポジトリ外の新規ディレクトリを指定）
+python3 -B -m tools.economy_test_lab infra-audit \
+  --plan tools/economy_test_lab/examples/et3b_infra_minimal.json \
+  --out /tmp/et3b_smoke \
+  --json
+
+期待結果:
+- 終了コード: 0
+- godot_runs: 0 / new_updates: 0 / reuse_count: 0
+- check_counts: total=30, OK=30, NG=0, 未実施=0, 対象外=0
+- /tmp/et3b_smoke/summary.txt が 80行以内（実測 40行）
+- /tmp/et3b_smoke/manifest.json が最後確定し、artifact_sha256 が他4出力ファイルと一致
+
+2. ET-3b U1/U2 単体・変異・既存5c Escrow照合試験のみ実行
+python3 -B -m unittest tools/economy_test_lab/tests/test_et3b.py -v
+
+期待結果:
+- Ran 10 tests ... OK（終了コード 0）
+
+3. Economy Test Lab 全件回帰試験（既存44件無改変＋ET-3b 10件）
+python3 -B -m unittest discover -s tools/economy_test_lab/tests -v
+
+期待結果:
+- Ran 54 tests ... OK（終了コード 0、実測 39.335s）
+
+4. 差分・境界・禁止import確認
+git diff --check
+git diff 702f49b64c59085ea0fc8d19d18602945289c15c -- \
+  tools/economy_test_lab/tests/test_et1.py \
+  tools/economy_test_lab/tests/test_et2.py \
+  tools/economy_test_lab/tests/test_et3a.py \
+  tools/economy_test_lab/audit/ \
+  tools/economy_test_lab/runner/
+rg -n "import subprocess|import urllib|import http|import socket" tools/economy_test_lab/infra_audit/
+
+期待結果:
+- 差分エラーなし、既存範囲差分0行、禁止importなし

@@ -1,15 +1,24 @@
 ET-3b　2026-12-26　基準main ccce3430de9aff0ad7aad76d02b71902cca365db / 開始head 702f49b64c59085ea0fc8d19d18602945289c15c
 作業 tools/et3b-infra-audit-20261226　PR #111（Draft維持）　ET-3b追加実走予算 Godot=0 / 更新=0
 
-U0 完了（対応表・境界確認・#106取得項目整理）
-- 基準SHA/変更境界確認: main=ccce3430de9aff0ad7aad76d02b71902cca365db、作業開始head=702f49b64c59085ea0fc8d19d18602945289c15c
-- #106参照（読取専用）: PR #106 head 2356ec5b5682abcd45a39971b15c863eb8eaf365（5d2仕様・補遺2026-12-26確認、変更・再開なし）
-- 5d継承元確認: 5d_infra_queue_run.gd -> 5b2e1a2 -> 5b2e1 -> 5b2d -> 5b2a
-- 既存監査確認: 5a/5c/5d audit（読取専用参照、無改変）
-- README.md へ ET-3b 対応表（原本キー→単位→変換→検査ID→不足時の扱い）、#106 取得項目、最小入力例案内を追加
-- 既存原本なしのため実原本の生成は未実施（模擬データのみU1〜U2で作成）
+U0 完了（SHA: f5c93b7）
+- 基準SHA/変更境界確認、#106（PR head 2356ec5b 読取専用）、5d run.gd継承元・5a/5c/5d監査を確認
+- tools/economy_test_lab/README.md へ原本キー→単位→変換→検査ID→不足時の扱い対応表、#106取得項目、最小入力例案内を追加
+- 既存原本不在のため生成なし
 
-U1 進行中（専用CLI infra-audit・変換/比較・模擬原本）
-U2 未着手（C01/C02/C03 変異試験・既存監査照合）
-U3 未実施（#106実原本接続、別依頼・#106再開後のみ）
-U4 未実施（#106独立監査との実データC03突合、別依頼・#106再開後のみ）
+U1 完了（専用CLI infra-audit・変換/比較・模擬原本）
+- tools/economy_test_lab/infra_audit/（8ファイル）と cli.py 入口（+5/-1行）を新規実装
+- 既存ET-1/ET-2/ET-3a・既存44試験・本体・マスター・既存監査・CI は無改変
+- 最小模擬データ tools/economy_test_lab/examples/et3b_infra_minimal.json + fixtures/et3b_minimal/ を作成（data_class=fixture）
+- 決定性・入力不変・隔離exit 2・証拠不足/hash不一致/footerのみexit 3・terminal_only・RNG状態/出力分離・I5対I7対象外をtest_et3b.pyで確認
+
+U2 完了（C01/C02/C03 変異試験・既存5c Escrow照合・全体回帰）
+- 120更新途中乖離＆再収束、8更新許可時刻差/未知差分/日欠落、中継/待機/翌窓到着繰越、2産地同街道、封鎖時変動、予約者入替、決済重複、中継時出荷元変更、残高不足(負残)、既実体化キー欠測、台帳/予約明細欠落、旧集計1件差を公開CLIで検証
+- gom_c02c_mr5b2e1a5c_infra_evaluation_audit.Escrow と同一模擬JSONLで照合し、非対応範囲を gom_et3b_checks.txt へ記録
+- 全54試験 OK（39.335s）、スモーク 30/30 OK（summary.txt 40行, 34.53ms）
+- gom_et3b_{summary,checks,reproduce}.txt を作成
+
+停止点（中間レビュー待ち）
+- 本PR #111 は Draft のまま維持し、U0〜U2完了時点で停止。
+- 未達・後続: U3（#106実原本接続）・U4（#106独立監査との実データC03突合）は未実施（別依頼・#106再開後のみ）。
+- 次の開始点: 中間レビュー指摘があれば同一ブランチで対応、承認後は #106 再開・原本生成後に U3 から着手。

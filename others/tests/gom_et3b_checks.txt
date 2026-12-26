@@ -1,0 +1,48 @@
+ET-3b U0〜U2 検査マトリクス　2026-12-26
+区分: 模擬データ(fixture)検証結果。実原本(data_class=real)およびU3/U4はすべて未実施。
+
+[U0 準備・境界]
+- 基準SHA/変更境界確認: OK (main=ccce3430, start=702f49b6, 既存44試験・audit/runner/本体/既存監査/CI 無改変)
+- #106参照確認(読取専用): OK (head=2356ec5b, 5d2仕様・補遺2026-12-26確認、変更なし)
+- 5d run.gd継承元確認: OK (5d -> 5b2e1a2 -> 5b2e1 -> 5b2d -> 5b2a)
+- 原本キー対応表・#106取得項目・最小入力例: OK (tools/economy_test_lab/README.md)
+- 実原本の未生成維持: OK (既存原本不在のため生成なし)
+
+[U1 専用CLI・隔離・変換/比較]
+- 最小fixtureスモーク (c01/c02/c03): OK (exit 0, 30/30 OK, summary.txt 40行<=80行)
+- 別out再分析の決定性・入力ツリー不変・絶対パス/生ログ非漏洩: OK (test_u1_minimal_fixture_determinism_and_immutability)
+- 同一/親子/symlink/既存out/未知raw_format/I6+8ticks混在: OK (すべて exit 2, test_u1_isolation_and_format_errors_exit_2)
+- 原本欠落 / legacy_audit raw hash不一致 / footer.rngのみ: OK (すべて exit 3, test_u1_evidence_errors_exit_3)
+- terminal_only原本でc01:terminal=OKかつdaily_state/daily_rng=未実施(exit 3): OK (test_u1_terminal_only_and_rng_separation)
+- next_rng_state対next_rng_output混在拒否(未実施・exit 3): OK (test_u1_terminal_only_and_rng_separation)
+- 意図的方式差(I5対I7)でc01:daily_state/daily_rng=対象外: OK (test_u1_intentional_mode_diff_i5_vs_i7)
+
+[U2 変異試験（変異後SHA-256・size_bytes再計算・公開CLI）]
+- 120更新 途中のみ状態/次乱数乖離(day150-151)と再収束(day152): OK (exit 1, first_diff.day=150, candidate_line=32, reconverged_day=152)
+- 8更新 許可済み時刻差(timing.us): OK (exit 0, excluded_diff_count=8)
+- 8更新 未知差分(day124): OK (exit 1, first_diff.day=124, candidate_line=6)
+- 8更新 日欠落(day125): OK (exit 1, c01/c02 day_continuity NG, first_diff.day=125)
+- 中継・待機・翌窓到着繰越(120-139 -> 140-144): OK (exit 0, carry_in_pending=1 検証)
+- 同一街道2産地(RT01|RE0001, RT01|RE0004) 残高式整合: OK (最小fixture 22件検査NG=0)
+- 封鎖時変動(blockade_freeze_violation, day123 line5): OK (exit 1)
+- 予約者入替(reservation_owner_swap, day120 line2): OK (exit 1)
+- 決済重複(duplicate_settlement, day124 line6): OK (exit 1)
+- 中継時出荷元変更(origin_changed_on_relay, day121 line3): OK (exit 1)
+- 残高不足/負残(negative_capacity_balance, day120 line2): OK (exit 1)
+- 既実体化キー欠測(missing_previously_materialized_origin_key, day122 line4): OK (exit 1)
+- origin_ticks台帳欠落(明細不足): OK (exit 3, 未実施)
+- receipts明細欠落(明細不足): OK (exit 3, 未実施)
+- 旧集計だけ1件差(legacy_off_by_1, day127 line9): OK (exit 1, expected_new=2, legacy_reported=3)
+
+[既存監査との照合結果と非対応理由]
+- 対象: others/tests/gom_c02c_mr5b2e1a5c_infra_evaluation_audit.py の Escrow クラス（同一 baseline.jsonl を入力）
+  - 正常例: 双方 OK
+  - 決済重複: 双方検出（5c=AssertionError / ET-3b=exit 1 duplicate_settlement）
+  - 予約欠落: 双方検出（5c=KeyError / ET-3b=exit 1 receipts_keys_mismatch_bg）
+  - 非対応（5c側）: 予約者入替（5c Escrow.step は ticket['owner'] を検証しない）、中継時出荷元変更（received.edges の src を検証しない）、封鎖時凍結（blocked_edges 非入力）、I6/I7 の16刻み産地別 origin_ticks 残高式（5c対象外）
+  - 非対応（ET-3b模擬段階の既存5a/5d full verify）: gom_c02c_mr5b2e1a5d_infra_queue_audit.read()/replay() および 5a ledger() は実世界の全30街道・rank・book・94,700G初期状態・固有digestを前提とするため、小型人工fixtureには直接適用不可（U3〜U4の実原本接続時に照合予定）。
+
+[未実施項目（U3〜U4）]
+- #106 実原本(I5/I6/I7、該当時I8)への C01/C02/C03 接続・照合: 未実施
+- 20更新窓×60更新自然走行での実データ新旧突合: 未実施
+- Windows実機実行確認: 未実施
