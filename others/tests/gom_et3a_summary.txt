@@ -1,0 +1,36 @@
+ET-3a Economy Test Lab 全日比較・独立検算エンジン サマリー（2026-12-23）
+ブランチ: tools/et3a-economy-audit-20261223 / PR: #110
+基準main: 6cd0d8b88efad9cabf52111ca08c78de302c403c（#107/#109統合後）
+開始head: 8c4e0c879f30e30ce58ef15278bf3c165271a508
+実装SHA: a9c41dee05f1d04e6d34d0cc050d8413742eadae（R1修正後）
+参照のみ: #106 caa6eee2e1ca744f066664887da3887dfe4d6d4f（取り込みなし）
+
+1. 目的・環境・実行負荷
+- 既存実行管理(ET-2)から分離した読取専用 `audit` サブコマンド（`schema=et3-audit-v1`）を
+  `tools/economy_test_lab/audit/` へ実装。Python 3.12.16（標準ライブラリのみ、Linux Ubuntu 24.04）。
+- **Godot起動 0（版確認含む）・新規経済更新 0・Git操作なし・通信なし**。
+- 全自動試験: `unittest` **44/44 OK (32.108s)**（ET-1/ET-2既存34件無改変＋ET-3a模擬10件／R1公開CLI回帰2件含む）。
+- 同梱最小例CLI実測（`et3a_audit_minimal.json`）: `exit=0`, 23/23検査OK, 処理時間 `31.42ms` /
+  再分析 `31.11ms`, 入力 `15,213B`, 出力4ファイル計 `24,035B`, `summary.txt` `39行`, `checks.json` byte一致。
+
+2. 作業単位・検証判定（詳細: others/tests/gom_et3a_checks.txt）
+- U0 既存監査対応（5a/5c/5dと不足列4点）＆最小入力例・独立期待値固定: OK
+- U1 公開CLI（日本語・空白・相対参照・厳密JSON stdout・`summary<=80行`・形式不正`2`・欠落/hash不一致`3`・入力不変）: OK
+- U2 C01模擬（120更新全日一致・8更新計測/detail比較・Day150在庫差/Day151次RNG差の再収束検出・個別異常5種・seed違い・終端のみ資料拒否）: OK
+- U3 C02模擬（基本A/B例・分納/中継/期末未着/予約解除例・計画SHA再計算後の6変異＋R1予約owner/解除出荷ID照合）: OK
+- U4 全44件回帰・別out再分析一致・`git diff --check`・境界確認・原本不変: OK
+- 実案件C01〜C03（#106原本接続・実T2・既存監査との実一致照合・人工故障突合）: **未実施（ET-3b対象）**。
+- 比較対象のない削減率・AIリソース削減率: **未測定**。
+
+3. 5a/5c/5d 照合単位・不足列（詳細: tools/economy_test_lab/README.md）
+- 照合許容差（途中丸めなし）: 金額 `G` は絶対差 `1e-7`（5a `eq` 準拠）、物量・予約 `qty` は `1e-8`（5a/5d準拠）。
+- 既存出力の不足列: ①日次行の非消費 `next_rng`（既存は末尾 `footer.rng` のみ）、②背景 `bg` の明示的
+  `escrow_id`/`settlement_id`/`delivery_id`（分納識別）、③予約変更履歴列（`reserve`/`release`）、
+  ④#106固有の出荷元キー別容量台帳。
+
+4. 保証範囲・ET-3b（#106）引渡し条件
+- **3a合格は登録済み模擬形式（`data_class=fixture`）のみを対象とし、実案件C01〜C03の実データ保証を含みません。**
+- `#106` 担当は原本削除前に同一環境で照合できるよう、対象SHA・起動設定・終了記録・原本SHA-256・
+  既存監査結果と原本の対応を保全すること（原本はGit外。不在時は未実施とし無断再生成しない）。
+- 60更新をT3と呼ばない。T3/T4は正式採用検討時に別判断。指標採否・期待値の自動変更なし。
+- 再現手順: `others/tests/gom_et3a_reproduce.txt` 参照。ET-3b未着手、`main` 未マージ。
