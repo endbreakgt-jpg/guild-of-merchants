@@ -162,3 +162,55 @@ python3 -B -m tools.economy_test_lab audit \
 
 - `#106` 担当は原本削除前に同一環境で照合できるよう、**対象コード SHA・起動設定・実行終了記録・原本 JSONL/ログの SHA-256・既存監査結果と原本の対応**を保全してください（巨大原本は Git 非登録）。
 - ET-3b では同一原本を既存監査と本ツール（専用変換アダプタ経由）の双方へ渡し、判定・初差・集計値を突合します。原本が不在の場合は `未実施` とし、無断での再走・再生成や指標採否・期待値の自動変更は行いません（60更新走行を T3 と呼ばず、T3/T4 は正式採用検討時に別途判断）。
+
+## ET-3b: 実原本接続・旧監査照合（`infra-audit` / `schema = "et3b-infra-v1"`）
+
+`#106`（`MR-5b-2e-1a-5d-2`）の `5d` / `5d2` 形式原本 JSONL・実行ログ・旧監査集計を**読取専用・逐次処理**で照合する専用入口です。既存の `audit`（ET-3a `et3-audit-v1` / `fixture` 限定）は無改変のまま維持します。
+
+- **ET-3b 予算**: Godot 版確認・起動・新規経済更新は**常に 0**。Git 操作・ネットワーク通信・任意スクリプト実行なし。
+- **対象範囲（U0〜U2 先行実装時点）**: 模擬データ（`data_class: "fixture"`）で接続検証済み。実データ（`data_class: "real"`）は `#106` U2〜U4 の原本生成後の U3〜U4 で接続します。
+- **5d `run.gd` 継承関係（U0 確認済み）**: `5d_infra_queue_run.gd` → `5b2e1a2_carrier_position_run.gd` → `5b2e1_staple_diagnosis_run.gd` → `5b2d_logistics_evaluation_run.gd` → `5b2a_relay_foundation_run.gd`（`5a`/`5c`/`5d` 監査は読取専用で参照、無改変）。
+
+```bash
+python3 -B -m tools.economy_test_lab infra-audit \
+  --plan tools/economy_test_lab/examples/et3b_infra_minimal.json \
+  --out /tmp/et3b_out \
+  --json
+```
+
+### 原本キー → 単位 → 変換 → 検査 ID → 不足時の扱い（U0 対応表）
+
+| 原本キー（`5d-jsonl-v1`） | 単位 | ET-3b 内部変換 | 検査 ID | 不足・異常時の扱い |
+| --- | --- | --- | --- | --- |
+| `header.seed`, `header.initial.day`, `header.initial.launch.queue` | 整数 / 設定辞書 | 計画の `seed`/`initial_day`/`settings` と突合。`I2〜I5`=8刻み/サイズ、`I6〜I8`=16刻み/サイズ（混在拒否） | `c01:provenance`, `c02:*:capacity_ledger` | 計画と不一致または単位混在 → 終了値 `2`（形式/契約）または `3`（由来不一致） |
+| `header.master.fingerprint`, `header.geo` | 64桁16進 | 計画の `master_fingerprint` / `geo_fingerprint` と照合 | `c01:provenance` | 不一致 → `未実施` / 由来不一致（終了値 `3`） |
+| `daily.day`, `shipment.day`, `received.day` | 絶対日（整数） | `day = initial_day + i`, `shipment.day = day - 1`, `received.day = day` を逐次検証 | `c01:day_continuity`, `c02:*:day_continuity` | 欠番・重複・逆順・日付不整合 → `NG`（終了値 `1`、初差日と元行番号記録） |
+| `daily.*`（除外パス以外） | JSON 値 | 事前登録済み時刻系（`timing.*`, `us`, `elapsed` 等）および `next_rng*` を除き逐次比較。乖離後の再収束日も追跡 | `c01:daily_state`, `c01:excluded_diff` | 未知差分 → `NG`（終了値 `1`、初差・元行記録）。意図的方式差（例: `I5` 対 `I7`）は `対象外` |
+| `daily.next_rng_state` / `next_rng_output` ＋ `rng_stage`, `rng_generator`, `rng_consuming` | 内部状態 / 出力整数 | **生の内部状態と次出力値を別キーで厳密分離**。両側とも非消費・同段階・同生成器の場合のみ全日比較 | `c01:daily_rng` | `footer.rng` のみ・片側欠落・消費観測 → `未実施`（終了値 `3`、補完禁止）。不一致 → `NG`（終了値 `1`） |
+| `footer.complete`, `footer.day`, `footer.rng`, `footer.digest` ＋ log `PASS`/`ERROR` | 真偽 / 整数 / 64桁 | 終端日・最終 digest・最終 rng・ログの `ERROR` 件数 0・`PASS <final_day>` を照合 | `c01:terminal` | 終端のみ原本（`terminal_only`）でも照合可。ログ不一致/ERROR → `NG`（終了値 `1`） |
+| `shipment.jobs[*]`（`job_id`, `src`, `dest`, `pid`, `quantity`, `size`, `goods`/`ask`, `fee`, `freight`, `reserved_goods`, `payer`） | 個 / G / サイズ | 初回出荷として登録。契約時売手都市 `src` を原出荷元として固定。買手預託残高 `escrow[src] += goods` | `c02:*:jobs_and_flow`, `c02:*:origin_immutability`, `c02:*:escrow_and_settlement` | `job_id` 重複・負額・出荷元欠落/不正 → `NG`（終了値 `1`） |
+| `shipment.resumed[*]`（`job_id`） | ID 列 | 待機からの再出発として計上（初回出荷・最終着荷に加算しない） | `c02:*:jobs_and_flow` | 未知 ID / 重複再出発 → `NG`（終了値 `1`） |
+| `received.edges[*]`（`[job_id, edge_id, from_city, to_city, ...]` または辞書形式） | ID / G | 中継辺通過として計上（最終着荷と区別）。辞書形式の `src`/`origin` が原出荷元と一致することを検証 | `c02:*:jobs_and_flow`, `c02:*:origin_immutability` | 中継時の出荷元変更 → `NG`（終了値 `1`、初差・元行記録） |
+| `received.jobs[*]`（`job_id`, `src`, `dest`, `pid`, `quantity`, `goods`, `eta`, `reserved_goods`） | 個 / G / 日 | 最終着荷として計上。買手預託を解除し売手へ支払（二重決済を拒否）。`src` 固定を検証 | `c02:*:jobs_and_flow`, `c02:*:escrow_and_settlement`, `c02:*:origin_immutability` | 未出荷着荷・二重決済・預託/元本不一致・出荷元変更 → `NG`（終了値 `1`） |
+| `bg[job_id]`（`state`, `src`, `dest`, `pid`, `quantity`, `eta`, `reserved_goods`） | 個 / G / 日 | 期末未着（`transit`＋`waiting`）として日次連続性 `sent - arrived == pending_end - pending_prev` を検証 | `c02:*:jobs_and_flow`, `c02:*:escrow_and_settlement` | 収支不一致・`src` 変更・`eta<=day` → `NG`（終了値 `1`） |
+| `receipts[job_id]`（`remaining`, `eta`, `city`, `pid`, 任意 `owner`）＋ `protected` | 個 / 日 / ID | 買手到着予約（`receipts`）と売手保護在庫（`protected`）を分離し現物へ再加算しない | `c02:*:reservations` | 予約欠落・余剰・数量/都市/商品/予約者(`owner`)入替 → `NG`（終了値 `1`） |
+| `funds`（`player`, `private`, `public`） | G | 総額（`94,700G` 等）だけで合格にせず、所有者別負残禁止・預託込み整合を検証（明細欠落時は純増減のみ） | `c02:*:escrow_and_settlement` | 負残高・不整合 → `NG`（終了値 `1`）。所有者別明細不足 → `未実施`（終了値 `3`） |
+| `origin_ticks`（キー `edge_id\|origin_city_id` ごとに `prev`, `added`, `overflow`, `used`, `closing`, 任意 `materialized`）＋ `blocked_edges` | 16刻み/サイズ（`I6〜I8`） | `prev + added - overflow - used == closing`、負残禁止、`used == 16 * Σsize(辺出発)`、封鎖時変動禁止。未実体化と欠測を分離 | `c02:*:capacity_ledger` | 式不一致・負残・封鎖時変動・出発ありキー欠落 → `NG`（終了値 `1`）。`I6〜I8` で台帳自体欠落 → `未実施`（終了値 `3`） |
+| `shipment.ticks`（無向街道 ID → 残刻み） | 8刻み/サイズ（`I2〜I5`） | `I2〜I5` の街道共有枠。日次残高非負と出発控除を確認（産地別列は要求しない） | `c02:*:capacity_ledger` | 負残・欠落 → `NG`（終了値 `1`）/ 補助明細なし → `未実施`（終了値 `3`） |
+| `legacy_audit` JSON（`auditor_version`, `target_raw_sha256`, `verdict`, `totals`, `windows`, `first_diff`） | 件数 / G / 判定 | 同一 `target_raw_sha256` の場合に全期間・20更新窓（前窓末未着を繰越）で新旧突合。旧集計のみの項目は `集計一致` と明示 | `c03:provenance`, `c03:full_period`, `c03:windows` | `target_raw_sha256` 不一致 → 終了値 `3`。件数/判定/初差不一致 → `NG`（終了値 `1`） |
+
+### `#106`（`MR-5b-2e-1a-5d-2`）側へ引き渡す取得項目（実案件接続前に確認必須）
+
+1. **条件別プロヴェナンス**: `run_id`, `baseline_code_sha`, `target_code_sha`, `observer_code_sha`, `godot_version`（完全版文字列）, `godot_binary_sha256`, `seed`, `initial_day`（`119`）, `updates`（U2=`120` or `8` / U3=`60`）, `settings`（`mode`, `factor`, `preserve`, `threshold`, `instrumentation.enabled`, `instrumentation.detail`, `capacity_unit`）, `master_fingerprint`, `geo_fingerprint`, `exit_code`, `pass_day`, `error_count`, `final_digest`, `final_rng`。
+2. **原本ファイル参照（相対パス・byte サイズ・SHA-256）**:
+   - `raw_jsonl`: 原本 JSONL（Git 外保全）。`I6〜I8` では 16刻み/サイズ単位の `origin_ticks`（`edge_id|origin_city_id` ごとの `prev`/`added`/`overflow`/`used`/`closing`）および `blocked_edges` を含むこと。
+   - `run_log`: `Godot` 完全版・`autonomy PASS <day>`・`ERROR` 行の確認用ログ。
+   - `aux_observations`（任意）: 別ファイルに出力した補助観測がある場合のみ。
+   - `legacy_audit`（C03 用）: 旧監査の版・判定・全期間/20更新窓集計・`first_diff`・対象原本の `target_raw_sha256`。
+3. **非消費の日次乱数観測**: `c01:daily_rng` の全日照合を有効にする場合のみ、既存乱数列を変えない非消費観測（`next_rng_state` または `next_rng_output`, `rng_stage`, `rng_generator`, `rng_consuming: false`）を両側同段階で出力すること。**取得不能な場合は観測用 `randi()` を追加せず `footer.rng` のみで終端照合とし、`c01:daily_rng` は `未実施` として報告**します。
+4. **未実体化キーの表現**: `#106` の遅延実体化において、未利用で生成されていない `(edge_id, origin_city_id)` は出力省略して構いません（ET-3b は「未利用＝未実体化」と「出発あり・既実体化後の消失＝欠測」を区別します）。
+
+### 最小入力 JSON 例
+
+同梱の [`examples/et3b_infra_minimal.json`](examples/et3b_infra_minimal.json) を参照してください（`data_class: "fixture"`, `raw_format: "5d-jsonl-v1"`, `check_scopes: ["c01", "c02", "c03"]`）。終了値優先順位は `2（形式/IO/隔離） -> 1（不一致/完備範囲欠落） -> 3（証拠不足/由来不一致） -> 0（要求全件成功）` です。
+
