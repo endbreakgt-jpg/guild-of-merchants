@@ -20,8 +20,19 @@ U1 完了（実装・局所T1検証・新規経済走行0・更新0）
   - 既存 `5d-3`/`5d-2` 回帰4件（`5d3_unit`, `5d3_fault dispatch`, `5d2_unit`, `5d2_fault i7`）PASS
 - 詳細・再現手順: `gom_c02c_mr5b2e1a5e_infra_goods_u1_checks.txt` / `_reproduce.txt`。
 
-停止点（U2以降 実走予算承認待ち）
-- 新規経済走行: 0 / 更新: 0。
-- 案1（推奨・`#113 B`＆`old101`再利用）: 新規4走・196更新（T2 120u + E18 60u + E18_quiet 8u + E18_light 8u、約25〜30分 / ~500 MB）。
-- 案2（同一SHAでE8再走要時）: 新規5走・256更新（案1 + E8_5e 60u、約33〜38分 / ~660 MB）。
-- 正式採用・5f・T3/T4・mainマージは保留。PR #114 Draft 維持。
+U2 完了（独立検算強化・T2 120u・E18 計測差/light 8u）
+- 承認予算: 案1 新規4走・196更新 / 実績: 新規4走・196更新（超過0・異常停止0）。
+- `gom_c02c_mr5b2e1a5e_infra_goods_check.py`: `origin_ticks`/`blocked_edges` 必須台帳厳格検査（欠落/null/出荷キー欠落拒否）・`5d-3 R1` 60日連続性検査を追加。`--self-test` PASS（14異常検出）、`#113 B` 事前60日監査 PASS。
+- `T2 new_omitted`（1/4, 120u）: `old101` と全122行一致（`digest=58beef3c...`, `rng=197902706`, `err=0`）。`ET-3b c01`: `OK:9, NG:0, 未実施:1(c01:daily_rng), 対象外:2, first_diff:null`。
+- `E18_quiet`（3/4, 8u）・`E18_light`（4/4, 8u）: `5e PARITY PASS prefix=8 E18[0..8] == E18_quiet == E18_light (rng=197902706)`。
+
+U3 完了（E8 `#113 B` 再利用 vs E18 60u・独立監査・再現性・推奨）
+- `E18`（2/4, 60u, `b2fa829`）: `pass_day=179`, `err=0`, `wall_ms=480094`, `157,282,668 B`。双方58勘定・物理在庫・`receipts`・`origin_ticks`・`94,700.0G`・対象集合 すべて PASS。全7出力ファイル `repeat.sha` SHA-256 完全一致。
+- 主結果: 出荷 `432→519 (+20.1%)`、旧8品 `432→330 (-102 / -23.6%)`、追加10品 `0→189`（`PR008:56, PR083:45, PR006:43` で76.2%）。`RE0010` 3辺等で直接枠圧迫（`75→19`）。全体 `fill_pct` `67.99%→69.82% (+1.82pt)`、`coal_only_days` `29→6`、一方5都市悪化（最大 `-10.46pt`）、`positive_opp_days` `81→65`、`npc_cash_change` `+366.97G→+316.93G`、`wall_ms` `+1.3%`、`log_us` p50 `+14.2%`、`candidates` p50 `+63.1%`。
+- 推奨: 対象絞り込み または 8品維持＋枠配分検討（全18品一括採用は非推奨）。
+- 詳細: `gom_c02c_mr5b2e1a5e_infra_goods_summary.txt` / `_reproduce.txt`。
+
+停止点（最終レビュー待ち）
+- 原本保全（Git外）: `/tmp/gom_5d2_runs/`（1.3G）・`/tmp/gom_5d3_runs/`（464M）・`/tmp/gom_5e_runs/`（465M）。
+- 未実施: `c01:daily_rng`（Godot 4.3 制約）、`peak_rss_kb`（`/usr/bin/time` 未導入）。
+- 保留: 正式採用・既定値切替・5f・T3/T4・mainマージ。PR #114 Draft 維持。

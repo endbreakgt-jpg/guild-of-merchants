@@ -31,13 +31,31 @@ timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_fau
 timeout 60 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d2_infra_origin_unit.gd
 timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d2_infra_origin_fault.gd -- "${BASE_ARGS[@]}" --mr5b2e1a5=infra8 --mr5b2e1a5d=i7
 
-2. U2 実走予定コマンド（予算承認後のみ実行・現在未実施）
-# d5e=/tmp/gom_5e_runs
+2. U2〜U3 独立監査・比較・パリティ再現（Godot起動0）
+d2=/tmp/gom_5d2_runs
+d3=/tmp/gom_5d3_runs
+d5e=/tmp/gom_5e_runs
+# 厳格セルフテスト（csv8/csv18 + 必須台帳欠落/null/出荷キー欠落含む14異常 + python -O 拒否）
+python3 -B ${t}/gom_c02c_mr5b2e1a5e_infra_goods_check.py --self-test
+# 60日比較・全CSV再生成・再現性確認（E8=#113 B 再利用、E18=新規60u）
+python3 -B ${t}/gom_c02c_mr5b2e1a5e_infra_goods_check.py --compare \
+  "$d3/B/B.jsonl" "$d3/B/B.log" "$d5e/E18/E18.jsonl" "$d5e/E18/E18.log" \
+  "${t}/gom_c02c_mr5b2e1a5e_infra_goods_"
+sha256sum -c "$d5e/repeat.sha"
+# E18先頭8更新 vs E18_quiet vs E18_light パリティ照合
+python3 -B ${t}/gom_c02c_mr5b2e1a5e_infra_goods_check.py --parity \
+  "$d5e/E18/E18.jsonl" "$d5e/E18_quiet/E18_quiet.jsonl" "$d5e/E18_light/E18_light.jsonl" 8
+# T2 ET-3b c01 照合（出力先は入力 /tmp と分離）
+python3 -B -m tools.economy_test_lab infra-audit \
+  --plan "$d5e/et3b_plan_t2_120d.json" --out <isolated_out_dir> --json
+
+3. U2 実走コマンド（承認予算4走・196更新消化済・再実行不要）
 # 1/4: T2 new_omitted (120u, old101は /tmp/gom_5d2_runs/t2_120/old101.jsonl 再利用)
-#   bash ${t}/gom_c02c_mr5b2e1a5a_infra_run.sh "$d5e/t2_120" . new_omitted 120
-# 2/4: E18 (60u, E8は /tmp/gom_5d3_runs/B/B.jsonl 再利用)
-#   bash ${t}/gom_c02c_mr5b2e1a5e_infra_goods_run.sh "$d5e" . E18 60 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5e=goods18
+mkdir -p "$d5e/t2_120"
+bash ${t}/gom_c02c_mr5b2e1a5a_infra_run.sh "$d5e/t2_120" . new_omitted 120
+# 2/4: E18 (60u, E8は /tmp/gom_5d3_runs/B/B.jsonl [SHA ca82648] 再利用)
+bash ${t}/gom_c02c_mr5b2e1a5e_infra_goods_run.sh "$d5e" . E18 60 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5e=goods18
 # 3/4: E18_quiet (8u)
-#   bash ${t}/gom_c02c_mr5b2e1a5e_infra_goods_run.sh "$d5e" . E18_quiet 8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5e=goods18 --infra-no-metrics
+bash ${t}/gom_c02c_mr5b2e1a5e_infra_goods_run.sh "$d5e" . E18_quiet 8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5e=goods18 --infra-no-metrics
 # 4/4: E18_light (8u)
-#   bash ${t}/gom_c02c_mr5b2e1a5e_infra_goods_run.sh "$d5e" . E18_light 8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5e=goods18 --infra-no-metrics --infra-light --quiet-position
+bash ${t}/gom_c02c_mr5b2e1a5e_infra_goods_run.sh "$d5e" . E18_light 8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5e=goods18 --infra-no-metrics --infra-light --quiet-position
