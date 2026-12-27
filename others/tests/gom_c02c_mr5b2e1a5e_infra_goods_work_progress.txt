@@ -1,0 +1,7 @@
+5e 進捗 2026-12-27　PR #114 Draft
+作業ブランチ docs/phase4c02c-mr5b2e1a5e-infra-goods-20261227
+基準 main 3862cd91ce48369067bbbf59900754360a3a0241
+仕様 others/specs/gom_phase4c02c_mr5b2e1a5e_infra_goods_spec_2026-12-27.txt
+検証 others/tests/gom_phase4c02c_mr5b2e1a5e_infra_goods_test_2026-12-27.txt
+設計・検証票登録済み。実装SHAなし。U0・T1a・T1b・T2・自然走行・独立検算は未実施。新規経済走行0、更新0。既知の制約は日次RNGの観測、旧原本の残存未確認。
+次はAntigravityがU0で #113 B とT2基準の再利用を確認し、U1で同一PRに実装・局所試験。手順・成果物・実装SHA・各判定・実走見積をここに反映して中間報告。U2以降の新規実走は予算承認待ち。正式採用・5f・T3/T4・mainマージは保留。
