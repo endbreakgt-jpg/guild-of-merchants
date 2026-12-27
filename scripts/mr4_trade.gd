@@ -137,9 +137,13 @@ func closure_for(day: int) -> Array:
 var placement := {}
 var position_mode := "off"
 var position_observe := true
+var goods_selection := "goods8"
+var goods_csv_path := ""
+var goods_csv_sha256 := ""
+var goods_ids: Array[String] = []
 
 
-func start(world: World, factor := 2, shock := false, ale := false, relay_mode := false, auto_mode := false, profit := "off", position := "off", freight := "legacy") -> bool:
+func start(world: World, factor := 2, shock := false, ale := false, relay_mode := false, auto_mode := false, profit := "off", position := "off", freight := "legacy", goods_mode := "goods8") -> bool:
     if w != null or world._mr4_owner == null or world.get_parent() != world._mr4_owner \
             or not world._mr4_scene(world._mr4_owner) or world._market_trial == null:
         return false
@@ -159,6 +163,10 @@ func start(world: World, factor := 2, shock := false, ale := false, relay_mode :
     if position != "off" and (profit != "guard_v1" or factor != 1 or w._mr4_owner.background != "background_v1"):
         return false
     if freight != "legacy" and (not freight in ["adjacent8", "infra8"] or position != "reposition_v1" or shock or ale):
+        return false
+    if not goods_mode in ["goods8", "goods18"]:
+        return false
+    if goods_mode == "goods18" and (freight != "infra8" or w._mr4_owner.competition != "carrier_v1" or w._mr4_owner.background != "background_v1"):
         return false
     position_mode = position
     _profit = profit
@@ -191,9 +199,26 @@ func start(world: World, factor := 2, shock := false, ale := false, relay_mode :
             else:
                 background = preload("res://scripts/mr5bb_background.gd").new()
             if freight != "legacy":
-                background.goods_filter = preload("res://scripts/mr5b_infra_config.gd").goods(w.products)
+                var infra_cfg := preload("res://scripts/mr5b_infra_config.gd")
+                if goods_mode == "goods18":
+                    var queue_cfg := preload("res://scripts/mr5b_infra_queue.gd")
+                    var qm := queue_cfg.mode(OS.get_cmdline_user_args(), freight)
+                    var pm := queue_cfg.payment_mode(OS.get_cmdline_user_args(), freight, qm)
+                    if qm != "i7" or pm != "dispatch":
+                        return false
+                var gpath := infra_cfg.goods_path(goods_mode)
+                var expected := infra_cfg.expected_ids(goods_mode)
+                background.goods_filter = infra_cfg.goods(w.products, gpath, expected)
                 if background.goods_filter.is_empty():
                     return false
+                if goods_mode == "goods18":
+                    var gsha := infra_cfg.file_sha256(gpath)
+                    if gsha.is_empty():
+                        return false
+                    goods_selection = goods_mode
+                    goods_csv_path = gpath
+                    goods_csv_sha256 = gsha
+                    goods_ids = expected
             if not background.configure(w, factor):
                 return false
         areas = Carrier.areas(w.adj)

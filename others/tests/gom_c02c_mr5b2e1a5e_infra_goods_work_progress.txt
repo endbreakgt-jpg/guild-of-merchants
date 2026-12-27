@@ -1,7 +1,27 @@
 5e 進捗 2026-12-27　PR #114 Draft
 作業ブランチ docs/phase4c02c-mr5b2e1a5e-infra-goods-20261227
-基準 main 3862cd91ce48369067bbbf59900754360a3a0241
+基準 main 3862cd91ce48369067bbbf59900754360a3a0241 / 開始head b6ea49c808696e3c881a0110cf178d24a980cd39
 仕様 others/specs/gom_phase4c02c_mr5b2e1a5e_infra_goods_spec_2026-12-27.txt
 検証 others/tests/gom_phase4c02c_mr5b2e1a5e_infra_goods_test_2026-12-27.txt
-設計・検証票登録済み。実装SHAなし。U0・T1a・T1b・T2・自然走行・独立検算は未実施。新規経済走行0、更新0。既知の制約は日次RNGの観測、旧原本の残存未確認。
-次はAntigravityがU0で #113 B とT2基準の再利用を確認し、U1で同一PRに実装・局所試験。手順・成果物・実装SHA・各判定・実走見積をここに反映して中間報告。U2以降の新規実走は予算承認待ち。正式採用・5f・T3/T4・mainマージは保留。
+
+U0 完了（再利用判定・Lab適用範囲確認）
+- `#113 B`（`/tmp/gom_5d3_runs/B/B.jsonl`, 実走SHA `ca82648`, R1監査 `f87351b`）および `T2 old101`（`/tmp/gom_5d2_runs/t2_120/old101.jsonl`, SHA `7f06935`）の残存・SHA-256一致・ERROR=0を確認、再利用可（`ca82648..3862cd9` の `scripts/`/`data/` 差分空）。`#106 I7` は到着払いのためE8代用不可。
+- `ET-3b c01` は T2 120u・E18 8u 計測差比較に利用可。`ET-2 s4`, `ET-3a`, `ET-3b c02`（到着払い前提）は転用不可。
+- `/usr/bin/time` 未導入のため `peak_rss_kb` は `null`（記録済）、日次非消費RNGは Godot 4.3 制約により `未実施`。
+
+U1 完了（実装・局所T1検証・新規経済走行0・更新0）
+- 実装: `data/economy_v1/mr/infra_goods_18.csv`（SHA-256 `f5c877f0d32aaf670cefd294c5fed5c30a728b1b39ee1c0f1a5a1f97078ae1d9`）、`scripts/mr5b_infra_config.gd`, `scripts/mr4_sandbox.gd`, `scripts/mr4_trade.gd`。`mr5b_infra*.gd`（queue/infra）・`infra_goods.csv`・Lab本体は無変更。
+- T1結果（全件 ERROR/Assertion/SCRIPT ERROR 0）:
+  - スタイル検査 PASS（タブ0・三項0）
+  - `5e_unit`（フラグ14拒否、CSV13異常、追加10品 E8除外/E18出荷、対象外一般品5品除外、競合・別産地・PR073最大サイズ・封鎖凍結/再開・7日温存・多辺中継・出荷時決済）PASS
+  - 起動拒否10例 PASS
+  - 実シーン12日故障注入 `E8`（`extra_seen=0`）・`E18`（`extra_seen=6`）PASS
+  - 独立Python検算 `--self-test`（正常+6故障+`python -O`拒否）・`E8_t1`・`E18_t1` PASS
+  - 既存 `5d-3`/`5d-2` 回帰4件（`5d3_unit`, `5d3_fault dispatch`, `5d2_unit`, `5d2_fault i7`）PASS
+- 詳細・再現手順: `gom_c02c_mr5b2e1a5e_infra_goods_u1_checks.txt` / `_reproduce.txt`。
+
+停止点（U2以降 実走予算承認待ち）
+- 新規経済走行: 0 / 更新: 0。
+- 案1（推奨・`#113 B`＆`old101`再利用）: 新規4走・196更新（T2 120u + E18 60u + E18_quiet 8u + E18_light 8u、約25〜30分 / ~500 MB）。
+- 案2（同一SHAでE8再走要時）: 新規5走・256更新（案1 + E8_5e 60u、約33〜38分 / ~660 MB）。
+- 正式採用・5f・T3/T4・mainマージは保留。PR #114 Draft 維持。

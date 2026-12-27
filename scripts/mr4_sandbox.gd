@@ -157,9 +157,13 @@ func _ready() -> void:
         startup_error = "invalid carrier position mode"
         $Status.text = startup_error
         return
-    var freight := preload("res://scripts/mr5b_infra_config.gd").mode(OS.get_cmdline_user_args())
-    var queue_mode := preload("res://scripts/mr5b_infra_queue.gd").mode(OS.get_cmdline_user_args(), freight)
-    if queue_mode == "invalid" or preload("res://scripts/mr5b_infra_queue.gd").payment_mode(OS.get_cmdline_user_args(), freight, queue_mode) == "invalid":
+    var infra_cfg := preload("res://scripts/mr5b_infra_config.gd")
+    var queue_cfg := preload("res://scripts/mr5b_infra_queue.gd")
+    var freight := infra_cfg.mode(OS.get_cmdline_user_args())
+    var queue_mode := queue_cfg.mode(OS.get_cmdline_user_args(), freight)
+    var pay_mode := queue_cfg.payment_mode(OS.get_cmdline_user_args(), freight, queue_mode)
+    var goods_mode := infra_cfg.goods_mode(OS.get_cmdline_user_args(), freight, queue_mode, pay_mode)
+    if queue_mode == "invalid" or pay_mode == "invalid" or goods_mode == "invalid":
         startup_error = "invalid infrastructure configuration"
         $Status.text = startup_error
         return
@@ -178,7 +182,7 @@ func _ready() -> void:
         selected = candidate.economy_profile_status()
     if selected.ok:
         market = preload("res://scripts/mr4_trade.gd").new()
-        if market.start(candidate, factor, shock == "rt01_v1", ale == "ale_v1", relay == "relay_v1", auto == "auto_v1", profit, position_mode, freight):
+        if market.start(candidate, factor, shock == "rt01_v1", ale == "ale_v1", relay == "relay_v1", auto == "auto_v1", profit, position_mode, freight, goods_mode):
             world = candidate
             $Status.hide()
             if render:
