@@ -282,7 +282,7 @@ def replay_road_level_goods(
         matched_ordered: list[tuple] = ordered
         for attempt in range(3):
             cur_ordered = ordered
-            if attempt == 1:
+            if attempt:
                 groups: list[list[tuple]] = []
                 for cand in ordered:
                     if not groups or abs(groups[-1][0][0][0] - cand[0][0]) > 1e-12:
