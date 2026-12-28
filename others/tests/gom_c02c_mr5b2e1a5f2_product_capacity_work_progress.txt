@@ -1,0 +1,7 @@
+MR-5b-2e-1a-5f-2　商品別輸送枠　2026-12-28　PR #116 Draft
+ブランチ docs/phase4c02c-mr5b2e1a5f2-product-capacity-20261228
+基準 main b4d363fbe09791a9d76e6e329871f67564fbcda1
+仕様 others/specs/gom_phase4c02c_mr5b2e1a5f2_product_capacity_spec_2026-12-28.txt
+検証 others/tests/gom_phase4c02c_mr5b2e1a5f2_product_capacity_test_2026-12-28.txt
+設計登録済み。実装SHAなし。U0、T1a/b/c、T2、自然比較・独立検算未実施。新規走行0走0更新。
+次はAntigravityがF1・T2原本照合、旧F0のRT11内訳確認、実装と局所T1まで行う。#115 F0内訳は要約と集計に不一致。F1とは区別。試験別結果・未達・手順・成果物・対象SHA・予算見積を記録して中間報告。U2以降は予算承認待ち。Draft維持、main統合は責任者。
