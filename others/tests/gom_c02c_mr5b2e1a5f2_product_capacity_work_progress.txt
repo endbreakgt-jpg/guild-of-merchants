@@ -64,3 +64,26 @@ U2-2 F1 60更新完了、累計2走180更新。全日監査3.540s、保存表照
   "raw_jsonl": {"path": "F1.jsonl", "size_bytes": 157227500, "sha256": "7fa08d7f231b0ec0d374236ffd423d8e10904fd3c21ca57d807896b30f056897"},
   "run_log": {"path": "F1.log", "size_bytes": 1169, "sha256": "b2f7fd7860c6fef91bbbb86f8577e2c47bb4c8c9b3d08291222d14321acb3539"}
 }
+U2-3 F2 60更新、累計3走240更新。全日監査4.788s、変異等含め5.697s。異商品控除・温存・競合・端数の変異を検出。
+終端digest 12e3ad6b8c68c6e9de82e9ae8f17d4a672c20c9f7a9c44c5dcf19255a1ee6048、rng197902706。
+丸め同点は121/124/172の3日。522キー、出荷1041→到着979＋未着62。集計コードに商機日数と在庫指標を追加。
+{
+  "run_id": "F2",
+  "target_code_sha": "46a5e68b837b3c8a810c0a371c49ca6866974086",
+  "godot_version": "4.3.stable.official.77dcf97d8",
+  "godot_binary_sha256": "6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd",
+  "infra_goods_18_sha256": "f5c877f0d32aaf670cefd294c5fed5c30a728b1b39ee1c0f1a5a1f97078ae1d9",
+  "infra_road_levels_sha256": "ebdc2212f45b87a5801b4df5a85c4a01e6a8617e8b8e200e658596fc125c18e1",
+  "seed": 40401,
+  "initial_day": 119,
+  "updates": 60,
+  "runner": "others/tests/gom_c02c_mr5b2e1a5f2_product_capacity_run.gd",
+  "args": ["--mr5b2e1a5d=i7", "--mr5b2e1a5d3=dispatch", "--mr5b2e1a5e=goods18", "--mr5b2e1a5f1=road10", "--mr5b2e1a5f2=product"],
+  "exit_code": 0,
+  "pass_day": 179,
+  "error_count": 0,
+  "wall_ms": 289346,
+  "peak_rss_kb": null,
+  "raw_jsonl": {"path": "F2.jsonl", "size_bytes": 160825964, "sha256": "1ca6c4bfa33015b144a38b712ae110c3961ff2c1e709b91162b5f7f68b0dc5d0"},
+  "run_log": {"path": "F2.log", "size_bytes": 1169, "sha256": "669ab5229268ab67dcf7c1c79dd6eb47f40dcb5a12fae3c789268f1bfaca7ee2"}
+}

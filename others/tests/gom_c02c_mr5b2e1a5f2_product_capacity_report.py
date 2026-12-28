@@ -18,6 +18,7 @@ def summarize(runs):
     )
     from gom_c02c_mr5b2e1a5d2_infra_origin_audit import NPC_ROLES
 
+    opportunity_rows = []
     comp_rows: list[dict] = []
     prod_rows: list[dict] = []
     city_rows: list[dict] = []
@@ -315,6 +316,12 @@ def summarize(runs):
             below50_cd = sum(1 for c in C for x in cities_agg[c][sl] if x["wanted"] > 0 and x["unmet"] > 0.5 * x["wanted"])
             below70_c = sum(1 for c in C if fill(sum(x["wanted"] for x in cities_agg[c][sl]), sum(x["unmet"] for x in cities_agg[c][sl])) < 70)
             end_d = w_days[-1]
+            opp = opportunities(known_list[sl])
+            series = known_list[sl]
+            opportunity_rows.append(dict(label=label,lo=lo,hi=hi,profitable_destination_product_days=opp["positive"],
+                                         days_with_opportunity=len(series)-opp["zero_days"],zero_days=opp["zero_days"],
+                                         longest_zero=longest(not v for v in series),longest_same_pair=opp["longest"],
+                                         duration_proxy=opp["span_proxy"]))
             comp_rows.append({
                 "label": label, "road_level_mode": rmode, "lo": lo, "hi": hi,
                 "open_start": open_start, "sent": sent_sum, "arrived": arr_sum, "open_end": open_end,
@@ -420,7 +427,7 @@ def summarize(runs):
                     "loaded_days": x["mixed"] + x["bulk"] + x["other"],
                 })
 
-    return dict(comparison=comp_rows, cities=city_rows, npc=npc_rows, products=prod_rows,
+    return dict(opportunities=opportunity_rows,comparison=comp_rows, cities=city_rows, npc=npc_rows, products=prod_rows,
                 perf=perf_rows, iron_constraint=iron_rows)
 
 
@@ -432,7 +439,7 @@ def reproduce(aud):
     for k in sorted(ref.keys()-excluded):
         assert ref[k] == aud["summary"][k], (k, ref[k], aud["summary"][k])
     for name, rows in summarize({"F1_road10":aud}).items():
-        if name == "perf":
+        if name in ("perf","opportunities"):
             continue
         with Path(f"{prefix}{name}.csv").open() as stream:
             old = [r for r in csv.DictReader(stream) if r["label"]=="F1_road10"]
@@ -572,4 +579,21 @@ def flows(runs, tables):
                                           net=round(seq[-1][0]-start[0],5),end_free=round(seq[-1][1],5),
                                           min_free=round(min(x[1] for x in seq),5),free_days=sum(present),
                                           longest_free=longest(present)))
-    tables.update(road_edges=roads,origin_edges=origins,focus=focus,inventory=inventory,daily=daily,rt11=rt11)
+    risk = []
+    for label in runs:
+        for lo,hi in WINDOWS:
+            def window(rows):
+                return [v for v in rows if (v["label"],v["lo"],v["hi"])==(label,lo,hi)]
+            cities = window(tables["cities"])
+            inv = window(inventory)
+            assert len(cities)==24
+            low = min(cities,key=lambda x:x["fill_pct"])
+            high = max(cities,key=lambda x:x["fill_pct"])
+            all_days = [v for v in inv if v["free_days"] == hi-lo+1]
+            risk.append(dict(label=label,lo=lo,hi=hi,lowest_city=low["city"],low_pct=low["fill_pct"],
+                             high_pct=high["fill_pct"],gap_pp=round(high["fill_pct"]-low["fill_pct"],4),
+                             below50_cities=sum(v["fill_pct"]<50 for v in cities),
+                             free_every_day_pairs=len(all_days),growing_pairs=sum(v["net"]>0 for v in all_days),
+                             free_at_end=round(sum(v["end_free"] for v in inv),4),
+                             stock_change=round(sum(v["net"] for v in inv),4)))
+    tables.update(risk=risk,road_edges=roads,origin_edges=origins,focus=focus,inventory=inventory,daily=daily,rt11=rt11)
