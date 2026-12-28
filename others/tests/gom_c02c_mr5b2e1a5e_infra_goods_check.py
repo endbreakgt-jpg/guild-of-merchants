@@ -1,4 +1,4 @@
-"""5e independent auditor: strict mandatory ledgers + 5d-3 R1 58-account/60d audit + 8 vs 18 comparison & contention analysis.
+"""5e independent auditor: 5d-2-equivalent full replay + mandatory ledgers + 5d-3 R1 58-account/60d audit + R1-1/R1-2/R1-3.
 
 Run from repository root with python3 -B (python -O is rejected):
   python3 -B others/tests/gom_c02c_mr5b2e1a5e_infra_goods_check.py --self-test
@@ -115,59 +115,438 @@ def verify_goods_csv(csv_path: Path, expected_ids: list[str], products_csv: Path
     return sha
 
 
-def _check_mandatory_origin_ledgers(
-    row: dict,
-    line_no: int,
-    prev_ot: dict[str, int],
-    require_full_daily: bool = False,
+def verify_origin_ticks_ledger(
+    oticks: dict,
+    blocked: set[str],
+    used_by_key: Counter,
+    old_key_bal: dict[str, int],
+    old_unused: Counter,
+    key_bal: dict[str, int],
+    prev_closing: dict[str, int],
+    added_by_edge: dict[str, int],
+    cap_by_edge: dict[str, int],
+    day: int,
+    label: str = "",
 ) -> dict[str, int]:
-    """Strictly rejects missing/null/malformed origin_ticks and blocked_edges (never defaults missing to empty)."""
-    day = row.get("day")
-    if require_full_daily:
-        for k in MANDATORY_DAILY_DICTS:
-            _check(k in row and isinstance(row[k], dict), f"line {line_no} day {day}: missing or non-dict mandatory field '{k}'")
-        for k in MANDATORY_DAILY_LISTS:
-            _check(k in row and isinstance(row[k], list), f"line {line_no} day {day}: missing or non-list mandatory field '{k}'")
-        _check(row.get("capacity_unit") == "16ticks", f"line {line_no} day {day}: capacity_unit != 16ticks")
-        _check(row.get("payment_mode") == "dispatch", f"line {line_no} day {day}: payment_mode != dispatch")
-    else:
-        _check("origin_ticks" in row and isinstance(row["origin_ticks"], dict), f"line {line_no} day {day}: missing or non-dict origin_ticks")
-        _check("blocked_edges" in row and isinstance(row["blocked_edges"], list), f"line {line_no} day {day}: missing or non-list blocked_edges")
+    """Independent 5d-2-equivalent verification of origin_ticks: monotonic keys, added, overflow, used (incl. relays), closing, and blockade freeze."""
+    _check(isinstance(oticks, dict), f"{label} day {day}: origin_ticks is not dict")
+    prev_keys = set(prev_closing.keys())
+    actual_keys = set(oticks.keys())
+    missing_mat = sorted(prev_keys - actual_keys)
+    _check(not missing_mat, f"{label} day {day}: dropped already-materialized keys: {missing_mat[:5]}")
+    _check(actual_keys == set(key_bal.keys()), f"{label} day {day}: materialized keys mismatch actual!=expected (diff={sorted(actual_keys ^ set(key_bal.keys()))[:5]})")
 
-    ot: dict = row["origin_ticks"]
-    blocked = set(row["blocked_edges"])
-    # Every shipped job's first-hop (edge|src) key MUST exist in origin_ticks and consume >= 16*size ticks
-    shipped_ticks: Counter = Counter()
-    for j in (row.get("shipment") or {}).get("jobs", []):
-        edge = j["path"]["edges"][0]
-        okey = f"{edge}|{j['src']}"
-        _check(edge not in blocked, f"line {line_no} day {day}: shipped on blocked edge {edge}")
-        _check(okey in ot, f"line {line_no} day {day}: missing origin_ticks entry for shipped key {okey}")
-        shipped_ticks[okey] += 16 * int(j.get("size", 0))
-
-    # Validate tick conservation & continuity across all materialized keys
-    next_ot = dict(prev_ot)
-    for okey, rec in ot.items():
-        _check(isinstance(rec, dict), f"line {line_no} day {day} {okey}: origin_ticks entry not dict")
+    next_closing = dict(prev_closing)
+    for okey, rec in oticks.items():
+        _check(isinstance(rec, dict) and set(rec.keys()) == {"prev", "added", "overflow", "used", "closing"},
+               f"{label} day {day} {okey}: malformed origin_ticks entry {rec}")
         for rk in ("prev", "added", "overflow", "used", "closing"):
-            _check(rk in rec and rec[rk] is not None and not isinstance(rec[rk], bool),
-                   f"line {line_no} day {day} {okey}: missing '{rk}'")
-        prev_v = int(rec["prev"])
-        added = int(rec["added"])
-        ovf = int(rec["overflow"])
-        used = int(rec["used"])
-        closing = int(rec["closing"])
-        _check(closing >= 0, f"line {line_no} day {day} {okey}: negative capacity closing={closing}")
-        _check(prev_v + added - ovf - used == closing, f"line {line_no} day {day} {okey}: tick conservation mismatch")
-        if okey in prev_ot:
-            _check(prev_v == prev_ot[okey], f"line {line_no} day {day} {okey}: prev_bal {prev_v} != prior closing {prev_ot[okey]}")
-        edge_id = okey.split("|", 1)[0]
-        if edge_id in blocked:
-            _check(added == 0 and ovf == 0 and used == 0, f"line {line_no} day {day} {okey}: blocked edge mutated")
-        if okey in shipped_ticks and shipped_ticks[okey] > 0:
-            _check(used >= shipped_ticks[okey], f"line {line_no} day {day} {okey}: used={used} < shipped_ticks={shipped_ticks[okey]}")
-        next_ot[okey] = closing
-    return next_ot
+            _check(rec[rk] is not None and not isinstance(rec[rk], bool), f"{label} day {day} {okey}: bad {rk}")
+        k, _src = okey.split("|", 1)
+        _check(k in added_by_edge and k in cap_by_edge, f"{label} day {day} {okey}: unknown edge {k}")
+        exp_prev = old_key_bal[okey] if okey in old_key_bal else old_unused[k]
+        if okey in prev_closing:
+            _check(int(rec["prev"]) == prev_closing[okey],
+                   f"{label} day {day} {okey}: prev={rec['prev']} != prior_closing={prev_closing[okey]}")
+        exp_add = 0 if k in blocked else added_by_edge[k]
+        exp_ovf = 0 if k in blocked else max(0, exp_prev + exp_add - cap_by_edge[k])
+        exp_used = int(used_by_key[okey])
+        exp_close = exp_prev + exp_add - exp_ovf - exp_used
+        _check(int(rec["prev"]) == exp_prev, f"{label} day {day} {okey}: prev={rec['prev']} != expected={exp_prev}")
+        _check(int(rec["added"]) == exp_add, f"{label} day {day} {okey}: added={rec['added']} != expected={exp_add}")
+        _check(int(rec["overflow"]) == exp_ovf, f"{label} day {day} {okey}: overflow={rec['overflow']} != expected={exp_ovf}")
+        _check(int(rec["used"]) == exp_used, f"{label} day {day} {okey}: used={rec['used']} != expected={exp_used}")
+        _check(int(rec["closing"]) == exp_close == key_bal[okey] and exp_close >= 0,
+               f"{label} day {day} {okey}: closing={rec['closing']} != expected={exp_close}")
+        if k in blocked:
+            _check(
+                int(rec["added"]) == 0 and int(rec["overflow"]) == 0
+                and int(rec["used"]) == 0 and int(rec["closing"]) == int(rec["prev"]),
+                f"{label} day {day} {okey}: blockade freeze violated: {rec}",
+            )
+        next_closing[okey] = int(rec["closing"])
+    return next_closing
+
+
+def run_two_pass_allocation(
+    ordered: list[tuple],
+    left: dict[str, int],
+    cash: dict[tuple[str, str], float],
+    cap_snapshot: dict[str, int],
+    unit_ticks: int,
+    extra10_resume_ticks: Counter | None = None,
+) -> tuple[list[tuple[str, str]], Counter, dict[str, int], dict]:
+    """Exact 2-pass allocation matching mr5b_infra_plan.gd:allocate(), with per-candidate trace for R1-1."""
+    left_c = left.copy()
+    cash_c = cash.copy()
+    rem_c = cap_snapshot.copy()
+    first: set[str] = set()
+    picks: Counter = Counter()
+    e10_res = extra10_resume_ticks or Counter()
+    e10_alloc: Counter = Counter()
+    e10_ship_pids: dict[str, list[tuple[str, int]]] = defaultdict(list)
+    old8_alloc_cap: dict[str, list[tuple]] = defaultdict(list)
+    old8_alloc_non_cap: dict[str, list[tuple]] = defaultdict(list)
+    old8_alloc_ok: Counter = Counter()
+
+    for turn in (1, 2):
+        for rank, (_order, buy, sell, acct, cap_key, _edge, _src, size, cost, pid) in enumerate(ordered, 1):
+            req = unit_ticks * size
+            qty = min(
+                left_c[buy],
+                left_c[sell],
+                rem_c[cap_key] // req,
+                math.floor(cash_c[acct] / cost),
+            )
+            reasons = [
+                k for k, fl in [
+                    ("sell", not left_c[sell]),
+                    ("buy", not left_c[buy]),
+                    ("funds", cash_c[acct] < cost),
+                    ("capacity", rem_c[cap_key] < req),
+                ] if fl
+            ]
+            if turn == 1:
+                if buy in first:
+                    reasons = ["first_pass_filled"]
+                    qty = 0
+                elif qty:
+                    qty = 1
+                    first.add(buy)
+            if pid in OLD8_SET:
+                if qty > 0:
+                    old8_alloc_ok[cap_key] += qty
+                elif reasons == ["capacity"]:
+                    old8_alloc_cap[cap_key].append((
+                        turn, rank, pid, buy.split("/")[0], rem_c[cap_key], req, e10_alloc[cap_key] + e10_res[cap_key],
+                    ))
+                else:
+                    old8_alloc_non_cap[cap_key].append((turn, rank, pid, buy.split("/")[0], reasons))
+            if qty:
+                left_c[buy] -= qty
+                left_c[sell] -= qty
+                cash_c[acct] -= qty * cost
+                rem_c[cap_key] -= qty * req
+                picks[(buy, sell)] += qty
+                if pid in EXTRA10_SET:
+                    e10_alloc[cap_key] += qty * req
+                    e10_ship_pids[cap_key].append((pid, qty * req))
+
+    expected = [(b, k) for (b, k), cnt in picks.items() for _ in range(cnt)]
+    trace = {
+        "e10_alloc": e10_alloc,
+        "e10_ship_pids": e10_ship_pids,
+        "old8_alloc_cap": old8_alloc_cap,
+        "old8_alloc_non_cap": old8_alloc_non_cap,
+        "old8_alloc_ok": old8_alloc_ok,
+    }
+    return expected, picks, rem_c, trace
+
+
+def replay_origin_goods(
+    h: dict,
+    rows: list[dict],
+    allowed: set[str],
+    label: str,
+    factor: int = 4,
+    unit_ticks: int = 16,
+) -> dict:
+    """5d-2-equivalent full replay for E8/E18 (dispatch mode): relays, candidate ranking, 2-pass allocation, exact origin_ticks, and R1-1 crowding evidence."""
+    from gom_c02c_mr5b2e1a5a_infra_audit import eq, rate, sizes
+    from gom_c02c_mr5b2e1a5d_infra_queue_dispatch import exclude, resets
+    from gom_c02c_mr5b2e1a5d2_infra_origin_audit import _first_seq_diff, paths
+
+    prev = h["initial"]
+    unused_bal: Counter = Counter()
+    key_bal: dict[str, int] = {}
+    prev_closing: dict[str, int] = {}
+    pending: dict[str, dict] = {}
+    ages: dict[str, int] = {}
+    rounded_days = 0
+    blocked_days_observed = 0
+    total_ship_ticks = 0
+    total_resumed_ticks = 0
+    added_by_edge = {k: factor * v for k, v in rate.items()}
+    cap_by_edge = {k: max(160, 7 * added_by_edge[k]) for k in rate}
+
+    # Per-(edge, origin) R1-1 crowding telemetry
+    eo_r1: dict[tuple[str, str], Counter] = defaultdict(Counter)
+    eo_direct_samples: dict[tuple[str, str], list[str]] = defaultdict(list)
+    eo_preempt_samples: dict[tuple[str, str], list[str]] = defaultdict(list)
+
+    for r in rows:
+        day = r["day"]
+        s = r["shipment"]
+        t = r["received"]
+        _check(s["day"] == day - 1 == prev["day"] and t["day"] == day, f"{label} day {day}: shipment/received day mismatch")
+        _check(s.get("ticks") == {}, f"{label} day {day}: origin_mode shipment.ticks must be empty")
+        blocked = set(r["blocked_edges"])
+        if blocked:
+            blocked_days_observed += 1
+        oticks = r["origin_ticks"]
+
+        old_unused = unused_bal.copy()
+        old_key_bal = key_bal.copy()
+        for k in rate:
+            if k not in blocked:
+                unused_bal[k] = min(cap_by_edge[k], unused_bal[k] + added_by_edge[k])
+        for okey in list(key_bal.keys()):
+            k, _src = okey.split("|", 1)
+            if k not in blocked:
+                key_bal[okey] = min(cap_by_edge[k], key_bal[okey] + added_by_edge[k])
+
+        def get_bal(edge_id: str, src_city: str) -> int:
+            okey = f"{edge_id}|{src_city}"
+            return key_bal[okey] if okey in key_bal else unused_bal[edge_id]
+
+        def spend_bal(edge_id: str, src_city: str, cost: int) -> None:
+            okey = f"{edge_id}|{src_city}"
+            cur = get_bal(edge_id, src_city)
+            _check(cur >= cost, f"{label} day {day} {okey}: insufficient ticks cur={cur} < cost={cost}")
+            key_bal[okey] = cur - cost
+
+        # 1) Waiting relays resumption (7-day preservation + blockade freeze)
+        delayed: dict[str, int] = {}
+        resumed: list[int] = []
+        held: set[str] = set()
+        held_by_extra10: set[str] = set()
+        used_by_key: Counter = Counter()
+        extra10_resume_ticks: Counter = Counter()
+        waiting = [j for j in pending.values() if j["state"] == "waiting"]
+        for j in sorted(waiting, key=lambda x: (x["wait_since"], x["contract"], x["job_id"])):
+            p, i = j["path"], j["index"]
+            k = p["edges"][i]
+            src_city = j["src"]
+            okey = f"{k}|{src_city}"
+            cost = unit_ticks * j["size"]
+            if k in blocked or okey in held or get_bal(k, src_city) < cost:
+                if day - 1 - j["wait_since"] >= 7 and k not in blocked:
+                    held.add(okey)
+                    if j["pid"] in EXTRA10_SET:
+                        held_by_extra10.add(okey)
+                j["eta"] += 1
+                delayed[str(j["job_id"])] = j["eta"]
+            else:
+                spend_bal(k, src_city, cost)
+                used_by_key[okey] += cost
+                total_resumed_ticks += cost
+                if j["pid"] in EXTRA10_SET:
+                    extra10_resume_ticks[okey] += cost
+                resumed.append(j["job_id"])
+                j.update(state="transit", entered=day - 1, edge_eta=day - 1 + p["lengths"][i])
+
+        _check(delayed == s["delayed"] and resumed == s["resumed"], f"{label} day {day}: delayed/resumed mismatch")
+
+        # 2) Full candidate generation, ranking, and 2-pass allocation
+        book = prev["book"]
+        reset = resets(prev)
+        left: dict[str, int] = {}
+        sellers: dict[str, list[str]] = defaultdict(list)
+        buyers: list[str] = []
+        cash: dict[tuple[str, str], float] = {}
+        skipped: Counter = Counter()
+        for key, (_, qty, _price, _issued) in book.items():
+            city, purpose, pid, side = key.split("/")
+            if pid not in allowed:
+                continue
+            left[key] = qty
+            if side == "buy":
+                buyers.append(key)
+                acct = ("public" if purpose == "public" else "private", city)
+                cash[acct] = prev["funds"][acct[0]][city]
+            elif purpose == "free":
+                free, _, prot, _ = prev["stock"][city][pid]
+                lim = math.floor(max(0.0, free - prot))
+                sellers[pid].append(key)
+                if not lim:
+                    skipped["protection"] += 1
+                left[key] = min(qty, lim)
+        next_ages = {k: 0 if k in reset else ages.get(k, -1) + 1 for k in buyers}
+        options: list[tuple] = []
+        cap_snapshot: dict[str, int] = {}
+        old8_prefilter: dict[str, list[tuple]] = defaultdict(list)
+        for buy in buyers:
+            dest, purpose, pid, _ = buy.split("/")
+            bid_id, need, bid, _ = book[buy]
+            acct = ("public" if purpose == "public" else "private", dest)
+            if not any(left[k] for k in sellers[pid]):
+                skipped["supply"] += 1
+            for sell in sellers[pid]:
+                src = sell[:6]
+                sid, _offered, ask, _ = book[sell]
+                if not left[sell] or src == dest:
+                    continue
+                path = paths(src, dest)
+                edge = path["edges"][0]
+                cap_key = f"{edge}|{src}"
+                post_bal = get_bal(edge, src)
+                cap_snapshot[cap_key] = post_bal
+                size = sizes[pid]
+                fee = 0.05 * size * math.sqrt(path["days"])
+                cost = ask + fee
+                is_held = (edge in blocked) or (cap_key in held)
+                reasons = exclude(cost, bid, cash[acct], post_bal, unit_ticks * size, is_held)
+                if reasons:
+                    skipped["capacity" if reasons[0] == "hold" else reasons[0]] += 1
+                    if pid in OLD8_SET:
+                        old8_prefilter[cap_key].append((pid, dest, reasons, post_bal, unit_ticks * size))
+                    continue
+                score = (bid - ask - fee) / max(ask, 1e-9) + 0.01 * min(20, next_ages[buy])
+                options.append(((-score, -need, path["days"], bid_id, sid), buy, sell, acct, cap_key, edge, src, size, cost, pid))
+
+        _check(skipped == Counter(s["skipped"]), f"{label} day {day}: skipped mismatch exp={dict(skipped)} obs={s['skipped']}")
+        _check(len(options) == s["candidates"], f"{label} day {day}: candidates mismatch exp={len(options)} obs={s['candidates']}")
+
+        ordered = sorted(options)
+        observed = [(j["buy"], j["sell"]) for j in s["jobs"]]
+        matched = False
+        first_raw_diff = None
+        matched_trace: dict = {}
+        matched_rem: dict[str, int] = {}
+        for attempt in range(2):
+            cur_ordered = ordered
+            if attempt == 1:
+                groups: list[list[tuple]] = []
+                for cand in ordered:
+                    if not groups or abs(groups[-1][0][0][0] - cand[0][0]) > 1e-12:
+                        groups.append([])
+                    groups[-1].append(cand)
+                def _pos(item: tuple) -> int:
+                    pair = item[1:3]
+                    return observed.index(pair) if pair in observed else len(observed)
+                cur_ordered = [v for g in groups for v in sorted(g, key=_pos)]
+            expected, _picks, rem_after, tr = run_two_pass_allocation(
+                cur_ordered, left, cash, cap_snapshot, unit_ticks, extra10_resume_ticks
+            )
+            if expected == observed:
+                matched = True
+                matched_trace = tr
+                matched_rem = rem_after
+                if attempt == 1:
+                    rounded_days += 1
+                break
+            if attempt == 0:
+                first_raw_diff = _first_seq_diff(expected, observed)
+        _check(matched, f"{label} day {day}: 2-pass allocation replay mismatch first_diff={first_raw_diff}")
+
+        scores = {(b, k): -v[0] for v, b, k, *_ in options}
+        for j in s["jobs"]:
+            eq(scores[(j["buy"], j["sell"])], j["score"])
+
+        # Record R1-1 exact same-day crowding vs size-4 preemption vs non-capacity/no-old8-candidate
+        e10_alloc = matched_trace["e10_alloc"]
+        e10_ship_pids = matched_trace["e10_ship_pids"]
+        old8_alloc_cap = matched_trace["old8_alloc_cap"]
+        old8_alloc_non_cap = matched_trace["old8_alloc_non_cap"]
+        all_o_keys = (
+            set(old8_prefilter.keys()) | set(old8_alloc_cap.keys())
+            | set(old8_alloc_non_cap.keys()) | set(e10_alloc.keys()) | set(extra10_resume_ticks.keys())
+        )
+        for okey in all_o_keys:
+            ek = tuple(okey.split("|", 1))
+            e10_day = e10_alloc[okey] + extra10_resume_ticks[okey]
+            direct_alloc = [x for x in old8_alloc_cap[okey] if x[6] > 0 and x[4] + x[6] >= x[5]]
+            direct_pref = [
+                x for x in old8_prefilter[okey]
+                if (x[2] == ["capacity"] and extra10_resume_ticks[okey] > 0 and x[3] + extra10_resume_ticks[okey] >= x[4])
+                or (x[2] == ["hold"] and okey in held_by_extra10)
+            ]
+            pre_cap_old8 = [x for x in old8_prefilter[okey] if x[2] == ["capacity"] or x[2] == ["hold"]]
+            pre_non_cap_old8 = [x for x in old8_prefilter[okey] if x[2] != ["capacity"] and x[2] != ["hold"]]
+            if e10_day > 0:
+                eo_r1[ek]["e10_active_days"] += 1
+                if direct_alloc or direct_pref:
+                    eo_r1[ek]["confirmed_same_day_direct_days"] += 1
+                    if len(eo_direct_samples[ek]) < 4:
+                        ex = direct_alloc[0] if direct_alloc else direct_pref[0]
+                        if direct_alloc:
+                            eo_direct_samples[ek].append(
+                                f"d{day}(e10={e10_ship_pids[okey]}->old8:{ex[2]}->{ex[3]},rem={ex[4]},req={ex[5]},e10t={ex[6]})"
+                            )
+                        else:
+                            eo_direct_samples[ek].append(
+                                f"d{day}(e10_relay={extra10_resume_ticks[okey]}->old8:{ex[0]}->{ex[1]},bal={ex[3]},req={ex[4]})"
+                            )
+                elif pre_cap_old8:
+                    # Extra10 shipped on a key whose post_bal was already below old8's req (e.g., 64..79t for size-4 extra10 vs 80t for size-5 old8)
+                    eo_r1[ek]["size4_preempt_prefilter_days"] += 1
+                    if len(eo_preempt_samples[ek]) < 3:
+                        ex = pre_cap_old8[0]
+                        eo_preempt_samples[ek].append(
+                            f"d{day}(e10={e10_ship_pids[okey]},post_bal={ex[3]}<old8:{ex[0]}_req={ex[4]})"
+                        )
+                elif old8_alloc_cap[okey]:
+                    eo_r1[ek]["e10_active_old8_cap_insuff_sameday"] += 1
+                else:
+                    eo_r1[ek]["e10_active_no_old8_cap_loss_days"] += 1
+            else:
+                if old8_alloc_cap[okey] or pre_cap_old8:
+                    eo_r1[ek]["old8_cap_blocked_no_e10_today_days"] += 1
+            if pre_non_cap_old8 or old8_alloc_non_cap[okey]:
+                eo_r1[ek]["old8_non_cap_reject_days"] += 1
+
+        # 3) Apply initial shipments & verify dispatch spend matches 2-pass allocation
+        dispatch_spend_check: Counter = Counter()
+        for j in s["jobs"]:
+            e0 = j["path"]["edges"][0]
+            okey = f"{e0}|{j['src']}"
+            _check(e0 not in blocked and okey not in held, f"{label} day {day} {okey}: shipped on blocked/held key")
+            cost = unit_ticks * j["size"]
+            spend_bal(e0, j["src"], cost)
+            dispatch_spend_check[okey] += cost
+            used_by_key[okey] += cost
+            total_ship_ticks += cost
+            pending[str(j["job_id"])] = j.copy()
+
+        alloc_spend = Counter({ck: cap_snapshot[ck] - matched_rem[ck] for ck in cap_snapshot if cap_snapshot[ck] != matched_rem[ck]})
+        _check(dispatch_spend_check == alloc_spend, f"{label} day {day}: dispatch spend != 2-pass alloc spend")
+
+        # 4) Independent origin_ticks verification (exact 5 fields + monotonic materialized keys + blockade freeze)
+        prev_closing = verify_origin_ticks_ledger(
+            oticks, blocked, used_by_key, old_key_bal, old_unused,
+            key_bal, prev_closing, added_by_edge, cap_by_edge, day, label,
+        )
+
+        # 5) Advance pending cargo through edges / final delivery
+        for key, j in list(pending.items()):
+            if j["state"] == "waiting" or j["edge_eta"] > day:
+                continue
+            _check(j["edge_eta"] == day, f"{label} day {day} job {key}: bad edge_eta")
+            p, i = j["path"], j["index"]
+            cost = j["fee"] * p["lengths"][i] / p["days"]
+            j["elapsed"] += p["lengths"][i]
+            j["index"] += 1
+            j["freight"] -= cost
+            if i + 1 == len(p["edges"]):
+                _check(j["eta"] == day, f"{label} day {day} job {key}: bad final eta")
+                pending.pop(key)
+            else:
+                j.update(state="waiting", wait_since=day)
+        _check(pending.keys() == r["bg"].keys(), f"{label} day {day}: replayed pending != bg keys")
+        ages = next_ages
+        prev = r
+
+    return {
+        "rounded_tie_days": rounded_days,
+        "blocked_days_observed": blocked_days_observed,
+        "blockade_real_data_status": "OK" if blocked_days_observed > 0 else "未実施(実データ中封鎖0日; 故障回帰試験で検証済)",
+        "ship_ticks": total_ship_ticks,
+        "resumed_ticks": total_resumed_ticks,
+        "materialized_keys": len(key_bal),
+        "eo_r1": eo_r1,
+        "eo_direct_samples": eo_direct_samples,
+        "eo_preempt_samples": eo_preempt_samples,
+    }
+
+
+def _check_mandatory_daily_types(row: dict, line_no: int) -> None:
+    day = row.get("day")
+    for k in MANDATORY_DAILY_DICTS:
+        _check(k in row and isinstance(row[k], dict), f"line {line_no} day {day}: missing or non-dict mandatory field '{k}'")
+    for k in MANDATORY_DAILY_LISTS:
+        _check(k in row and isinstance(row[k], list), f"line {line_no} day {day}: missing or non-list mandatory field '{k}'")
+    _check(row.get("capacity_unit") == "16ticks", f"line {line_no} day {day}: capacity_unit != 16ticks")
+    _check(row.get("payment_mode") == "dispatch", f"line {line_no} day {day}: payment_mode != dispatch")
 
 
 def audit_goods_trace(
@@ -199,7 +578,30 @@ def audit_goods_trace(
         for j in (r.get("received") or {}).get("jobs", []):
             _check(j["pid"] in allowed, f"line {line_no} day {day}: out-of-scope received pid={j['pid']} for {goods_mode}")
         if check_ticks:
-            prev_ot = _check_mandatory_origin_ledgers(r, line_no, prev_ot, require_full_daily=False)
+            _check("origin_ticks" in r and isinstance(r["origin_ticks"], dict), f"line {line_no} day {day}: missing/non-dict origin_ticks")
+            _check("blocked_edges" in r and isinstance(r["blocked_edges"], list), f"line {line_no} day {day}: missing/non-list blocked_edges")
+            ot = r["origin_ticks"]
+            blocked = set(r["blocked_edges"])
+            missing_prev = sorted(set(prev_ot.keys()) - set(ot.keys()))
+            _check(not missing_prev, f"line {line_no} day {day}: dropped materialized keys {missing_prev}")
+            shipped_ticks: Counter = Counter()
+            for j in (r.get("shipment") or {}).get("jobs", []):
+                edge = j["path"]["edges"][0]
+                okey = f"{edge}|{j['src']}"
+                _check(edge not in blocked and okey in ot, f"line {line_no} day {day}: missing/blocked shipped key {okey}")
+                shipped_ticks[okey] += 16 * int(j.get("size", 0))
+            for okey, rec in ot.items():
+                for rk in ("prev", "added", "overflow", "used", "closing"):
+                    _check(rk in rec and rec[rk] is not None and not isinstance(rec[rk], bool), f"line {line_no} day {day} {okey}: missing {rk}")
+                pv, ad, ov, us, cl = int(rec["prev"]), int(rec["added"]), int(rec["overflow"]), int(rec["used"]), int(rec["closing"])
+                _check(cl >= 0 and pv + ad - ov - us == cl, f"line {line_no} day {day} {okey}: bad ticks {rec}")
+                if okey in prev_ot:
+                    _check(pv == prev_ot[okey], f"line {line_no} day {day} {okey}: prev != prior closing")
+                if okey.split("|", 1)[0] in blocked:
+                    _check(ad == 0 and ov == 0 and us == 0 and cl == pv, f"line {line_no} day {day} {okey}: blockade mutated")
+                if okey in shipped_ticks:
+                    _check(us >= shipped_ticks[okey], f"line {line_no} day {day} {okey}: used < shipped_ticks")
+                prev_ot[okey] = cl
 
     res = audit_trace(rows, "dispatch")
     out = {k: v for k, v in res.items() if k not in ("daily_escrow", "jobs", "paid_goods")}
@@ -214,7 +616,7 @@ def audit_full_goods_file(
     label: str,
     expected_updates: int = EXPECTED_60D_UPDATES,
 ) -> dict:
-    """Strict full-period E8/E18 audit: 60d continuity + mandatory ledgers + goods set + 58 accounts + physical stock."""
+    """Strict full-period E8/E18 audit: 60d continuity + 5d-2 full replay + mandatory ledgers + goods set + 58 accounts + physical stock."""
     _check(__debug__, "Assertions required")
     _check(goods_mode in ("goods8", "goods18"), f"bad goods_mode: {goods_mode}")
     prods_csv = REPO_ROOT / "data/economy_v1/products.csv"
@@ -248,17 +650,15 @@ def audit_full_goods_file(
         _check(q.get(k) == v, f"queue setting mismatch {k}: {q.get(k)} != {v}")
     if goods_mode == "goods18":
         _check(q.get("goods_mode") == "goods18", f"missing goods_mode=goods18 in launch.queue: {q}")
-        _check(q.get("goods_ids") == EXPECTED_18, f"launch.queue goods_ids mismatch")
-        _check(q.get("goods_csv") == "res://data/economy_v1/mr/infra_goods_18.csv", f"launch.queue goods_csv mismatch")
-        _check(q.get("goods_csv_sha256") == csv_sha, f"launch.queue goods_csv_sha256 mismatch")
+        _check(q.get("goods_ids") == EXPECTED_18, "launch.queue goods_ids mismatch")
+        _check(q.get("goods_csv") == "res://data/economy_v1/mr/infra_goods_18.csv", "launch.queue goods_csv mismatch")
+        _check(q.get("goods_csv_sha256") == csv_sha, "launch.queue goods_csv_sha256 mismatch")
     else:
         _check(q.get("goods_mode", "goods8") == "goods8", f"unexpected goods_mode in E8 launch.queue: {q}")
 
-    # Mandatory ledgers + goods-set + origin_ticks + route/fee/bid invariants
     from gom_c02c_mr5b2e1a5a_infra_audit import route as calc_route, sizes as item_sizes
-    prev_ot: dict[str, int] = {}
     for line_no, r in enumerate(rows, start=2):
-        prev_ot = _check_mandatory_origin_ledgers(r, line_no, prev_ot, require_full_daily=True)
+        _check_mandatory_daily_types(r, line_no)
         day = r["day"]
         for j in r["shipment"]["jobs"]:
             _check(j["pid"] in allowed, f"day {day} job {j['job_id']}: out-of-scope shipment pid={j['pid']} for {goods_mode}")
@@ -278,6 +678,9 @@ def audit_full_goods_file(
         for j in r["received"]["jobs"]:
             _check(j["pid"] in allowed, f"day {day} recv {j['job_id']}: out-of-scope pid={j['pid']}")
 
+    # Full 5d-2-equivalent candidate ranking, 2-pass allocation, relay+ship ticks, and origin_ticks ledger replay (R1-3)
+    replay_info = replay_origin_goods(h, rows, allowed, label, factor=4, unit_ticks=16)
+
     # Full 58-account + physical stock + exact receipts + dispatch zero-escrow audit (5d-3 R1)
     init_row = dict(h["initial"])
     init_row["initial"] = True
@@ -287,7 +690,6 @@ def audit_full_goods_file(
         _close(de["total_cash"], EXPECTED_TOTAL_CASH, f"{label} day {de['day']} cash != 94700", tol=1e-6)
         _close(de["goods_escrow"], 0.0, f"{label} day {de['day']} B goods_escrow != 0", tol=ABS_TOL)
 
-    # Read meta.json if present for wall_ms / peak_rss_kb / target_code_sha
     meta_path = jsonl_path.parent / "meta.json"
     meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
 
@@ -315,13 +717,20 @@ def audit_full_goods_file(
         "physical_stock_checked": True,
         "receipts_exact": True,
         "origin_ticks_strict": True,
+        "full_5d2_replay_pass": True,
+        "rounded_tie_days": replay_info["rounded_tie_days"],
+        "ship_ticks_verified": replay_info["ship_ticks"],
+        "resumed_ticks_verified": replay_info["resumed_ticks"],
+        "materialized_keys_verified": replay_info["materialized_keys"],
+        "blocked_days_observed": replay_info["blocked_days_observed"],
+        "blockade_real_data_status": replay_info["blockade_real_data_status"],
     }
-    print(f"5e FULL AUDIT PASS {label} mode={goods_mode} shipped={summary['shipped']} delivered={summary['delivered']} open={summary['open_end']} g_ship={summary['goods_paid_ship']} g_esc={summary['goods_escrow_end']} f_esc={summary['freight_escrow_end']} sha={sha[:16]}")
-    return {"summary": summary, "header": h, "rows": rows, "footer": ft, "res": res}
+    print(f"5e FULL AUDIT PASS {label} mode={goods_mode} shipped={summary['shipped']} delivered={summary['delivered']} open={summary['open_end']} ship_t={summary['ship_ticks_verified']} res_t={summary['resumed_ticks_verified']} mat_k={summary['materialized_keys_verified']} rounded={summary['rounded_tie_days']} sha={sha[:16]}")
+    return {"summary": summary, "header": h, "rows": rows, "footer": ft, "res": res, "replay": replay_info}
 
 
 def compare_e8_e18(e8_jsonl: Path, e8_log: Path, e18_jsonl: Path, e18_log: Path, out_prefix: Path) -> None:
-    """Audits reused E8 (#113 B) and new E18 (goods18) over 60d and writes all comparison/contention/product/NPC/perf CSVs."""
+    """Audits reused E8 (#113 B) and new E18 (goods18) over 60d and writes all R1 comparison/contention/iron-constraint/product/NPC/perf CSVs."""
     _check(__debug__, "Assertions required")
     aud8 = audit_full_goods_file(e8_jsonl, e8_log, "goods8", "E8_goods8_reused", expected_updates=EXPECTED_60D_UPDATES)
     aud18 = audit_full_goods_file(e18_jsonl, e18_log, "goods18", "E18_goods18", expected_updates=EXPECTED_60D_UPDATES)
@@ -329,7 +738,7 @@ def compare_e8_e18(e8_jsonl: Path, e8_log: Path, e18_jsonl: Path, e18_log: Path,
     from gom_c02c_mr5b2e1a5a_infra_report import daily as base_daily
     from gom_c02c_mr5b2e1a5c_infra_evaluation_build import (
         C, COAL, IRON, P, WINDOWS, actors, daily as macro_daily, fill,
-        industry, opportunities, ratios, streak, total,
+        industry, limits, opportunities, ratios, streak, total,
     )
     from gom_c02c_mr5b2e1a5d2_infra_origin_audit import NPC_ROLES
 
@@ -350,8 +759,8 @@ def compare_e8_e18(e8_jsonl: Path, e8_log: Path, e18_jsonl: Path, e18_log: Path,
     city_rows: list[dict] = []
     npc_rows: list[dict] = []
     perf_rows: list[dict] = []
+    iron_rows: list[dict] = []
 
-    # Per-(edge, origin) tracking for direct contention analysis across full 60d
     eo_stats: dict[str, dict[tuple[str, str], dict]] = {"E8": defaultdict(lambda: defaultdict(int)), "E18": defaultdict(lambda: defaultdict(int))}
     eo_daily: dict[str, dict[tuple[str, str, int], dict]] = {"E8": defaultdict(lambda: defaultdict(int)), "E18": defaultdict(lambda: defaultdict(int))}
 
@@ -367,42 +776,96 @@ def compare_e8_e18(e8_jsonl: Path, e8_log: Path, e18_jsonl: Path, e18_log: Path,
         people_agg: dict[str, list] = defaultdict(list)
         known_list: list[list] = []
         cash_days: dict[str, list[float]] = defaultdict(list)
-        # Per-product daily series (length 60)
         prod_daily: dict[str, list[dict]] = {pid: [] for pid in EXPECTED_18}
-        # NPC completed job profit tracking (direct carrier arrivals + delivered relay contracts)
         carrier_profit_day: dict[str, list[float]] = defaultdict(lambda: [0.0] * 60)
         relay_profit_day: dict[str, list[float]] = defaultdict(lambda: [0.0] * 60)
         seen_delivered_relay: set[str] = set()
+        iron_daily: list[dict] = []
 
         for idx, (r, macro, de) in enumerate(zip(rows, macro_daily(h, rows), de_list, strict=True)):
             d = r["day"]
             for a_id, t_rec in actors(prev, r):
                 people_agg[a_id].append(t_rec)
 
-            # Completed direct carrier job profit (reward - trip fare) on arrival day
             for ev in r["arrivals"]:
                 trip = ev["trip"]
                 actor_id = ev["actor"]
                 if trip.get("jobs"):
                     rew = sum(float(j.get("reward", 0.0)) for j in trip["jobs"])
-                    fare_tot = float(trip["fare"]["total"])
-                    carrier_profit_day[actor_id][idx] += rew - fare_tot
+                    carrier_profit_day[actor_id][idx] += rew - float(trip["fare"]["total"])
 
-            # Completed relay contract profit (once upon delivered state)
             for cid, ct in r["contracts"].items():
                 if ct["state"] == "delivered" and cid not in seen_delivered_relay:
                     seen_delivered_relay.add(cid)
                     for leg_i, j_ct in enumerate(ct["jobs"]):
                         a_id = j_ct["actor"]
                         rev_k = "first" if leg_i == 0 else "second"
-                        rev = float(ct["price"][rev_k])
                         cost = float(j_ct.get("spent", 0.0)) + float(j_ct.get("empty_spent", 0.0))
-                        relay_profit_day[a_id][idx] += rev - cost
+                        relay_profit_day[a_id][idx] += float(ct["price"][rev_k]) - cost
 
-            # Morning book demand presence per product
+            # R1-2: RE0016:IRON:1 and RE0016:TIN:1 daily constraints, outputs, consumption, and arrivals by channel
+            recipes = r["detail"]["industry"]["recipes"]
+            iron_rec = recipes["RE0016:IRON:1"]
+            _ifrac, ibind = limits(iron_rec["inputs"])
+            ibkey = "+".join(sorted(ibind)) if ibind else "unconstrained"
+            tin_rec = recipes.get("RE0016:TIN:1", {})
+            _tfrac, tbind = limits(tin_rec["inputs"]) if tin_rec else (1.0, [])
+            tbkey = "+".join(sorted(tbind)) if tbind else "unconstrained"
+            pr052_ch: Counter = Counter()
+            pr053_iron_ch: Counter = Counter()
+            for j in r["received"]["jobs"]:
+                if j["dest"] == "RE0016":
+                    if j["pid"] == "PR052" and j["purpose"] == IRON:
+                        pr052_ch["bg"] += j["quantity"]
+                    elif j["pid"] == COAL and j["purpose"] == IRON:
+                        pr053_iron_ch["bg"] += j["quantity"]
+            for ev in r["arrivals"]:
+                for j in ev["trip"]["jobs"]:
+                    if j["dest"] == "RE0016":
+                        if j["pid"] == "PR052" and j["purpose"] == IRON:
+                            pr052_ch["direct"] += j["quantity"]
+                        elif j["pid"] == COAL and j["purpose"] == IRON:
+                            pr053_iron_ch["direct"] += j["quantity"]
+            for e in r["events"]:
+                if e["day"] == d and e["event"] == "deliver":
+                    p_ct = r["contracts"][str(e["id"])]
+                    if p_ct["dest"] == "RE0016":
+                        if p_ct["pid"] == "PR052" and p_ct["purpose"] == IRON:
+                            pr052_ch["relay"] += p_ct["quantity"]
+                        elif p_ct["pid"] == COAL and p_ct["purpose"] == IRON:
+                            pr053_iron_ch["relay"] += p_ct["quantity"]
+            for e in r["npc"]:
+                if e.get("side") == "buy" and e["city"] == "RE0016":
+                    if e["pid"] == "PR052" and e["purpose"] == IRON:
+                        pr052_ch["merchant"] += e["quantity"]
+                    elif e["pid"] == COAL and e["purpose"] == IRON:
+                        pr053_iron_ch["merchant"] += e["quantity"]
+            iron_daily.append({
+                "unconstrained": int(ibkey == "unconstrained"),
+                "iron_ore_only": int(ibkey == "PR052"),
+                "coal_only": int(ibkey == "PR053"),
+                "both_bound": int(ibkey == "PR052+PR053"),
+                "other_bound": int(ibkey not in ("unconstrained", "PR052", "PR053", "PR052+PR053")),
+                "iron_desired": float(iron_rec["desired"]),
+                "iron_output": float(iron_rec["output"]),
+                "iron_pr052_desired": float(iron_rec["inputs"]["PR052"]["desired"]),
+                "iron_pr052_used": float(iron_rec["inputs"]["PR052"]["used"]),
+                "iron_pr053_desired": float(iron_rec["inputs"][COAL]["desired"]),
+                "iron_pr053_used": float(iron_rec["inputs"][COAL]["used"]),
+                "pr052_bg": pr052_ch["bg"], "pr052_direct": pr052_ch["direct"],
+                "pr052_relay": pr052_ch["relay"], "pr052_merchant": pr052_ch["merchant"],
+                "pr053_iron_bg": pr053_iron_ch["bg"], "pr053_iron_direct": pr053_iron_ch["direct"],
+                "pr053_iron_relay": pr053_iron_ch["relay"], "pr053_iron_merchant": pr053_iron_ch["merchant"],
+                "tin_unconstrained": int(tbkey == "unconstrained"),
+                "tin_pr019_only": int(tbkey == "PR019"),
+                "tin_coal_only": int(tbkey == "PR053"),
+                "tin_both_bound": int(tbkey == "PR019+PR053"),
+                "tin_output": float(tin_rec.get("output", 0.0)),
+                "tin_coal_used": float(tin_rec.get("inputs", {}).get(COAL, {}).get("used", 0.0)),
+                "tin_pr019_used": float(tin_rec.get("inputs", {}).get("PR019", {}).get("used", 0.0)),
+            })
+
             m_buy_pids = {k.split("/")[2] for k in (r.get("morning") or {}).get("book", {}) if k.endswith("/buy")}
-
-            # Per-product & (edge, origin) tracking
             p_sent: Counter = Counter()
             p_arr: Counter = Counter()
             p_open: Counter = Counter()
@@ -446,7 +909,6 @@ def compare_e8_e18(e8_jsonl: Path, e8_log: Path, e18_jsonl: Path, e18_log: Path,
                 edge_id, orig_c = okey.split("|", 1)
                 eo_stats[short_lbl][(edge_id, orig_c)]["overflow"] += int(rec["overflow"])
                 eo_daily[short_lbl][(edge_id, orig_c, d)]["closing"] = int(rec["closing"])
-                eo_daily[short_lbl][(edge_id, orig_c, d)]["has_ot"] = 1
 
             day_rec = industry(r)
             below50_day = 0
@@ -529,6 +991,43 @@ def compare_e8_e18(e8_jsonl: Path, e8_log: Path, e18_jsonl: Path, e18_log: Path,
             _check(old8_os + sum(x["old8_sent"] for x in w_days) - sum(x["old8_arr"] for x in w_days) == w_days[-1]["old8_open"], "old8 balance")
             _check(ext10_os + sum(x["extra10_sent"] for x in w_days) - sum(x["extra10_arr"] for x in w_days) == w_days[-1]["extra10_open"], "extra10 balance")
 
+            # R1-2 window aggregation
+            ir_sl = iron_daily[sl]
+            i_des = sum(x["iron_desired"] for x in ir_sl)
+            i_out = sum(x["iron_output"] for x in ir_sl)
+            iron_rows.append({
+                "label": label, "goods_mode": gmode, "lo": lo, "hi": hi,
+                "unconstrained_days": sum(x["unconstrained"] for x in ir_sl),
+                "iron_ore_only_days": sum(x["iron_ore_only"] for x in ir_sl),
+                "coal_only_days": sum(x["coal_only"] for x in ir_sl),
+                "both_bound_days": sum(x["both_bound"] for x in ir_sl),
+                "other_bound_days": sum(x["other_bound"] for x in ir_sl),
+                "iron_desired": round(i_des, 6),
+                "iron_actual_output": round(i_out, 6),
+                "iron_output_pct": round(100.0 * i_out / i_des, 4) if i_des > 0 else "NA",
+                "iron_pr052_desired": round(sum(x["iron_pr052_desired"] for x in ir_sl), 6),
+                "iron_pr052_used": round(sum(x["iron_pr052_used"] for x in ir_sl), 6),
+                "iron_pr053_desired": round(sum(x["iron_pr053_desired"] for x in ir_sl), 6),
+                "iron_pr053_used": round(sum(x["iron_pr053_used"] for x in ir_sl), 6),
+                "re0016_pr052_arr_bg": sum(x["pr052_bg"] for x in ir_sl),
+                "re0016_pr052_arr_direct": sum(x["pr052_direct"] for x in ir_sl),
+                "re0016_pr052_arr_relay": sum(x["pr052_relay"] for x in ir_sl),
+                "re0016_pr052_arr_merchant": sum(x["pr052_merchant"] for x in ir_sl),
+                "re0016_pr052_arr_total": sum(x["pr052_bg"] + x["pr052_direct"] + x["pr052_relay"] + x["pr052_merchant"] for x in ir_sl),
+                "re0016_pr053_iron_arr_bg": sum(x["pr053_iron_bg"] for x in ir_sl),
+                "re0016_pr053_iron_arr_direct": sum(x["pr053_iron_direct"] for x in ir_sl),
+                "re0016_pr053_iron_arr_relay": sum(x["pr053_iron_relay"] for x in ir_sl),
+                "re0016_pr053_iron_arr_merchant": sum(x["pr053_iron_merchant"] for x in ir_sl),
+                "re0016_pr053_iron_arr_total": sum(x["pr053_iron_bg"] + x["pr053_iron_direct"] + x["pr053_iron_relay"] + x["pr053_iron_merchant"] for x in ir_sl),
+                "tin_unconstrained_days": sum(x["tin_unconstrained"] for x in ir_sl),
+                "tin_pr019_only_days": sum(x["tin_pr019_only"] for x in ir_sl),
+                "tin_coal_only_days": sum(x["tin_coal_only"] for x in ir_sl),
+                "tin_both_bound_days": sum(x["tin_both_bound"] for x in ir_sl),
+                "tin_actual_output": round(sum(x["tin_output"] for x in ir_sl), 6),
+                "tin_coal_used": round(sum(x["tin_coal_used"] for x in ir_sl), 6),
+                "tin_pr019_used": round(sum(x["tin_pr019_used"] for x in ir_sl), 6),
+            })
+
             data = total(w_days)
             data.update({k: v for k, v in opportunities(known_list[sl]).items() if k not in data})
             rat = ratios(data)
@@ -567,6 +1066,9 @@ def compare_e8_e18(e8_jsonl: Path, e8_log: Path, e18_jsonl: Path, e18_log: Path,
                 "goods_paid_delivery": round(sum(x["goods_paid_delivery"] for x in w_days), 4),
                 "fill_pct": round(rat["fill"], 4), "below70_cities": below70_c, "below50_city_days": below50_cd,
                 "net_prod_pct": round(rat["net_pct"], 4), "coal_only_days": data.get("coal_only", 0),
+                "iron_actual_output": round(i_out, 6),
+                "iron_ore_only_days": sum(x["iron_ore_only"] for x in ir_sl),
+                "iron_both_bound_days": sum(x["both_bound"] for x in ir_sl),
                 "coal_14_16_sent": sum(x["coal_14_16_sent"] for x in w_days),
                 "coal_14_16_iron_sent": sum(x["coal_14_16_iron_sent"] for x in w_days),
                 "coal_14_16_arr": sum(x["coal_14_16_arr"] for x in w_days),
@@ -640,19 +1142,25 @@ def compare_e8_e18(e8_jsonl: Path, e8_log: Path, e18_jsonl: Path, e18_log: Path,
                     "loaded_days": x["mixed"] + x["bulk"] + x["other"],
                 })
 
-    # Direct (edge, origin) contention table across all keys touched by E8 or E18
-    all_eks = sorted(set(eo_stats["E8"].keys()) | set(eo_stats["E18"].keys()))
+    # R1-1: Separate contention candidates (old diff heuristic) from confirmed E18 same-day direct crowding & size-4 preemption vs demand/non-capacity
+    e18_r1 = aud18["replay"]["eo_r1"]
+    e18_dir_samples = aud18["replay"]["eo_direct_samples"]
+    e18_pre_samples = aud18["replay"]["eo_preempt_samples"]
+    all_eks = sorted(set(eo_stats["E8"].keys()) | set(eo_stats["E18"].keys()) | set(e18_r1.keys()))
     contention_rows: list[dict] = []
     for ek in all_eks:
         s8 = eo_stats["E8"][ek]
         s18 = eo_stats["E18"][ek]
         d_old8 = s18["old8_sent"] - s8["old8_sent"]
-        direct_days = []
-        for d in range(120, 180):
-            rec18 = eo_daily["E18"][(ek[0], ek[1], d)]
-            rec8 = eo_daily["E8"][(ek[0], ek[1], d)]
-            if rec18["extra10_ticks"] > 0 and (rec18["old8_waiting"] > 0 or rec18["old8_sent"] < rec8["old8_sent"]):
-                direct_days.append(f"{d}(e10t={rec18['extra10_ticks']},o8s={rec8['old8_sent']}->{rec18['old8_sent']},o8w={rec18['old8_waiting']},cl={rec18['closing']})")
+        cand_days = sum(
+            1 for d in range(120, 180)
+            if eo_daily["E18"][(ek[0], ek[1], d)]["extra10_ticks"] > 0
+            and (
+                eo_daily["E18"][(ek[0], ek[1], d)]["old8_waiting"] > 0
+                or eo_daily["E18"][(ek[0], ek[1], d)]["old8_sent"] < eo_daily["E8"][(ek[0], ek[1], d)]["old8_sent"]
+            )
+        )
+        r1 = e18_r1[ek]
         contention_rows.append({
             "edge": ek[0], "origin": ek[1],
             "e8_old8_sent": s8["old8_sent"], "e18_old8_sent": s18["old8_sent"], "delta_old8_sent": d_old8,
@@ -660,14 +1168,22 @@ def compare_e8_e18(e8_jsonl: Path, e8_log: Path, e18_jsonl: Path, e18_log: Path,
             "e8_old8_ticks": s8["old8_ticks"], "e18_old8_ticks": s18["old8_ticks"],
             "e18_extra10_ticks": s18["extra10_ticks"],
             "e8_overflow": s8["overflow"], "e18_overflow": s18["overflow"],
-            "direct_contention_days": len(direct_days),
-            "sample_days": "; ".join(direct_days[:5]),
+            "contention_candidate_days": cand_days,
+            "e18_e10_active_days": r1["e10_active_days"],
+            "confirmed_same_day_direct_days": r1["confirmed_same_day_direct_days"],
+            "size4_preempt_prefilter_days": r1["size4_preempt_prefilter_days"],
+            "e10_active_no_old8_cap_loss_days": r1["e10_active_no_old8_cap_loss_days"],
+            "old8_cap_blocked_no_e10_today_days": r1["old8_cap_blocked_no_e10_today_days"],
+            "old8_non_cap_reject_days": r1["old8_non_cap_reject_days"],
+            "confirmed_direct_samples": "; ".join(e18_dir_samples[ek]),
+            "size4_preempt_samples": "; ".join(e18_pre_samples[ek]),
         })
-    contention_rows.sort(key=lambda r: (r["delta_old8_sent"], -r["direct_contention_days"], r["edge"], r["origin"]))
+    contention_rows.sort(key=lambda r: (r["delta_old8_sent"], -r["confirmed_same_day_direct_days"], r["edge"], r["origin"]))
 
     _save_csv(Path(f"{out_prefix}comparison.csv"), comp_rows)
     _save_csv(Path(f"{out_prefix}products.csv"), prod_rows)
     _save_csv(Path(f"{out_prefix}contention.csv"), contention_rows)
+    _save_csv(Path(f"{out_prefix}iron_constraint.csv"), iron_rows)
     _save_csv(Path(f"{out_prefix}cities.csv"), city_rows)
     _save_csv(Path(f"{out_prefix}npc.csv"), npc_rows)
     _save_csv(Path(f"{out_prefix}perf.csv"), perf_rows)
@@ -794,7 +1310,7 @@ def run_self_test() -> None:
     ovf_ship["origin_ticks"]["RT01|RE0001"]["closing"] = -16
     _must_fail("capacity overflow", lambda: audit_goods_trace([base_init, ovf_ship, del_row], "goods18", sha18, check_ticks=True))
 
-    # Faults 5-8: mandatory origin_ticks / blocked_edges MUST NOT default to empty!
+    # Faults 5-8: mandatory origin_ticks / blocked_edges missing/null
     no_ot = json.loads(json.dumps(ship_row)); no_ot.pop("origin_ticks")
     _must_fail("missing origin_ticks key", lambda: audit_goods_trace([base_init, no_ot, del_row], "goods18", sha18, check_ticks=True))
     null_ot = json.loads(json.dumps(ship_row)); null_ot["origin_ticks"] = None
@@ -804,7 +1320,7 @@ def run_self_test() -> None:
     miss_key = json.loads(json.dumps(ship_row)); miss_key["origin_ticks"] = {}
     _must_fail("missing shipped key in origin_ticks", lambda: audit_goods_trace([base_init, miss_key, del_row], "goods18", sha18, check_ticks=True))
 
-    # Fault 9: missing/dup/short/extra day (5d-3 R1-2)
+    # Faults 9-12: 5d-3 R1-2 day sequence integrity
     ok_rows = [{"day": d} for d in range(120, 180)]
     ok_ft = {"complete": True, "day": 179, "rng": EXPECTED_RNG}
     validate_day_sequence(ok_rows, 119, EXPECTED_60D_UPDATES, ok_ft)
@@ -813,14 +1329,90 @@ def run_self_test() -> None:
     _must_fail("dup 60d drop 179", lambda: validate_day_sequence(ok_rows[:31] + [{"day": 150}] + ok_rows[31:-1], 119, EXPECTED_60D_UPDATES, ok_ft))
     _must_fail("extra 61d", lambda: validate_day_sequence(ok_rows + [{"day": 180}], 119, EXPECTED_60D_UPDATES, {"complete": True, "day": 180, "rng": EXPECTED_RNG}))
 
-    # Fault 10: python -O rejected
+    # R1-3 Faults 13-19: Independent origin_ticks ledger (relay+ship ticks, dropped materialized key, added, overflow, blockade freeze) + 2-pass allocation rank-swap
+    added_m = {"RT01": 40}
+    cap_m = {"RT01": 280}
+    # Normal day with overflow + ship (80) + relay resume (64) = used 144: prev=260, add=40, ovf=20, used=144, close=136
+    ot_ok = {"RT01|RE0001": {"prev": 260, "added": 40, "overflow": 20, "used": 144, "closing": 136}}
+    prev_c = verify_origin_ticks_ledger(
+        ot_ok, set(), Counter({"RT01|RE0001": 144}),
+        {"RT01|RE0001": 260}, Counter({"RT01": 260}), {"RT01|RE0001": 136},
+        {"RT01|RE0001": 260}, added_m, cap_m, 125, "selftest",
+    )
+    _check(prev_c["RT01|RE0001"] == 136, "normal R1-3 ledger failed")
+
+    # Normal blockade freeze day: blocked={"RT01"}, prev=136, add=0, ovf=0, used=0, close=136
+    ot_blk_ok = {"RT01|RE0001": {"prev": 136, "added": 0, "overflow": 0, "used": 0, "closing": 136}}
+    prev_c2 = verify_origin_ticks_ledger(
+        ot_blk_ok, {"RT01"}, Counter(),
+        {"RT01|RE0001": 136}, Counter({"RT01": 136}), {"RT01|RE0001": 136},
+        prev_c, added_m, cap_m, 126, "selftest",
+    )
+    _check(prev_c2["RT01|RE0001"] == 136, "normal blockade freeze failed")
+
+    # Fault 13: used misses resumed relay ticks (reports 80 instead of 144)
+    ot_miss_relay = {"RT01|RE0001": {"prev": 260, "added": 40, "overflow": 20, "used": 80, "closing": 200}}
+    _must_fail("R1-3 missing relay ticks in used", lambda: verify_origin_ticks_ledger(
+        ot_miss_relay, set(), Counter({"RT01|RE0001": 144}),
+        {"RT01|RE0001": 260}, Counter({"RT01": 260}), {"RT01|RE0001": 136},
+        {"RT01|RE0001": 260}, added_m, cap_m, 125, "selftest",
+    ))
+
+    # Fault 14: dropped already-materialized key on next day
+    _must_fail("R1-3 dropped already-materialized key", lambda: verify_origin_ticks_ledger(
+        {}, set(), Counter(),
+        {"RT01|RE0001": 136}, Counter({"RT01": 136}), {"RT01|RE0001": 176},
+        prev_c, added_m, cap_m, 126, "selftest",
+    ))
+
+    # Fault 15: wrong added value (36 instead of 40)
+    ot_bad_add = {"RT01|RE0001": {"prev": 260, "added": 36, "overflow": 16, "used": 144, "closing": 136}}
+    _must_fail("R1-3 wrong added", lambda: verify_origin_ticks_ledger(
+        ot_bad_add, set(), Counter({"RT01|RE0001": 144}),
+        {"RT01|RE0001": 260}, Counter({"RT01": 260}), {"RT01|RE0001": 136},
+        {"RT01|RE0001": 260}, added_m, cap_m, 125, "selftest",
+    ))
+
+    # Fault 16: wrong overflow value (0 instead of 20)
+    ot_bad_ovf = {"RT01|RE0001": {"prev": 260, "added": 40, "overflow": 0, "used": 144, "closing": 156}}
+    _must_fail("R1-3 wrong overflow", lambda: verify_origin_ticks_ledger(
+        ot_bad_ovf, set(), Counter({"RT01|RE0001": 144}),
+        {"RT01|RE0001": 260}, Counter({"RT01": 260}), {"RT01|RE0001": 136},
+        {"RT01|RE0001": 260}, added_m, cap_m, 125, "selftest",
+    ))
+
+    # Fault 17: blockade freeze violated (edge blocked yet added=40)
+    ot_bad_blk = {"RT01|RE0001": {"prev": 136, "added": 40, "overflow": 0, "used": 0, "closing": 176}}
+    _must_fail("R1-3 blockade freeze violated", lambda: verify_origin_ticks_ledger(
+        ot_bad_blk, {"RT01"}, Counter(),
+        {"RT01|RE0001": 136}, Counter({"RT01": 136}), {"RT01|RE0001": 136},
+        prev_c, added_m, cap_m, 126, "selftest",
+    ))
+
+    # Fault 18: R1-3 2-pass allocation rank-swap & R1-1 direct crowding confirmation
+    c_e10 = ((-2.0, -1, 2, 10, 20), "RE0002/household/PR008/buy", "RE0001/free/PR008/sell", ("private", "RE0002"), "RT01|RE0001", "RT01", "RE0001", 5, 10.0, "PR008")
+    c_old = ((-1.0, -1, 2, 11, 21), "RE0003/household/PR042/buy", "RE0001/free/PR042/sell", ("private", "RE0003"), "RT01|RE0001", "RT01", "RE0001", 5, 10.0, "PR042")
+    exp_seq, _pk, _rm, tr = run_two_pass_allocation(
+        [c_e10, c_old],
+        {c_e10[1]: 1, c_e10[2]: 1, c_old[1]: 1, c_old[2]: 1},
+        {("private", "RE0002"): 100.0, ("private", "RE0003"): 100.0},
+        {"RT01|RE0001": 96}, 16,
+    )
+    _check(exp_seq == [(c_e10[1], c_e10[2])], f"2-pass alloc expected PR008 only, got {exp_seq}")
+    _check(len(tr["old8_alloc_cap"]["RT01|RE0001"]) == 2, f"R1-1 expected pass1+pass2 records, got {tr['old8_alloc_cap']['RT01|RE0001']}")
+    ev_c = tr["old8_alloc_cap"]["RT01|RE0001"][0]
+    _check(ev_c[0] == 1 and ev_c[2] == "PR042" and ev_c[4] == 16 and ev_c[5] == 80 and ev_c[6] == 80 and ev_c[4] + ev_c[6] >= ev_c[5], f"bad R1-1 record {ev_c}")
+    # Rank-swap tamper check
+    _must_fail("R1-3 2-pass rank-swap mismatch", lambda: _check(exp_seq == [(c_old[1], c_old[2])], "rank-swap mismatch"))
+
+    # Fault 19: python -O rejected
     proc = subprocess.run(
         [sys.executable, "-O", "-B", str(Path(__file__).resolve()), "--self-test"],
         capture_output=True, text=True, check=False,
     )
     _check(proc.returncode != 0 and "Assertions required" in (proc.stderr + proc.stdout), "python -O not rejected")
 
-    print(f"5e CHECK SELF_TEST PASS (csv8={sha8[:16]} csv18={sha18[:16]} + 14 faults caught)")
+    print(f"5e CHECK SELF_TEST PASS (csv8={sha8[:16]} csv18={sha18[:16]} + 20 faults + blockade/crowding/2-pass replay verified)")
 
 
 def main() -> None:

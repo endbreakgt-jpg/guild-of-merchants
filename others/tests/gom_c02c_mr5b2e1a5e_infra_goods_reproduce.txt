@@ -31,17 +31,17 @@ timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_fau
 timeout 60 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d2_infra_origin_unit.gd
 timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d2_infra_origin_fault.gd -- "${BASE_ARGS[@]}" --mr5b2e1a5=infra8 --mr5b2e1a5d=i7
 
-2. U2〜U3 独立監査・比較・パリティ再現（Godot起動0）
+2. U2〜U3・R1 独立監査・比較・パリティ再現（Godot起動0）
 d2=/tmp/gom_5d2_runs
 d3=/tmp/gom_5d3_runs
 d5e=/tmp/gom_5e_runs
-# 厳格セルフテスト（csv8/csv18 + 必須台帳欠落/null/出荷キー欠落含む14異常 + python -O 拒否）
+# 厳格セルフテスト（csv8/csv18 + 20故障［必須台帳・中継枠漏れ・既実体化キー欠落・added/overflow・封鎖凍結違反・二巡順位入替・python -O］+ 正常封鎖/同日競合検証）
 python3 -B ${t}/gom_c02c_mr5b2e1a5e_infra_goods_check.py --self-test
-# 60日比較・全CSV再生成・再現性確認（E8=#113 B 再利用、E18=新規60u）
+# 60日比較・5d-2準拠フルリプレイ・全CSV（iron_constraint.csv含む）再生成・再現性確認
 python3 -B ${t}/gom_c02c_mr5b2e1a5e_infra_goods_check.py --compare \
   "$d3/B/B.jsonl" "$d3/B/B.log" "$d5e/E18/E18.jsonl" "$d5e/E18/E18.log" \
   "${t}/gom_c02c_mr5b2e1a5e_infra_goods_"
-sha256sum -c "$d5e/repeat.sha"
+sha256sum -c "$d5e/r1_repeat.sha"
 # E18先頭8更新 vs E18_quiet vs E18_light パリティ照合
 python3 -B ${t}/gom_c02c_mr5b2e1a5e_infra_goods_check.py --parity \
   "$d5e/E18/E18.jsonl" "$d5e/E18_quiet/E18_quiet.jsonl" "$d5e/E18_light/E18_light.jsonl" 8

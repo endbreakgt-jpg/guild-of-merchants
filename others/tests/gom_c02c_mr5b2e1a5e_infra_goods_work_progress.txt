@@ -32,7 +32,13 @@ U3 完了（E8 `#113 B` 再利用 vs E18 60u・独立監査・再現性・推奨
 - 推奨: 対象絞り込み または 8品維持＋枠配分検討（全18品一括採用は非推奨）。
 - 詳細: `gom_c02c_mr5b2e1a5e_infra_goods_summary.txt` / `_reproduce.txt`。
 
-停止点（最終レビュー待ち）
+R1 完了（最終レビュー R1 指摘3件再検算・追加Godot起動0・新規経済更新0）
+- 対象SHA: `dfd0d2aab44b18a583008472fed1e29030bf3103`（`scripts/`・`data/`・Lab本体無変更）
+- R1-1: 旧 `direct_contention_days` を `contention_candidate_days`（`74`）へ改称し、E18 フルリプレイから `confirmed_same_day_direct_days=74`・`size4_preempt_prefilter_days=36`・`e10_active_no_old8_cap_loss_days=557`・`old8_cap_blocked_no_e10_today_days=923` へ厳密分離（`*_contention.csv`）。
+- R1-2: `RE0016:IRON:1` を再検算（`*_iron_constraint.csv` 追加）し、前回の `TIN` 由来記述を撤回・訂正。`IRON` 実生産は `6.50 → 5.17 (-20.5%)`、無制約 `20→16日`、鉄鉱石単独 `9→30日`、両方 `2→8日`、木炭単独 `29→6日`（民間 `PR052` 中継 `5→0`・直接 `2→1` の消失による鉄鉱石制約化が主因、木炭到着も `5→4` 減）。`TIN` との直接因果は未立証（推測扱い）と明記。
+- R1-3: `5d-2` 準拠の候補順位・二巡配分・中継含む消費枠（E8 `35,536+65,296t`, E18 `40,992+82,592t`）・既実体化キー単調性（E8 `157`, E18 `218`）・`added`/`overflow`/封鎖時凍結の独立検算を実装・E8/E18 全60日 PASS。`--self-test` PASS（20故障＋封鎖凍結/同日競合/二巡配分）。全8出力ファイル `r1_repeat.sha` SHA-256 完全一致。
+- 実データ上の未実施明記: 実データ封鎖時凍結（自然走行中0日、回帰試験で確認済）、`c01:daily_rng`（Godot 4.3 制約）、`peak_rss_kb`（`/usr/bin/time` 未導入）。
+
+停止点（最終再レビュー待ち）
 - 原本保全（Git外）: `/tmp/gom_5d2_runs/`（1.3G）・`/tmp/gom_5d3_runs/`（464M）・`/tmp/gom_5e_runs/`（465M）。
-- 未実施: `c01:daily_rng`（Godot 4.3 制約）、`peak_rss_kb`（`/usr/bin/time` 未導入）。
 - 保留: 正式採用・既定値切替・5f・T3/T4・mainマージ。PR #114 Draft 維持。

@@ -22,7 +22,14 @@
     "accounts_checked": 58,
     "physical_stock_checked": true,
     "receipts_exact": true,
-    "origin_ticks_strict": true
+    "origin_ticks_strict": true,
+    "full_5d2_replay_pass": true,
+    "rounded_tie_days": 1,
+    "ship_ticks_verified": 35536,
+    "resumed_ticks_verified": 65296,
+    "materialized_keys_verified": 157,
+    "blocked_days_observed": 0,
+    "blockade_real_data_status": "未実施(実データ中封鎖0日; 故障回帰試験で検証済)"
   },
   "E18": {
     "label": "E18_goods18",
@@ -47,7 +54,14 @@
     "accounts_checked": 58,
     "physical_stock_checked": true,
     "receipts_exact": true,
-    "origin_ticks_strict": true
+    "origin_ticks_strict": true,
+    "full_5d2_replay_pass": true,
+    "rounded_tie_days": 1,
+    "ship_ticks_verified": 40992,
+    "resumed_ticks_verified": 82592,
+    "materialized_keys_verified": 218,
+    "blocked_days_observed": 0,
+    "blockade_real_data_status": "未実施(実データ中封鎖0日; 故障回帰試験で検証済)"
   },
   "first_diff": {
     "day": 121,
