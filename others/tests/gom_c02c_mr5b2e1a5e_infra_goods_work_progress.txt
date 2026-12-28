@@ -39,6 +39,12 @@ R1 完了（最終レビュー R1 指摘3件再検算・追加Godot起動0・新
 - R1-3: `5d-2` 準拠の候補順位・二巡配分・中継含む消費枠（E8 `35,536+65,296t`, E18 `40,992+82,592t`）・既実体化キー単調性（E8 `157`, E18 `218`）・`added`/`overflow`/封鎖時凍結の独立検算を実装・E8/E18 全60日 PASS。`--self-test` PASS（20故障＋封鎖凍結/同日競合/二巡配分）。全8出力ファイル `r1_repeat.sha` SHA-256 完全一致。
 - 実データ上の未実施明記: 実データ封鎖時凍結（自然走行中0日、回帰試験で確認済）、`c01:daily_rng`（Godot 4.3 制約）、`peak_rss_kb`（`/usr/bin/time` 未導入）。
 
+R2 完了（最終再レビュー R2 指摘2件修正・追加Godot起動0・新規経済更新0）
+- 対象SHA: `111c57dd12e3eb7b89076235c728004d4b9fc127`（`scripts/`・`data/`・Lab本体無変更）
+- R2-1: `classify_prefilter_preemption()` を追加し、1個あたり必要枠（`e10_req`, `old8_req`）・当日残高（`post_bal`）から厳密分類。`RT22|RE0022 Day122`（`PR008:80t` 対 `PR001:128t`, `post_bal=84`）を `size4_preempt_prefilter_days`（`36→35`）から **`other_smaller_preempt_prefilter_days=1`** へ分離（`e10_active_old8_prefilter_other_days=0`、排他計 `74+35+1+0+557=667`）。当日事前除外と翌日以降の因果を区別するため単一ステップ反実仮想列 `carryover_nextday_old8_blocked_days=36` を別列化（`RT22|RE0022 Day122→123` では `PR001` 自体は未到達、`PR003/PR022/PR042:80t` が翌日枠不足）。複数個出荷の単価記録（`e10_ship_unit_reqs`）含む回帰試験を追加。
+- R2-2: `_strict_nonneg_int()` を追加し、`verify_origin_ticks_ledger()` および `audit_goods_trace(..., check_ticks=True)` の `prev`/`added`/`overflow`/`used`/`closing` を整数変換前に厳密検証。非整数・文字列・bool・負数・非有限値（`NaN`/`Inf`/`-Inf`）・`None`・精度超過float（`1e20`）を拒否し、正常な整数相当の有限数値は `int` 正規化して既存原本形式（E8 `36,245`/E18 `49,240` 全件 `int`）と整合。60件の R2-2 数値型故障回帰試験を追加。
+- `--self-test`: PASS（20基本故障＋60件 R2-2 故障＋R2-1 分類/複数個単価）。既存原本再監査 PASS（E8/E18 全60日）。全8出力ファイル `r2_repeat.sha` SHA-256 完全一致。
+
 停止点（最終再レビュー待ち）
 - 原本保全（Git外）: `/tmp/gom_5d2_runs/`（1.3G）・`/tmp/gom_5d3_runs/`（464M）・`/tmp/gom_5e_runs/`（465M）。
 - 保留: 正式採用・既定値切替・5f・T3/T4・mainマージ。PR #114 Draft 維持。
