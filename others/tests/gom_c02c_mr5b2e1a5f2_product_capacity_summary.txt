@@ -23,3 +23,30 @@ F2先頭8更新を再利用。短走は終端まで、長走先頭との比較�
 指定版T2も再取得する場合：さらに120追加＝6走376更新、約48分、約952 MB。
 上記は新規JSONLのみ。F2総枠増による貨物増・実体化数・時刻は未測定。余裕を含め各案で空き2 GB以上、
 時間は概算の1.5倍を確保する案。上限保証なし。実測空き58 GiB。T3/T4・追加長走は別判断。
+
+局所T1 証拠・再現　実装397965a860e0599df4064ebf9c090f291c3612bf
+Linux x86_64、Godot 4.3.stable.official.77dcf97d8（6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd）
+リポジトリ直下、既存クラスキャッシュ使用。XDG分離、headless、全import・Windows実画面なし。
+export XDG_CACHE_HOME=/workspace/.gom/cache
+time bash others/tests/gom_c02c_mr5b2e1a5f2_product_capacity_local.sh
+最終 exit 0、29.679秒（検算込）。/tmp/f2-local-6qvEQd/data/trace.json 19086 B（計測値含む）
+sha256 13eda2280db387eabd9add763d47afdd0255fafdd6be50961fff871ec70733a4。RSS・AI使用量未取得。
+T1a PASS 18品30辺、F2有効、裸・空・未知・重複・前提5種欠落・i6矛盾の起動拒否10件。
+F0/F1省略で2要素と識別列なし。異方式、空、余分な区切り、未知ID、売買・サイズ異常拒否。
+5f1 unitのCSV/flag・合成試験、check --self-test、fault --expect-rejectを流用。run/lightは構文確認。
+T1b PASS RT11相当Lv4、各1個×10日、64品PR083/80品PR008。F1 5/0便、F2 5/4便。
+64品末残 32,0,32,0,32,0,32,0,32,0。80品末残 32,64,16,48,0,32,64,16,48,0（初便3日目）。
+単独でも各履歴一致。同サイズ別商品、別辺・産地独立。同一商品別用途・宛先競合、共通資金、二巡確認。
+T1c PASS 中継元src・pid、再開64＋出荷128→残32、温存6日無/7・8日有、他品は再開可能。
+封鎖・再開、長期未使用、初回prev224、超過32、サイズ10、同日重複なし、キー消失拒否。
+実シーンの物流のみ。10日分を人工加算し出荷、直送1件を当日納品に設定。経済日更新は行わない。
+finance/receipt/forecast/goods各故障で出荷・納品前後スナップ一致、再試行成功、再処理拒否、保存unsupported維持。
+20出荷13キーの5列と都市民間口座を再計算。識別2種欠落、日欠落、異商品控除、衝突、消失、初回残高、
+端数、誤入金、二重決済の10変異拒否。局所合成試験であり60日全勘定検算・実走ログ検証とは別。
+試験作成時の失敗もGit外保全。/tmp/f2-local-qBWN5G は日だけ進めてplan_day不一致、rCYBtN は
+出荷日がlast_day超過、iKKhEk はF0直送なし。試験側で日付と予約を整合、旧方式は第一辺到着で検査。
+初期検算のcarry_size空欄変換例外は空欄除外で修正。対象商品のサイズはマスター照合必須。
+Lab: python3 -B -m unittest discover -s tools/economy_test_lab/tests は60/61（/tmp/f2/lab）。
+ET2 test_04bで孤児sleepがzombieとして残りPID消滅待ち失敗。Linux subreaperで子を回収し
+python3 /tmp/f2/reap.py から同コマンドを実行し61/61（31.826秒、/tmp/f2/lab2）。Lab変更なし。
+#115のadvance利用の実シーン子試験・12日traceは新規更新を避け未実施。自然経済の供給・商機・負荷は未判定。
