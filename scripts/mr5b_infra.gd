@@ -8,6 +8,8 @@ const QueueRule = preload("res://scripts/mr5b_infra_queue.gd")
 var queue_mode := "i2"
 var payment_mode := "arrival"
 var dispatch_payment := false
+var product_mode := false
+var source_ids := {}
 var origin_mode := false
 var unit_ticks := 8
 var daily_factor := 1
@@ -57,6 +59,13 @@ func configure(w: World, factor := 1) -> bool:
     unit_ticks = QueueRule.unit_ticks(queue_mode)
     daily_factor = QueueRule.multiplier(queue_mode)
     preserve = QueueRule.preserve_enabled(queue_mode)
+    var capacity := Config.capacity_mode(user_args, road_level_mode)
+    product_mode = capacity == "product"
+    if capacity == "invalid" or (product_mode and goods_filter.keys() != Config.EXPECTED_18):
+        return false
+    if product_mode:
+        for city in w.cities:
+            source_ids[city] = true
     if queue_mode == "invalid" or payment_mode == "invalid":
         return false
     for arg in user_args:
@@ -81,10 +90,32 @@ func configure(w: World, factor := 1) -> bool:
     if not QueueRule.valid(roads,goods_filter,daily_factor,queue_mode):
         return false
     if origin_mode:
-        origin_ledger = Plan.new_origin_ledger()
+        origin_ledger = Plan.new_origin_ledger(product_mode)
     else:
         origin_ledger = {}
     planner.refresh(roads,closed_edges)
+    return true
+
+
+func _valid_product_ledger() -> bool:
+    if not origin_ledger.has_all(["keys","roads"]):
+        return false
+    var recorded: Dictionary = shipment.get("origin_ticks", {})
+    if recorded.size() != origin_ledger.keys.size():
+        return false
+    for key in origin_ledger.keys:
+        if not key is String:
+            return false
+        var parts := Plan.split_key(key, true)
+        if parts.is_empty() or not roads.has(parts[0]) or not origin_ledger.roads.has(parts[0]) \
+                or not source_ids.has(parts[1]) or not goods_filter.has(parts[2]):
+            return false
+        var rec = origin_ledger.keys[key]
+        if not rec is Dictionary or not rec.get("bal") is int or not rec.get("open_day") is int \
+                or rec.bal < 0 or rec.open_day < 0 or rec.open_day > origin_ledger.roads[parts[0]].open_day:
+            return false
+        if not recorded.has(key) or recorded[key].closing != Plan.settle_origin(origin_ledger,parts[0],parts[1],parts[2]):
+            return false
     return true
 
 
@@ -94,6 +125,8 @@ func _valid_origin_pending(pending: Dictionary) -> bool:
             return false
         var p = j.get("path")
         if not p is Dictionary or not p.get("cities") is Array or p.cities.is_empty() or p.cities.front() != j.src:
+            return false
+        if product_mode and (not j.get("pid") is String or not goods_filter.has(j.pid) or not source_ids.has(j.src)):
             return false
         if j.get("sell") != Book.key(j.src, "free", j.get("pid", ""), "sell"):
             return false
@@ -130,6 +163,8 @@ func _valid_unit(j: Dictionary, day: int) -> bool:
         var r: Dictionary = roads.get(p.edges[i],{})
         if r.is_empty() or p.lengths[i]<=0 or not p.cities[i] in [r.a,r.b] or not p.cities[i+1] in [r.a,r.b] \
                 or p.cities[i]==p.cities[i+1]:
+            return false
+        if product_mode and p.lengths[i] != r.days:
             return false
         total += p.lengths[i]
         if i<j.index:
@@ -209,15 +244,15 @@ func resume_waiting(pending: Dictionary, event: Dictionary) -> Dictionary:
         var id: String = j.path.edges[j.index]
         var cost: int = unit_ticks * j.size
         if origin_mode:
-            var okey := Plan.origin_key(id, j.src)
-            var bal := Plan.settle_origin(event.origin_ledger, id, j.src)
+            var okey := Plan.origin_key(id, j.src, j.get("pid", ""), product_mode)
+            var bal := Plan.settle_origin(event.origin_ledger, id, j.src, j.get("pid", ""))
             if id in closed_edges or held.has(okey) or bal < cost:
                 if preserve and not id in closed_edges and event.day - j.wait_since >= QueueRule.WAIT:
                     held[okey] = true
                 j.eta = event.day + 1 + j.path.days - j.elapsed
                 event.delayed[str(j.job_id)] = j.eta
                 continue
-            Plan.consume_origin(event.origin_ledger, id, j.src, cost)
+            Plan.consume_origin(event.origin_ledger, id, j.src, cost, j.get("pid", ""))
             if event.has("origin_used"):
                 event.origin_used[okey] = int(event.origin_used.get(okey, 0)) + cost
         else:
@@ -240,17 +275,22 @@ func _build_origin_ticks(
     used_by_key: Dictionary,
 ) -> Dictionary:
     var out := {}
+    if not next_ledger.keys.has_all(prev_ledger.get("keys", {}).keys()) or not next_ledger.keys.has_all(used_by_key.keys()):
+        return {"_invalid": true}
     for okey in next_ledger.keys:
-        var sep: int = okey.find("|")
-        if sep <= 0:
+        if not okey is String:
             return {"_invalid": true}
-        var edge: String = okey.substr(0, sep)
-        var src: String = okey.substr(sep + 1)
-        if not current_roads.has(edge):
+        var parts := Plan.split_key(okey, product_mode)
+        if parts.is_empty():
+            return {"_invalid": true}
+        var edge := parts[0]
+        var src := parts[1]
+        var pid := parts[2]
+        if not current_roads.has(edge) or (product_mode and (not source_ids.has(src) or not goods_filter.has(pid))):
             return {"_invalid": true}
         var prev_bal := 0
         if not prev_ledger.is_empty() and prev_ledger.roads.has(edge):
-            prev_bal = Plan.settle_origin(prev_ledger, edge, src)
+            prev_bal = Plan.settle_origin(prev_ledger, edge, src, pid)
         var added := 0
         if not edge in closed_edges:
             added = daily_factor * int(current_roads[edge].rank2)
@@ -260,7 +300,7 @@ func _build_origin_ticks(
             overflow = maxi(0, prev_bal + added - cap)
         var used := int(used_by_key.get(okey, 0))
         var closing := prev_bal + added - overflow - used
-        var actual_closing := Plan.settle_origin(next_ledger, edge, src)
+        var actual_closing := Plan.settle_origin(next_ledger, edge, src, pid)
         if closing < 0 or closing != actual_closing:
             return {"_invalid": true}
         out[okey] = {
@@ -431,9 +471,15 @@ func process(m, delivery: bool, fault := "", reference := false) -> bool:
     var next_ages := ages
     var next_plan := planner
     var next_ledger := origin_ledger
+    if origin_mode and origin_ledger.get("product", false) != product_mode:
+        return false
+    if product_mode and not _valid_product_ledger():
+        return false
     if origin_mode and not _valid_origin_pending(pending):
         return false
     for pending_unit in pending.values():
+        if product_mode and not _valid_unit(pending_unit, day):
+            return false
         if not pending_unit is Dictionary or pending_unit.get("payment_mode", QueueRule.PAY_ARRIVAL) != payment_mode:
             return false
     if dispatch_payment:
@@ -460,6 +506,9 @@ func process(m, delivery: bool, fault := "", reference := false) -> bool:
             event["origin_unit"] = "16ticks"
             event["blocked_edges"] = closed_edges.duplicate()
             held = resume_waiting(pending,event)
+            if product_mode:
+                event["capacity_mode"] = "product"
+                event["resume_used"] = event.origin_used.duplicate()
             var supplied = _supplied(m)
             if supplied == null:
                 return false
@@ -470,9 +519,9 @@ func process(m, delivery: bool, fault := "", reference := false) -> bool:
             for o in selected.orders:
                 var first_edge: String = o.path.edges[0]
                 var cost: int = int(o.quantity) * int(o.size) * unit_ticks
-                if not Plan.consume_origin(next_ledger,first_edge,o.src,cost):
+                if not Plan.consume_origin(next_ledger,first_edge,o.src,cost,o.pid):
                     return false
-                var okey := Plan.origin_key(first_edge,o.src)
+                var okey := Plan.origin_key(first_edge,o.src,o.pid,product_mode)
                 event.origin_used[okey] = int(event.origin_used.get(okey,0)) + cost
             var oticks := _build_origin_ticks(origin_ledger,next_ledger,current,event.origin_used)
             if oticks.has("_invalid"):

@@ -19,3 +19,8 @@ F1 30便1920刻み。両者とも日別jobs・品目・用途・宛先は未確�
 #104進捗指紋一致。公式4.3、seed40401、scale 0.025、phased_v1、開始119、log PASS 239。
 7f06935とはsandbox・infra等に差分があり同一版扱い不可。日次次乱数なし。ET-2はI4限定、C02は商品別非対応。
 PYTHONPATH=. python3 -B others/tests/*5f2_product_capacity_baseline.py でLab C01読取・DEFAULT_OMIT_KEYS除外を使用。#104 new101対で初期・120日・終端122行一致（rng197902706）。正式plan認定外。新規実走0。
+
+U1 実装・局所検証。U0 c94f340上の本コミット差分で実施。詳細は同prefix summary.txt。
+本体変更はmr4_sandbox、mr5b_infra_config、mr5b_infra、mr5b_infra_plan。mr4_tradeは既存のroad10伝達を再利用。
+T1a〜c局所合格。公式4.3 headless、自然走行・経済更新なし。既存試験のadvanceを含む部分は保留。
+次は原本回収または代替基準と実走予算の承認待ち。U2以降・マージ不可。
