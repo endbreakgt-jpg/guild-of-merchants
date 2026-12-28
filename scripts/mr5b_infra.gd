@@ -2,6 +2,7 @@ extends "res://scripts/mr5bb_background.gd"
 
 # One reservation per indivisible unit; sibling units share the contract id.
 # Only outstanding units persist past an update.
+const Config = preload("res://scripts/mr5b_infra_config.gd")
 const Plan = preload("res://scripts/mr5b_infra_plan.gd")
 const QueueRule = preload("res://scripts/mr5b_infra_queue.gd")
 var queue_mode := "i2"
@@ -11,6 +12,8 @@ var origin_mode := false
 var unit_ticks := 8
 var daily_factor := 1
 var preserve := false
+var road_level_mode := "city_rank"
+var road_levels := {}
 var origin_ledger := {}
 var planner := Plan.new()
 var ages := {}
@@ -21,18 +24,61 @@ func coefficient() -> String:
     return "infra8"
 
 
+func _build_roads(w: World) -> Dictionary:
+    var out := {}
+    for r in w.routes:
+        if r.days <= 0 or out.has(r.route_id):
+            return {}
+        var r2 := 0
+        if road_level_mode == Config.ROAD_LEVEL_10:
+            if not road_levels.has(r.route_id):
+                return {}
+            var lv = road_levels[r.route_id]
+            if not lv is int or lv < Config.ROAD_LEVEL_MIN or lv > Config.ROAD_LEVEL_MAX:
+                return {}
+            r2 = 2 * lv
+        elif road_level_mode == Config.ROAD_LEVEL_DEFAULT:
+            r2 = int(w.cities[r.from].rank) + int(w.cities[r.to].rank)
+        else:
+            return {}
+        out[r.route_id] = {"a": r.from, "b": r.to, "days": r.days, "rank2": r2}
+    return out
+
+
 func configure(w: World, factor := 1) -> bool:
-    measured = not OS.get_cmdline_user_args().has("--infra-no-metrics")
+    var user_args := OS.get_cmdline_user_args()
+    measured = not user_args.has("--infra-no-metrics")
     if factor != 1 or goods_filter.is_empty() or not super.configure(w,factor):
         return false
-    queue_mode = QueueRule.mode(OS.get_cmdline_user_args(),"infra8")
-    payment_mode = QueueRule.payment_mode(OS.get_cmdline_user_args(),"infra8",queue_mode)
+    queue_mode = QueueRule.mode(user_args,"infra8")
+    payment_mode = QueueRule.payment_mode(user_args,"infra8",queue_mode)
     dispatch_payment = payment_mode == QueueRule.PAY_DISPATCH
     origin_mode = QueueRule.is_origin(queue_mode)
     unit_ticks = QueueRule.unit_ticks(queue_mode)
     daily_factor = QueueRule.multiplier(queue_mode)
     preserve = QueueRule.preserve_enabled(queue_mode)
-    if queue_mode == "invalid" or payment_mode == "invalid" or not QueueRule.valid(roads,goods_filter,daily_factor,queue_mode):
+    if queue_mode == "invalid" or payment_mode == "invalid":
+        return false
+    for arg in user_args:
+        if arg == Config.ROAD_LEVEL_FLAG or arg.begins_with(Config.ROAD_LEVEL_FLAG + "="):
+            if arg != Config.ROAD_LEVEL_FLAG + "=" + Config.ROAD_LEVEL_10 \
+                    or road_level_mode != Config.ROAD_LEVEL_10 \
+                    or queue_mode != "i7" or not dispatch_payment:
+                return false
+    if road_level_mode == Config.ROAD_LEVEL_10:
+        if not origin_mode or queue_mode != "i7" or not dispatch_payment or daily_factor != 4:
+            return false
+        if road_levels.size() != w.routes.size():
+            return false
+        roads = _build_roads(w)
+        if roads.is_empty():
+            return false
+    elif road_level_mode == Config.ROAD_LEVEL_DEFAULT:
+        if not road_levels.is_empty():
+            return false
+    else:
+        return false
+    if not QueueRule.valid(roads,goods_filter,daily_factor,queue_mode):
         return false
     if origin_mode:
         origin_ledger = Plan.new_origin_ledger()
@@ -395,11 +441,9 @@ func process(m, delivery: bool, fault := "", reference := false) -> bool:
     if delivery:
         unload(pending,event,legs,dispatch_payment)
     else:
-        var current := {}
-        for r in w.routes:
-            if r.days<=0 or current.has(r.route_id):
-                return false
-            current[r.route_id] = {"a":r.from,"b":r.to,"days":r.days,"rank2":w.cities[r.from].rank+w.cities[r.to].rank}
+        var current := _build_roads(w)
+        if current.is_empty():
+            return false
         if current!=roads or closed_edges!=planner.unavailable:
             next_plan = Plan.new()
             next_plan.rebuilds = planner.rebuilds
