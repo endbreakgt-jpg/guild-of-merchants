@@ -56,6 +56,14 @@ python3 -B ${t}/gom_c02c_mr5b2e1a5e_infra_goods_check.py --t2-parity /tmp/gom_5d
 python3 -B -m tools.economy_test_lab.cli infra-audit --plan "$d5f1/et3b_plan_t2_120d.json" --out /var/tmp/gom_5f1_et3b_t2
 # -> exit_code=3 (OK=9, NG=0, 未実施=1 [c01:daily_rng], 対象外=2)
 
+# Python独立監査セルフテスト（R1-1 hold単独/複合理由/alloc分離回帰含む）
+python3 -B ${t}/gom_c02c_mr5b2e1a5f1_road_level_check.py --self-test
+
+# F1_quiet 8日単独完全独立監査（--infra-no-metrics のみのため全経済項目・5d-2再生が監査対象）
+python3 -B ${t}/gom_c02c_mr5b2e1a5f1_road_level_check.py --audit-full "$d5f1/F1_quiet/F1_quiet.jsonl" "$d5f1/F1_quiet/F1_quiet.log" road10 F1_quiet 8
+# ※ F1_light は --infra-light --quiet-position により master/detail/arrivals/decisions/npc（LIGHT_DROP）を省略するため
+#    単独 --audit-full の対象外とし、下記 --parity で完全監査済 F1[0..8] の残余全状態一致を検証。
+
 # F1 prefix-8 計測ON/OFF・light パリティ（F1[0..8] 再利用）
 python3 -B ${t}/gom_c02c_mr5b2e1a5f1_road_level_check.py --parity "$d5f1/F1/F1.jsonl" "$d5f1/F1_quiet/F1_quiet.jsonl" "$d5f1/F1_light/F1_light.jsonl" 8
 

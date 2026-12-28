@@ -25,6 +25,10 @@ U3 完了（独立監査・パリティ・F0/F1比較・再現性確認・Godot�
   - `F1[0..8] == F1_quiet == F1_light`: prefix-8 全8更新完全一致 PASS（`rng=197902706`）。
 - 60日独立監査（F0 再利用 + F1 `road10`）:
   - 両走とも勘定58口検算・実体在庫・領収一致・厳密 `origin_ticks`・5d-2相当完全再生（`mat_k=218`, `rounded=1`, `blocked_days=0`）全 PASS。
-  - `--compare` 出力9件（`comparison/road_edges/origin_edges/iron_constraint/products/cities/npc/perf.csv` + `audit_summary.json`, 計 `102,457 B`）を生成し、2回実行（`23,375.02 ms` / `20,352.85 ms`）で全9件 SHA-256 完全一致（`u3_repeat.sha`）。
+  - `--compare` 出力9件（`comparison/road_edges/origin_edges/iron_constraint/products/cities/npc/perf.csv` + `audit_summary.json`, 計 `110,944 B`）を生成し、2回実行（`21,823.14 ms` / `20,383.34 ms`）で全9件 SHA-256 完全一致（`u3_repeat.sha`）。
 - 原本保全: `/tmp/gom_5d2_runs/`, `/tmp/gom_5e_runs/`, `/tmp/gom_5f1_runs/`（`486,770,187 B`）, `/var/tmp/gom_5f1_et3b_t2/`（`13,807 B`）を保全中。
+
+R1 完了（最終レビュー R1 指摘2件対応・追加Godot起動0/更新0）
+- R1-1: `gom_c02c_mr5b2e1a5f1_road_level_check.py` で事前除外 `pref_cap_rejects`（ゲーム互換 `skip.capacity`）を維持しつつ `pref_cap_only` / `pref_hold_only` / `pref_cap_hold_combo` / `pref_other_cap_combo` に分離し、配分段階 `alloc_cap_rejects`・`alloc_cap_old8` と区別して `comparison.csv`・全30辺 `road_edges.csv`・辺×産地 `origin_edges.csv` へ出力。`--self-test` に `hold` 単独・複合理由・配分段階分離の回帰試験を追加し PASS。
+- R1-2: `summary.txt` で `PR008` を追加10品へ訂正し、`RT11|RE0010` で消失した旧8品は `PR003` のみ（3->0、追加10品では `PR008` 2->0・`PR082` 1->0）であることを明記。さらに `F1` 60日完全独立監査と `F1_quiet`（別途8日 `--audit-full` PASS）および `F1_light`（`LIGHT_DROP` 省略のため `--parity` で残余状態一致確認）の検証範囲を区別し、`reproduce.txt` へ追記。
 - 取得不能・保留: 実行モデルは同一設定で統一（モデル名・AIトークン消費量はランタイム取得不能のため **`未取得`**）。個別街道増強・工事・既定値切替・5f-2・T3/T4・`main` マージは保留、PR #115 Draft 維持。

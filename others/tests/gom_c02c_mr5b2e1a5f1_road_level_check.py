@@ -225,6 +225,73 @@ def audit_road_trace(
     return out
 
 
+def classify_prefilter_capacity_reason(reasons: list[str]) -> str | None:
+    """Separates prefilter rejections involving capacity/hold without altering game skip.capacity."""
+    if not reasons:
+        return None
+    if reasons == ["capacity"]:
+        return "pref_cap_only"
+    if reasons == ["hold"]:
+        return "pref_hold_only"
+    if reasons == ["capacity", "hold"]:
+        return "pref_cap_hold_combo"
+    if reasons[0] in ("price", "funds") and ("capacity" in reasons or "hold" in reasons):
+        return "pref_other_cap_combo"
+    return None
+
+
+def _count_alloc_cap_rejects(
+    ordered: list[tuple],
+    left: dict[str, int],
+    cash: dict[tuple[str, str], float],
+    cap_snapshot: dict[str, int],
+    unit_ticks: int,
+) -> tuple[dict[str, set[tuple[int, str, str]]], dict[str, set[tuple[int, str, str]]]]:
+    """Counts distinct 2-pass allocation-stage capacity rejections (all 18 goods vs old8)."""
+    left_c = left.copy()
+    cash_c = cash.copy()
+    rem_c = cap_snapshot.copy()
+    first: set[str] = set()
+    all_cap: dict[str, set[tuple[int, str, str]]] = defaultdict(set)
+    old8_cap: dict[str, set[tuple[int, str, str]]] = defaultdict(set)
+
+    for turn in (1, 2):
+        for rank, (_order, buy, sell, acct, cap_key, _edge, _src, size, cost, pid) in enumerate(ordered, 1):
+            req = unit_ticks * size
+            qty = min(
+                left_c[buy],
+                left_c[sell],
+                rem_c[cap_key] // req,
+                math.floor(cash_c[acct] / cost),
+            )
+            reasons = [
+                k for k, fl in [
+                    ("sell", not left_c[sell]),
+                    ("buy", not left_c[buy]),
+                    ("funds", cash_c[acct] < cost),
+                    ("capacity", rem_c[cap_key] < req),
+                ] if fl
+            ]
+            if turn == 1:
+                if buy in first:
+                    reasons = ["first_pass_filled"]
+                    qty = 0
+                elif qty:
+                    qty = 1
+                    first.add(buy)
+            if qty == 0 and reasons == ["capacity"]:
+                entry = (rank, pid, buy.split("/")[0])
+                all_cap[cap_key].add(entry)
+                if pid in OLD8_SET:
+                    old8_cap[cap_key].add(entry)
+            if qty:
+                left_c[buy] -= qty
+                left_c[sell] -= qty
+                cash_c[acct] -= qty * cost
+                rem_c[cap_key] -= qty * req
+    return all_cap, old8_cap
+
+
 def replay_road_level_goods(
     h: dict,
     rows: list[dict],
@@ -379,6 +446,11 @@ def replay_road_level_goods(
                 if reasons:
                     rsn = "capacity" if reasons[0] == "hold" else reasons[0]
                     skipped[rsn] += 1
+                    p_cls = classify_prefilter_capacity_reason(reasons)
+                    if p_cls is not None:
+                        eo_daily_metrics[(edge, src, day)][p_cls] += 1
+                        if pid in OLD8_SET:
+                            eo_daily_metrics[(edge, src, day)][f"{p_cls}_old8"] += 1
                     if rsn == "capacity":
                         eo_daily_metrics[(edge, src, day)]["pref_cap"] += 1
                         if pid in OLD8_SET:
@@ -398,6 +470,15 @@ def replay_road_level_goods(
 
         _check(skipped == Counter(s["skipped"]), f"{label} day {day}: skipped mismatch exp={dict(skipped)} obs={s['skipped']}")
         _check(len(options) == s["candidates"], f"{label} day {day}: candidates mismatch exp={len(options)} obs={s['candidates']}")
+        day_pref_cap_sum = sum(
+            m["pref_cap"] for (_e, _s, d_k), m in eo_daily_metrics.items() if d_k == day
+        )
+        day_pref_parts_sum = sum(
+            m["pref_cap_only"] + m["pref_hold_only"] + m["pref_cap_hold_combo"]
+            for (_e, _s, d_k), m in eo_daily_metrics.items() if d_k == day
+        )
+        _check(day_pref_cap_sum == skipped["capacity"] == day_pref_parts_sum,
+               f"{label} day {day}: pref_cap partition mismatch sum={day_pref_cap_sum} parts={day_pref_parts_sum} skipped={skipped['capacity']}")
 
         ordered = sorted(options)
         observed = [(j["buy"], j["sell"]) for j in s["jobs"]]
@@ -405,6 +486,7 @@ def replay_road_level_goods(
         first_raw_diff = None
         matched_trace: dict = {}
         matched_rem: dict[str, int] = {}
+        matched_ordered: list[tuple] = ordered
         for attempt in range(2):
             cur_ordered = ordered
             if attempt == 1:
@@ -424,12 +506,17 @@ def replay_road_level_goods(
                 matched = True
                 matched_trace = tr
                 matched_rem = rem_after
+                matched_ordered = cur_ordered
                 if attempt == 1:
                     rounded_days += 1
                 break
             if attempt == 0:
                 first_raw_diff = _first_seq_diff(expected, observed)
         _check(matched, f"{label} day {day}: 2-pass allocation replay mismatch first_diff={first_raw_diff}")
+
+        all_alloc_cap, old8_alloc_cap_check = _count_alloc_cap_rejects(
+            matched_ordered, left, cash, cap_snapshot, unit_ticks
+        )
 
         scores = {(b, k): -v[0] for v, b, k, *_ in options}
         for j in s["jobs"]:
@@ -443,6 +530,7 @@ def replay_road_level_goods(
         all_o_keys = (
             set(old8_prefilter.keys()) | set(old8_alloc_cap.keys())
             | set(old8_alloc_non_cap.keys()) | set(e10_alloc.keys()) | set(extra10_resume_ticks.keys())
+            | set(all_alloc_cap.keys())
         )
 
         for okey, w in list(carry_watch.items()):
@@ -460,9 +548,14 @@ def replay_road_level_goods(
         for okey in all_o_keys:
             e_id, src_city = okey.split("|", 1)
             ek = (e_id, src_city)
+            expected_old8_alloc_set = {(x[1], x[2], x[3]) for x in old8_alloc_cap[okey]}
+            _check(old8_alloc_cap_check[okey] == expected_old8_alloc_set,
+                   f"{label} day {day} {okey}: alloc_cap_old8 mismatch")
+            if all_alloc_cap[okey]:
+                eo_daily_metrics[(e_id, src_city, day)]["alloc_cap"] += len(all_alloc_cap[okey])
             if old8_alloc_cap[okey]:
                 # Count unique (turn=1) or total capacity-only old8 alloc rejections
-                eo_daily_metrics[(e_id, src_city, day)]["alloc_cap_old8"] += len({(x[1], x[2], x[3]) for x in old8_alloc_cap[okey]})
+                eo_daily_metrics[(e_id, src_city, day)]["alloc_cap_old8"] += len(expected_old8_alloc_set)
             e10_day = e10_alloc[okey] + extra10_resume_ticks[okey]
             direct_alloc = [x for x in old8_alloc_cap[okey] if x[6] > 0 and x[4] + x[6] >= x[5]]
             direct_pref = [
@@ -921,6 +1014,15 @@ def compare_f0_f1(f0_jsonl: Path, f0_log: Path, f1_jsonl: Path, f1_log: Path, ou
             ext10_a = sum(p_arr[p] for p in EXTRA10_SET)
             old8_o = sum(p_open[p] for p in OLD8_SET)
             ext10_o = sum(p_open[p] for p in EXTRA10_SET)
+            dm_cur = aud["replay"]["eo_daily_metrics"]
+            d_pref_cap_only = sum(v["pref_cap_only"] for (_e, _s, dk), v in dm_cur.items() if dk == d)
+            d_pref_hold_only = sum(v["pref_hold_only"] for (_e, _s, dk), v in dm_cur.items() if dk == d)
+            d_pref_cap_hold = sum(v["pref_cap_hold_combo"] for (_e, _s, dk), v in dm_cur.items() if dk == d)
+            d_pref_other_cap = sum(v["pref_other_cap_combo"] for (_e, _s, dk), v in dm_cur.items() if dk == d)
+            d_alloc_cap = sum(v["alloc_cap"] for (_e, _s, dk), v in dm_cur.items() if dk == d)
+            d_alloc_cap_old8 = sum(v["alloc_cap_old8"] for (_e, _s, dk), v in dm_cur.items() if dk == d)
+            _check(d_pref_cap_only + d_pref_hold_only + d_pref_cap_hold == int(sk.get("capacity", 0)),
+                   f"{label} day {d}: skipped_capacity partition mismatch")
             day_rec.update({
                 "sent": len(r["shipment"]["jobs"]),
                 "arrived": len(r["received"]["jobs"]),
@@ -941,6 +1043,12 @@ def compare_f0_f1(f0_jsonl: Path, f0_log: Path, f1_jsonl: Path, f1_log: Path, ou
                 "oldest_wait": max((d - int(j.get("wait_since", d)) for j in r["bg"].values() if j["state"] == "waiting"), default=0),
                 "pending20": sum(1 for j in r["bg"].values() if d - int(j["departure_day"]) >= 20),
                 "skipped_capacity": int(sk.get("capacity", 0)),
+                "pref_cap_only": d_pref_cap_only,
+                "pref_hold_only": d_pref_hold_only,
+                "pref_cap_hold_combo": d_pref_cap_hold,
+                "pref_other_cap_combo": d_pref_other_cap,
+                "alloc_cap_rejects": d_alloc_cap,
+                "alloc_cap_old8": d_alloc_cap_old8,
                 "skipped_funds": int(sk.get("funds", 0)),
                 "skipped_price": int(sk.get("price", 0)),
                 "skipped_protection": int(sk.get("protection", 0)),
@@ -1046,6 +1154,12 @@ def compare_f0_f1(f0_jsonl: Path, f0_log: Path, f1_jsonl: Path, f1_log: Path, ou
                 "waiting_days": sum(x["waiting"] for x in w_days), "delayed": sum(x["delayed"] for x in w_days),
                 "resumed": sum(x["resumed"] for x in w_days), "oldest_wait": end_d["oldest_wait"], "pending20": end_d["pending20"],
                 "skipped_capacity": sum(x["skipped_capacity"] for x in w_days),
+                "pref_cap_only": sum(x["pref_cap_only"] for x in w_days),
+                "pref_hold_only": sum(x["pref_hold_only"] for x in w_days),
+                "pref_cap_hold_combo": sum(x["pref_cap_hold_combo"] for x in w_days),
+                "pref_other_cap_combo": sum(x["pref_other_cap_combo"] for x in w_days),
+                "alloc_cap_rejects": sum(x["alloc_cap_rejects"] for x in w_days),
+                "alloc_cap_old8": sum(x["alloc_cap_old8"] for x in w_days),
                 "skipped_funds": sum(x["skipped_funds"] for x in w_days),
                 "skipped_price": sum(x["skipped_price"] for x in w_days),
                 "skipped_protection": sum(x["skipped_protection"] for x in w_days),
@@ -1158,15 +1272,24 @@ def compare_f0_f1(f0_jsonl: Path, f0_log: Path, f1_jsonl: Path, f1_log: Path, ou
                 ed_res = sum(v["resumed_cnt"] for ek, v in dm.items() if ek[0] == eid and lo <= ek[2] <= hi)
                 ed_cand = sum(v["candidates"] for ek, v in dm.items() if ek[0] == eid and lo <= ek[2] <= hi)
                 ed_pref_cap = sum(v["pref_cap"] for ek, v in dm.items() if ek[0] == eid and lo <= ek[2] <= hi)
+                ed_pref_cap_only = sum(v["pref_cap_only"] for ek, v in dm.items() if ek[0] == eid and lo <= ek[2] <= hi)
+                ed_pref_hold_only = sum(v["pref_hold_only"] for ek, v in dm.items() if ek[0] == eid and lo <= ek[2] <= hi)
+                ed_pref_cap_hold = sum(v["pref_cap_hold_combo"] for ek, v in dm.items() if ek[0] == eid and lo <= ek[2] <= hi)
+                ed_pref_other_cap = sum(v["pref_other_cap_combo"] for ek, v in dm.items() if ek[0] == eid and lo <= ek[2] <= hi)
                 ed_pref_cap_o8 = sum(v["pref_cap_old8"] for ek, v in dm.items() if ek[0] == eid and lo <= ek[2] <= hi)
+                ed_alloc_cap = sum(v["alloc_cap"] for ek, v in dm.items() if ek[0] == eid and lo <= ek[2] <= hi)
                 ed_alloc_cap_o8 = sum(v["alloc_cap_old8"] for ek, v in dm.items() if ek[0] == eid and lo <= ek[2] <= hi)
+                _check(ed_pref_cap_only + ed_pref_hold_only + ed_pref_cap_hold == ed_pref_cap,
+                       f"{short_l} {eid} {lo}-{hi}: edge pref_cap partition mismatch")
                 return {
                     "mat_keys": len(mat_keys), "mat_kd": mat_kd, "mat_add": mat_add,
                     "mat_used": mat_used, "mat_sh_t": mat_sh_t, "mat_rs_t": mat_rs_t,
                     "mat_ovf": mat_ovf, "mat_cls_avg": round(sum(mat_cls) / len(mat_cls), 2) if mat_cls else "NA",
                     "ship": ed_ship, "old8": ed_o8, "extra10": ed_e10, "resumed": ed_res,
                     "wait": ed_wait, "cand": ed_cand, "pref_cap": ed_pref_cap,
-                    "pref_cap_o8": ed_pref_cap_o8, "alloc_cap_o8": ed_alloc_cap_o8,
+                    "pref_cap_only": ed_pref_cap_only, "pref_hold_only": ed_pref_hold_only,
+                    "pref_cap_hold": ed_pref_cap_hold, "pref_other_cap": ed_pref_other_cap,
+                    "pref_cap_o8": ed_pref_cap_o8, "alloc_cap": ed_alloc_cap, "alloc_cap_o8": ed_alloc_cap_o8,
                 }
 
             a0 = _agg_edge("F0", rep0, dm0, dl0)
@@ -1193,7 +1316,12 @@ def compare_f0_f1(f0_jsonl: Path, f0_log: Path, f1_jsonl: Path, f1_log: Path, ou
                 "f0_waiting_days": a0["wait"], "f1_waiting_days": a1["wait"],
                 "f0_candidates": a0["cand"], "f1_candidates": a1["cand"],
                 "f0_pref_cap_rejects": a0["pref_cap"], "f1_pref_cap_rejects": a1["pref_cap"],
+                "f0_pref_cap_only": a0["pref_cap_only"], "f1_pref_cap_only": a1["pref_cap_only"],
+                "f0_pref_hold_only": a0["pref_hold_only"], "f1_pref_hold_only": a1["pref_hold_only"],
+                "f0_pref_cap_hold_combo": a0["pref_cap_hold"], "f1_pref_cap_hold_combo": a1["pref_cap_hold"],
+                "f0_pref_other_cap_combo": a0["pref_other_cap"], "f1_pref_other_cap_combo": a1["pref_other_cap"],
                 "f0_pref_cap_old8": a0["pref_cap_o8"], "f1_pref_cap_old8": a1["pref_cap_o8"],
+                "f0_alloc_cap_rejects": a0["alloc_cap"], "f1_alloc_cap_rejects": a1["alloc_cap"],
                 "f0_alloc_cap_old8": a0["alloc_cap_o8"], "f1_alloc_cap_old8": a1["alloc_cap_o8"],
                 "f0_confirmed_direct_60d": r0_cr["confirmed_same_day_direct_days"] if (lo, hi) == (120, 179) else "NA",
                 "f1_confirmed_direct_60d": r1_cr["confirmed_same_day_direct_days"] if (lo, hi) == (120, 179) else "NA",
@@ -1219,6 +1347,18 @@ def compare_f0_f1(f0_jsonl: Path, f0_log: Path, f1_jsonl: Path, f1_log: Path, ou
         c1 = sum(v["candidates"] for k, v in dm1.items() if k[0] == eid and k[1] == orig)
         pc0 = sum(v["pref_cap"] for k, v in dm0.items() if k[0] == eid and k[1] == orig)
         pc1 = sum(v["pref_cap"] for k, v in dm1.items() if k[0] == eid and k[1] == orig)
+        pco0 = sum(v["pref_cap_only"] for k, v in dm0.items() if k[0] == eid and k[1] == orig)
+        pco1 = sum(v["pref_cap_only"] for k, v in dm1.items() if k[0] == eid and k[1] == orig)
+        pho0 = sum(v["pref_hold_only"] for k, v in dm0.items() if k[0] == eid and k[1] == orig)
+        pho1 = sum(v["pref_hold_only"] for k, v in dm1.items() if k[0] == eid and k[1] == orig)
+        pch0 = sum(v["pref_cap_hold_combo"] for k, v in dm0.items() if k[0] == eid and k[1] == orig)
+        pch1 = sum(v["pref_cap_hold_combo"] for k, v in dm1.items() if k[0] == eid and k[1] == orig)
+        poc0 = sum(v["pref_other_cap_combo"] for k, v in dm0.items() if k[0] == eid and k[1] == orig)
+        poc1 = sum(v["pref_other_cap_combo"] for k, v in dm1.items() if k[0] == eid and k[1] == orig)
+        _check(pco0 + pho0 + pch0 == pc0 and pco1 + pho1 + pch1 == pc1,
+               f"{eid}|{orig}: origin pref_cap partition mismatch")
+        aca0 = sum(v["alloc_cap"] for k, v in dm0.items() if k[0] == eid and k[1] == orig)
+        aca1 = sum(v["alloc_cap"] for k, v in dm1.items() if k[0] == eid and k[1] == orig)
         ac0 = sum(v["alloc_cap_old8"] for k, v in dm0.items() if k[0] == eid and k[1] == orig)
         ac1 = sum(v["alloc_cap_old8"] for k, v in dm1.items() if k[0] == eid and k[1] == orig)
         rs0 = sum(v["resumed_cnt"] for k, v in dm0.items() if k[0] == eid and k[1] == orig)
@@ -1243,6 +1383,11 @@ def compare_f0_f1(f0_jsonl: Path, f0_log: Path, f1_jsonl: Path, f1_log: Path, ou
             "f0_waiting_days": s0["waiting_days"], "f1_waiting_days": s1["waiting_days"],
             "f0_candidates": c0, "f1_candidates": c1,
             "f0_pref_cap_rejects": pc0, "f1_pref_cap_rejects": pc1,
+            "f0_pref_cap_only": pco0, "f1_pref_cap_only": pco1,
+            "f0_pref_hold_only": pho0, "f1_pref_hold_only": pho1,
+            "f0_pref_cap_hold_combo": pch0, "f1_pref_cap_hold_combo": pch1,
+            "f0_pref_other_cap_combo": poc0, "f1_pref_other_cap_combo": poc1,
+            "f0_alloc_cap_rejects": aca0, "f1_alloc_cap_rejects": aca1,
             "f0_alloc_cap_old8": ac0, "f1_alloc_cap_old8": ac1,
             "f0_e10_active_days": r0["e10_active_days"], "f1_e10_active_days": r1["e10_active_days"],
             "f0_confirmed_direct_days": r0["confirmed_same_day_direct_days"], "f1_confirmed_direct_days": r1["confirmed_same_day_direct_days"],
@@ -1419,7 +1564,177 @@ def run_self_test() -> None:
     )
     _check(proc.returncode != 0 and "Assertions required" in (proc.stderr + proc.stdout), "python -O not rejected")
 
-    print(f"5f1 CHECK SELF_TEST PASS (csv18={csv18_sha[:16]} road={road_sha[:16]} + 30-edge formula/F0+F1/mutation checks verified)")
+    # R1-1: prefilter breakdown (capacity-only, hold-only, capacity+hold combo, price/funds+capacity/hold combo)
+    # and allocation-stage capacity rejection separation, tested both on classifier and via replay_road_level_goods().
+    _check(classify_prefilter_capacity_reason(["capacity"]) == "pref_cap_only", "R1-1 cap_only")
+    _check(classify_prefilter_capacity_reason(["hold"]) == "pref_hold_only", "R1-1 hold_only")
+    _check(classify_prefilter_capacity_reason(["capacity", "hold"]) == "pref_cap_hold_combo", "R1-1 cap_hold_combo")
+    _check(classify_prefilter_capacity_reason(["price", "capacity"]) == "pref_other_cap_combo", "R1-1 price+cap")
+    _check(classify_prefilter_capacity_reason(["funds", "hold"]) == "pref_other_cap_combo", "R1-1 funds+hold")
+    _check(classify_prefilter_capacity_reason(["price", "capacity", "hold"]) == "pref_other_cap_combo", "R1-1 price+cap+hold")
+    _check(classify_prefilter_capacity_reason(["price"]) is None, "R1-1 price_only")
+    _check(classify_prefilter_capacity_reason(["funds"]) is None, "R1-1 funds_only")
+
+    from gom_c02c_mr5b2e1a5a_infra_audit import sizes as _sizes
+    from gom_c02c_mr5b2e1a5d2_infra_origin_audit import paths as _paths
+
+    def _mk_funds(cash_val: float = 1000.0) -> dict:
+        c_dict = {f"RE{i:04d}": cash_val for i in range(1, 26)}
+        return {"player": 0.0, "private": dict(c_dict), "public": dict(c_dict), "fleet": []}
+
+    def _mk_stock(qty_val: float = 20.0) -> dict:
+        return {
+            f"RE{i:04d}": {pid: [qty_val, 0.0, 0.0, 0.0] for pid in EXPECTED_18}
+            for i in range(1, 26)
+        }
+
+    def _mk_book_pair(seq_id: int, src_c: str, dst_c: str, pid: str, ask: float, bid: float) -> dict:
+        bk_s = f"{src_c}/free/{pid}/sell"
+        bk_b = f"{dst_c}/household/{pid}/buy"
+        return {
+            bk_s: [seq_id, 5, ask, 119],
+            bk_b: [seq_id + 1, 5, bid, 119],
+        }
+
+    def _mk_job(jid: int, src_c: str, dst_c: str, pid: str, d_ship: int, bid_p: float = 20.0, ask_p: float = 10.0, purpose: str = "household") -> dict:
+        p = _paths(src_c, dst_c)
+        sz = _sizes[pid]
+        fee = 0.05 * sz * math.sqrt(p["days"])
+        return {
+            "job_id": jid, "buy": f"{dst_c}/{purpose}/{pid}/buy", "sell": f"{src_c}/free/{pid}/sell",
+            "src": src_c, "dest": dst_c, "purpose": purpose, "pid": pid,
+            "buy_id": jid * 10 + 1, "sell_id": jid * 10, "payer": ["city_public" if purpose == "public" else "city_private", dst_c, ""],
+            "issued": d_ship, "departure_day": d_ship, "size": sz, "path": p,
+            "ask": ask_p, "bid": bid_p, "need": 1, "quantity": 1, "goods": ask_p, "fee": fee, "freight": fee,
+            "reserved_goods": 0.0, "payment_mode": "dispatch", "state": "transit",
+            "entered": d_ship, "elapsed": 0, "index": 0,
+            "edge_eta": d_ship + p["lengths"][0], "eta": d_ship + p["days"],
+            "score": (bid_p - ask_p - fee) / max(ask_p, 1e-9), "contract": -1,
+        }
+
+    r1_init = {"initial": True, "day": 119, "funds": _mk_funds(), "stock": _mk_stock(), "book": {}, "bg": {}, "arrivals": [], "received": {"jobs": []}, "npc": [], "contracts": {}}
+    r1_rows: list[dict] = []
+    # RT07 add=24: d124 ships PR016 (120->56), d125 closes at 80, d126 blocked_edges=['RT07'] freezes bal=80 & triggers is_held=True
+    # RT11 add=32: d123 ships PR052 (128->32), d126 post_bal=128 -> 1st PR052 ships 96 (rem=32), 2nd fails alloc capacity
+    r1_jobs_by_ship: dict[int, list[dict]] = {
+        122: [_mk_job(1, "RE0010", "RE0012", "PR052", 122, purpose="public")],                  # d123: RT11|RE0010 128->32
+        123: [_mk_job(2, "RE0002", "RE0006", "PR016", 123, purpose="business")],                # d124: RT07|RE0002 120->56
+        125: [_mk_job(3, "RE0010", "RE0012", "PR052", 125, bid_p=30.0, purpose="household")],   # d126: RT11|RE0010 128->32 (blocks 2nd PR052)
+    }
+    sim_unused = Counter()
+    sim_key: dict[str, int] = {}
+    sim_pending: dict[str, dict] = {}
+    for d_cur in range(120, 127):
+        blk_cur = ["RT07"] if d_cur == 126 else []
+        blk_set = set(blk_cur)
+        for ek_r in f1_rates:
+            if ek_r not in blk_set:
+                ad_r = 4 * f1_rates[ek_r]
+                sim_unused[ek_r] = min(max(160, 7 * ad_r), sim_unused[ek_r] + ad_r)
+        for ok_r in list(sim_key):
+            ek_r = ok_r.split("|", 1)[0]
+            if ek_r not in blk_set:
+                ad_r = 4 * f1_rates[ek_r]
+                sim_key[ok_r] = min(max(160, 7 * ad_r), sim_key[ok_r] + ad_r)
+        sim_used_key: Counter = Counter()
+
+        book_prev: dict = {}
+        exp_skip = Counter()
+        if (d_cur - 1) in r1_jobs_by_ship:
+            for jj in r1_jobs_by_ship[d_cur - 1]:
+                book_prev[jj["sell"]] = [jj["sell_id"], 1, jj["ask"], d_cur - 1]
+                book_prev[jj["buy"]] = [jj["buy_id"], 1, jj["bid"], d_cur - 1]
+        if d_cur == 126:
+            # 1) RT07|RE0002 hold-only (PR016 size=4 req=64 <= 80, bid>cost)
+            book_prev["RE0002/free/PR016/sell"] = [101, 1, 10.0, 125]
+            book_prev["RE0006/household/PR016/buy"] = [102, 1, 25.0, 125]
+            # 2) RT07|RE0002 capacity+hold combo (PR001 size=8 req=128 > 80, bid>cost)
+            book_prev["RE0002/free/PR001/sell"] = [103, 1, 10.0, 125]
+            book_prev["RE0006/household/PR001/buy"] = [104, 1, 25.0, 125]
+            # 3) RT07|RE0002 price-only (PR083 size=4 req=64 <= 80, bid < ask+fee)
+            book_prev["RE0002/free/PR083/sell"] = [105, 1, 20.0, 125]
+            book_prev["RE0006/household/PR083/buy"] = [106, 1, 10.0, 125]
+            # 4) RT07|RE0002 price+capacity+hold combo (PR073 size=10 req=160 > 80, bid < ask+fee)
+            book_prev["RE0002/free/PR073/sell"] = [107, 1, 20.0, 125]
+            book_prev["RE0006/household/PR073/buy"] = [108, 1, 10.0, 125]
+            # 5) RT11|RE0010 alloc-stage capacity reject: 2nd PR052 candidate (bid=22 < 30, passes prefilter 96<=128, fails alloc rem=32<96)
+            book_prev["RE0010/free/PR052/sell"] = [30, 2, 10.0, 125]
+            book_prev["RE0012/household/PR052/buy"] = [31, 1, 30.0, 125]
+            book_prev["RE0012/public/PR052/buy"] = [52, 1, 22.0, 125]
+            exp_skip = Counter({"capacity": 2, "price": 2})
+
+        r_prev_state = r1_rows[-1] if r1_rows else r1_init
+        r_prev_state["book"] = book_prev
+        if (d_cur - 1) in r1_jobs_by_ship:
+            for jj in r1_jobs_by_ship[d_cur - 1]:
+                ok_s = f"{jj['path']['edges'][0]}|{jj['src']}"
+                cur_b = sim_key[ok_s] if ok_s in sim_key else sim_unused[jj["path"]["edges"][0]]
+                req_s = 16 * jj["size"]
+                _check(cur_b >= req_s, f"R1-1 test setup insufficient ticks at d{d_cur} {ok_s}")
+                sim_key[ok_s] = cur_b - req_s
+                sim_used_key[ok_s] += req_s
+                sim_pending[str(jj["job_id"])] = jj.copy()
+
+        ot_cur = {}
+        for ok_r, end_b in sim_key.items():
+            ek_r = ok_r.split("|", 1)[0]
+            ad_r = 0 if ek_r in blk_set else 4 * f1_rates[ek_r]
+            cap_r = max(160, 7 * 4 * f1_rates[ek_r])
+            prev_close_r = r_prev_state.get("origin_ticks", {}).get(ok_r, {}).get("closing")
+            if prev_close_r is None:
+                prev_close_r = min(cap_r, (d_cur - 120) * (4 * f1_rates[ek_r]))
+            ov_r = 0 if ek_r in blk_set else max(0, prev_close_r + ad_r - cap_r)
+            ot_cur[ok_r] = {"prev": prev_close_r, "added": ad_r, "overflow": ov_r, "used": sim_used_key[ok_r], "closing": end_b}
+
+        rec_jobs: list[dict] = []
+        for jk in sorted(list(sim_pending.keys()), key=int):
+            jp = sim_pending[jk]
+            if jp["state"] == "waiting" or jp["edge_eta"] > d_cur:
+                continue
+            pk, pi = jp["path"], jp["index"]
+            jp["elapsed"] += pk["lengths"][pi]
+            jp["index"] += 1
+            jp["freight"] -= jp["fee"] * pk["lengths"][pi] / pk["days"]
+            if pi + 1 == len(pk["edges"]):
+                rec_jobs.append(dict(jp))
+                sim_pending.pop(jk)
+            else:
+                jp.update(state="waiting", wait_since=d_cur)
+
+        r1_rows.append({
+            "day": d_cur,
+            "funds": _mk_funds(),
+            "stock": _mk_stock(),
+            "book": {},
+            "arrivals": [],
+            "npc": [],
+            "contracts": {},
+            "blocked_edges": blk_cur,
+            "origin_ticks": ot_cur,
+            "bg": {k: dict(v) for k, v in sim_pending.items()},
+            "shipment": {
+                "day": d_cur - 1, "payment_mode": "dispatch",
+                "delayed": {}, "resumed": [],
+                "skipped": dict(exp_skip),
+                "candidates": (2 if d_cur == 126 else len(r1_jobs_by_ship.get(d_cur - 1, []))),
+                "jobs": [dict(x) for x in r1_jobs_by_ship.get(d_cur - 1, [])],
+                "ticks": {},
+            },
+            "received": {"day": d_cur, "jobs": rec_jobs},
+        })
+    r1_rep = replay_road_level_goods({"initial": r1_init}, r1_rows, f1_rates, "r1_1_selftest")
+    d126_rt07 = r1_rep["eo_daily_metrics"][("RT07", "RE0002", 126)]
+    d126_rt11 = r1_rep["eo_daily_metrics"][("RT11", "RE0010", 126)]
+    _check(d126_rt07["pref_cap"] == 2 and d126_rt07["pref_cap_only"] == 0
+           and d126_rt07["pref_hold_only"] == 1 and d126_rt07["pref_cap_hold_combo"] == 1
+           and d126_rt07["pref_other_cap_combo"] == 2 and d126_rt07["alloc_cap"] == 0,
+           f"R1-1 RT07 d126 hold/combo breakdown mismatch: {dict(d126_rt07)}")
+    _check(d126_rt11["pref_cap"] == 0 and d126_rt11["pref_cap_only"] == 0
+           and d126_rt11["pref_hold_only"] == 0 and d126_rt11["pref_cap_hold_combo"] == 0
+           and d126_rt11["alloc_cap"] == 1 and d126_rt11["alloc_cap_old8"] == 1,
+           f"R1-1 RT11 d126 alloc vs prefilter separation mismatch: {dict(d126_rt11)}")
+
+    print(f"5f1 CHECK SELF_TEST PASS (csv18={csv18_sha[:16]} road={road_sha[:16]} + 30-edge formula/F0+F1/R1-1 hold+combo/mutation checks verified)")
 
 
 def main() -> None:
