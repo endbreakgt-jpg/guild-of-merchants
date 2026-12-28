@@ -132,3 +132,9 @@ U2-5 F2_light 8更新、計5走256更新で承認枠終了。先頭比較3.675s�
   "raw_jsonl": {"path": "F2_light.jsonl", "size_bytes": 1545223, "sha256": "63a95b341e6c1370c1737154a990b770ddce44eeed2f3f777742306359ec17e3"},
   "run_log": {"path": "F2_light.log", "size_bytes": 89, "sha256": "2368ddbdb51312f1d0297d28c7f420ada0911779ea9088062023862c331ac603"}
 }
+
+U3完了。全日独立監査と比較、追加Godot実走0。集計14 CSVの再生成sha256一致。原本とlogはGit外で保全中。
+成果物は同prefixのsummary（結論・作業量）、audit_notes・audit_summary.json（判定範囲）、reproduce（再現）、
+comparison・cities・npc・opportunities・products・inventory・risk・daily・perf・road_edges・origin_edges・focus・rt11・iron_constraint。
+主食改善とNPC採算・負荷のトレードオフあり。丸め同点群内の厳密順位、日次RNG、旧F0内訳は未確定。
+U2〜U3で本体・マスター変更なし。予算残0走0更新。倍率・ジャンル・採用・追加試験・main統合は保留。Draft維持。

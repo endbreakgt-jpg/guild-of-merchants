@@ -43,3 +43,17 @@ flows/detail、fleet/player、arrivals/events/contracts、npc/decisions、us・s
 footer=complete/day/rng。非消費日次RNGなし。短走比較は長走の初期＋先頭8日、終端は短走同士のみ。
 quietは時刻除外、lightは初期以外のheaderとdetail,npc,arrivals,flows,decisions,morning,projection省略可。
 変換・比較対象は実JSONL。T2はLab C01、商品別台帳と出荷決済は工程監査。C02の旧形式に読み替えない。
+
+audit_summary.json は各単独監査の標準出力に含むJSONの合本。次で既存出力と照合できる（Godot起動0）。
+python3 -B - "$d" "${p}_audit_summary.json" <<'PY'
+import json,sys
+from pathlib import Path
+d=Path(sys.argv[1])
+actual={k: next(json.loads(x) for x in (d/("audit_"+k)).read_text().splitlines() if x.startswith("{"))
+        for k in ["F1","F2","F2_quiet"]}
+assert actual == json.loads(Path(sys.argv[2]).read_text())
+PY
+# 各 audit_ファイルは上記単独監査コマンドの標準出力保存先。CSV再生成の一致確認（既存ファイル上書きに注意）
+# sha256sum ${p}_*.csv > "$d/verify.sha"
+# python3 -B ${p}_audit.py "$d" compare
+# sha256sum -c "$d/verify.sha"
