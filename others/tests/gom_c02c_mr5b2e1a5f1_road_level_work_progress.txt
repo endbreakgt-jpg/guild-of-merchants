@@ -1,0 +1,7 @@
+MR-5b-2e-1a-5f-1 街道レベル独立化　2026-12-28　PR #115 Draft
+ブランチ docs/phase4c02c-mr5b2e1a5f1-road-level-20261228
+基準main e1466d5870e11d9c7edf4fd7b37e29b5a8cb23ff
+仕様 others/specs/gom_phase4c02c_mr5b2e1a5f1_road_level_spec_2026-12-28.txt
+検証 others/tests/gom_phase4c02c_mr5b2e1a5f1_road_level_test_2026-12-28.txt
+設計登録済み。実装SHAなし。初期値30辺を算出。U0・T1a/b/c・T2・F1比較・独立検算は未実施。新規経済実走0走0更新。
+次はAntigravityがU0で原本と観測項目を確認し、U1実装・局所試験まで。同PRに実装SHA、試験別判定・手順・成果物、未解決点、実走見積を記録して中間報告。既存原本の所在未確認、日次RNG観測に制約あり。U2以降は予算承認待ち。5f-2以降の調整、正式切替、工事、mainマージは範囲外。
