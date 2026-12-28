@@ -5,3 +5,17 @@ MR-5b-2e-1a-5f-2　商品別輸送枠　2026-12-28　PR #116 Draft
 検証 others/tests/gom_phase4c02c_mr5b2e1a5f2_product_capacity_test_2026-12-28.txt
 設計登録済み。実装SHAなし。U0、T1a/b/c、T2、自然比較・独立検算未実施。新規走行0走0更新。
 次はAntigravityがF1・T2原本照合、旧F0のRT11内訳確認、実装と局所T1まで行う。#115 F0内訳は要約と集計に不一致。F1とは区別。試験別結果・未達・手順・成果物・対象SHA・予算見積を記録して中間報告。U2以降は予算承認待ち。Draft維持、main統合は責任者。
+
+U0 調査対象 ef9c8bd5c9f2263839e0c191c4490ec20ee6a0f4、main上記。Linux x86_64。
+#115 08a7264→対象のscripts,data差分なし。18品・30辺sha256は#115再現手順と一致。
+#115記録（d929865監査、seed40401、119→179、完了179、終端197902706）のF1は157227961 B、
+6046ddcdd2db527b139f41997950e607ccdd07651d2bf729f5b095a3ecdfa473。/tmp/gom_5f1_runs、
+/tmp/gom_5e_runs、/tmp/gom_5d2_runsなし。/workspace、/tmp、GitHub Releasesにも該当原本を確認できず。
+5f1_road_level_origin_edges.csv RT11,RE0010：旧F0 24便1632刻み、旧8品3便＋追加10品21便。
+要約の追加10品21便を全て64刻みとしてさらに80刻みを加えると27便で矛盾。64/80限定なら18/6便。
+F1 30便1920刻み。両者とも日別jobs・品目・用途・宛先は未確認。F0再生成なし。
+#115 old101（7f06935、307755068 B、4b7c6135…）も不在。代替候補は#104 c0bd30c、
+/tmp/q5d/old101.jsonl 307754327 B sha256 253a2d3bb67410c1bf6d7695b660b16a3172d096b62d7e9464453d3f5f3a8542
+#104進捗指紋一致。公式4.3、seed40401、scale 0.025、phased_v1、開始119、log PASS 239。
+7f06935とはsandbox・infra等に差分があり同一版扱い不可。日次次乱数なし。ET-2はI4限定、C02は商品別非対応。
+PYTHONPATH=. python3 -B others/tests/*5f2_product_capacity_baseline.py でLab C01読取・DEFAULT_OMIT_KEYS除外を使用。#104 new101対で初期・120日・終端122行一致（rng197902706）。正式plan認定外。新規実走0。
