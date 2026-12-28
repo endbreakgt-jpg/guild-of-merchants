@@ -64,14 +64,31 @@ static func charge(old: Dictionary, roads: Dictionary, closed: Array, factor := 
 
 
 # Origin-keyed lazy accumulator (16 ticks/size, cap = max(160, 7 * add), add = factor * rank2).
-# Key format matches ET-3b contract: "<edge_id>|<origin_city_id>".
-# Only road states (30 roads) are updated daily; individual (edge, origin) keys materialize on demand.
-static func origin_key(edge: String, origin: String) -> String:
+# Only road states accrue daily. Unused origins/products share the lazy initial balance.
+static func origin_key(edge: String, origin: String, pid := "", product := false) -> String:
+    if edge.is_empty() or origin.is_empty() or "|" in edge or "|" in origin:
+        return ""
+    if product:
+        if pid.is_empty() or "|" in pid:
+            return ""
+        return edge + "|" + origin + "|" + pid
     return edge + "|" + origin
 
 
-static func new_origin_ledger() -> Dictionary:
-    return {"roads": {}, "keys": {}, "unit_ticks": 16}
+static func split_key(key: String, product: bool) -> PackedStringArray:
+    var fields := key.split("|")
+    if fields.size() != 2 + int(product) or "" in fields:
+        return PackedStringArray()
+    if not product:
+        fields.append("")
+    return fields
+
+
+static func new_origin_ledger(product := false) -> Dictionary:
+    var ledger := {"roads": {}, "keys": {}, "unit_ticks": 16}
+    if product:
+        ledger["product"] = true
+    return ledger
 
 
 static func _ensure_road_state(ledger: Dictionary, edge: String, day: int) -> Dictionary:
@@ -134,14 +151,18 @@ static func charge_origin(old: Dictionary, roads: Dictionary, closed: Array, fac
                 rs.has_seg = true
             rs.unused_bal = mini(cap, int(rs.unused_bal) + add)
             rs.open_day += 1
+        if next.get("product", false):
+            rs["blocked"] = id in closed
         rs.last_day = day
     return next
 
 
-static func settle_origin(ledger: Dictionary, edge: String, origin: String) -> int:
+static func settle_origin(ledger: Dictionary, edge: String, origin: String, pid := "") -> int:
     if origin.is_empty() or not ledger.roads.has(edge):
         return -1
-    var key := origin_key(edge, origin)
+    var key := origin_key(edge, origin, pid, ledger.get("product", false))
+    if key.is_empty():
+        return -1
     var rs: Dictionary = ledger.roads[edge]
     if not ledger.keys.has(key):
         return int(rs.unused_bal)
@@ -153,22 +174,24 @@ static func settle_origin(ledger: Dictionary, edge: String, origin: String) -> i
     return bal
 
 
-static func materialize_origin(ledger: Dictionary, edge: String, origin: String) -> int:
-    var bal := settle_origin(ledger, edge, origin)
+static func materialize_origin(ledger: Dictionary, edge: String, origin: String, pid := "") -> int:
+    var bal := settle_origin(ledger, edge, origin, pid)
     if bal < 0:
         return -1
-    var key := origin_key(edge, origin)
+    var key := origin_key(edge, origin, pid, ledger.get("product", false))
     ledger.keys[key] = {"bal": bal, "open_day": int(ledger.roads[edge].open_day)}
     return bal
 
 
-static func consume_origin(ledger: Dictionary, edge: String, origin: String, cost: int) -> bool:
+static func consume_origin(ledger: Dictionary, edge: String, origin: String, cost: int, pid := "") -> bool:
+    if ledger.get("product", false) and ledger.roads.get(edge, {}).get("blocked", false):
+        return false
     if cost < 0:
         return false
-    var bal := settle_origin(ledger, edge, origin)
+    var bal := settle_origin(ledger, edge, origin, pid)
     if bal < cost:
         return false
-    var key := origin_key(edge, origin)
+    var key := origin_key(edge, origin, pid, ledger.get("product", false))
     ledger.keys[key] = {"bal": bal - cost, "open_day": int(ledger.roads[edge].open_day)}
     return true
 
@@ -177,9 +200,9 @@ static func origin_capacity_map(ledger: Dictionary, options: Array) -> Dictionar
     var out := {}
     for v in options:
         var edge: String = v.path.edges[0]
-        var key := origin_key(edge, v.src)
+        var key := origin_key(edge, v.src, v.get("pid", ""), ledger.get("product", false))
         if not out.has(key):
-            out[key] = settle_origin(ledger, edge, v.src)
+            out[key] = settle_origin(ledger, edge, v.src, v.get("pid", ""))
     return out
 
 
@@ -206,6 +229,7 @@ static func allocate(
     cash: Dictionary,
     unit_ticks := 8,
     origin_mode := false,
+    product := false,
 ) -> Array:
     options.sort_custom(higher)
     var picked := {}
@@ -217,7 +241,7 @@ static func allocate(
             var edge: String = v.path.edges[0]
             var cap_key: String = edge
             if origin_mode:
-                cap_key = origin_key(edge, v.src)
+                cap_key = origin_key(edge, v.src, v.get("pid", ""), product)
             var cost: float = v.ask+v.fee
             var units: int = v.size*unit_ticks
             if cost > v.bid:
@@ -311,9 +335,9 @@ func plan(
             var first_edge: String = path.edges[0]
             var cap_key: String = first_edge
             if origin_mode:
-                cap_key = origin_key(first_edge, s.city)
+                cap_key = origin_key(first_edge, s.city, b.pid, origin_ledger.get("product", false))
             if origin_mode and not origin_ledger.is_empty() and not capacity.has(cap_key):
-                capacity[cap_key] = settle_origin(origin_ledger, first_edge, s.city)
+                capacity[cap_key] = settle_origin(origin_ledger, first_edge, s.city, b.pid)
             if ask+fee > bid:
                 skip.price += 1
             elif cash[b.payer] < ask+fee:
@@ -325,4 +349,4 @@ func plan(
                     "buy_id":b.id,"sell_id":s.id,"pid":b.pid,"payer":b.payer,"issued":b.issued,
                     "size":size,"path":path,"fee":fee,"ask":ask,"bid":bid,"need":b.open_qty,
                     "score":score(ask,bid,fee,ages[key])})
-    return {"orders":allocate(options,capacity,left,cash,unit_ticks,origin_mode),"ages":ages,"candidates":options.size(),"skipped":skip}
+    return {"orders":allocate(options,capacity,left,cash,unit_ticks,origin_mode,origin_ledger.get("product",false)),"ages":ages,"candidates":options.size(),"skipped":skip}

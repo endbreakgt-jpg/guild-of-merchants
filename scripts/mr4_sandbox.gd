@@ -164,7 +164,8 @@ func _ready() -> void:
     var pay_mode := queue_cfg.payment_mode(OS.get_cmdline_user_args(), freight, queue_mode)
     var goods_mode := infra_cfg.goods_mode(OS.get_cmdline_user_args(), freight, queue_mode, pay_mode)
     var road_level_mode := infra_cfg.road_level_mode(OS.get_cmdline_user_args(), freight, queue_mode, pay_mode, goods_mode)
-    if queue_mode == "invalid" or pay_mode == "invalid" or goods_mode == "invalid" or road_level_mode == "invalid":
+    var capacity_mode := infra_cfg.capacity_mode(OS.get_cmdline_user_args(), road_level_mode)
+    if "invalid" in [capacity_mode, queue_mode, pay_mode, goods_mode, road_level_mode]:
         startup_error = "invalid infrastructure configuration"
         $Status.text = startup_error
         return

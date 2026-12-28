@@ -142,3 +142,13 @@ static func road_levels(routes: Array, path := PATH_ROAD_LEVELS) -> Dictionary:
         var rid := str(r.route_id)
         result[rid] = parsed[rid]
     return result
+
+
+static func capacity_mode(args: PackedStringArray, road_mode: String) -> String:
+    var mode_name := "origin"
+    for arg in args:
+        if arg == "--mr5b2e1a5f2" or arg.begins_with("--mr5b2e1a5f2="):
+            if mode_name != "origin" or arg != "--mr5b2e1a5f2=product" or road_mode != ROAD_LEVEL_10:
+                return "invalid"
+            mode_name = "product"
+    return mode_name

@@ -1,0 +1,197 @@
+{
+  "F1": {
+    "tie_details": [
+      [
+        121,
+        2,
+        {
+          "index": 0,
+          "expected": [
+            "RE0018/household/PR053/buy",
+            "RE0014/free/PR053/sell"
+          ],
+          "observed": [
+            "RE0019/household/PR053/buy",
+            "RE0014/free/PR053/sell"
+          ]
+        }
+      ]
+    ],
+    "label": "F1",
+    "road_level_mode": "road10",
+    "target_code_sha": "08a7264cd7a4fb3d27e9bf8fe197c430b9f52778",
+    "goods_csv_sha256": "f5c877f0d32aaf670cefd294c5fed5c30a728b1b39ee1c0f1a5a1f97078ae1d9",
+    "road_levels_csv_sha256": "ebdc2212f45b87a5801b4df5a85c4a01e6a8617e8b8e200e658596fc125c18e1",
+    "sha256": "7fa08d7f231b0ec0d374236ffd423d8e10904fd3c21ca57d807896b30f056897",
+    "bytes": 157227500,
+    "updates": 60,
+    "final_day": 179,
+    "final_digest": "27b96796f68a27c3119914600bce953664f380e06ccb39c095d2728539a55dfd",
+    "final_rng": 197902706,
+    "shipped": 533,
+    "delivered": 483,
+    "open_end": 50,
+    "goods_paid_ship": 4288.573352,
+    "goods_paid_delivery": 0.0,
+    "goods_escrow_end": 0.0,
+    "freight_escrow_end": 20.91002,
+    "wall_ms": 285719,
+    "peak_rss_kb": null,
+    "accounts_checked": 58,
+    "physical_stock_checked": true,
+    "receipts_exact": true,
+    "origin_ticks_strict": true,
+    "full_5d2_replay_pass": true,
+    "rounded_tie_days": 1,
+    "ship_ticks_verified": 42176,
+    "resumed_ticks_verified": 84704,
+    "materialized_keys_verified": 218,
+    "blocked_days_observed": 0,
+    "blockade_real_data_status": "未実施(実データ中封鎖0日; 故障回帰試験で検証済)"
+  },
+  "F2": {
+    "tie_details": [
+      [
+        121,
+        2,
+        {
+          "index": 0,
+          "expected": [
+            "RE0018/household/PR053/buy",
+            "RE0014/free/PR053/sell"
+          ],
+          "observed": [
+            "RE0019/household/PR053/buy",
+            "RE0014/free/PR053/sell"
+          ]
+        }
+      ],
+      [
+        124,
+        2,
+        {
+          "index": 2,
+          "expected": [
+            "RE0008/household/PR053/buy",
+            "RE0014/free/PR053/sell"
+          ],
+          "observed": [
+            "RE0008/industry:RE0008:BRICK/PR053/buy",
+            "RE0014/free/PR053/sell"
+          ]
+        }
+      ],
+      [
+        172,
+        2,
+        {
+          "index": 7,
+          "expected": [
+            "RE0005/household/PR003/buy",
+            "RE0004/free/PR003/sell"
+          ],
+          "observed": [
+            "RE0005/household/PR022/buy",
+            "RE0004/free/PR022/sell"
+          ]
+        }
+      ]
+    ],
+    "label": "F2",
+    "road_level_mode": "road10",
+    "target_code_sha": "46a5e68b837b3c8a810c0a371c49ca6866974086",
+    "goods_csv_sha256": "f5c877f0d32aaf670cefd294c5fed5c30a728b1b39ee1c0f1a5a1f97078ae1d9",
+    "road_levels_csv_sha256": "ebdc2212f45b87a5801b4df5a85c4a01e6a8617e8b8e200e658596fc125c18e1",
+    "sha256": "1ca6c4bfa33015b144a38b712ae110c3961ff2c1e709b91162b5f7f68b0dc5d0",
+    "bytes": 160825964,
+    "updates": 60,
+    "final_day": 179,
+    "final_digest": "12e3ad6b8c68c6e9de82e9ae8f17d4a672c20c9f7a9c44c5dcf19255a1ee6048",
+    "final_rng": 197902706,
+    "shipped": 1041,
+    "delivered": 979,
+    "open_end": 62,
+    "goods_paid_ship": 8633.601111,
+    "goods_paid_delivery": 0.0,
+    "goods_escrow_end": 0.0,
+    "freight_escrow_end": 25.391632,
+    "wall_ms": 289346,
+    "peak_rss_kb": null,
+    "accounts_checked": 58,
+    "physical_stock_checked": true,
+    "receipts_exact": true,
+    "origin_ticks_strict": true,
+    "full_5d2_replay_pass": true,
+    "rounded_tie_days": 3,
+    "ship_ticks_verified": 83456,
+    "resumed_ticks_verified": 153552,
+    "materialized_keys_verified": 522,
+    "blocked_days_observed": 0,
+    "blockade_real_data_status": "未実施(実データ中封鎖0日; 故障回帰試験で検証済)"
+  },
+  "F2_quiet": {
+    "tie_details": [
+      [
+        121,
+        2,
+        {
+          "index": 0,
+          "expected": [
+            "RE0018/household/PR053/buy",
+            "RE0014/free/PR053/sell"
+          ],
+          "observed": [
+            "RE0019/household/PR053/buy",
+            "RE0014/free/PR053/sell"
+          ]
+        }
+      ],
+      [
+        124,
+        2,
+        {
+          "index": 2,
+          "expected": [
+            "RE0008/household/PR053/buy",
+            "RE0014/free/PR053/sell"
+          ],
+          "observed": [
+            "RE0008/industry:RE0008:BRICK/PR053/buy",
+            "RE0014/free/PR053/sell"
+          ]
+        }
+      ]
+    ],
+    "label": "F2_quiet",
+    "road_level_mode": "road10",
+    "target_code_sha": "da35e8501b573010a1e52aefa46f73564b13e26f",
+    "goods_csv_sha256": "f5c877f0d32aaf670cefd294c5fed5c30a728b1b39ee1c0f1a5a1f97078ae1d9",
+    "road_levels_csv_sha256": "ebdc2212f45b87a5801b4df5a85c4a01e6a8617e8b8e200e658596fc125c18e1",
+    "sha256": "4961299e816865ad2472a3c52fcf5ac12d2cc324827cd0d1d2835a0c5a478750",
+    "bytes": 20823174,
+    "updates": 8,
+    "final_day": 127,
+    "final_digest": "170895e4f6193f7f5baa8540215523bb67d2f8117ccdce8c55d9a0f9421f0242",
+    "final_rng": 197902706,
+    "shipped": 165,
+    "delivered": 75,
+    "open_end": 90,
+    "goods_paid_ship": 1480.0,
+    "goods_paid_delivery": 0.0,
+    "goods_escrow_end": 0.0,
+    "freight_escrow_end": 43.050848,
+    "wall_ms": 36486,
+    "peak_rss_kb": null,
+    "accounts_checked": 58,
+    "physical_stock_checked": true,
+    "receipts_exact": true,
+    "origin_ticks_strict": true,
+    "full_5d2_replay_pass": true,
+    "rounded_tie_days": 2,
+    "ship_ticks_verified": 13024,
+    "resumed_ticks_verified": 11904,
+    "materialized_keys_verified": 197,
+    "blocked_days_observed": 0,
+    "blockade_real_data_status": "未実施(実データ中封鎖0日; 故障回帰試験で検証済)"
+  }
+}
