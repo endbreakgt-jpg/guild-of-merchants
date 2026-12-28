@@ -30,3 +30,13 @@ T1a〜c局所合格。公式4.3 headless、自然走行・経済更新なし。�
 実行順 T2 120→F1 60→F2 60→quiet 8→light 8。異常時後続停止。1走目開始。Draft継続。
 F2列と取得方法はreproduce.txt参照。baseline.pyは最適化時終了1確認。異商品温存・誤控除・衝突の合成変異3件検出。
 原本保全先 /tmp/gom_5f2_runs。#104 JSONLとlogを複写、#115実走版をdetached worktreeに準備。
+
+U2-1 T2 1走120更新。new_omitted実行5444879978d51fd6e7b767edb039e121b2e30007、8m35.955s、exit0 PASS239。
+307754218 B d15b233079b88d592ee21eab3e1ae2abafb6fc140210768966ef783cc2a7363b。比較先は#104 new101
+933ebae0baa9bb1ffbdd8de5d181534dd1af81a8、307754388 B 943ebc428dc77a4df09e345eaf18ee27db271b563761770f8dd04422961d17e2。
+7f06935原本との直接照合なし。両log f94dad7e9691adaf353d51c128eb24dbb1713a08e7804b1de1120f027bb12e05。
+seed40401、119→239、122行初期・全日・終端一致、digest 58beef3c561a8079b2dc3901f9aa7bed466cfb9a3229ec8b936f9a5350d029de
+rng197902706、日次次乱数未取得。master 54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2
+geo a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55。専用比較44.983s。
+ET-3b C01 plan 14ef3c51e9e397e1、58.633s、9OK/0NG/1未実施(日次RNG)/2対象外、exit3、初差なし。
+#115記載の.cli起動は出力なしのため正規moduleへ手順修正1回。原本再使用、Godot追加なし。残4走136更新。

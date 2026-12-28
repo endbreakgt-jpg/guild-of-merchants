@@ -16,7 +16,7 @@ bash $t/gom_c02c_mr5b2e1a5a_infra_run.sh "$d/t2" . new_omitted 120
 PYTHONPATH=. python3 -BO ${p}_baseline.py  # 非0必須
 PYTHONPATH=. python3 -B ${p}_baseline.py "$d/t2/new_omitted.jsonl"
 python3 -B ${p}_lab.py "$d/t2" > "$d/plan.json"
-python3 -B -m tools.economy_test_lab.cli infra-audit --plan "$d/plan.json" --out "$d/c01"
+python3 -B -m tools.economy_test_lab infra-audit --plan "$d/plan.json" --out "$d/c01"
 Lab標準除外に加え厳密版はsession,us,usec,usec_search,usec_quote,match_usec,detail.elapsedのみ除外、貨物elapsed維持。
 2. #115実走版。git worktree add --detach "$d/src115" 08a7264cd7a4fb3d27e9bf8fe197c430b9f52778
 mkdir "$d/src115/.godot" && cp .godot/global_script_class_cache.cfg "$d/src115/.godot/"
