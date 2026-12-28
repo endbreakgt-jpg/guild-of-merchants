@@ -87,3 +87,24 @@ U2-3 F2 60更新、累計3走240更新。全日監査4.788s、変異等含め5.6
   "raw_jsonl": {"path": "F2.jsonl", "size_bytes": 160825964, "sha256": "1ca6c4bfa33015b144a38b712ae110c3961ff2c1e709b91162b5f7f68b0dc5d0"},
   "run_log": {"path": "F2.log", "size_bytes": 1169, "sha256": "669ab5229268ab67dcf7c1c79dd6eb47f40dcb5a12fae3c789268f1bfaca7ee2"}
 }
+U2-4 F2_quiet 8更新、累計4走248更新。終端rng197902706。先頭8日一致、単独全日監査0.364s、照合込2.537s。
+{
+  "run_id": "F2_quiet",
+  "target_code_sha": "da35e8501b573010a1e52aefa46f73564b13e26f",
+  "godot_version": "4.3.stable.official.77dcf97d8",
+  "godot_binary_sha256": "6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd",
+  "infra_goods_18_sha256": "f5c877f0d32aaf670cefd294c5fed5c30a728b1b39ee1c0f1a5a1f97078ae1d9",
+  "infra_road_levels_sha256": "ebdc2212f45b87a5801b4df5a85c4a01e6a8617e8b8e200e658596fc125c18e1",
+  "seed": 40401,
+  "initial_day": 119,
+  "updates": 8,
+  "runner": "others/tests/gom_c02c_mr5b2e1a5f2_product_capacity_run.gd",
+  "args": ["--mr5b2e1a5d=i7", "--mr5b2e1a5d3=dispatch", "--mr5b2e1a5e=goods18", "--mr5b2e1a5f1=road10", "--mr5b2e1a5f2=product", "--infra-no-metrics"],
+  "exit_code": 0,
+  "pass_day": 127,
+  "error_count": 0,
+  "wall_ms": 36486,
+  "peak_rss_kb": null,
+  "raw_jsonl": {"path": "F2_quiet.jsonl", "size_bytes": 20823174, "sha256": "4961299e816865ad2472a3c52fcf5ac12d2cc324827cd0d1d2835a0c5a478750"},
+  "run_log": {"path": "F2_quiet.log", "size_bytes": 233, "sha256": "8569be0657d13ee786f3305d7ec424cd467723996a096f9f71522e186ed38b4f"}
+}
