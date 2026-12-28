@@ -1,0 +1,63 @@
+MR-5b-2e-1a-5f-1　街道レベルの独立化　U0〜U1 実装・局所検証・実走見積要約　2026-12-28
+PR #115（Draft維持） / ブランチ docs/phase4c02c-mr5b2e1a5f1-road-level-20261228
+基準 main: e1466d5870e11d9c7edf4fd7b37e29b5a8cb23ff（#114統合後）
+Godot: 4.3.stable.official.77dcf97d8（バイナリ SHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd）
+infra_goods_18.csv SHA-256: f5c877f0d32aaf670cefd294c5fed5c30a728b1b39ee1c0f1a5a1f97078ae1d9
+infra_road_levels.csv SHA-256: ebdc2212f45b87a5801b4df5a85c4a01e6a8617e8b8e200e658596fc125c18e1
+新規経済実走: 0走・0更新（U2予算承認待ち）
+保留事項: U2〜U3実走・比較、主要街道個別増強・工事機能、既定値切替、5f-2以降、T3/T4、mainマージ
+
+1. U0 既存証拠・再利用判定・Lab対応範囲
+- 基準確認:
+  - `#114 E18` 実走 SHA `b2fa82974a210ecb7eefd0d577689b91ee72b513`、監査R2 `a4ed016a5e09edb6bffb245ae03a6950a45319d2`（`main` `e1466d5` へ統合済、`b2fa829..e1466d5` の `scripts/`・`data/` 差分0）。
+  - `#114 E18` 原本（seed=40401, Day 119->179, 60u, `autonomy PASS 179`, `err=0`, `footer={"complete":true,"day":179,"rng":197902706}`, `wall_ms=480094`, `157,282,668 B`, JSONL `78a95c19717d53c89bc0d2a763067addda2295fcd70594fae1cc6f803a87afaf`）。
+  - `T2 old101` 原本（`7f06935e68c31c13466115318bce682b4ea9f788`, seed=40401, Day 119->239, 120u, `autonomy PASS 239`, `footer={"complete":true,"day":239,"rng":197902706}`, `307,755,068 B`, JSONL `4b7c6135c6696f3acdd326ed818f9ac2fbc94a0d25b9dc2bc90d30780cc18bf2`）。
+- 再利用可能項目と不足項目:
+  - 現セッション環境には `/tmp/gom_5e_runs/E18/` および `/tmp/gom_5d2_runs/t2_120/old101.jsonl` が存在するが、永続性を前提にせず U2 開始前に実在と SHA-256 を再確認する。
+  - 確認できた範囲で `#114 E18` は **F0（60更新基準）**、`old101` は **T2（120更新基準）** として再利用可能（`#113 B` や `#114 E8` は `goods8` のため代用しない）。
+  - 不足項目: 日次非消費 `next_rng`（Godot 4.3 制約で `c01:daily_rng` は未実施・終端 `footer.rng` のみ）、`peak_rss_kb`（`/usr/bin/time` 未導入で `NA`）、F1 用実走（`--mr5b2e1a5f1=road10` 60u・quiet 8u・light 8u）、T2 用省略版 120u。
+- Economy Test Lab 対応と調査事項:
+  - `tools/economy_test_lab` ET-3b `infra-audit` C01（`legacy_vs_disabled_120d`・`instrumentation_on_off_8d`・`detail_off_8d`）を優先利用する。ET-1（`#104` CSV）/ ET-2（`s4` 8u）/ ET-3a（`fixture`）/ 到着払い `c02` へ誤投入しない。
+  - 5e 監査の `replay_origin_goods()` は `gom_c02c_mr5b2e1a5a_infra_audit.rate`（都市ランク和固定）を直参照するため、5f-1 監査 `gom_c02c_mr5b2e1a5f1_road_level_check.py` では F1 の加算率 `2 * level` を `data/economy_v1/mr/infra_road_levels.csv` から直接再計算し、`launch.queue` の `road_level_mode` / `road_levels_csv` / `road_levels_csv_sha256` / `road_levels` を分離検証する構成とした。
+
+2. U1 実装内容（変更境界厳守）
+- `data/economy_v1/mr/infra_road_levels.csv`（新規・2列 `route_id,level`・30辺、`data/routes.csv` 順、双方向同一 Lv）:
+  - `RT01..32` を仕様第3節確定表どおり登録（Lv3/4/5/6/7＝8/13/4/3/2本、変更10本 `RT11,13,14,16,22,23,24,25,27,30` で各 `+4` 刻み/`cap+28`、20本不変、合計 `984→1024`）。
+- `scripts/mr5b_infra_config.gd`:
+  - `ROAD_LEVEL_FLAG = "--mr5b2e1a5f1"`, `ROAD_LEVEL_DEFAULT = "city_rank"`, `ROAD_LEVEL_10 = "road10"`, `PATH_ROAD_LEVELS = "res://data/economy_v1/mr/infra_road_levels.csv"` を追加。
+  - `road_level_mode(args, freight, queue_mode, pay_mode, goods_selection)`: 省略時は `"city_rank"` を返し全既存モード維持；`--mr5b2e1a5f1=road10` かつ `infra8/i7/dispatch/goods18` のみ `"road10"`、裸・空・重複・不明値・前提不一致は `"invalid"`。
+  - `road_levels(routes, path)`: ヘッダー `route_id,level`・列数2・整数 `1..10`・重複/未知/欠落/余剰を厳格拒否し、行順序並替えには不変で `routes` 順の辞書を返す。
+- `scripts/mr4_sandbox.gd`:
+  - `infra_cfg.road_level_mode(...)` を検証し `"invalid"` 時は更新開始前に `startup_error = "invalid infrastructure configuration"` で停止。`market.start(..., road_level_mode)` へ引渡し。
+- `scripts/mr4_trade.gd`:
+  - `road_level_mode`, `road_levels_csv_path`, `road_levels_csv_sha256`, `road_levels` を保持。`road10` 指定時は `infra_cfg.road_levels(w.routes, rpath)` と SHA-256 を検証して失敗時は起動拒否（旧式代替禁止）、成功時は `background` へ注入。F0 時は CSV 不読込。
+- `scripts/mr5b_infra.gd`:
+  - `_build_roads(w)` を追加し、`road10` 時は `rank2 = 2 * road_levels[r.route_id]` を `configure()` と `process()` 内 `current` 再構築の両方で一貫使用（実都市ランク `w.cities[...].rank` は一切変更しない）。`city_rank` 時は従来の `rank` 和を維持。
+- `others/tests/gom_c02c_mr5b2e1a5f1_road_level_{run.gd,light.gd,run.sh,unit.gd,fault.gd,check.py}`:
+  - 5f-1 用ランナー（Day 119 `launch.queue` に `road_level_mode`/`road_levels_csv`/`road_levels_csv_sha256`/`road_levels` を記録、F0/T2 出力は無改変）・単体/故障試験・独立監査を整備。
+- 共有コード（`mr5bb_background.gd`, `mr5b_infra_plan.gd`, `mr5b_infra_queue.gd`, `world.gd`, `data/routes.csv`, `cities.csv`, Lab, 5e/5d3 既存資料）変更なし。
+
+3. U1 局所検証結果（全項目 OK・経済新規更新 0）
+- **T1a（CSV・フラグ検証）**: **OK**
+  - `5f1_unit.gd`: 30辺独立照合（変更10本・分布 `{3:8,4:13,5:4,6:3,7:2}`・合計 `984→1024`）・行並替え不変性・異常CSV（不在/空/ヘッダのみ/列誤り/余剰列/欠落列/空行/未知ID/重複/同数差替/空値/`0`/`11`/`-1`/`+4`/`04`/`4.0`/`4.5`/`abc`/空白）・F0時のCSV未要求を確認。
+  - `5f1_fault.gd --expect-reject` × 10件（裸/空/不明/重複 + `adjacent8`/`i6`/`goods8`/`arrival` 非互換組合せ）: 全件起動拒否 PASS（`ERROR=0`）。
+- **T1b（独立化・境界値・片側ランク不変性）**: **OK**
+  - `5f1_unit.gd`: テスト複製 Lv1/2/3/10 で加算 `8/16/24/80`・上限 `160/160/168/560` を確認。実 `mr4_sandbox`（`--child-t1b-f1` / `--child-t1b-f0`）で片端都市ランク変更時（`RE0002=9`, `RE0010=9`）に **F1 の初期・翌日 `process()` とも `added=32` 不変・実都市ランク非書換**、**F0 は従来どおり都市ランク連動（`rank2 8→14`）**、1辺レベル変更時（`RT01=8`）は当該辺のみ変化を確認。
+- **T1c（台帳・隔離・原子性・変異監査・5e/Lab回帰）**: **OK**
+  - `5f1_unit.gd`: 産地別独立、長期未使用後実体化、同日二重加算防止、上限超過、封鎖凍結/再開、サイズ10（`cap=160` 適合）、温存6/7/8日境界、二巡配分、出荷時決済一意性を確認。
+  - `5f1_fault.gd`（F0 `city_rank` 12日 `shipped=106/delivered=63`・F1 `road10` 12日 `shipped=108/delivered=71`）: 到着時/出荷時4種故障注入原子性（`_snap` 完全一致）・二重出荷防止・セーブ非互換・JSONL 独立監査 PASS、かつクロスモード照合（`F0_t1` を `road10` 監査 / `F1_t1` を `city_rank` 監査）が確実に拒否されることを確認。
+  - `5f1_check.py --self-test`: 30辺公式照合 + F1/F0 正常 + **T1c 変異試験**（F1での都市ランク和逆戻り `RT11 added=28`・誤レベル `added=24`・誤ヘッダSHA/level表・誤上限/overflow・既実体化キー欠落・端数/文字列/bool/負数/NaN/Inf/過大float・封鎖違反・範囲外商品・受取先誤り・60日短縮・`python -O` 拒否）全件 PASS。
+  - 回帰: `5e_unit.gd` PASS、`5e_fault.gd`（`goods8`/`goods18`）PASS、`5e_check.py --self-test` PASS、Lab 単体試験 `61 tests` PASS。
+
+4. U2 実走予算・所要時間・容量見積もり（予算承認待ち）
+- **推奨案（案1・既存基準再利用あり）**: **新規 4 走・合計 196 更新**
+  1. `T2 new_omitted`（120更新、5f指定なし・T2省略版）: 実走時間見込み **約14.7分（~883秒）** / JSONL **約307.8 MB**（`old101` 307.8 MB・`4b7c6135...` を基準に再利用、ET-3b C01 で照合）
+  2. `F1`（60更新、`--mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5e=goods18 --mr5b2e1a5f1=road10`）: 実走時間見込み **約8.0分（~480秒）** / JSONL **約157.3 MB**（`#114 E18` 157.3 MB・`78a95c19...` を F0 60u 基準に再利用、`F1[0..8]` 先頭8更新を計測ON基準に再利用）
+  3. `F1_quiet`（8更新、F1 + `--infra-no-metrics`）: 実走時間見込み **約0.9分（~54秒）** / JSONL **約20.5 MB**
+  4. `F1_light`（8更新、F1 + `--infra-no-metrics --infra-light --quiet-position`）: 実走時間見込み **約0.7分（~40秒）** / JSONL **約1.2 MB**
+- **案1 合計見積もり**:
+  - 実行予算上限: **新規 4 走・196 更新**
+  - 実走壁時計見込み: **約24〜28分**（4走合算 ~1,457秒 + 独立監査/集計約1〜2分）
+  - 退避領域必要容量（Git外 `/tmp/gom_5f1_runs/`）: **約500 MB**（JSONL ~487 MB + ログ/XDGキャッシュ）
+  - 基準再利用条件: `/tmp/gom_5d2_runs/t2_120/old101.jsonl`（`4b7c6135...`）および `/tmp/gom_5e_runs/E18/E18.jsonl`（`78a95c19...`）が U2 着手時点でも同一環境上に存在し SHA-256 一致すること。もし基準原本が消失していた場合は再生成が必要（`T2 baseline` +1走・120u・約15分・308 MB、`F0 E18` +1走・60u・約8分・157 MB、個別相談後に実施）。
+- **今回の保留範囲**: 経済本走（U2〜U3）、120日延長、T3/T4、主要街道の個別増強・工事機能・都市ランク独立後の調整（5f-2以降）、`main` マージ。

@@ -141,9 +141,13 @@ var goods_selection := "goods8"
 var goods_csv_path := ""
 var goods_csv_sha256 := ""
 var goods_ids: Array[String] = []
+var road_level_mode := "city_rank"
+var road_levels_csv_path := ""
+var road_levels_csv_sha256 := ""
+var road_levels := {}
 
 
-func start(world: World, factor := 2, shock := false, ale := false, relay_mode := false, auto_mode := false, profit := "off", position := "off", freight := "legacy", goods_mode := "goods8") -> bool:
+func start(world: World, factor := 2, shock := false, ale := false, relay_mode := false, auto_mode := false, profit := "off", position := "off", freight := "legacy", goods_mode := "goods8", road_mode := "city_rank") -> bool:
     if w != null or world._mr4_owner == null or world.get_parent() != world._mr4_owner \
             or not world._mr4_scene(world._mr4_owner) or world._market_trial == null:
         return false
@@ -167,6 +171,11 @@ func start(world: World, factor := 2, shock := false, ale := false, relay_mode :
     if not goods_mode in ["goods8", "goods18"]:
         return false
     if goods_mode == "goods18" and (freight != "infra8" or w._mr4_owner.competition != "carrier_v1" or w._mr4_owner.background != "background_v1"):
+        return false
+    if not road_mode in ["city_rank", "road10"]:
+        return false
+    if road_mode == "road10" and (freight != "infra8" or goods_mode != "goods18" \
+            or w._mr4_owner.competition != "carrier_v1" or w._mr4_owner.background != "background_v1"):
         return false
     position_mode = position
     _profit = profit
@@ -219,6 +228,22 @@ func start(world: World, factor := 2, shock := false, ale := false, relay_mode :
                     goods_csv_path = gpath
                     goods_csv_sha256 = gsha
                     goods_ids = expected
+                if road_mode == "road10":
+                    if not background.has_method("configure") or freight != "infra8" or goods_mode != "goods18":
+                        return false
+                    var rpath := infra_cfg.road_levels_path(road_mode)
+                    var rsha := infra_cfg.file_sha256(rpath)
+                    var rlevels := infra_cfg.road_levels(w.routes, rpath)
+                    if rsha.is_empty() or rlevels.is_empty():
+                        return false
+                    road_level_mode = road_mode
+                    road_levels_csv_path = rpath
+                    road_levels_csv_sha256 = rsha
+                    road_levels = rlevels
+                    background.road_level_mode = road_mode
+                    background.road_levels = rlevels
+            elif road_mode == "road10":
+                return false
             if not background.configure(w, factor):
                 return false
         areas = Carrier.areas(w.adj)

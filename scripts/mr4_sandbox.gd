@@ -163,7 +163,8 @@ func _ready() -> void:
     var queue_mode := queue_cfg.mode(OS.get_cmdline_user_args(), freight)
     var pay_mode := queue_cfg.payment_mode(OS.get_cmdline_user_args(), freight, queue_mode)
     var goods_mode := infra_cfg.goods_mode(OS.get_cmdline_user_args(), freight, queue_mode, pay_mode)
-    if queue_mode == "invalid" or pay_mode == "invalid" or goods_mode == "invalid":
+    var road_level_mode := infra_cfg.road_level_mode(OS.get_cmdline_user_args(), freight, queue_mode, pay_mode, goods_mode)
+    if queue_mode == "invalid" or pay_mode == "invalid" or goods_mode == "invalid" or road_level_mode == "invalid":
         startup_error = "invalid infrastructure configuration"
         $Status.text = startup_error
         return
@@ -182,7 +183,7 @@ func _ready() -> void:
         selected = candidate.economy_profile_status()
     if selected.ok:
         market = preload("res://scripts/mr4_trade.gd").new()
-        if market.start(candidate, factor, shock == "rt01_v1", ale == "ale_v1", relay == "relay_v1", auto == "auto_v1", profit, position_mode, freight, goods_mode):
+        if market.start(candidate, factor, shock == "rt01_v1", ale == "ale_v1", relay == "relay_v1", auto == "auto_v1", profit, position_mode, freight, goods_mode, road_level_mode):
             world = candidate
             $Status.hide()
             if render:

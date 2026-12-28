@@ -1,7 +1,25 @@
 MR-5b-2e-1a-5f-1 街道レベル独立化　2026-12-28　PR #115 Draft
 ブランチ docs/phase4c02c-mr5b2e1a5f1-road-level-20261228
-基準main e1466d5870e11d9c7edf4fd7b37e29b5a8cb23ff
+基準main e1466d5870e11d9c7edf4fd7b37e29b5a8cb23ff（#114統合後）
 仕様 others/specs/gom_phase4c02c_mr5b2e1a5f1_road_level_spec_2026-12-28.txt
 検証 others/tests/gom_phase4c02c_mr5b2e1a5f1_road_level_test_2026-12-28.txt
-設計登録済み。実装SHAなし。初期値30辺を算出。U0・T1a/b/c・T2・F1比較・独立検算は未実施。新規経済実走0走0更新。
-次はAntigravityがU0で原本と観測項目を確認し、U1実装・局所試験まで。同PRに実装SHA、試験別判定・手順・成果物、未解決点、実走見積を記録して中間報告。既存原本の所在未確認、日次RNG観測に制約あり。U2以降は予算承認待ち。5f-2以降の調整、正式切替、工事、mainマージは範囲外。
+
+U0 完了（既存証拠確認・再利用判定・Lab調査・新規経済実走 0走0更新）
+- 確認原本・指紋:
+  - `#114 E18`（実走 SHA `b2fa829`・R2 `a4ed016`・`main` `e1466d5`、コード/データ差分0、`seed=40401`, Day `119..179`, 60u, `footer.rng=197902706`, `autonomy PASS 179`, `err=0`, `480,094 ms`, `157,282,668 B`, JSONL `78a95c19...`）: U2/U3 の **F0 基準**として再利用可能（`#113 B` や `#114 E8` は `goods8` のため非代用）。
+  - `T2 old101`（`7f06935`, 120u, `footer.rng=197902706`, `307,755,068 B`, JSONL `4b7c6135...`）: U2 の **T2 基準**として再利用可能。
+  - 再利用時の非前提化・不足明示: 現時点 `/tmp/gom_5e_runs/E18/`・`/tmp/gom_5d2_runs/t2_120/old101.jsonl` が存在するが U2 着手時に再確認する。日次 `next_rng`（Godot 4.3 制約で `c01:daily_rng` 未実施）・`peak_rss_kb`（`/usr/bin/time` 未導入で `NA`）・F1 60u/8u/T2 new_omitted は不足。
+- Lab・監査方針: T2（120u）および F1 計測ON/OFF・detail OFF（8u）は ET-3b `infra-audit` C01 優先使用（ET-1/ET-2/ET-3a/到着払い `c02` 誤投入禁止）。5f-1 独立監査は 5e の都市ランク固定 `rate` を流用せず `infra_road_levels.csv` から `2*level` を直接計算。
+
+U1 完了（実装・局所T1検証・新規経済実走 0走0更新）
+- 新規/変更ファイル:
+  - `data/economy_v1/mr/infra_road_levels.csv`（`route_id,level` 30辺、SHA-256 `ebdc2212...`、Lv3/4/5/6/7=8/13/4/3/2本、変更10辺 `RT11,13,14,16,22,23,24,25,27,30`、合計 `984→1024`）
+  - `scripts/mr5b_infra_config.gd`, `scripts/mr4_sandbox.gd`, `scripts/mr4_trade.gd`, `scripts/mr5b_infra.gd`
+  - `others/tests/gom_c02c_mr5b2e1a5f1_road_level_{run.gd,light.gd,run.sh,unit.gd,fault.gd,check.py,summary.txt,reproduce.txt}`
+- 検証区分（すべて Godot `4.3.stable.official.77dcf97d8`、エラー0・アサート失敗0）:
+  - **T1a（OK）**: `5f1_unit.gd` 30辺照合・行並替不変・欠陥CSV 17件拒否・不正フラグ/非互換16件検証・F0 CSV未読込確認、`5f1_fault.gd --expect-reject` 10件 PASS。
+  - **T1b（OK）**: テスト複製 Lv1/2/3/10（`add=8/16/24/80`, `cap=160/160/168/560`）、実シーン片端ランク変更時（`RE0002=9, RE0010=9`）の F1 初期/翌日不変・実都市ランク非書換・F0 従来連動（`rank2 8→14`）、1辺レベル変更時の局所性確認。
+  - **T1c（OK）**: 産地別独立、長期未使用後実体化、同日二重加算防止、上限超過、封鎖凍結/再開、サイズ10、温存6/7/8日、二巡配分、出荷時決済一意性、`5f1_fault.gd`（F0/F1 12日故障原子性/二重出荷防止/save非互換）+ 独立監査 + クロスモード拒否、`5f1_check.py --self-test`（ランク和逆戻り等の変異試験含む）、5e 回帰（`unit`/`fault goods8`/`fault goods18`/`check --self-test`）、Lab `61 tests` PASS。
+- 次工程（U2・予算承認待ち）:
+  - 見積案1（既存 `old101`・`#114 E18`・`F1[0..8]` 再利用）: **新規 4 走・196 更新**（`T2 new_omitted` 120u + `F1` 60u + `F1_quiet` 8u + `F1_light` 8u）、計 **約24〜28分**・退避容量 **約500 MB**。
+  - 保留: U2〜U3 本走・比較、主要街道増強・工事、5f-2以降、既定値切替、`main` マージ。PR #115 Draft 維持。
