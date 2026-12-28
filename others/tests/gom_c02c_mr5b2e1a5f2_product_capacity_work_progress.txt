@@ -108,3 +108,27 @@ U2-4 F2_quiet 8更新、累計4走248更新。終端rng197902706。先頭8日一
   "raw_jsonl": {"path": "F2_quiet.jsonl", "size_bytes": 20823174, "sha256": "4961299e816865ad2472a3c52fcf5ac12d2cc324827cd0d1d2835a0c5a478750"},
   "run_log": {"path": "F2_quiet.log", "size_bytes": 233, "sha256": "8569be0657d13ee786f3305d7ec424cd467723996a096f9f71522e186ed38b4f"}
 }
+
+U2-5 F2_light 8更新、計5走256更新で承認枠終了。先頭比較3.675s。短走2本Day127 digest
+170895e4f6193f7f5baa8540215523bb67d2f8117ccdce8c55d9a0f9421f0242、rng197902706一致。
+長走の初期＋8更新の共通列一致、長走Day127の次乱数未取得。light単独の全勘定再生は列不足で対象外。
+{
+  "run_id": "F2_light",
+  "target_code_sha": "eda1fbafc8f665007c5c8d8065fe0f7102ca03ab",
+  "godot_version": "4.3.stable.official.77dcf97d8",
+  "godot_binary_sha256": "6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd",
+  "infra_goods_18_sha256": "f5c877f0d32aaf670cefd294c5fed5c30a728b1b39ee1c0f1a5a1f97078ae1d9",
+  "infra_road_levels_sha256": "ebdc2212f45b87a5801b4df5a85c4a01e6a8617e8b8e200e658596fc125c18e1",
+  "seed": 40401,
+  "initial_day": 119,
+  "updates": 8,
+  "runner": "others/tests/gom_c02c_mr5b2e1a5f2_product_capacity_light.gd",
+  "args": ["--mr5b2e1a5d=i7", "--mr5b2e1a5d3=dispatch", "--mr5b2e1a5e=goods18", "--mr5b2e1a5f1=road10", "--mr5b2e1a5f2=product", "--infra-no-metrics", "--infra-light", "--quiet-position"],
+  "exit_code": 0,
+  "pass_day": 127,
+  "error_count": 0,
+  "wall_ms": 25544,
+  "peak_rss_kb": null,
+  "raw_jsonl": {"path": "F2_light.jsonl", "size_bytes": 1545223, "sha256": "63a95b341e6c1370c1737154a990b770ddce44eeed2f3f777742306359ec17e3"},
+  "run_log": {"path": "F2_light.log", "size_bytes": 89, "sha256": "2368ddbdb51312f1d0297d28c7f420ada0911779ea9088062023862c331ac603"}
+}
