@@ -44,7 +44,10 @@ from gom_c02c_mr5b2e1a5e_infra_goods_check import (
     _check_mandatory_daily_types,
     _close,
     _must_fail,
+    _save_csv,
+    _stats,
     _strict_nonneg_int,
+    check_parity_prefix,
     classify_prefilter_preemption,
     run_two_pass_allocation,
     verify_goods_csv,
@@ -52,6 +55,7 @@ from gom_c02c_mr5b2e1a5e_infra_goods_check import (
 )
 
 EXPECTED_CHANGED_10 = ["RT11", "RT13", "RT14", "RT16", "RT22", "RT23", "RT24", "RT25", "RT27", "RT30"]
+EXPECTED_CHANGED_SET = set(EXPECTED_CHANGED_10)
 EXPECTED_DIST = {3: 8, 4: 13, 5: 4, 6: 3, 7: 2}
 ALLOWED_18 = set(EXPECTED_18)
 
@@ -248,6 +252,11 @@ def replay_road_level_goods(
     cap_by_edge = {k: max(160, 7 * added_by_edge[k]) for k in mode_rates}
 
     eo_r1: dict[tuple[str, str], Counter] = defaultdict(Counter)
+    eo_direct_samples: dict[tuple[str, str], list[str]] = defaultdict(list)
+    eo_preempt_samples: dict[tuple[str, str], list[str]] = defaultdict(list)
+    eo_other_samples: dict[tuple[str, str], list[str]] = defaultdict(list)
+    eo_daily_metrics: dict[tuple[str, str, int], Counter] = defaultdict(Counter)
+    eo_daily_ledger: dict[tuple[str, str, int], dict[str, int]] = {}
     carry_watch: dict[str, dict] = {}
 
     for r in rows:
@@ -286,6 +295,8 @@ def replay_road_level_goods(
         held: set[str] = set()
         held_by_extra10: set[str] = set()
         used_by_key: Counter = Counter()
+        ship_ticks_day: Counter = Counter()
+        resumed_ticks_day: Counter = Counter()
         extra10_resume_ticks: Counter = Counter()
         e10_res_unit_reqs: dict[str, list[tuple[str, int]]] = defaultdict(list)
         waiting = [j for j in pending.values() if j["state"] == "waiting"]
@@ -305,7 +316,10 @@ def replay_road_level_goods(
             else:
                 spend_bal(k, src_city, cost)
                 used_by_key[okey] += cost
+                resumed_ticks_day[okey] += cost
                 total_resumed_ticks += cost
+                eo_daily_metrics[(k, src_city, day)]["resumed_cnt"] += 1
+                eo_daily_metrics[(k, src_city, day)]["resumed_ticks"] += cost
                 if j["pid"] in EXTRA10_SET:
                     extra10_resume_ticks[okey] += cost
                     e10_res_unit_reqs[okey].append((j["pid"], cost))
@@ -363,10 +377,22 @@ def replay_road_level_goods(
                 is_held = (edge in blocked) or (cap_key in held)
                 reasons = exclude(cost, bid, cash[acct], post_bal, unit_ticks * size, is_held)
                 if reasons:
-                    skipped["capacity" if reasons[0] == "hold" else reasons[0]] += 1
+                    rsn = "capacity" if reasons[0] == "hold" else reasons[0]
+                    skipped[rsn] += 1
+                    if rsn == "capacity":
+                        eo_daily_metrics[(edge, src, day)]["pref_cap"] += 1
+                        if pid in OLD8_SET:
+                            eo_daily_metrics[(edge, src, day)]["pref_cap_old8"] += 1
+                        else:
+                            eo_daily_metrics[(edge, src, day)]["pref_cap_e10"] += 1
                     if pid in OLD8_SET:
                         old8_prefilter[cap_key].append((pid, dest, reasons, post_bal, unit_ticks * size))
                     continue
+                eo_daily_metrics[(edge, src, day)]["candidates"] += 1
+                if pid in OLD8_SET:
+                    eo_daily_metrics[(edge, src, day)]["candidates_old8"] += 1
+                else:
+                    eo_daily_metrics[(edge, src, day)]["candidates_e10"] += 1
                 score = (bid - ask - fee) / max(ask, 1e-9) + 0.01 * min(20, next_ages[buy])
                 options.append(((-score, -need, path["days"], bid_id, sid), buy, sell, acct, cap_key, edge, src, size, cost, pid))
 
@@ -410,9 +436,14 @@ def replay_road_level_goods(
             eq(scores[(j["buy"], j["sell"])], j["score"])
 
         e10_alloc = matched_trace["e10_alloc"]
+        e10_ship_pids = matched_trace["e10_ship_pids"]
         e10_ship_unit_reqs = matched_trace["e10_ship_unit_reqs"]
         old8_alloc_cap = matched_trace["old8_alloc_cap"]
-        all_o_keys = set(old8_prefilter.keys()) | set(old8_alloc_cap.keys()) | set(e10_alloc.keys()) | set(extra10_resume_ticks.keys())
+        old8_alloc_non_cap = matched_trace["old8_alloc_non_cap"]
+        all_o_keys = (
+            set(old8_prefilter.keys()) | set(old8_alloc_cap.keys())
+            | set(old8_alloc_non_cap.keys()) | set(e10_alloc.keys()) | set(extra10_resume_ticks.keys())
+        )
 
         for okey, w in list(carry_watch.items()):
             if w["day"] != day - 1:
@@ -429,6 +460,9 @@ def replay_road_level_goods(
         for okey in all_o_keys:
             e_id, src_city = okey.split("|", 1)
             ek = (e_id, src_city)
+            if old8_alloc_cap[okey]:
+                # Count unique (turn=1) or total capacity-only old8 alloc rejections
+                eo_daily_metrics[(e_id, src_city, day)]["alloc_cap_old8"] += len({(x[1], x[2], x[3]) for x in old8_alloc_cap[okey]})
             e10_day = e10_alloc[okey] + extra10_resume_ticks[okey]
             direct_alloc = [x for x in old8_alloc_cap[okey] if x[6] > 0 and x[4] + x[6] >= x[5]]
             direct_pref = [
@@ -437,18 +471,35 @@ def replay_road_level_goods(
                 or (x[2] == ["hold"] and okey in held_by_extra10)
             ]
             pre_cap_old8 = [x for x in old8_prefilter[okey] if x[2] == ["capacity"] or x[2] == ["hold"]]
+            pre_non_cap_old8 = [x for x in old8_prefilter[okey] if x[2] != ["capacity"] and x[2] != ["hold"]]
             if e10_day > 0:
                 eo_r1[ek]["e10_active_days"] += 1
                 if direct_alloc or direct_pref:
                     eo_r1[ek]["confirmed_same_day_direct_days"] += 1
+                    if len(eo_direct_samples[ek]) < 4:
+                        ex = direct_alloc[0] if direct_alloc else direct_pref[0]
+                        if direct_alloc:
+                            eo_direct_samples[ek].append(
+                                f"d{day}(e10={e10_ship_pids[okey]}->old8:{ex[2]}->{ex[3]},rem={ex[4]},req={ex[5]},e10t={ex[6]})"
+                            )
+                        else:
+                            eo_direct_samples[ek].append(
+                                f"d{day}(e10_relay={extra10_resume_ticks[okey]}->old8:{ex[0]}->{ex[1]},bal={ex[3]},req={ex[4]})"
+                            )
                 elif pre_cap_old8:
                     e10_items = e10_ship_unit_reqs[okey] + e10_res_unit_reqs[okey]
-                    bucket, _hits = classify_prefilter_preemption(pre_cap_old8, e10_items, unit_ticks)
+                    bucket, hits = classify_prefilter_preemption(pre_cap_old8, e10_items, unit_ticks)
                     if bucket == "size4_vs_size5":
                         eo_r1[ek]["size4_preempt_prefilter_days"] += 1
+                        if len(eo_preempt_samples[ek]) < 3:
+                            ep, er, op, oreq, pbal = hits[0]
+                            eo_preempt_samples[ek].append(f"d{day}({ep}:{er}t<old8:{op}:{oreq}t,post_bal={pbal})")
                         next_carry_watch[okey] = {"day": day, "e10_day": e10_day}
                     elif bucket == "other_smaller":
                         eo_r1[ek]["other_smaller_preempt_prefilter_days"] += 1
+                        if len(eo_other_samples[ek]) < 3:
+                            ep, er, op, oreq, pbal = hits[0]
+                            eo_other_samples[ek].append(f"d{day}({ep}:{er}t<old8:{op}:{oreq}t,post_bal={pbal})")
                         next_carry_watch[okey] = {"day": day, "e10_day": e10_day}
                     else:
                         eo_r1[ek]["e10_active_old8_prefilter_other_days"] += 1
@@ -456,6 +507,11 @@ def replay_road_level_goods(
                     eo_r1[ek]["e10_active_old8_cap_insuff_sameday"] += 1
                 else:
                     eo_r1[ek]["e10_active_no_old8_cap_loss_days"] += 1
+            else:
+                if old8_alloc_cap[okey] or pre_cap_old8:
+                    eo_r1[ek]["old8_cap_blocked_no_e10_today_days"] += 1
+            if pre_non_cap_old8 or old8_alloc_non_cap[okey]:
+                eo_r1[ek]["old8_non_cap_reject_days"] += 1
 
         dispatch_spend_check: Counter = Counter()
         for j in s["jobs"]:
@@ -466,6 +522,7 @@ def replay_road_level_goods(
             spend_bal(e0, j["src"], cost)
             dispatch_spend_check[okey] += cost
             used_by_key[okey] += cost
+            ship_ticks_day[okey] += cost
             total_ship_ticks += cost
             pending[str(j["job_id"])] = j.copy()
 
@@ -476,6 +533,17 @@ def replay_road_level_goods(
             oticks, blocked, used_by_key, old_key_bal, old_unused,
             key_bal, prev_closing, added_by_edge, cap_by_edge, day, label,
         )
+        for okey, rec in oticks.items():
+            e_id, src_city = okey.split("|", 1)
+            eo_daily_ledger[(e_id, src_city, day)] = {
+                "prev": int(rec["prev"]),
+                "added": int(rec["added"]),
+                "overflow": int(rec["overflow"]),
+                "used": int(rec["used"]),
+                "closing": int(rec["closing"]),
+                "ship_ticks": int(ship_ticks_day[okey]),
+                "resumed_ticks": int(resumed_ticks_day[okey]),
+            }
         for okey, w in next_carry_watch.items():
             e_id = okey.split("|", 1)[0]
             w["cf_prev_closing"] = min(cap_by_edge[e_id], prev_closing[okey] + w["e10_day"])
@@ -507,6 +575,13 @@ def replay_road_level_goods(
         "resumed_ticks": total_resumed_ticks,
         "materialized_keys": len(key_bal),
         "eo_r1": eo_r1,
+        "eo_direct_samples": eo_direct_samples,
+        "eo_preempt_samples": eo_preempt_samples,
+        "eo_other_samples": eo_other_samples,
+        "eo_daily_metrics": eo_daily_metrics,
+        "eo_daily_ledger": eo_daily_ledger,
+        "added_by_edge": added_by_edge,
+        "cap_by_edge": cap_by_edge,
     }
 
 
@@ -574,12 +649,17 @@ def audit_full_road_file(
         _close(de["total_cash"], EXPECTED_TOTAL_CASH, f"{label} day {de['day']} cash != 94700", tol=1e-6)
         _close(de["goods_escrow"], 0.0, f"{label} day {de['day']} B goods_escrow != 0", tol=ABS_TOL)
 
+    meta_path = jsonl_path.parent / "meta.json"
+    meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
+
     summary = {
         "label": label,
         "road_level_mode": road_level_mode,
+        "target_code_sha": meta.get("target_code_sha", "unknown"),
         "goods_csv_sha256": csv18_sha,
         "road_levels_csv_sha256": road_sha,
         "sha256": sha,
+        "bytes": jsonl_path.stat().st_size,
         "updates": len(rows),
         "final_day": ft["day"],
         "final_digest": rows[-1]["digest"],
@@ -587,14 +667,606 @@ def audit_full_road_file(
         "shipped": res["shipped"],
         "delivered": res["delivered"],
         "open_end": res["open_end"],
+        "goods_paid_ship": res["goods_paid_ship"],
+        "goods_paid_delivery": res["goods_paid_delivery"],
+        "goods_escrow_end": res["goods_escrow_end"],
+        "freight_escrow_end": res["freight_escrow_end"],
+        "wall_ms": meta.get("wall_ms", "NA"),
+        "peak_rss_kb": meta.get("peak_rss_kb", None),
+        "accounts_checked": 58,
+        "physical_stock_checked": True,
+        "receipts_exact": True,
+        "origin_ticks_strict": True,
+        "full_5d2_replay_pass": True,
+        "rounded_tie_days": replay_info["rounded_tie_days"],
         "ship_ticks_verified": replay_info["ship_ticks"],
         "resumed_ticks_verified": replay_info["resumed_ticks"],
         "materialized_keys_verified": replay_info["materialized_keys"],
-        "rounded_tie_days": replay_info["rounded_tie_days"],
         "blocked_days_observed": replay_info["blocked_days_observed"],
+        "blockade_real_data_status": replay_info["blockade_real_data_status"],
     }
-    print(f"5f1 FULL AUDIT PASS {label} mode={road_level_mode} shipped={summary['shipped']} delivered={summary['delivered']} open={summary['open_end']} sha={sha[:16]}")
+    print(f"5f1 FULL AUDIT PASS {label} mode={road_level_mode} shipped={summary['shipped']} delivered={summary['delivered']} open={summary['open_end']} ship_t={summary['ship_ticks_verified']} res_t={summary['resumed_ticks_verified']} mat_k={summary['materialized_keys_verified']} rounded={summary['rounded_tie_days']} sha={sha[:16]}")
     return {"summary": summary, "header": h, "rows": rows, "footer": ft, "res": res, "replay": replay_info}
+
+
+def compare_f0_f1(f0_jsonl: Path, f0_log: Path, f1_jsonl: Path, f1_log: Path, out_prefix: Path) -> None:
+    """Audits F0 (#114 E18 city_rank reused) vs F1 (road10) over 60d and writes all 5f-1 comparison/30-edge/origin/iron/product/city/NPC/perf CSVs."""
+    _check(__debug__, "Assertions required")
+    aud0 = audit_full_road_file(f0_jsonl, f0_log, "city_rank", "F0_city_rank_reused", expected_updates=EXPECTED_60D_UPDATES)
+    aud1 = audit_full_road_file(f1_jsonl, f1_log, "road10", "F1_road10", expected_updates=EXPECTED_60D_UPDATES)
+
+    from gom_c02c_mr5b2e1a5a_infra_report import daily as base_daily
+    from gom_c02c_mr5b2e1a5c_infra_evaluation_build import (
+        C, COAL, IRON, WINDOWS, actors, daily as macro_daily, fill,
+        industry, limits, opportunities, ratios, streak, total,
+    )
+    from gom_c02c_mr5b2e1a5d2_infra_origin_audit import NPC_ROLES
+
+    routes_csv = REPO_ROOT / "data/routes.csv"
+    cities_csv = REPO_ROOT / "data/economy_v1/cities.csv"
+    road_csv = REPO_ROOT / "data/economy_v1/mr/infra_road_levels.csv"
+    with routes_csv.open(encoding="utf-8-sig") as f:
+        route_rows = list(csv.DictReader(f))
+    f0_rates = load_city_rank_rates(routes_csv, cities_csv)
+    f1_levels, f1_rates, _rsha = verify_road_levels_csv(road_csv, routes_csv, cities_csv, check_initial_formula=True)
+
+    first_diff = None
+    for ra, rb in zip(aud0["rows"], aud1["rows"]):
+        if ra["digest"] != rb["digest"]:
+            first_diff = {
+                "day": ra["day"],
+                "f0_sent": len(ra["shipment"]["jobs"]),
+                "f1_sent": len(rb["shipment"]["jobs"]),
+                "f0_digest": ra["digest"],
+                "f1_digest": rb["digest"],
+            }
+            break
+
+    comp_rows: list[dict] = []
+    prod_rows: list[dict] = []
+    city_rows: list[dict] = []
+    npc_rows: list[dict] = []
+    perf_rows: list[dict] = []
+    iron_rows: list[dict] = []
+
+    edge_daily: dict[str, dict[tuple[str, int], Counter]] = {"F0": defaultdict(Counter), "F1": defaultdict(Counter)}
+    eo_daily_ship: dict[str, dict[tuple[str, str, int], Counter]] = {"F0": defaultdict(Counter), "F1": defaultdict(Counter)}
+    eo_stats: dict[str, dict[tuple[str, str], Counter]] = {"F0": defaultdict(Counter), "F1": defaultdict(Counter)}
+
+    for short_lbl, label, aud in [("F0", "F0_city_rank", aud0), ("F1", "F1_road10", aud1)]:
+        h = aud["header"]
+        rows = aud["rows"]
+        rmode = aud["summary"]["road_level_mode"]
+        de_list = aud["res"]["daily_escrow"]
+        prev = h["initial"]
+
+        days_agg: list[dict] = []
+        cities_agg: dict[str, list] = defaultdict(list)
+        people_agg: dict[str, list] = defaultdict(list)
+        known_list: list[list] = []
+        cash_days: dict[str, list[float]] = defaultdict(list)
+        prod_daily: dict[str, list[dict]] = {pid: [] for pid in EXPECTED_18}
+        carrier_profit_day: dict[str, list[float]] = defaultdict(lambda: [0.0] * 60)
+        relay_profit_day: dict[str, list[float]] = defaultdict(lambda: [0.0] * 60)
+        seen_delivered_relay: set[str] = set()
+        iron_daily: list[dict] = []
+
+        for idx, (r, macro, de) in enumerate(zip(rows, macro_daily(h, rows), de_list, strict=True)):
+            d = r["day"]
+            for a_id, t_rec in actors(prev, r):
+                people_agg[a_id].append(t_rec)
+
+            for ev in r["arrivals"]:
+                trip = ev["trip"]
+                actor_id = ev["actor"]
+                if trip.get("jobs"):
+                    rew = sum(float(j.get("reward", 0.0)) for j in trip["jobs"])
+                    carrier_profit_day[actor_id][idx] += rew - float(trip["fare"]["total"])
+
+            for cid, ct in r["contracts"].items():
+                if ct["state"] == "delivered" and cid not in seen_delivered_relay:
+                    seen_delivered_relay.add(cid)
+                    for leg_i, j_ct in enumerate(ct["jobs"]):
+                        a_id = j_ct["actor"]
+                        rev_k = "first" if leg_i == 0 else "second"
+                        cost = float(j_ct.get("spent", 0.0)) + float(j_ct.get("empty_spent", 0.0))
+                        relay_profit_day[a_id][idx] += float(ct["price"][rev_k]) - cost
+
+            recipes = r["detail"]["industry"]["recipes"]
+            iron_rec = recipes["RE0016:IRON:1"]
+            _ifrac, ibind = limits(iron_rec["inputs"])
+            ibkey = "+".join(sorted(ibind)) if ibind else "unconstrained"
+            tin_rec = recipes.get("RE0016:TIN:1", {})
+            _tfrac, tbind = limits(tin_rec["inputs"]) if tin_rec else (1.0, [])
+            tbkey = "+".join(sorted(tbind)) if tbind else "unconstrained"
+            sm1_rec = recipes.get("RE0016:SMITH:1", {})
+            sm2_rec = recipes.get("RE0016:SMITH:2", {})
+            ch14_rec = recipes.get("RE0014:CHARCOAL:1", {})
+
+            pr052_ch: Counter = Counter()
+            pr053_iron_ch: Counter = Counter()
+            for j in r["received"]["jobs"]:
+                if j["dest"] == "RE0016":
+                    if j["pid"] == "PR052" and j["purpose"] == IRON:
+                        pr052_ch["bg"] += j["quantity"]
+                    elif j["pid"] == COAL and j["purpose"] == IRON:
+                        pr053_iron_ch["bg"] += j["quantity"]
+            for ev in r["arrivals"]:
+                for j in ev["trip"]["jobs"]:
+                    if j["dest"] == "RE0016":
+                        if j["pid"] == "PR052" and j["purpose"] == IRON:
+                            pr052_ch["direct"] += j["quantity"]
+                        elif j["pid"] == COAL and j["purpose"] == IRON:
+                            pr053_iron_ch["direct"] += j["quantity"]
+            for e in r["events"]:
+                if e["day"] == d and e["event"] == "deliver":
+                    p_ct = r["contracts"][str(e["id"])]
+                    if p_ct["dest"] == "RE0016":
+                        if p_ct["pid"] == "PR052" and p_ct["purpose"] == IRON:
+                            pr052_ch["relay"] += p_ct["quantity"]
+                        elif p_ct["pid"] == COAL and p_ct["purpose"] == IRON:
+                            pr053_iron_ch["relay"] += p_ct["quantity"]
+            for e in r["npc"]:
+                if e.get("side") == "buy" and e["city"] == "RE0016":
+                    if e["pid"] == "PR052" and e["purpose"] == IRON:
+                        pr052_ch["merchant"] += e["quantity"]
+                    elif e["pid"] == COAL and e["purpose"] == IRON:
+                        pr053_iron_ch["merchant"] += e["quantity"]
+            iron_daily.append({
+                "unconstrained": int(ibkey == "unconstrained"),
+                "iron_ore_only": int(ibkey == "PR052"),
+                "coal_only": int(ibkey == "PR053"),
+                "both_bound": int(ibkey == "PR052+PR053"),
+                "other_bound": int(ibkey not in ("unconstrained", "PR052", "PR053", "PR052+PR053")),
+                "iron_desired": float(iron_rec["desired"]),
+                "iron_output": float(iron_rec["output"]),
+                "iron_pr052_desired": float(iron_rec["inputs"]["PR052"]["desired"]),
+                "iron_pr052_used": float(iron_rec["inputs"]["PR052"]["used"]),
+                "iron_pr053_desired": float(iron_rec["inputs"][COAL]["desired"]),
+                "iron_pr053_used": float(iron_rec["inputs"][COAL]["used"]),
+                "pr052_bg": pr052_ch["bg"], "pr052_direct": pr052_ch["direct"],
+                "pr052_relay": pr052_ch["relay"], "pr052_merchant": pr052_ch["merchant"],
+                "pr053_iron_bg": pr053_iron_ch["bg"], "pr053_iron_direct": pr053_iron_ch["direct"],
+                "pr053_iron_relay": pr053_iron_ch["relay"], "pr053_iron_merchant": pr053_iron_ch["merchant"],
+                "smith1_desired": float(sm1_rec.get("desired", 0.0)),
+                "smith1_output": float(sm1_rec.get("output", 0.0)),
+                "smith1_pr036_used": float(sm1_rec.get("inputs", {}).get("PR036", {}).get("used", 0.0)),
+                "smith2_desired": float(sm2_rec.get("desired", 0.0)),
+                "smith2_output": float(sm2_rec.get("output", 0.0)),
+                "smith2_pr036_used": float(sm2_rec.get("inputs", {}).get("PR036", {}).get("used", 0.0)),
+                "tin_unconstrained": int(tbkey == "unconstrained"),
+                "tin_pr019_only": int(tbkey == "PR019"),
+                "tin_coal_only": int(tbkey == "PR053"),
+                "tin_both_bound": int(tbkey == "PR019+PR053"),
+                "tin_output": float(tin_rec.get("output", 0.0)),
+                "ch14_output": float(ch14_rec.get("output", 0.0)),
+            })
+
+            m_buy_pids = {k.split("/")[2] for k in (r.get("morning") or {}).get("book", {}) if k.endswith("/buy")}
+            p_sent: Counter = Counter()
+            p_arr: Counter = Counter()
+            p_open: Counter = Counter()
+            p_wait: Counter = Counter()
+            p_ticks: Counter = Counter()
+            p_goods: Counter = Counter()
+            p_fee: Counter = Counter()
+            grp_ship: Counter = Counter()
+            grp_ticks: Counter = Counter()
+            for j in r["shipment"]["jobs"]:
+                pid = j["pid"]
+                tk = 16 * int(j["size"])
+                e0 = j["path"]["edges"][0]
+                ek = (e0, j["src"])
+                p_sent[pid] += 1
+                p_ticks[pid] += tk
+                p_goods[pid] += float(j["goods"])
+                p_fee[pid] += float(j["fee"])
+                pgrp = "old8" if pid in OLD8_SET else "extra10"
+                egrp = "changed10" if e0 in EXPECTED_CHANGED_SET else "unchanged20"
+                grp_ship[egrp] += 1
+                grp_ticks[egrp] += tk
+                edge_daily[short_lbl][(e0, d)]["ship"] += 1
+                edge_daily[short_lbl][(e0, d)][f"{pgrp}_ship"] += 1
+                edge_daily[short_lbl][(e0, d)]["ship_ticks"] += tk
+                eo_daily_ship[short_lbl][(e0, j["src"], d)]["ship"] += 1
+                eo_daily_ship[short_lbl][(e0, j["src"], d)][f"{pgrp}_ship"] += 1
+                eo_stats[short_lbl][ek]["ship"] += 1
+                eo_stats[short_lbl][ek][f"{pgrp}_ship"] += 1
+                eo_stats[short_lbl][ek][f"{pgrp}_ticks"] += tk
+            for j in r["received"]["jobs"]:
+                p_arr[j["pid"]] += 1
+            for j in r["bg"].values():
+                pid = j["pid"]
+                p_open[pid] += 1
+                if j["state"] == "waiting":
+                    p_wait[pid] += 1
+                    ew = j["path"]["edges"][j["index"]]
+                    edge_daily[short_lbl][(ew, d)]["waiting_days"] += 1
+                    eo_daily_ship[short_lbl][(ew, j["src"], d)]["waiting_days"] += 1
+                    eo_stats[short_lbl][(ew, j["src"])]["waiting_days"] += 1
+            for pid in EXPECTED_18:
+                prod_daily[pid].append({
+                    "sent": p_sent[pid], "arr": p_arr[pid], "open": p_open[pid],
+                    "wait": p_wait[pid], "ticks": p_ticks[pid],
+                    "goods": p_goods[pid], "fee": p_fee[pid],
+                    "demand_day": int(pid in m_buy_pids),
+                })
+
+            ot = r["origin_ticks"]
+            for okey, rec in ot.items():
+                edge_id, orig_c = okey.split("|", 1)
+                eo_stats[short_lbl][(edge_id, orig_c)]["mat_days"] += 1
+                eo_stats[short_lbl][(edge_id, orig_c)]["added"] += int(rec["added"])
+                eo_stats[short_lbl][(edge_id, orig_c)]["used"] += int(rec["used"])
+                eo_stats[short_lbl][(edge_id, orig_c)]["overflow"] += int(rec["overflow"])
+
+            day_rec = industry(r)
+            below50_day = 0
+            for c in C:
+                tiers = r["detail"]["classes"][c + ":DG01"]
+                w_val = sum(t_["current"]["wanted"] for t_ in tiers.values())
+                u_val = sum(t_["current"]["unmet"] for t_ in tiers.values())
+                if w_val > 0 and u_val > 0.5 * w_val:
+                    below50_day += 1
+                cities_agg[c].append(Counter(wanted=w_val, unmet=u_val, net=macro["net"][c]))
+                cash_days[c].append(float(r["funds"]["private"][c]))
+                day_rec.update(cities_agg[c][-1])
+            known_list.append(macro["known"])
+            day_rec.update(positive=len(known_list[-1]), zero_days=int(not known_list[-1]))
+            t_d = base_daily("goods18", r)
+            sk = r["shipment"].get("skipped") or {}
+            old8_s = sum(p_sent[p] for p in OLD8_SET)
+            ext10_s = sum(p_sent[p] for p in EXTRA10_SET)
+            old8_a = sum(p_arr[p] for p in OLD8_SET)
+            ext10_a = sum(p_arr[p] for p in EXTRA10_SET)
+            old8_o = sum(p_open[p] for p in OLD8_SET)
+            ext10_o = sum(p_open[p] for p in EXTRA10_SET)
+            day_rec.update({
+                "sent": len(r["shipment"]["jobs"]),
+                "arrived": len(r["received"]["jobs"]),
+                "pending": len(r["bg"]),
+                "waiting": sum(p_wait.values()),
+                "changed10_sent": grp_ship["changed10"],
+                "unchanged20_sent": grp_ship["unchanged20"],
+                "changed10_ticks": grp_ticks["changed10"],
+                "unchanged20_ticks": grp_ticks["unchanged20"],
+                "old8_sent": old8_s, "old8_arr": old8_a, "old8_open": old8_o,
+                "old8_ticks": sum(p_ticks[p] for p in OLD8_SET),
+                "old8_wait": sum(p_wait[p] for p in OLD8_SET),
+                "extra10_sent": ext10_s, "extra10_arr": ext10_a, "extra10_open": ext10_o,
+                "extra10_ticks": sum(p_ticks[p] for p in EXTRA10_SET),
+                "extra10_wait": sum(p_wait[p] for p in EXTRA10_SET),
+                "delayed": len(r["shipment"].get("delayed") or {}),
+                "resumed": len(r["shipment"].get("resumed") or []),
+                "oldest_wait": max((d - int(j.get("wait_since", d)) for j in r["bg"].values() if j["state"] == "waiting"), default=0),
+                "pending20": sum(1 for j in r["bg"].values() if d - int(j["departure_day"]) >= 20),
+                "skipped_capacity": int(sk.get("capacity", 0)),
+                "skipped_funds": int(sk.get("funds", 0)),
+                "skipped_price": int(sk.get("price", 0)),
+                "skipped_protection": int(sk.get("protection", 0)),
+                "skipped_route": int(sk.get("route", 0)),
+                "skipped_supply": int(sk.get("supply", 0)),
+                "candidates": int(r["shipment"].get("candidates", 0)),
+                "materialized_keys": int(r["shipment"].get("materialized_keys", 0)),
+                "overflow_ticks": sum(int(v["overflow"]) for v in ot.values()),
+                "us": int(r.get("us", 0)),
+                "log_us": int(t_d.get("logistics_us", 0)),
+                "ship_us": int(r["shipment"].get("usec", 0)),
+                "recv_us": int(r["received"].get("usec", 0)),
+                "goods_escrow": de["goods_escrow"],
+                "freight_escrow": de["freight_escrow"],
+                "goods_paid_ship": de["goods_paid_ship"],
+                "goods_paid_delivery": de["goods_paid_delivery"],
+                "below50_cities": below50_day,
+            })
+            _check(grp_ship["changed10"] + grp_ship["unchanged20"] == day_rec["sent"], f"day {d} edge group mismatch")
+            days_agg.append(day_rec)
+            prev = r
+
+        for lo, hi in WINDOWS:
+            sl = slice(lo - 120, hi - 119)
+            w_days = days_agg[sl]
+            open_start = 0 if lo == 120 else days_agg[lo - 121]["pending"]
+            sent_sum = sum(x["sent"] for x in w_days)
+            arr_sum = sum(x["arrived"] for x in w_days)
+            open_end = w_days[-1]["pending"]
+            _check(open_start + sent_sum - arr_sum == open_end, f"{label} {lo}-{hi}: window balance mismatch")
+
+            old8_os = 0 if lo == 120 else days_agg[lo - 121]["old8_open"]
+            ext10_os = 0 if lo == 120 else days_agg[lo - 121]["extra10_open"]
+
+            ir_sl = iron_daily[sl]
+            i_des = sum(x["iron_desired"] for x in ir_sl)
+            i_out = sum(x["iron_output"] for x in ir_sl)
+            s1_des = sum(x["smith1_desired"] for x in ir_sl)
+            s1_out = sum(x["smith1_output"] for x in ir_sl)
+            s2_des = sum(x["smith2_desired"] for x in ir_sl)
+            s2_out = sum(x["smith2_output"] for x in ir_sl)
+            iron_rows.append({
+                "label": label, "road_level_mode": rmode, "lo": lo, "hi": hi,
+                "unconstrained_days": sum(x["unconstrained"] for x in ir_sl),
+                "iron_ore_only_days": sum(x["iron_ore_only"] for x in ir_sl),
+                "coal_only_days": sum(x["coal_only"] for x in ir_sl),
+                "both_bound_days": sum(x["both_bound"] for x in ir_sl),
+                "other_bound_days": sum(x["other_bound"] for x in ir_sl),
+                "iron_desired": round(i_des, 6),
+                "iron_actual_output": round(i_out, 6),
+                "iron_output_pct": round(100.0 * i_out / i_des, 4) if i_des > 0 else "NA",
+                "iron_pr052_used": round(sum(x["iron_pr052_used"] for x in ir_sl), 6),
+                "iron_pr053_used": round(sum(x["iron_pr053_used"] for x in ir_sl), 6),
+                "re0016_pr052_arr_bg": sum(x["pr052_bg"] for x in ir_sl),
+                "re0016_pr052_arr_direct": sum(x["pr052_direct"] for x in ir_sl),
+                "re0016_pr052_arr_relay": sum(x["pr052_relay"] for x in ir_sl),
+                "re0016_pr052_arr_merchant": sum(x["pr052_merchant"] for x in ir_sl),
+                "re0016_pr052_arr_total": sum(x["pr052_bg"] + x["pr052_direct"] + x["pr052_relay"] + x["pr052_merchant"] for x in ir_sl),
+                "re0016_pr053_iron_arr_bg": sum(x["pr053_iron_bg"] for x in ir_sl),
+                "re0016_pr053_iron_arr_direct": sum(x["pr053_iron_direct"] for x in ir_sl),
+                "re0016_pr053_iron_arr_relay": sum(x["pr053_iron_relay"] for x in ir_sl),
+                "re0016_pr053_iron_arr_merchant": sum(x["pr053_iron_merchant"] for x in ir_sl),
+                "re0016_pr053_iron_arr_total": sum(x["pr053_iron_bg"] + x["pr053_iron_direct"] + x["pr053_iron_relay"] + x["pr053_iron_merchant"] for x in ir_sl),
+                "smith1_desired": round(s1_des, 6),
+                "smith1_actual_output": round(s1_out, 6),
+                "smith1_output_pct": round(100.0 * s1_out / s1_des, 4) if s1_des > 0 else "NA",
+                "smith1_pr036_used": round(sum(x["smith1_pr036_used"] for x in ir_sl), 6),
+                "smith2_desired": round(s2_des, 6),
+                "smith2_actual_output": round(s2_out, 6),
+                "smith2_pr036_used": round(sum(x["smith2_pr036_used"] for x in ir_sl), 6),
+                "tin_actual_output": round(sum(x["tin_output"] for x in ir_sl), 6),
+                "re0014_charcoal_output": round(sum(x["ch14_output"] for x in ir_sl), 6),
+            })
+
+            data = total(w_days)
+            data.update({k: v for k, v in opportunities(known_list[sl]).items() if k not in data})
+            rat = ratios(data)
+            us_s = _stats([x["us"] for x in w_days])
+            log_s = _stats([x["log_us"] for x in w_days])
+            sh_s = _stats([x["ship_us"] for x in w_days])
+            rc_s = _stats([x["recv_us"] for x in w_days])
+            cd_s = _stats([x["candidates"] for x in w_days])
+            npc_chg = sum(sum(t_["cash_change"] for t_ in seq[sl]) for seq in people_agg.values())
+            tot_cp = sum(sum(v[sl]) for v in carrier_profit_day.values())
+            tot_rp = sum(sum(v[sl]) for v in relay_profit_day.values())
+            below50_cd = sum(1 for c in C for x in cities_agg[c][sl] if x["wanted"] > 0 and x["unmet"] > 0.5 * x["wanted"])
+            below70_c = sum(1 for c in C if fill(sum(x["wanted"] for x in cities_agg[c][sl]), sum(x["unmet"] for x in cities_agg[c][sl])) < 70)
+            end_d = w_days[-1]
+            comp_rows.append({
+                "label": label, "road_level_mode": rmode, "lo": lo, "hi": hi,
+                "open_start": open_start, "sent": sent_sum, "arrived": arr_sum, "open_end": open_end,
+                "changed10_sent": sum(x["changed10_sent"] for x in w_days),
+                "changed10_ticks": sum(x["changed10_ticks"] for x in w_days),
+                "unchanged20_sent": sum(x["unchanged20_sent"] for x in w_days),
+                "unchanged20_ticks": sum(x["unchanged20_ticks"] for x in w_days),
+                "old8_open_start": old8_os, "old8_sent": sum(x["old8_sent"] for x in w_days),
+                "old8_arr": sum(x["old8_arr"] for x in w_days), "old8_open_end": end_d["old8_open"],
+                "old8_ticks": sum(x["old8_ticks"] for x in w_days), "old8_wait_days": sum(x["old8_wait"] for x in w_days),
+                "extra10_open_start": ext10_os, "extra10_sent": sum(x["extra10_sent"] for x in w_days),
+                "extra10_arr": sum(x["extra10_arr"] for x in w_days), "extra10_open_end": end_d["extra10_open"],
+                "extra10_ticks": sum(x["extra10_ticks"] for x in w_days), "extra10_wait_days": sum(x["extra10_wait"] for x in w_days),
+                "end_waiting": end_d["waiting"], "end_transit": open_end - end_d["waiting"],
+                "waiting_days": sum(x["waiting"] for x in w_days), "delayed": sum(x["delayed"] for x in w_days),
+                "resumed": sum(x["resumed"] for x in w_days), "oldest_wait": end_d["oldest_wait"], "pending20": end_d["pending20"],
+                "skipped_capacity": sum(x["skipped_capacity"] for x in w_days),
+                "skipped_funds": sum(x["skipped_funds"] for x in w_days),
+                "skipped_price": sum(x["skipped_price"] for x in w_days),
+                "skipped_protection": sum(x["skipped_protection"] for x in w_days),
+                "skipped_route": sum(x["skipped_route"] for x in w_days),
+                "skipped_supply": sum(x["skipped_supply"] for x in w_days),
+                "goods_escrow_end": round(end_d["goods_escrow"], 4),
+                "freight_escrow_end": round(end_d["freight_escrow"], 4),
+                "goods_paid_ship": round(sum(x["goods_paid_ship"] for x in w_days), 4),
+                "goods_paid_delivery": round(sum(x["goods_paid_delivery"] for x in w_days), 4),
+                "fill_pct": round(rat["fill"], 4), "below70_cities": below70_c, "below50_city_days": below50_cd,
+                "net_prod_pct": round(rat["net_pct"], 4),
+                "iron_actual_output": round(i_out, 6), "iron_ore_only_days": sum(x["iron_ore_only"] for x in ir_sl),
+                "iron_coal_only_days": sum(x["coal_only"] for x in ir_sl), "iron_both_bound_days": sum(x["both_bound"] for x in ir_sl),
+                "smith1_actual_output": round(s1_out, 6), "smith2_actual_output": round(s2_out, 6),
+                "positive_opp_days": data.get("positive", 0), "zero_opp_days": data.get("zero_days", 0),
+                "npc_cash_change": round(npc_chg, 4),
+                "npc_carrier_completed_profit": round(tot_cp, 4),
+                "npc_relay_completed_profit": round(tot_rp, 4),
+                "materialized_keys_end": end_d["materialized_keys"],
+                "overflow_ticks": sum(x["overflow_ticks"] for x in w_days),
+                "candidates_p50": cd_s["p50"], "candidates_max": cd_s["max"],
+                "us_p50": us_s["p50"], "us_p95": us_s["p95"], "us_max": us_s["max"],
+                "log_us_p50": log_s["p50"], "log_us_p95": log_s["p95"], "log_us_max": log_s["max"],
+                "ship_us_p50": sh_s["p50"], "ship_us_p95": sh_s["p95"],
+                "recv_us_p50": rc_s["p50"], "recv_us_p95": rc_s["p95"],
+            })
+            perf_rows.append({
+                "label": label, "road_level_mode": rmode, "lo": lo, "hi": hi,
+                "daily_us_p50": us_s["p50"], "daily_us_p95": us_s["p95"], "daily_us_max": us_s["max"],
+                "infra_us_p50": log_s["p50"], "infra_us_p95": log_s["p95"], "infra_us_max": log_s["max"],
+                "ship_us_p50": sh_s["p50"], "ship_us_p95": sh_s["p95"],
+                "recv_us_p50": rc_s["p50"], "recv_us_p95": rc_s["p95"],
+                "candidates_p50": cd_s["p50"], "candidates_max": cd_s["max"],
+                "materialized_keys_end": end_d["materialized_keys"],
+                "wall_ms_60d": aud["summary"]["wall_ms"],
+                "jsonl_bytes_60d": aud["summary"]["bytes"],
+                "peak_rss_kb": aud["summary"]["peak_rss_kb"] if aud["summary"]["peak_rss_kb"] is not None else "NA",
+            })
+            for pid in EXPECTED_18:
+                p_sl = prod_daily[pid][sl]
+                p_os = 0 if lo == 120 else prod_daily[pid][lo - 121]["open"]
+                p_s = sum(x["sent"] for x in p_sl)
+                p_a = sum(x["arr"] for x in p_sl)
+                p_oe = p_sl[-1]["open"]
+                _check(p_os + p_s - p_a == p_oe, f"{label} {pid} {lo}-{hi}: product balance mismatch")
+                grp = "old8" if pid in OLD8_SET else "extra10"
+                prod_rows.append({
+                    "label": label, "road_level_mode": rmode, "lo": lo, "hi": hi,
+                    "group": grp, "pid": pid,
+                    "open_start": p_os, "sent": p_s, "arrived": p_a, "open_end": p_oe,
+                    "waiting_days": sum(x["wait"] for x in p_sl),
+                    "ticks_shipped": sum(x["ticks"] for x in p_sl),
+                    "goods_paid_ship": round(sum(x["goods"] for x in p_sl), 4),
+                    "freight_total": round(sum(x["fee"] for x in p_sl), 4),
+                    "demand_days": sum(x["demand_day"] for x in p_sl),
+                })
+            for c in C:
+                seq = cities_agg[c][sl]
+                x = total(seq)
+                _l, best, _r = streak([t_["wanted"] > 0 and t_["unmet"] > 0.5 * t_["wanted"] for t_ in seq])
+                city_rows.append({
+                    "label": label, "road_level_mode": rmode, "lo": lo, "hi": hi, "city": c,
+                    "wanted": round(x["wanted"], 4), "unmet": round(x["unmet"], 4),
+                    "fill_pct": round(fill(x["wanted"], x["unmet"]), 4),
+                    "below50_days": sum(t_["wanted"] > 0 and t_["unmet"] > 0.5 * t_["wanted"] for t_ in seq),
+                    "longest_below50": best,
+                    "net_prod": round(x["net"], 4),
+                    "end_cash": round(cash_days[c][sl][-1], 4),
+                    "min_cash": round(min(cash_days[c][sl]), 4),
+                })
+            for a_id, seq in sorted(people_agg.items()):
+                x = total(seq[sl])
+                npc_rows.append({
+                    "label": label, "road_level_mode": rmode, "lo": lo, "hi": hi, "actor": a_id,
+                    "role": NPC_ROLES.get(a_id, "unknown"),
+                    "cash_change": round(x["cash_change"], 4),
+                    "carrier_completed_profit": round(sum(carrier_profit_day[a_id][sl]), 4),
+                    "relay_completed_profit": round(sum(relay_profit_day[a_id][sl]), 4),
+                    "empty_days": x["empty"],
+                    "loaded_days": x["mixed"] + x["bulk"] + x["other"],
+                })
+
+    # Build 30-edge window comparison CSV (zero rows included, explicit denominator for materialized key-days)
+    rep0, rep1 = aud0["replay"], aud1["replay"]
+    dm0, dl0 = rep0["eo_daily_metrics"], rep0["eo_daily_ledger"]
+    dm1, dl1 = rep1["eo_daily_metrics"], rep1["eo_daily_ledger"]
+    road_edge_rows: list[dict] = []
+    for lo, hi in WINDOWS:
+        for rr in route_rows:
+            eid = rr["route_id"]
+            grp = "changed10" if eid in EXPECTED_CHANGED_SET else "unchanged20"
+            f0_add = 4 * f0_rates[eid]
+            f1_add = 4 * f1_rates[eid]
+            f0_cap = max(160, 7 * f0_add)
+            f1_cap = max(160, 7 * f1_add)
+
+            def _agg_edge(short_l: str, rep: dict, dm: dict, dl: dict) -> dict:
+                mat_keys = sorted({ek[1] for ek in dl if ek[0] == eid and lo <= ek[2] <= hi})
+                mat_kd = sum(1 for ek in dl if ek[0] == eid and lo <= ek[2] <= hi)
+                mat_add = sum(v["added"] for ek, v in dl.items() if ek[0] == eid and lo <= ek[2] <= hi)
+                mat_used = sum(v["used"] for ek, v in dl.items() if ek[0] == eid and lo <= ek[2] <= hi)
+                mat_sh_t = sum(v["ship_ticks"] for ek, v in dl.items() if ek[0] == eid and lo <= ek[2] <= hi)
+                mat_rs_t = sum(v["resumed_ticks"] for ek, v in dl.items() if ek[0] == eid and lo <= ek[2] <= hi)
+                mat_ovf = sum(v["overflow"] for ek, v in dl.items() if ek[0] == eid and lo <= ek[2] <= hi)
+                mat_cls = [v["closing"] for ek, v in dl.items() if ek[0] == eid and lo <= ek[2] <= hi]
+                ed_ship = sum(edge_daily[short_l][(eid, d)]["ship"] for d in range(lo, hi + 1))
+                ed_o8 = sum(edge_daily[short_l][(eid, d)]["old8_ship"] for d in range(lo, hi + 1))
+                ed_e10 = sum(edge_daily[short_l][(eid, d)]["extra10_ship"] for d in range(lo, hi + 1))
+                ed_wait = sum(edge_daily[short_l][(eid, d)]["waiting_days"] for d in range(lo, hi + 1))
+                ed_res = sum(v["resumed_cnt"] for ek, v in dm.items() if ek[0] == eid and lo <= ek[2] <= hi)
+                ed_cand = sum(v["candidates"] for ek, v in dm.items() if ek[0] == eid and lo <= ek[2] <= hi)
+                ed_pref_cap = sum(v["pref_cap"] for ek, v in dm.items() if ek[0] == eid and lo <= ek[2] <= hi)
+                ed_pref_cap_o8 = sum(v["pref_cap_old8"] for ek, v in dm.items() if ek[0] == eid and lo <= ek[2] <= hi)
+                ed_alloc_cap_o8 = sum(v["alloc_cap_old8"] for ek, v in dm.items() if ek[0] == eid and lo <= ek[2] <= hi)
+                return {
+                    "mat_keys": len(mat_keys), "mat_kd": mat_kd, "mat_add": mat_add,
+                    "mat_used": mat_used, "mat_sh_t": mat_sh_t, "mat_rs_t": mat_rs_t,
+                    "mat_ovf": mat_ovf, "mat_cls_avg": round(sum(mat_cls) / len(mat_cls), 2) if mat_cls else "NA",
+                    "ship": ed_ship, "old8": ed_o8, "extra10": ed_e10, "resumed": ed_res,
+                    "wait": ed_wait, "cand": ed_cand, "pref_cap": ed_pref_cap,
+                    "pref_cap_o8": ed_pref_cap_o8, "alloc_cap_o8": ed_alloc_cap_o8,
+                }
+
+            a0 = _agg_edge("F0", rep0, dm0, dl0)
+            a1 = _agg_edge("F1", rep1, dm1, dl1)
+            r0_cr = sum((rep0["eo_r1"][ek] for ek in rep0["eo_r1"] if ek[0] == eid), Counter())
+            r1_cr = sum((rep1["eo_r1"][ek] for ek in rep1["eo_r1"] if ek[0] == eid), Counter())
+            road_edge_rows.append({
+                "lo": lo, "hi": hi, "edge": eid, "from": rr["from"], "to": rr["to"], "days": rr["days"],
+                "group": grp, "f0_rank2": f0_rates[eid], "f1_level": f1_levels[eid],
+                "f0_daily_add": f0_add, "f1_daily_add": f1_add, "delta_daily_add": f1_add - f0_add,
+                "f0_cap": f0_cap, "f1_cap": f1_cap, "delta_cap": f1_cap - f0_cap,
+                "f0_mat_keys": a0["mat_keys"], "f1_mat_keys": a1["mat_keys"],
+                "f0_mat_key_days": a0["mat_kd"], "f1_mat_key_days": a1["mat_kd"],
+                "f0_mat_added_ticks": a0["mat_add"], "f1_mat_added_ticks": a1["mat_add"],
+                "f0_mat_used_ticks": a0["mat_used"], "f1_mat_used_ticks": a1["mat_used"],
+                "f0_ship_ticks": a0["mat_sh_t"], "f1_ship_ticks": a1["mat_sh_t"],
+                "f0_resumed_ticks": a0["mat_rs_t"], "f1_resumed_ticks": a1["mat_rs_t"],
+                "f0_mat_overflow_ticks": a0["mat_ovf"], "f1_mat_overflow_ticks": a1["mat_ovf"],
+                "f0_mat_closing_avg": a0["mat_cls_avg"], "f1_mat_closing_avg": a1["mat_cls_avg"],
+                "f0_ship": a0["ship"], "f1_ship": a1["ship"], "delta_ship": a1["ship"] - a0["ship"],
+                "f0_old8_ship": a0["old8"], "f1_old8_ship": a1["old8"], "delta_old8_ship": a1["old8"] - a0["old8"],
+                "f0_extra10_ship": a0["extra10"], "f1_extra10_ship": a1["extra10"], "delta_extra10_ship": a1["extra10"] - a0["extra10"],
+                "f0_relay_resumed": a0["resumed"], "f1_relay_resumed": a1["resumed"],
+                "f0_waiting_days": a0["wait"], "f1_waiting_days": a1["wait"],
+                "f0_candidates": a0["cand"], "f1_candidates": a1["cand"],
+                "f0_pref_cap_rejects": a0["pref_cap"], "f1_pref_cap_rejects": a1["pref_cap"],
+                "f0_pref_cap_old8": a0["pref_cap_o8"], "f1_pref_cap_old8": a1["pref_cap_o8"],
+                "f0_alloc_cap_old8": a0["alloc_cap_o8"], "f1_alloc_cap_old8": a1["alloc_cap_o8"],
+                "f0_confirmed_direct_60d": r0_cr["confirmed_same_day_direct_days"] if (lo, hi) == (120, 179) else "NA",
+                "f1_confirmed_direct_60d": r1_cr["confirmed_same_day_direct_days"] if (lo, hi) == (120, 179) else "NA",
+                "f0_size4_prefilter_60d": r0_cr["size4_preempt_prefilter_days"] if (lo, hi) == (120, 179) else "NA",
+                "f1_size4_prefilter_60d": r1_cr["size4_preempt_prefilter_days"] if (lo, hi) == (120, 179) else "NA",
+                "f0_other_smaller_60d": r0_cr["other_smaller_preempt_prefilter_days"] if (lo, hi) == (120, 179) else "NA",
+                "f1_other_smaller_60d": r1_cr["other_smaller_preempt_prefilter_days"] if (lo, hi) == (120, 179) else "NA",
+                "f0_carryover_nextday_60d": r0_cr["carryover_nextday_old8_blocked_days"] if (lo, hi) == (120, 179) else "NA",
+                "f1_carryover_nextday_60d": r1_cr["carryover_nextday_old8_blocked_days"] if (lo, hi) == (120, 179) else "NA",
+            })
+
+    # Per-(edge, origin) 60d table with explicit materialized/unmaterialized denominators
+    all_eks = sorted(
+        set(eo_stats["F0"].keys()) | set(eo_stats["F1"].keys())
+        | set(rep0["eo_r1"].keys()) | set(rep1["eo_r1"].keys())
+        | {(ek[0], ek[1]) for ek in dm0} | {(ek[0], ek[1]) for ek in dm1}
+    )
+    origin_edge_rows: list[dict] = []
+    for eid, orig in all_eks:
+        s0, s1 = eo_stats["F0"][(eid, orig)], eo_stats["F1"][(eid, orig)]
+        r0, r1 = rep0["eo_r1"][(eid, orig)], rep1["eo_r1"][(eid, orig)]
+        c0 = sum(v["candidates"] for k, v in dm0.items() if k[0] == eid and k[1] == orig)
+        c1 = sum(v["candidates"] for k, v in dm1.items() if k[0] == eid and k[1] == orig)
+        pc0 = sum(v["pref_cap"] for k, v in dm0.items() if k[0] == eid and k[1] == orig)
+        pc1 = sum(v["pref_cap"] for k, v in dm1.items() if k[0] == eid and k[1] == orig)
+        ac0 = sum(v["alloc_cap_old8"] for k, v in dm0.items() if k[0] == eid and k[1] == orig)
+        ac1 = sum(v["alloc_cap_old8"] for k, v in dm1.items() if k[0] == eid and k[1] == orig)
+        rs0 = sum(v["resumed_cnt"] for k, v in dm0.items() if k[0] == eid and k[1] == orig)
+        rs1 = sum(v["resumed_cnt"] for k, v in dm1.items() if k[0] == eid and k[1] == orig)
+        rt0 = sum(v["resumed_ticks"] for k, v in dm0.items() if k[0] == eid and k[1] == orig)
+        rt1 = sum(v["resumed_ticks"] for k, v in dm1.items() if k[0] == eid and k[1] == orig)
+        origin_edge_rows.append({
+            "edge": eid, "origin": orig,
+            "group": "changed10" if eid in EXPECTED_CHANGED_SET else "unchanged20",
+            "f0_daily_add": 4 * f0_rates[eid], "f1_daily_add": 4 * f1_rates[eid],
+            "delta_daily_add": 4 * (f1_rates[eid] - f0_rates[eid]),
+            "f0_mat_days": s0["mat_days"], "f0_unmat_days": 60 - s0["mat_days"],
+            "f1_mat_days": s1["mat_days"], "f1_unmat_days": 60 - s1["mat_days"],
+            "f0_mat_added_ticks": s0["added"], "f1_mat_added_ticks": s1["added"],
+            "f0_mat_used_ticks": s0["used"], "f1_mat_used_ticks": s1["used"],
+            "f0_resumed_ticks": rt0, "f1_resumed_ticks": rt1,
+            "f0_overflow": s0["overflow"], "f1_overflow": s1["overflow"],
+            "f0_ship": s0["ship"], "f1_ship": s1["ship"], "delta_ship": s1["ship"] - s0["ship"],
+            "f0_old8_ship": s0["old8_ship"], "f1_old8_ship": s1["old8_ship"], "delta_old8_ship": s1["old8_ship"] - s0["old8_ship"],
+            "f0_extra10_ship": s0["extra10_ship"], "f1_extra10_ship": s1["extra10_ship"],
+            "f0_relay_resumed": rs0, "f1_relay_resumed": rs1,
+            "f0_waiting_days": s0["waiting_days"], "f1_waiting_days": s1["waiting_days"],
+            "f0_candidates": c0, "f1_candidates": c1,
+            "f0_pref_cap_rejects": pc0, "f1_pref_cap_rejects": pc1,
+            "f0_alloc_cap_old8": ac0, "f1_alloc_cap_old8": ac1,
+            "f0_e10_active_days": r0["e10_active_days"], "f1_e10_active_days": r1["e10_active_days"],
+            "f0_confirmed_direct_days": r0["confirmed_same_day_direct_days"], "f1_confirmed_direct_days": r1["confirmed_same_day_direct_days"],
+            "f0_size4_prefilter_days": r0["size4_preempt_prefilter_days"], "f1_size4_prefilter_days": r1["size4_preempt_prefilter_days"],
+            "f0_other_smaller_days": r0["other_smaller_preempt_prefilter_days"], "f1_other_smaller_days": r1["other_smaller_preempt_prefilter_days"],
+            "f0_carryover_nextday_days": r0["carryover_nextday_old8_blocked_days"], "f1_carryover_nextday_days": r1["carryover_nextday_old8_blocked_days"],
+            "f1_direct_samples": "; ".join(rep1["eo_direct_samples"][(eid, orig)]),
+            "f1_preempt_samples": "; ".join(rep1["eo_preempt_samples"][(eid, orig)]),
+        })
+    origin_edge_rows.sort(key=lambda r: (r["origin"], -abs(r["delta_ship"]), r["edge"]))
+
+    _save_csv(Path(f"{out_prefix}comparison.csv"), comp_rows)
+    _save_csv(Path(f"{out_prefix}road_edges.csv"), road_edge_rows)
+    _save_csv(Path(f"{out_prefix}origin_edges.csv"), origin_edge_rows)
+    _save_csv(Path(f"{out_prefix}iron_constraint.csv"), iron_rows)
+    _save_csv(Path(f"{out_prefix}products.csv"), prod_rows)
+    _save_csv(Path(f"{out_prefix}cities.csv"), city_rows)
+    _save_csv(Path(f"{out_prefix}npc.csv"), npc_rows)
+    _save_csv(Path(f"{out_prefix}perf.csv"), perf_rows)
+    Path(f"{out_prefix}audit_summary.json").write_text(
+        json.dumps({"F0": aud0["summary"], "F1": aud1["summary"], "first_diff": first_diff}, indent=2, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    print("5f1 COMPARE DONE", json.dumps({"F0": aud0["summary"], "F1": aud1["summary"], "first_diff": first_diff}, ensure_ascii=False))
 
 
 def run_self_test() -> None:
@@ -759,6 +1431,10 @@ def main() -> None:
     elif len(args) in (5, 6) and args[0] == "--audit-full":
         exp_u = int(args[5]) if len(args) == 6 else EXPECTED_60D_UPDATES
         audit_full_road_file(Path(args[1]), Path(args[2]), args[3], args[4], expected_updates=exp_u)
+    elif len(args) == 6 and args[0] == "--compare":
+        compare_f0_f1(Path(args[1]), Path(args[2]), Path(args[3]), Path(args[4]), Path(args[5]))
+    elif len(args) == 5 and args[0] == "--parity":
+        check_parity_prefix(Path(args[1]), Path(args[2]), Path(args[3]), int(args[4]))
     elif len(args) == 2:
         path = Path(args[0])
         rmode = args[1]

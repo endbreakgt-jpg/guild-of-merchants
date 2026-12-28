@@ -1,9 +1,9 @@
-MR-5b-2e-1a-5f-1　再現手順（U0〜U1版）　2026-12-28
+MR-5b-2e-1a-5f-1　再現手順（U0〜U3完了版）　2026-12-28
 環境: Linux x86_64, Bash, Python 3.12（-B, assert有効）, Godot 4.3.stable.official.77dcf97d8
 GodotバイナリSHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd
 infra_goods_18.csv SHA-256: f5c877f0d32aaf670cefd294c5fed5c30a728b1b39ee1c0f1a5a1f97078ae1d9
 infra_road_levels.csv SHA-256: ebdc2212f45b87a5801b4df5a85c4a01e6a8617e8b8e200e658596fc125c18e1
-※新規経済実走はU2予算承認待ち（現在 0走・0更新）。
+※U2実走（4走・196更新）は実行完了・原本退避済。U3以降の追加Godot起動・経済更新は0（禁止）。
 ※新規worktree等で `.godot/global_script_class_cache.cfg` が未生成の場合は、先に `Godot` のクラスキャッシュ（`--headless --editor --import` 等）を整備した上で実行してください。
 
 1. U1 局所T1検証（新規経済走行0）
@@ -36,14 +36,29 @@ timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5e_infra_goods_fault.
 python3 -B ${t}/gom_c02c_mr5b2e1a5e_infra_goods_check.py --self-test
 python3 -B -m unittest discover -s tools/economy_test_lab/tests
 
-2. U2 予定実走コマンド（予算承認後のみ実行・U1では未実行）
-# 案1（4走・196更新・基準 /tmp/gom_5d2_runs/t2_120/old101.jsonl と /tmp/gom_5e_runs/E18/E18.jsonl の再利用前提）
+2. U2 基準確認・実走コマンド（実行済: 4走・196更新 / 再利用3走・188更新回避）
+# 事前指紋確認済の再利用原本:
+#   old101: /tmp/gom_5d2_runs/t2_120/old101.jsonl (307,755,068 B, sha256=4b7c6135c6696f3acdd326ed818f9ac2fbc94a0d25b9dc2bc90d30780cc18bf2)
+#   F0 E18: /tmp/gom_5e_runs/E18/E18.jsonl      (157,282,668 B, sha256=78a95c19717d53c89bc0d2a763067addda2295fcd70594fae1cc6f803a87afaf)
 d5f1=/tmp/gom_5f1_runs
-# 1/4: T2 new_omitted (120u)
+# 1/4: T2 new_omitted (120u -> sha256=57272da83940fcb3603930aba788604dd107796bd23a2535b77d46136f738b04)
 mkdir -p "$d5f1/t2_120" && bash ${t}/gom_c02c_mr5b2e1a5a_infra_run.sh "$d5f1/t2_120" . new_omitted 120
-# 2/4: F1 (60u)
+# 2/4: F1 (60u -> sha256=6046ddcdd2db527b139f41997950e607ccdd07651d2bf729f5b095a3ecdfa473)
 bash ${t}/gom_c02c_mr5b2e1a5f1_road_level_run.sh "$d5f1" . F1 60 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5e=goods18 --mr5b2e1a5f1=road10
-# 3/4: F1_quiet (8u)
+# 3/4: F1_quiet (8u -> sha256=a117e1244c9a36db86001e5ba542c1518b955d874125d32f94bcc4da651dd28b)
 bash ${t}/gom_c02c_mr5b2e1a5f1_road_level_run.sh "$d5f1" . F1_quiet 8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5e=goods18 --mr5b2e1a5f1=road10 --infra-no-metrics
-# 4/4: F1_light (8u)
+# 4/4: F1_light (8u -> sha256=a6b831662f862d9c3532b4b9567128fd0783ca876e9c6da8e016895b5ebfd107)
 bash ${t}/gom_c02c_mr5b2e1a5f1_road_level_run.sh "$d5f1" . F1_light 8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5e=goods18 --mr5b2e1a5f1=road10 --infra-no-metrics --infra-light --quiet-position
+
+3. U3 既存保全原本からの独立監査・パリティ・比較集計再現手順（Godot起動0・更新0）
+# T2 120u 全122行パリティ + ET-3b C01照合（※ --out は /tmp 外を指定）
+python3 -B ${t}/gom_c02c_mr5b2e1a5e_infra_goods_check.py --t2-parity /tmp/gom_5d2_runs/t2_120/old101.jsonl "$d5f1/t2_120/new_omitted.jsonl"
+python3 -B -m tools.economy_test_lab.cli infra-audit --plan "$d5f1/et3b_plan_t2_120d.json" --out /var/tmp/gom_5f1_et3b_t2
+# -> exit_code=3 (OK=9, NG=0, 未実施=1 [c01:daily_rng], 対象外=2)
+
+# F1 prefix-8 計測ON/OFF・light パリティ（F1[0..8] 再利用）
+python3 -B ${t}/gom_c02c_mr5b2e1a5f1_road_level_check.py --parity "$d5f1/F1/F1.jsonl" "$d5f1/F1_quiet/F1_quiet.jsonl" "$d5f1/F1_light/F1_light.jsonl" 8
+
+# F0 (E18) vs F1 60日完全独立監査 + 比較CSV/JSON生成 + 2回実行再現性確認
+python3 -B ${t}/gom_c02c_mr5b2e1a5f1_road_level_check.py --compare /tmp/gom_5e_runs/E18/E18.jsonl /tmp/gom_5e_runs/E18/E18.log "$d5f1/F1/F1.jsonl" "$d5f1/F1/F1.log" "${t}/gom_c02c_mr5b2e1a5f1_road_level_"
+sha256sum -c "$d5f1/u3_repeat.sha"
