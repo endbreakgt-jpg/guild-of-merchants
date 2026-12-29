@@ -1,0 +1,19 @@
+2026-12-29 紙・錫器の交易価値追加診断　U0〜U3完了（Draftレビュー待ち）。
+作業ブランチ docs/phase4c02c-paper-pewter-20261229
+開始SHA b1b20f29524bb17ae769377d72b7155fbf91d796
+参照 #121 R1 9e91f948c27458783f82460563c8acd43b02542a（別作業ツリー読取専用）
+仕様 others/specs/gom_phase4c02c_paper_pewter_spec_2026-12-29.txt
+検証票 others/tests/gom_phase4c02c_paper_pewter_test_2026-12-29.txt
+
+【完了単位】
+- U0 原本照合: 完了（SHA256SUMS 全6件OK、seed=40401、final_rng=197902706、Lab適合確認済み）
+- U1 診断実装と局所試験: 完了（--self-test PASS、python3 -O 拒否 PASS）
+- U2 赤字便・分岐・感度・原料連鎖検算: 完了（#121 R1 全8組アンカー完全一致、scenarios=56行・rep_trips=28行・chain=12行）
+- U3 再現性・報告: 完了（2回実行26s/23s 全3 CSV SHA-256完全一致、ALL_CSV_REPRO_IDENTICAL=OK）
+
+【制約順守】
+- Godot版確認・起動・新規経済更新: すべて0。
+- 本体・マスター・Lab・既存監査・仕様/検証票未変更。
+
+【再開点】
+- PR #122 を Draft 維持でレビュー依頼済み。main マージは制作責任者判断待ち。
