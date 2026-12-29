@@ -1,0 +1,65 @@
+MR-5b-2e-1a-5f-2 追加診断（原料供給〜加工品交易）　2026-12-28　PR #117 Draft
+ブランチ: docs/phase4c02c-mr5b2e1a5f2-industry-trade-20261228
+開始時head: 703fdc93d076f8c44c01a8a5261947c275c52880
+仕様: others/specs/gom_phase4c02c_mr5b2e1a5f2_industry_trade_spec_2026-12-28.txt
+検証票: others/tests/gom_phase4c02c_mr5b2e1a5f2_industry_trade_test_2026-12-28.txt
+正本参照: #116 6f5a8d115dbed486bcd9b6f3bae95c4dfb1a0dc6（別参照のみ・本ブランチ未取込）
+新規Godot起動: 0 / 版確認: 0 / 新規経済更新: 0
+
+U0a [完了（受領済）]
+- GitHub Draft Release handoff-5f2-pr117 経由で gom_5f2_handoff.tar.gz（39,533,560 B）を受領。
+- 外側SHA-256 ab19718988c72d9c888358629933c5dd29f213a66902543c0e0883d56720bb59、添付 .sha256、内部 SHA256SUMS 全6点 OK。
+- 受領確認・ユーザー承認後に Draft Release handoff-5f2-pr117 を削除済み。
+
+U0b [OK]
+- はじめに / 引継 / 並行作業ルール / AGENTS.md / economy_test_policy / Lab README を確認。
+- 隔離展開先 /tmp/gom_5f2_handoff/extracted/（既存 /tmp/gom_5f1_runs/ 等は未変更）。
+- 注記: 引き継ぎ F1/F1.jsonl（157,227,500 B, 7fa08d7f...）は旧VM上 /tmp/gom_5f1_runs/F1/F1.jsonl（157,227,961 B, 6046ddcd...）とは別ハッシュのため分離保全。F1.log / target_code_sha は同一。
+- 4点固定値、seed 40401、Day 119 期首、120..179連続60日、終端179、rng 197902706、master/geo/18品/30辺指紋、log autonomy PASS 179、ERROR 0 を確認。
+- 照合値: 出荷 533→1041、納品 483→979、期末未着 50→62、商機 71→74件日・両46日、NPC現金差 +323.339164→-115.350269G（丸め桁差 <0.0001G）。
+
+U1〜U2 [OK]
+- Economy Test Lab 適合確認: ET-1/2/3a/3b は本診断（商品別枠＋出荷時決済＋産業/商業/NPC FIFO分解）非対応。
+- 専用 Python 3 標準ライブラリ check.py を作成。opportunity / opportunities / limits / fill / NPC_ROLES の既存定義を再利用。
+- 人工データ試験（--self-test）OK: 日欠落・重複・逆順・短縮拒否、TIN/COPPER/家庭用途分離、委託荷除外、現金/FIFO残差検算、費用二重計上検出、中継leg決済、商機連続日数、NA対0区別。
+- python3 -O 実行拒否 OK。
+- 作成時に検出し修正した不具合2件:
+  1. decisions.plan.cart で利益型（key/count）と物流型（pid/quantity）の形式が異なり、物流型を商人カートへ混入させないよう分離。
+  2. flows は当日到着前の途中残高、stock は当日到着後の期末実在庫であり、re0016_inputs 検算を post-arrival stock_close 基準へ修正。併せて funnel_focus の PR052 book 走査漏れを修正。
+
+U3 [OK]
+- 10 CSV 出力・全窓残差<1e-6（flow<=9.95e-14, NPC現金<=7.74e-13G, NPC FIFO<=3.20e-14G）。
+- 2回実行で全10 CSV の SHA-256 完全一致（reproduce.txt 記載）。
+- 要約（summary.txt）で実測・推測・未確認を分離し、代表日（Day125）・反例日（Day139）・対照加工品（PR015）・後半20日リスクを記載。
+- 未観測項目（未実施扱い）: NPC内部の記憶価格表（stale intel 内容）、動的rank_mult/税率の非取引辺係数値、日次非消費RNG、丸め同点群内厳密順。
+
+テストID判定
+- U0a 原本引き渡し・削除: OK
+- U0b 固定値・整合照合: OK
+- U1 Lab適合確認・check.py実装・人工試験・python -O拒否: OK
+- U2 全60日診断・残差・照合値・再現性: OK
+- U3 文書・CSV提出（許可prefix内のみ）: OK
+- 日次非消費RNG / 同点群内厳密順: 未実施（既存原本に未記録・継承制約）
+- NPC内部記憶価格表の完全再現: 未実施（既存原本に未記録）
+- 新規Godot起動 / 経済再走 / F3 / マージ: 対象外（禁止事項）
+
+変更範囲
+- others/tests/gom_c02c_mr5b2e1a5f2_industry_trade_* のみ（14ファイル: check.py, summary.txt, reproduce.txt, work_progress.txt, 10 CSV）。
+- 本体・マスター・既存監査・Lab・共有資料・#116 は無変更。
+
+次の作業
+- 責任者レビュー待ち（Draft維持）。
+- PR057/PR088 の保守需要 1 単位未満切り捨て（small_lot 90日窓でも個別スロット未達）の設計相談を F3 より先に検討することを推奨。
+
+レビュー R1 対応（対象SHA 2e5b5876163893c2b6439f3959854396da1ff1c3、追加Godot起動0・経済更新0）
+- R1-1 [OK]: purpose_order_demand.gd / purpose_order_forecast.gd / local_supply.gd / purpose_orders.gd を確認。
+  - small_lot 救済（small_days=90, small_net>=1.0-EPS）を考慮しても、PR057/PR088 の個別スロット90日累計最大は 0.96 / 0.48（slot_proj90_ge1_slot_days_60d=0）。
+  - morning.book / EOD book とも 0 件だが、注文生成時 reason/raw/trigger/small_net は未保存（NA）のため生成自体 0 件とは断定せず。
+  - 都市×商品単位の90日累計（proj90-free>=1.0）参考集計を maint_audit.csv に追加: PR057 18都市・1,017市日 / PR088 1都市（RE0014）・11市日（F1/F2 共通）。
+- R1-2 [OK]: classify_coal_bound_day を実装し、closing<80 のみで rt14_capacity_short と断定する判定を廃止。
+  - 配分前残高（prev+added-overflow）・当日消費明細・中継再開消費・製鉄候補成立有無・輸送中/待機中を coal_trace.csv に記録。
+  - F1 25日: pre_alloc_short_candidate 13 / same_product_competition_or_capacity_candidate 9 / in_transit_or_waiting_delay 3。
+  - F2 37日: pre_alloc_short_candidate 20 / same_product_competition_or_capacity_candidate 13 / in_transit_or_waiting_delay 4。
+  - Day125（同一商品他用途競合候補）・Day126（配分前不足候補）・Day139（出荷済・到着待ち）を確認。--self-test に全分岐回帰試験（消費証拠なし closing<80 を cause_unconfirmed とする検査含む）を追加。
+- 再現性: --self-test OK、python3 -O 拒否 OK、2回実行で全11 CSV SHA-256 完全一致。既存8 CSV は SHA-256 不変。
+- 変更範囲: others/tests/gom_c02c_mr5b2e1a5f2_industry_trade_* のみ（15ファイル）。Draft維持、main未マージ。
