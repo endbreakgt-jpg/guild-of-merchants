@@ -1,5 +1,0 @@
-label,pid,morning_buy_open_60d,eod_buy_open_60d,order_gen_reason_log,small_lot_window_days,slot_count_day179,day179_unmet_sum,slot_max_unmet_60d,slot_proj90_max_60d,slot_proj90_ge1_slot_days_60d,city_unmet_max_60d,city_unmet_ge1_city_days_60d,city_proj90_net_ge1_city_days_60d,city_proj90_net_ge1_unique_cities,note
-F1,PR057,0,0,NA,90,150,10.39,0.24,0.96,0,0.86,0,1017,18,slot_unit_cannot_reach_1_within_90d_small_lot_window
-F1,PR088,0,0,NA,90,32,1.335,0.12,0.48,0,0.252,0,11,1,slot_unit_cannot_reach_1_within_90d_small_lot_window
-F2,PR057,0,0,NA,90,150,10.39,0.24,0.96,0,0.86,0,1017,18,slot_unit_cannot_reach_1_within_90d_small_lot_window
-F2,PR088,0,0,NA,90,32,1.335,0.12,0.48,0,0.252,0,11,1,slot_unit_cannot_reach_1_within_90d_small_lot_window
