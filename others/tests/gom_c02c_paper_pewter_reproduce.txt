@@ -51,3 +51,11 @@ python3 -B others/tests/gom_c02c_paper_pewter_check.py \
 - F1/F2 all_24 PR021: (60, 60, 0, 0, 0) 完全一致
 - 連鎖原料差額: 書籍 24/15/6/0G, 錫器 27/42G（完全一致）
 - AI使用量: 実行環境から直接取得不能のため未取得。
+
+5. レビューR1再実行結果（対象SHA: 74cf2f524e619f86b40fcba04b2ebabbbf4bd30f）
+----------------------------------------------------------------------
+- --self-test:
+  PR122 PAPER-PEWTER CHECK SELF-TEST PASS (ticket-ex, loss-only, R1-1-has_path, q_max!=q_best, shared-wallet, cap/closed/empty-ret, wallet-sep-uncon, arr-partial/vanish/oor, both-vs-bid-scale, size-tax, chain-24/6/0/27)
+- python3 -O 拒否: exit code 1（確認済み）
+- RUN1_SECONDS=31 / RUN2_SECONDS=21
+- 全3 CSV SHA-256: 74cf2f5 と完全同一（IDENTICAL_TO_74cf2f5 / ALL_CSV_REPRO_IDENTICAL=OK）

@@ -81,3 +81,20 @@ PR #122 紙（PR065）・錫器（PR021）の交易価値追加診断　結果�
 - プレイヤー介入・契約併用後の価格変動と需要反応（非介入原本のため再現不能）
 - PR065 代表便（F1 d171→d182, F2 d175→d186）の到着日市場状態（期間外NA）
 - AI使用量（実行環境から直接取得不能のため未取得）
+
+7. レビューR1修正（対象SHA: 74cf2f524e619f86b40fcba04b2ebabbbf4bd30f）
+----------------------------------------------------------------------
+- [R1-1] 経路成立（has_path）と取引成立（feasible）の分離:
+  - eval_all_quantities_od() の全return経路に has_path を明示付与。
+  - evaluate_product_window() で feasible 判定より前に day_has_path を更新。
+  - 人工回帰試験（RT04あり・資金1G不足）で days_with_path=1 / days_feasible_q1=0 を確認。
+- [R1-2] セルフテスト補完・仮想分岐数量の民間/公的財布分離:
+  - eval_all_quantities_od() の仮想分岐数量チェックにおいて、private/public の
+    合算を廃止し、best["fills"] の注文主体比率から民間・公的それぞれの財布残高を
+    個別に検証（wallet_private / wallet_public）。
+  - --self-test に以下を追加し全件 PASS:
+    q_max != q_best / 複数注文の共通財布消費 / 満載拘束 / 経路閉鎖 / 空荷帰還 /
+    到着時の分納・注文消滅・期間外 / 仮想分岐数量の民間・公的財布分離判定。
+- 実データ再集計結果: 全3 CSV（scenarios, rep_trips, chain）は 74cf2f5 とバイト同一
+  （IDENTICAL_TO_74cf2f5）。2回実行 SHA-256 完全一致（ALL_CSV_REPRO_IDENTICAL=OK）。
+- 新規Godot起動・版確認・経済更新: すべて0。

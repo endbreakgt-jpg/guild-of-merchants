@@ -140,15 +140,15 @@ def eval_all_quantities_od(
     empty_ret = net.shortest_path(dest, src, 0.0, closed_edges, allowed_cities)
     p1 = net.shortest_path(src, dest, float(size), closed_edges, allowed_cities)
     if p1 is None:
-        return {"feasible": False, "reason": "no_path"}
+        return {"feasible": False, "has_path": False, "reason": "no_path"}
     max_by_cap = cap // size
     if max_by_cap <= 0:
-        return {"feasible": False, "reason": "cap_lt_size"}
+        return {"feasible": False, "has_path": True, "reason": "cap_lt_size"}
     max_by_sell = sell_info["qty"]
     max_by_buy = sum(b["qty"] for b in buy_orders)
     upper = min(max_by_cap, max_by_sell, max_by_buy)
     if upper <= 0:
-        return {"feasible": False, "reason": "no_qty"}
+        return {"feasible": False, "has_path": True, "reason": "no_qty"}
 
     best = None
     best_ppd = None
@@ -215,7 +215,7 @@ def eval_all_quantities_od(
             best_ppd = rec
 
     if best is None:
-        return {"feasible": False, "reason": fail_reason}
+        return {"feasible": False, "has_path": (fail_reason != "no_path"), "reason": fail_reason}
 
     # Binding constraint at q_max
     if q_max["qty"] == max_by_cap:
@@ -226,6 +226,15 @@ def eval_all_quantities_od(
         bind = "buy_rem"
     else:
         bind = fail_reason
+
+    # Determine wallet-group spend share from actual best fills (NEVER sum private + public!)
+    key_to_wg = {b["key"]: ref.wallet_group(b["purpose"]) for b in buy_orders}
+    wg_gross = {"private": 0.0, "public": 0.0}
+    for fk, fq, fp in best["fills"]:
+        wg_gross[key_to_wg[fk]] += fq * fp
+    tot_gross = wg_gross["private"] + wg_gross["public"]
+    priv_share = (wg_gross["private"] / tot_gross) if tot_gross > 0 else 1.0
+    pub_share = (wg_gross["public"] / tot_gross) if tot_gross > 0 else 0.0
 
     # Unconstrained breakeven quantity (fixed avg unit sell price from q_best, re-calc cost up to cap 40)
     uncon_be_q = None
@@ -245,13 +254,18 @@ def eval_all_quantities_od(
                 uncon_short.append(f"buy_rem({max_by_buy}<{q})")
             if q * ask + p["total"] > cash + 1e-9:
                 uncon_short.append(f"cash_500({cash:.2f}<{q*ask+p['total']:.2f})")
-            if q * avg_p > wallets["private"] + wallets["public"] + 1e-9:
-                uncon_short.append("wallet")
+            priv_req = q * avg_p * priv_share
+            pub_req = q * avg_p * pub_share
+            if priv_req > wallets["private"] + 1e-9:
+                uncon_short.append(f"wallet_private({wallets['private']:.2f}<{priv_req:.2f})")
+            if pub_req > wallets["public"] + 1e-9:
+                uncon_short.append(f"wallet_public({wallets['public']:.2f}<{pub_req:.2f})")
             break
 
     be_price = calc_breakeven_price(best["buy_total"], best["travel_cost"], best["qty"], tax_rate)
     return {
         "feasible": True,
+        "has_path": True,
         "q1": q1,
         "q_max": q_max,
         "q_best": best,
@@ -344,10 +358,11 @@ def evaluate_product_window(
                     ref, net, products, sc, bc, pid, si, bl, wallets_map[bc],
                     ref.INIT_CASH, ref.CARGO_CAP, closed, allowed_cities,
                 )
+                if ev.get("has_path"):
+                    day_has_path = True
                 if not ev["feasible"]:
                     reject_reasons[ev["reason"]] += 1
                     continue
-                day_has_path = True
                 qb = ev["q_best"]
                 qp = ev["q_best_ppd"]
                 key_tie = (day, sc, bc, qb["qty"])
@@ -588,9 +603,9 @@ def run_self_test(ref) -> None:
         {"private": 100.0, "public": 0.0},
         cash=16.0, cap=40, closed_edges=frozenset(), allowed_cities=None,  # 10+7 > 16
     )
-    _check(not ev_infeas["feasible"] and ev_infeas["reason"] == "cash_lt_buy_plus_travel", "cash reserve check failed")
+    _check(not ev_infeas["feasible"] and ev_infeas["has_path"] is True and ev_infeas["reason"] == "cash_lt_buy_plus_travel", "cash reserve check failed")
 
-    # 3. Missing wallet rejected, shared wallet respected
+    # 3. Missing wallet rejected, shared wallet respected across multiple orders
     try:
         eval_all_quantities_od(
             ref, fn, fp, "A", "B", "P",
@@ -604,7 +619,98 @@ def run_self_test(ref) -> None:
     else:
         raise AssertionError("missing wallet should raise AssertionError")
 
-    # 4. Both-side scale vs bid-only scale vs size 2->1 cargo tax
+    ev_shared_w = eval_all_quantities_od(
+        ref, fn, fp, "A", "B", "P",
+        {"qty": 5, "price": 10.0, "key": "s"},
+        [{"purpose": "household", "qty": 3, "price": 15.0, "key": "b1"},
+         {"purpose": "business", "qty": 3, "price": 14.0, "key": "b2"}],
+        {"private": 59.0, "public": 999.0},  # private only covers 3*15 + 1*14 = 59 (q_max=4), public must NOT be mixed!
+        cash=500.0, cap=40, closed_edges=frozenset(), allowed_cities=None,
+    )
+    _check(ev_shared_w["feasible"] and ev_shared_w["q_max"]["qty"] == 4, f"shared wallet multi-order failed: {ev_shared_w.get('q_max')}")
+
+    # 4. q_max != q_best (second order bid below cost+tax reduces total profit)
+    ev_diff_q = eval_all_quantities_od(
+        ref, fn, fp, "A", "B", "P",
+        {"qty": 4, "price": 10.0, "key": "s"},
+        [{"purpose": "household", "qty": 2, "price": 20.0, "key": "b1"},
+         {"purpose": "business", "qty": 2, "price": 5.0, "key": "b2"}],
+        {"private": 500.0, "public": 0.0},
+        cash=500.0, cap=40, closed_edges=frozenset(), allowed_cities=None,
+    )
+    _check(ev_diff_q["feasible"] and ev_diff_q["q_max"]["qty"] == 4 and ev_diff_q["q_best"]["qty"] == 2,
+           f"q_max != q_best failed: q_max={ev_diff_q['q_max']['qty']} q_best={ev_diff_q['q_best']['qty']}")
+
+    # 5. Full capacity binding, closed route, empty return cost, and per-wallet unconstrained breakeven
+    ev_cap = eval_all_quantities_od(
+        ref, net, {"P": {"pid": "P", "name": "T", "size": 10, "base_price": 10.0}},
+        "RE0001", "RE0003", "P",
+        {"qty": 10, "price": 10.0, "key": "s"},
+        [{"purpose": "household", "qty": 10, "price": 20.0, "key": "b"}],
+        {"private": 1000.0, "public": 0.0},
+        cash=500.0, cap=40, closed_edges=frozenset(), allowed_cities=None,
+    )
+    _check(ev_cap["feasible"] and ev_cap["q_max"]["qty"] == 4 and ev_cap["bind_at_max"] == "capacity", "capacity binding failed")
+    _check(abs(ev_cap["q_best"]["rt_empty_cost"] - 3.10) < 1e-9, "empty return cost mismatch")
+    ev_closed = eval_all_quantities_od(
+        ref, net, {"P": {"pid": "P", "name": "T", "size": 2, "base_price": 10.0}},
+        "RE0001", "RE0003", "P",
+        {"qty": 1, "price": 10.0, "key": "s"},
+        [{"purpose": "household", "qty": 1, "price": 20.0, "key": "b"}],
+        {"private": 1000.0, "public": 0.0},
+        cash=500.0, cap=40, closed_edges=frozenset({"RT04"}), allowed_cities=frozenset({"RE0001", "RE0003"}),
+    )
+    _check(not ev_closed["feasible"] and ev_closed["has_path"] is False and ev_closed["reason"] == "no_path", "closed edge check failed")
+
+    # Unconstrained breakeven MUST separate private vs public wallet (private=20, public=1000, household order)
+    ev_wsep = eval_all_quantities_od(
+        ref, fn, fp, "A", "B", "P",
+        {"qty": 1, "price": 10.0, "key": "s"},
+        [{"purpose": "household", "qty": 1, "price": 15.0, "key": "b"}],
+        {"private": 20.0, "public": 1000.0},
+        cash=500.0, cap=40, closed_edges=frozenset(), allowed_cities=None,
+    )
+    _check(ev_wsep["uncon_breakeven_q"] == 2 and "wallet_private(" in ev_wsep["uncon_shortfalls"] and "wallet_public" not in ev_wsep["uncon_shortfalls"],
+           f"R1-2 wallet separation in uncon_breakeven failed: {ev_wsep['uncon_shortfalls']}")
+
+    # 6. R1-1 & arrival re-eval (partial / vanished / out_of_range) via evaluate_product_window()
+    all_priv = {c: 500.0 for c in net.cities}
+    all_pub = {c: 0.0 for c in net.cities}
+    old_cash = ref.INIT_CASH
+    try:
+        ref.INIT_CASH = 1.0  # force cash_lt_buy_plus_travel even though RT04 exists
+        sr_np, _ = evaluate_product_window(
+            ref, "ART", "pilton_7", frozenset({"RE0001", "RE0003"}), "PR065", "base", "base", 1.0, 1.0, 2,
+            {120: {"book": {"RE0001/free/PR065/sell": [1, 2, 24.0, 120], "RE0003/household/PR065/buy": [2, 2, 30.0, 120]},
+                   "stock": {"RE0001": {"PR065": [5.0, 0.0, 0.0, 5.0]}}, "funds": {"private": all_priv, "public": all_pub}, "blocked_edges": []}},
+            products, net, day_lo=120, day_hi=120, check_mixed=False,
+        )
+        _check(sr_np["days_with_path"] == 1 and sr_np["days_feasible_q1"] == 0, f"R1-1 days_with_path wrong: {sr_np}")
+    finally:
+        ref.INIT_CASH = old_cash
+
+    # Arrival: partial (2 -> 1), vanished (2 -> 0), out_of_range (day_hi == dep_day)
+    base_d = {"book": {"RE0001/free/PR065/sell": [1, 2, 24.0, 120], "RE0003/household/PR065/buy": [2, 2, 30.0, 120]},
+              "stock": {"RE0001": {"PR065": [5.0, 0.0, 0.0, 5.0]}}, "funds": {"private": all_priv, "public": all_pub}, "blocked_edges": []}
+    _, rr_part = evaluate_product_window(
+        ref, "ART", "pilton_7", frozenset({"RE0001", "RE0003"}), "PR065", "base", "base", 1.0, 1.0, 2,
+        {120: base_d, 121: {"book": {"RE0003/household/PR065/buy": [2, 1, 30.0, 121]}, "stock": {}, "funds": {"private": all_priv, "public": all_pub}, "blocked_edges": []}},
+        products, net, day_lo=120, day_hi=121, check_mixed=False,
+    )
+    _check(rr_part is not None and rr_part["arr_status"] == "partial" and rr_part["arr_filled_qty"] == 1, f"arrival partial wrong: {rr_part}")
+    _, rr_van = evaluate_product_window(
+        ref, "ART", "pilton_7", frozenset({"RE0001", "RE0003"}), "PR065", "base", "base", 1.0, 1.0, 2,
+        {120: base_d, 121: {"book": {}, "stock": {}, "funds": {"private": all_priv, "public": all_pub}, "blocked_edges": []}},
+        products, net, day_lo=120, day_hi=121, check_mixed=False,
+    )
+    _check(rr_van is not None and rr_van["arr_status"] == "vanished" and rr_van["arr_filled_qty"] == 0, f"arrival vanished wrong: {rr_van}")
+    _, rr_oor = evaluate_product_window(
+        ref, "ART", "pilton_7", frozenset({"RE0001", "RE0003"}), "PR065", "base", "base", 1.0, 1.0, 2,
+        {120: base_d}, products, net, day_lo=120, day_hi=120, check_mixed=False,
+    )
+    _check(rr_oor is not None and rr_oor["arr_status"] == "out_of_range", f"arrival out_of_range wrong: {rr_oor}")
+
+    # 7. Both-side scale vs bid-only scale vs size 2->1 cargo tax
     s_in = {("A", "PR065"): {"qty": 1, "price": 24.0, "key": "s"}}
     b_in = {("B", "PR065"): [{"purpose": "household", "qty": 1, "price": 28.0, "key": "b"}]}
     s_both, b_both = scale_orders(s_in, b_in, "PR065", 1.5, 1.5)
@@ -615,10 +721,10 @@ def run_self_test(ref) -> None:
     p_sz1 = net.shortest_path("RE0001", "RE0003", 1.0)
     _check(p_sz1["tax"] < p_sz2["tax"], "size 2->1 should reduce cargo tax")
 
-    # 5. Chain margins exact anchor check (book 24/6/0, pewter 27)
+    # 8. Chain margins exact anchor check (book 24/6/0, pewter 27)
     _ = build_chain_margins(REPO_ROOT)
 
-    print("PR122 PAPER-PEWTER CHECK SELF-TEST PASS (ticket-ex-3.5/0/+3.5/be15, loss-only-preserved, cash-infeas, wallet-reject, both-vs-bid-scale, size-tax, chain-24/6/0/27)")
+    print("PR122 PAPER-PEWTER CHECK SELF-TEST PASS (ticket-ex, loss-only, R1-1-has_path, q_max!=q_best, shared-wallet, cap/closed/empty-ret, wallet-sep-uncon, arr-partial/vanish/oor, both-vs-bid-scale, size-tax, chain-24/6/0/27)")
 
 
 def main() -> int:
