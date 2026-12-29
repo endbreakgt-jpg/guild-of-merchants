@@ -31,3 +31,16 @@
 【再開点・次工程】
 - PR #119 を Draft 維持でレビュー依頼済み。main マージは責任者判断待ち。
 - 引き継ぎ原本 /tmp/gom_5f2_handoff/extracted/ はレビュー完了まで保全。
+
+【レビューR1対応（完了）】
+- 対象SHA: c2d54ae67b540f6fd38cc68694392d9555e25714
+- R1-1: 出荷・未着輸送中・NPC仕入れ/保有・納品/販売実績を分離し、
+  same_day_diff_city_pair_days と f_subtag / movement_state を追加。
+  全744行中 9行（すべて20日窓: F1 6行 / F2 3行）を F_TR / F_NP へ再分類。
+  既存数値列は全744行で完全不変。全期間60日（120〜179）の分類差分は0件。
+- R1-2: analyze_records() 経由の人工データ試験で重複/未知商品ID・
+  欠測 vs 明示0・期首取り崩し・入荷在庫増・分納/中継/窓跨ぎ・
+  残差注入・輸送二重計上・未着出荷とNPC仕入れ未確認の区別を補完。
+- 検証: --self-test PASS、python3 -O 拒否 PASS、#116/#117完全一致、
+  全5 CSV 2回実行 SHA-256 完全一致（ALL_CSV_REPRO_IDENTICAL=OK）。
+- 新規Godot起動0、新規経済更新0。Draft維持・main未マージ。

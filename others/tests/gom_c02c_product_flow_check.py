@@ -163,6 +163,44 @@ def validate_day_list(days: list[int], expected_start: int = 120, expected_count
     _check(days == expected, f"day sequence mismatch: {days[:5]}..{days[-3:]}")
 
 
+def classify_movement_state(
+    shipped_total_units: int,
+    delivered_or_sold_total_units: int,
+    npc_bought_units: int,
+) -> str:
+    """Distinguish confirmed delivery/sale vs in-transit shipment vs NPC-bought (unconfirmed inter-city move)."""
+    if delivered_or_sold_total_units > 0:
+        return "delivered_or_sold"
+    if shipped_total_units > 0:
+        return "shipped_not_delivered"
+    if npc_bought_units > 0:
+        return "npc_bought_unconfirmed"
+    return "no_movement"
+
+
+def classify_f_subtag(
+    sell_cd: int,
+    buy_cd: int,
+    shipped_total_units: int,
+    delivered_or_sold_total_units: int,
+    npc_bought_units: int,
+    same_day_diff_city_pairs: int,
+    raw_spread_pos: int,
+) -> str:
+    """Sub-classify cases where both open sell and buy exist without confirmed delivery/sale."""
+    if not (sell_cd > 0 and buy_cd > 0 and delivered_or_sold_total_units == 0):
+        return "NA"
+    if shipped_total_units > 0:
+        return "F_shipped_in_transit"
+    if npc_bought_units > 0:
+        return "F_npc_bought_unconfirmed"
+    if same_day_diff_city_pairs == 0:
+        return "F_same_city_only"
+    if raw_spread_pos > 0:
+        return "F_spread_pos_no_action"
+    return "F_diff_city_no_pos_spread"
+
+
 def classify_product_causes(
     initial_flow: str,
     site_count: int,
@@ -177,9 +215,14 @@ def classify_product_causes(
     moved_total_units: int,
     input_constrained_days: int,
     has_ext_demand_persistent: bool,
+    shipped_total_units: int = 0,
+    npc_bought_units: int = 0,
+    same_day_diff_city_pairs: int | None = None,
 ) -> str:
-    """Assigns multi-label candidate cause tags A..H per PR #119 spec."""
+    """Assigns multi-label candidate cause tags A..H (with R1-1 movement & F sub-state separation)."""
     tags: list[str] = []
+    if same_day_diff_city_pairs is None:
+        same_day_diff_city_pairs = raw_spread_pos
     if site_count == 0 or (initial_flow in ("F", "R") and nominal_out <= 1e-9):
         tags.append("H")
     if site_count > 0:
@@ -196,20 +239,49 @@ def classify_product_causes(
         if sell_cd > 0 and buy_cd == 0:
             tags.append("E")
         if sell_cd > 0 and buy_cd > 0 and moved_total_units == 0:
-            tags.append("F")
+            f_sub = classify_f_subtag(
+                sell_cd=sell_cd,
+                buy_cd=buy_cd,
+                shipped_total_units=shipped_total_units,
+                delivered_or_sold_total_units=moved_total_units,
+                npc_bought_units=npc_bought_units,
+                same_day_diff_city_pairs=same_day_diff_city_pairs,
+                raw_spread_pos=raw_spread_pos,
+            )
+            tag_map = {
+                "F_shipped_in_transit": "F_TR",
+                "F_npc_bought_unconfirmed": "F_NP",
+                "F_same_city_only": "F_SAMECITY",
+                "F_spread_pos_no_action": "F",
+                "F_diff_city_no_pos_spread": "F_NOSPREAD",
+            }
+            tags.append(tag_map[f_sub])
     if moved_total_units > 0:
         tags.append("G")
+    elif shipped_total_units > 0 and "F_TR" not in tags:
+        tags.append("TR")
+    elif npc_bought_units > 0 and "F_NP" not in tags:
+        tags.append("NP")
     if not tags:
         return "HOLD"
     return "+".join(tags)
 
 
+def validate_products_rows(products_list: list[dict], expected_count: int | None = 93) -> dict[str, dict]:
+    if expected_count is not None:
+        _check(len(products_list) == expected_count, f"expected {expected_count} products, got {len(products_list)}")
+    products: dict[str, dict] = {}
+    for r in products_list:
+        pid = r["product_id"]
+        _check(pid not in products, f"duplicate product_id in products.csv: {pid}")
+        products[pid] = r
+    return products
+
+
 def load_masters(root: Path) -> dict:
     with (root / "data/economy_v1/products.csv").open(encoding="utf-8-sig") as f:
         products_list = list(csv.DictReader(f))
-    _check(len(products_list) == 93, f"expected 93 products, got {len(products_list)}")
-    products = {r["product_id"]: r for r in products_list}
-    _check(len(products) == 93, "duplicate product_id in products.csv")
+    products = validate_products_rows(products_list, expected_count=93)
     all_pids = sorted(products.keys())
     with (root / "data/economy_v1/mr/infra_goods_18.csv").open(encoding="utf-8-sig") as f:
         infra_18 = {r["pid"] for r in csv.DictReader(f)}
@@ -262,20 +334,31 @@ def verify_u0(handoff_dir: Path) -> dict[str, dict]:
     return out
 
 
-def analyze_run(label: str, jp: Path, masters: dict) -> dict:
-    spec = FIXED_HANDOFF_FILES[label]
+def analyze_records(
+    label: str,
+    init: dict,
+    records,
+    masters: dict,
+    *,
+    cities=CITIES_24,
+    start_day: int = 120,
+    day_count: int = 60,
+    spec: dict | None = None,
+    enforce_fixed_anchors: bool = True,
+) -> dict:
     all_pids = masters["all_pids"]
     pid_set = set(all_pids)
     adj = masters["adj"]
+    end_day = start_day + day_count - 1
 
     days: list[int] = []
     footer = None
-    # Per-product daily accumulators (index 0..59)
-    p_daily = {pid: [None] * 60 for pid in all_pids}
+    # Per-product daily accumulators (index 0..day_count-1)
+    p_daily = {pid: [None] * day_count for pid in all_pids}
     # Per-(city, pid) daily site records for production sites and salt tracking
-    site_nominal = defaultdict(lambda: [0.0] * 60)
-    site_desired = defaultdict(lambda: [0.0] * 60)
-    site_actual = defaultdict(lambda: [0.0] * 60)
+    site_nominal = defaultdict(lambda: [0.0] * day_count)
+    site_desired = defaultdict(lambda: [0.0] * day_count)
+    site_actual = defaultdict(lambda: [0.0] * day_count)
     site_base_flag = set()
     site_proc_flag = set()
     site_input_bound_days = Counter()
@@ -294,13 +377,13 @@ def analyze_run(label: str, jp: Path, masters: dict) -> dict:
     salt_deliv_ids: set[int] = set()
     salt_open_end_ids: set[int] = set()
 
-    # Per-(city, pid) 60d window conservation tracking
+    # Per-(city, pid) window conservation tracking
     max_flow_res = 0.0
     max_city_win_res = 0.0
     max_carryover_res = 0.0
 
     # Site-level daily accumulators for products that actually produce or are in SALT_SITES
-    cp_arr_all = defaultdict(lambda: [0] * 60)
+    cp_arr_all = defaultdict(lambda: [0] * day_count)
     cp_arr_by_ch: Counter = Counter()  # (dest, pid, ch, win_idx) -> units
     cp_ship_by_src: Counter = Counter()  # (src, pid, ch, win_idx) -> units (ch in bg/direct/relay)
 
@@ -319,72 +402,60 @@ def analyze_run(label: str, jp: Path, masters: dict) -> dict:
         "bg_ship_cnt": 0, "bg_arr_cnt": 0, "npc_buy_units": 0, "npc_sell_units": 0,
         "open_phys": None, "close_phys": 0.0,
     }))
-    salt_remote_arr = Counter()  # (dest, ch) -> units across 60d
+    salt_remote_arr = Counter()  # (dest, ch) -> units across window
 
     # Global per-product production site sets observed in simulation
     prod_cities_by_pid: dict[str, set[str]] = defaultdict(set)
     base_cities_by_pid: dict[str, set[str]] = defaultdict(set)
     proc_cities_by_pid: dict[str, set[str]] = defaultdict(set)
 
-    # Deduplicated relay delivery tracking
-    prev_ev_len = 0
+    prev_ev_len = len(init.get("events", []))
+    for c in cities:
+        for pid in all_pids:
+            _fr, _pr, ph, _su = _stock_tuple(init, c, pid)
+            prev_end_phys[(c, pid)] = ph
 
-    with jp.open(encoding="utf-8") as f:
-        header = json.loads(next(f))
-        _check(header["seed"] == EXPECTED_SEED, f"{label}: seed mismatch")
-        _check(header["geo"] == EXPECTED_GEO, f"{label}: geo mismatch")
-        _check(header["master"]["fingerprint"] == EXPECTED_MASTER, f"{label}: master mismatch")
-        init = header["initial"]
-        _check(init["day"] == 119, f"{label}: init day != 119")
-        q = (init.get("launch") or {}).get("queue") or {}
-        _check(q.get("goods_csv_sha256") == EXPECTED_GOODS_SHA, f"{label}: goods sha mismatch")
-        _check(q.get("road_levels_csv_sha256") == EXPECTED_ROAD_SHA, f"{label}: road sha mismatch")
-        _check(q.get("capacity_mode") == spec["capacity_mode"], f"{label}: capacity_mode mismatch")
-        prev_ev_len = len(init.get("events", []))
-        for c in CITIES_24:
-            for pid in all_pids:
-                _fr, _pr, ph, _su = _stock_tuple(init, c, pid)
-                prev_end_phys[(c, pid)] = ph
+    seen_bg_ship_ids: set[int] = set()
+    seen_bg_deliv_ids: set[int] = set()
+    seen_relay_deliv_ids: set[int] = set()
 
-        seen_bg_ship_ids: set[int] = set()
-        seen_bg_deliv_ids: set[int] = set()
-        seen_relay_deliv_ids: set[int] = set()
+    for r in records:
+        if "complete" in r:
+            footer = r
+            continue
+        day = int(r["day"])
+        days.append(day)
+        idx = day - start_day
+        _check(0 <= idx < day_count, f"{label}: day out of range: {day}")
+        w_idx = min(2, idx // 20)  # 0, 1, 2
 
-        for line in f:
-            r = json.loads(line)
-            if "complete" in r:
-                footer = r
-                continue
-            day = int(r["day"])
-            days.append(day)
-            idx = day - 120
-            w_idx = idx // 20  # 0, 1, 2
-
-            # Verify mode header
+        # Verify mode header when running fixed handoff originals
+        if enforce_fixed_anchors:
             if label == "F2":
                 _check(r.get("capacity_mode") == "product", f"F2 day {day}: missing capacity_mode")
             else:
                 _check(r.get("capacity_mode") is None, f"F1 day {day}: unexpected capacity_mode")
 
-            # Initialize daily product buckets
-            day_rec = {
-                pid: {
-                    "open": 0.0, "base_nom": 0.0, "base_des": 0.0, "base_out": 0.0,
-                    "proc_nom": 0.0, "proc_des": 0.0, "proc_out": 0.0,
-                    "hh": 0.0, "proc_in": 0.0, "supp": 0.0, "maint": 0.0, "bus": 0.0, "pub": 0.0,
-                    "inc_flow": 0.0, "corr": 0.0, "close_flow": 0.0, "close_phys": 0.0,
-                    "sur_sum": 0.0, "sur_ge1_cd": 0, "prot_sum": 0.0,
-                    "sell_cd": 0, "sell_qty": 0, "buy_cd": 0, "buy_qty": 0,
-                    "raw_spread_pos": 0, "adj_est_spread_pos": 0,
-                    "infra_ship": 0, "infra_arr": 0, "infra_open_end": 0,
-                    "direct_ship": 0, "direct_arr": 0,
-                    "relay_ship": 0, "relay_arr": 0,
-                    "npc_buy": 0, "npc_sell": 0, "npc_hold": 0,
-                    "in_bound_days": 0, "equip_lt1_days": 0, "supp_lt1_days": 0,
-                    "src_sur_ge1_cd": 0, "src_sell_cd": 0,
-                }
-                for pid in all_pids
+        # Initialize daily product buckets
+        day_rec = {
+            pid: {
+                "open": 0.0, "base_nom": 0.0, "base_des": 0.0, "base_out": 0.0,
+                "proc_nom": 0.0, "proc_des": 0.0, "proc_out": 0.0,
+                "hh": 0.0, "proc_in": 0.0, "supp": 0.0, "maint": 0.0, "bus": 0.0, "pub": 0.0,
+                "inc_flow": 0.0, "corr": 0.0, "close_flow": 0.0, "close_phys": 0.0,
+                "sur_sum": 0.0, "sur_ge1_cd": 0, "prot_sum": 0.0,
+                "sell_cd": 0, "sell_qty": 0, "buy_cd": 0, "buy_qty": 0,
+                "diff_city_pairs": 0, "raw_spread_pos": 0, "adj_est_spread_pos": 0,
+                "infra_ship": 0, "infra_arr": 0, "infra_open_end": 0,
+                "direct_ship": 0, "direct_arr": 0,
+                "relay_ship": 0, "relay_arr": 0,
+                "npc_buy": 0, "npc_sell": 0, "npc_hold": 0,
+                "in_bound_days": 0, "equip_lt1_days": 0, "supp_lt1_days": 0,
+                "src_sur_ge1_cd": 0, "src_sell_cd": 0,
             }
+            for pid in all_pids
+        }
+        if True:
 
             # 1) Production detail (nominal, desired, output, constraints) — NEVER reverse-compute nominal from actual!
             ind = r["detail"]["industry"]
@@ -516,7 +587,7 @@ def analyze_run(label: str, jp: Path, masters: dict) -> dict:
 
             for j in r["bg"].values():
                 day_rec[j["pid"]]["infra_open_end"] += int(j["quantity"])
-            if day == 179:
+            if day == end_day:
                 infra_open_end_jobs = sum(int(j["quantity"]) for j in r["bg"].values())
                 salt_open_end_ids = {int(j["job_id"]) for j in r["bg"].values() if j["pid"] == SALT_PID}
 
@@ -614,8 +685,10 @@ def analyze_run(label: str, jp: Path, masters: dict) -> dict:
             # 3) Per-city flows & post-arrival stock conservation check
             # Exact daily order: prev_end_phys -> -bg_ship -> flows.opening -> (prod+inc+corr-local_used) -> flows.closing -> +arrivals -direct/relay/npc_buy -> end_phys
             flows = r["flows"]
-            for c in CITIES_24:
+            for c in cities:
                 cmap = flows[c]
+                for fpid in cmap:
+                    _check(fpid in pid_set, f"{label} day {day}: unknown pid in flows[{c}]: {fpid}")
                 for pid in all_pids:
                     fr = cmap.get(pid)
                     free, prot, phys, sur = _stock_tuple(r, c, pid)
@@ -713,33 +786,38 @@ def analyze_run(label: str, jp: Path, masters: dict) -> dict:
                         if sc in SALT_SITES:
                             for wk in (w_idx, 3):
                                 salt_site_win[sc][wk]["sell_days"] += 1
+                diff_pairs = 0
                 raw_pos = 0
                 adj_pos = 0
                 for sc, _sq, ask in sl:
                     for bc, _bq, bid in bl:
                         if sc == bc:
                             continue
+                        diff_pairs += 1
                         if bid > ask:
                             raw_pos += 1
                         if bc in adj[sc]:
                             # Conservative fixed approx: dynamic rank_mult/tax not saved in book
                             if bid * 0.97 - ask - 2.0 * adj[sc][bc] > 0:
                                 adj_pos += 1
+                dr["diff_city_pairs"] = diff_pairs
                 dr["raw_spread_pos"] = raw_pos
                 dr["adj_est_spread_pos"] = adj_pos
 
             for pid in all_pids:
                 p_daily[pid][idx] = day_rec[pid]
 
-    validate_day_list(days, 120, 60)
-    _check(footer and footer.get("complete") is True and footer.get("day") == 179, f"{label}: bad footer")
-    _check(footer.get("rng") == EXPECTED_RNG, f"{label}: rng mismatch")
-    _check(infra_shipped_jobs == spec["expected_shipped"], f"{label}: infra shipped {infra_shipped_jobs} != {spec['expected_shipped']}")
-    _check(infra_delivered_jobs == spec["expected_delivered"], f"{label}: infra delivered {infra_delivered_jobs} != {spec['expected_delivered']}")
-    _check(infra_open_end_jobs == spec["expected_open_end"], f"{label}: infra open_end {infra_open_end_jobs} != {spec['expected_open_end']}")
-    _check(len(salt_ship_ids) == spec["expected_salt_shipped"], f"{label}: salt shipped {len(salt_ship_ids)}")
-    _check(len(salt_deliv_ids) == spec["expected_salt_delivered"], f"{label}: salt delivered {len(salt_deliv_ids)}")
-    _check(len(salt_open_end_ids) == spec["expected_salt_open_end"], f"{label}: salt open_end {len(salt_open_end_ids)}")
+    validate_day_list(days, start_day, day_count)
+    _check(footer and footer.get("complete") is True and footer.get("day") == end_day, f"{label}: bad footer")
+    if enforce_fixed_anchors:
+        _check(spec is not None, f"{label}: missing spec")
+        _check(footer.get("rng") == EXPECTED_RNG, f"{label}: rng mismatch")
+        _check(infra_shipped_jobs == spec["expected_shipped"], f"{label}: infra shipped {infra_shipped_jobs} != {spec['expected_shipped']}")
+        _check(infra_delivered_jobs == spec["expected_delivered"], f"{label}: infra delivered {infra_delivered_jobs} != {spec['expected_delivered']}")
+        _check(infra_open_end_jobs == spec["expected_open_end"], f"{label}: infra open_end {infra_open_end_jobs} != {spec['expected_open_end']}")
+        _check(len(salt_ship_ids) == spec["expected_salt_shipped"], f"{label}: salt shipped {len(salt_ship_ids)}")
+        _check(len(salt_deliv_ids) == spec["expected_salt_delivered"], f"{label}: salt delivered {len(salt_deliv_ids)}")
+        _check(len(salt_open_end_ids) == spec["expected_salt_open_end"], f"{label}: salt open_end {len(salt_open_end_ids)}")
 
     # Verify per-(city, pid, window) conservation residual
     for key_w, op in cp_win_open.items():
@@ -752,7 +830,7 @@ def analyze_run(label: str, jp: Path, masters: dict) -> dict:
 
     return {
         "label": label,
-        "footer_rng": footer["rng"],
+        "footer_rng": footer.get("rng"),
         "infra_shipped": infra_shipped_jobs,
         "infra_delivered": infra_delivered_jobs,
         "infra_open_end": infra_open_end_jobs,
@@ -780,7 +858,38 @@ def analyze_run(label: str, jp: Path, masters: dict) -> dict:
         "salt_remote_arr": dict(salt_remote_arr),
         "cp_ship_by_src": dict(cp_ship_by_src),
         "cp_arr_by_ch": dict(cp_arr_by_ch),
+        "cp_win_open": dict(cp_win_open),
+        "cp_win_in": dict(cp_win_in),
+        "cp_win_out": dict(cp_win_out),
+        "cp_win_corr": dict(cp_win_corr),
+        "cp_win_close": dict(cp_win_close),
     }
+
+
+def analyze_run(label: str, jp: Path, masters: dict) -> dict:
+    spec = FIXED_HANDOFF_FILES[label]
+    with jp.open(encoding="utf-8") as f:
+        header = json.loads(next(f))
+        _check(header["seed"] == EXPECTED_SEED, f"{label}: seed mismatch")
+        _check(header["geo"] == EXPECTED_GEO, f"{label}: geo mismatch")
+        _check(header["master"]["fingerprint"] == EXPECTED_MASTER, f"{label}: master mismatch")
+        init = header["initial"]
+        _check(init["day"] == 119, f"{label}: init day != 119")
+        q = (init.get("launch") or {}).get("queue") or {}
+        _check(q.get("goods_csv_sha256") == EXPECTED_GOODS_SHA, f"{label}: goods sha mismatch")
+        _check(q.get("road_levels_csv_sha256") == EXPECTED_ROAD_SHA, f"{label}: road sha mismatch")
+        _check(q.get("capacity_mode") == spec["capacity_mode"], f"{label}: capacity_mode mismatch")
+        return analyze_records(
+            label,
+            init,
+            (json.loads(line) for line in f),
+            masters,
+            cities=CITIES_24,
+            start_day=120,
+            day_count=60,
+            spec=spec,
+            enforce_fixed_anchors=True,
+        )
 
 
 def write_outputs(results: dict[str, dict], u0_meta: dict[str, dict], masters: dict, out_dir: Path, funnel_117_path: Path | None) -> dict:
@@ -831,6 +940,7 @@ def write_outputs(results: dict[str, dict], u0_meta: dict[str, dict], masters: d
                 sur_ge1 = sum(x["sur_ge1_cd"] for x in sl)
                 sell_cd = sum(x["sell_cd"] for x in sl)
                 buy_cd = sum(x["buy_cd"] for x in sl)
+                diff_pairs = sum(x["diff_city_pairs"] for x in sl)
                 raw_pos = sum(x["raw_spread_pos"] for x in sl)
                 adj_pos = sum(x["adj_est_spread_pos"] for x in sl)
                 in_ship = sum(x["infra_ship"] for x in sl)
@@ -841,7 +951,18 @@ def write_outputs(results: dict[str, dict], u0_meta: dict[str, dict], masters: d
                 rel_arr = sum(x["relay_arr"] for x in sl)
                 npc_b = sum(x["npc_buy"] for x in sl)
                 npc_s = sum(x["npc_sell"] for x in sl)
+                shipped_tot = in_ship + dir_ship + rel_ship
                 moved_tot = in_arr + dir_arr + rel_arr + npc_s
+                move_state = classify_movement_state(shipped_tot, moved_tot, npc_b)
+                f_subtag = classify_f_subtag(
+                    sell_cd=sell_cd,
+                    buy_cd=buy_cd,
+                    shipped_total_units=shipped_tot,
+                    delivered_or_sold_total_units=moved_tot,
+                    npc_bought_units=npc_b,
+                    same_day_diff_city_pairs=diff_pairs,
+                    raw_spread_pos=raw_pos,
+                )
                 in_bound_d = sum(x["in_bound_days"] for x in sl)
                 eq_lt1_d = sum(x["equip_lt1_days"] for x in sl)
                 sp_lt1_d = sum(x["supp_lt1_days"] for x in sl)
@@ -859,6 +980,9 @@ def write_outputs(results: dict[str, dict], u0_meta: dict[str, dict], masters: d
                     moved_total_units=moved_tot,
                     input_constrained_days=in_bound_d,
                     has_ext_demand_persistent=(buy_cd >= (hi - lo + 1) // 2),
+                    shipped_total_units=shipped_tot,
+                    npc_bought_units=npc_b,
+                    same_day_diff_city_pairs=diff_pairs,
                 )
                 group = "both_i18_p52" if (pid in infra_18 and pid in proc_52) else ("infra18_only" if pid in infra_18 else ("proc52_only" if pid in proc_52 else "outside_28"))
                 prod_rows.append({
@@ -899,6 +1023,7 @@ def write_outputs(results: dict[str, dict], u0_meta: dict[str, dict], masters: d
                     "src_open_sell_cd_eod": sum(x["src_sell_cd"] for x in sl),
                     "open_buy_cd_eod": buy_cd,
                     "open_buy_qty_sum_eod": sum(x["buy_qty"] for x in sl),
+                    "same_day_diff_city_pair_days": diff_pairs,
                     "book_raw_spread_pos_pair_days": raw_pos,
                     "book_adj_est_spread_pos_pair_days": adj_pos,
                     "infra_ship_units": in_ship, "infra_arr_units": in_arr,
@@ -907,7 +1032,13 @@ def write_outputs(results: dict[str, dict], u0_meta: dict[str, dict], masters: d
                     "relay_ship_units": rel_ship, "relay_arr_units": rel_arr,
                     "npc_bought_units": npc_b, "npc_sold_units": npc_s,
                     "npc_hold_end_units": sl[-1]["npc_hold"],
+                    "shipped_total_units": shipped_tot,
+                    "delivered_or_sold_total_units": moved_tot,
                     "moved_arr_total_units": moved_tot,
+                    "in_transit_or_unarrived_flag": int(shipped_tot > 0 and moved_tot == 0),
+                    "npc_bought_only_flag": int(npc_b > 0 and shipped_tot == 0 and moved_tot == 0),
+                    "movement_state": move_state,
+                    "f_subtag": f_subtag,
                     "cause_candidates": cause,
                 })
     _check(len(prod_rows) == 93 * 4 * 2, f"expected 744 rows in products.csv, got {len(prod_rows)}")
@@ -1036,20 +1167,83 @@ def write_outputs(results: dict[str, dict], u0_meta: dict[str, dict], masters: d
     return {"products_rows": len(prod_rows), "sites_rows": len(site_rows), "funnel_117_diffs": len(funnel_diffs)}
 
 
+def _assert_raises(fn, label: str) -> None:
+    try:
+        fn()
+    except AssertionError:
+        return
+    raise AssertionError(f"expected AssertionError for {label}")
+
+
+def _make_fake_masters() -> dict:
+    return {
+        "all_pids": ["PR001", "PR002"],
+        "products": {
+            "PR001": {"product_id": "PR001", "name": "Test1", "initial_flow": "A", "logistics_class": "B", "carry_size": "1", "base_price": "10", "processing_output": "0"},
+            "PR002": {"product_id": "PR002", "name": "Test2", "initial_flow": "A", "logistics_class": "G", "carry_size": "1", "base_price": "20", "processing_output": "1"},
+        },
+        "infra_18": {"PR001"},
+        "proc_52": {"PR002"},
+        "base_places": [],
+        "proc_places": [],
+        "adj": {"C1": {"C2": 1}, "C2": {"C1": 1}},
+    }
+
+
+def _make_day_row(
+    day: int,
+    *,
+    flows: dict | None = None,
+    stock: dict | None = None,
+    base: dict | None = None,
+    recipes: dict | None = None,
+    bg_ship: list | None = None,
+    bg_deliv: list | None = None,
+    bg_open: dict | None = None,
+    npc: list | None = None,
+    arrivals: list | None = None,
+    events: list | None = None,
+    contracts: dict | None = None,
+    npc_lots: dict | None = None,
+    book: dict | None = None,
+) -> dict:
+    return {
+        "day": day,
+        "detail": {"industry": {"base": base or {}, "recipes": recipes or {}}},
+        "shipment": {"jobs": bg_ship or []},
+        "received": {"jobs": bg_deliv or []},
+        "bg": bg_open or {},
+        "npc": npc or [],
+        "arrivals": arrivals or [],
+        "events": events or [],
+        "contracts": contracts or {},
+        "npc_lots": npc_lots or {},
+        "flows": flows or {"C1": {}, "C2": {}},
+        "stock": stock or {"C1": {}, "C2": {}},
+        "book": book or {},
+    }
+
+
 def run_self_test() -> None:
     _check(__debug__, "Assertions required")
 
     # 1. Day sequence (missing / duplicate / short)
     validate_day_list([120, 121, 122], 120, 3)
     for bad in ([120, 122, 123], [120, 120, 121], [120, 121]):
-        try:
-            validate_day_list(bad, 120, 3)
-        except AssertionError:
-            pass
-        else:
-            raise AssertionError(f"should reject bad days: {bad}")
+        _assert_raises(lambda b=bad: validate_day_list(b, 120, 3), f"bad days {bad}")
 
-    # 2. Unplaced (H) vs placed-zero-output (A/B) vs local absorption (C) vs no buyer (E) vs traded (G)
+    # 2. Duplicate product_id rejection in master validation
+    _assert_raises(
+        lambda: validate_products_rows([{"product_id": "PR001"}, {"product_id": "PR001"}], expected_count=None),
+        "duplicate product_id",
+    )
+
+    # 3. Movement state & F sub-classification & cause tags (R1-1)
+    _check(classify_movement_state(0, 1, 0) == "delivered_or_sold", "move delivered")
+    _check(classify_movement_state(1, 0, 0) == "shipped_not_delivered", "move shipped not delivered")
+    _check(classify_movement_state(0, 0, 1) == "npc_bought_unconfirmed", "move npc bought unconfirmed")
+    _check(classify_movement_state(0, 0, 0) == "no_movement", "move none")
+
     t_unplaced = classify_product_causes("F", 0, 0.0, 0.0, 0.0, 0.0, 0, 0, 0, 0, 0, 0, False)
     _check("H" in t_unplaced and "G" not in t_unplaced, f"unplaced wrong: {t_unplaced}")
 
@@ -1065,21 +1259,161 @@ def run_self_test() -> None:
     t_surplus_no_sell = classify_product_causes("A", 1, 10.0, 10.0, 5.0, 1.0, 10, 0, 5, 0, 0, 0, False)
     _check("D" in t_surplus_no_sell, f"surplus no sell wrong: {t_surplus_no_sell}")
 
-    t_both_no_move = classify_product_causes("A", 1, 10.0, 10.0, 5.0, 1.0, 10, 10, 10, 5, 0, 0, False)
-    _check("F" in t_both_no_move and "G" not in t_both_no_move, f"both no move wrong: {t_both_no_move}")
-
+    # F sub-states: spread>0 vs no spread (diff city) vs same city vs shipped-in-transit vs npc-bought-unconfirmed
+    t_f_spread = classify_product_causes("A", 1, 10.0, 5.0, 5.0, 1.0, 10, 10, 10, 5, 0, 0, False, shipped_total_units=0, npc_bought_units=0, same_day_diff_city_pairs=5)
+    _check(t_f_spread == "F", f"F spread wrong: {t_f_spread}")
+    t_f_nospread = classify_product_causes("A", 1, 10.0, 5.0, 5.0, 1.0, 10, 10, 10, 0, 0, 0, False, shipped_total_units=0, npc_bought_units=0, same_day_diff_city_pairs=3)
+    _check(t_f_nospread == "F_NOSPREAD", f"F nospread wrong: {t_f_nospread}")
+    t_f_samecity = classify_product_causes("A", 1, 10.0, 5.0, 5.0, 1.0, 10, 10, 10, 0, 0, 0, False, shipped_total_units=0, npc_bought_units=0, same_day_diff_city_pairs=0)
+    _check(t_f_samecity == "F_SAMECITY", f"F samecity wrong: {t_f_samecity}")
+    t_f_tr = classify_product_causes("A", 1, 10.0, 5.0, 5.0, 1.0, 10, 10, 10, 5, 0, 0, False, shipped_total_units=1, npc_bought_units=0, same_day_diff_city_pairs=5)
+    _check(t_f_tr == "F_TR", f"F_TR wrong: {t_f_tr}")
+    t_f_np = classify_product_causes("A", 1, 10.0, 5.0, 5.0, 1.0, 10, 10, 10, 5, 0, 0, False, shipped_total_units=0, npc_bought_units=1, same_day_diff_city_pairs=5)
+    _check(t_f_np == "F_NP", f"F_NP wrong: {t_f_np}")
     t_traded = classify_product_causes("A", 5, 100.0, 60.0, 40.0, 20.0, 120, 100, 300, 200, 40, 20, True)
     _check("G" in t_traded, f"traded wrong: {t_traded}")
 
-    # 3. NA vs explicit 0 distinction
+    # 4. NA vs explicit 0 distinction & missing flow field summation
     _check(_r6(None) == "NA" and _r6(math.nan) == "NA" and _r6(0.0) == 0.0, "NA vs 0 failed")
     _check(_pct(0.0, 0.0) == "NA" and _pct(0.0, 10.0) == 0.0, "pct NA vs 0 failed")
-
-    # 4. Duplicate product_id / missing-flow out summation check
     fr = {"current_normal_used": 1.0, "current_substitute_used": 0.5, "processing_input": 2.0, "maintenance_used": 0.25}
     _check(abs(_flow_out_sum(fr) - 3.75) < 1e-9, "flow_out_sum mismatch")
 
-    print("PR119 PRODUCT-FLOW CHECK SELF-TEST PASS (day-seq, cause-tags-A..H, NA-vs-0, pct, flow-sum)")
+    # 5. Artificial end-to-end tests through REAL analyze_records() (R1-2)
+    fm = _make_fake_masters()
+    init_base = {
+        "events": [],
+        "stock": {
+            "C1": {"PR001": [10.0, 0.0, 0.0, 10.0], "PR002": [2.0, 0.0, 0.0, 2.0]},
+            "C2": {"PR001": [0.0, 0.0, 0.0, 0.0], "PR002": [0.0, 0.0, 0.0, 0.0]},
+        },
+    }
+
+    # 5a. Opening stock drawdown (C1 PR001: 10 -> -3 hh -> 7) + arrival stock increase (C2 PR002: 0 -> +5 infra_arr -> 5)
+    #     + partial delivery & relay across window boundary (Day 139 -> Day 140)
+    d139 = _make_day_row(
+        139,
+        base={"C1:B": {"equipment": 1.0, "rate": 1.0, "supplement_fraction": 1.0, "nominal_outputs": {"PR001": 0.0}, "outputs": {"PR001": 0.0}}},
+        bg_ship=[{"job_id": 1, "src": "C1", "dest": "C2", "pid": "PR001", "quantity": 2}],
+        bg_deliv=[{"job_id": 2, "src": "C1", "dest": "C2", "pid": "PR002", "quantity": 5}],
+        bg_open={"1": {"job_id": 1, "src": "C1", "dest": "C2", "pid": "PR001", "quantity": 2}},
+        npc=[{"side": "sell", "city": "C1", "pid": "PR002", "quantity": 1}],
+        events=[{"event": "accept", "id": 100}],
+        contracts={"100": {"src": "C1", "dest": "C2", "pid": "PR001", "quantity": 1}},
+        flows={
+            "C1": {
+                "PR001": {"opening": 8.0, "current_normal_used": 3.0, "closing": 5.0},
+                "PR002": {"opening": 2.0, "closing": 2.0},
+            },
+            "C2": {
+                "PR001": {"opening": 0.0, "closing": 0.0},
+                "PR002": {"opening": 0.0, "closing": 0.0},
+            },
+        },
+        stock={
+            "C1": {"PR001": [4.0, 0.0, 0.0, 4.0], "PR002": [1.0, 0.0, 0.0, 1.0]},
+            "C2": {"PR001": [0.0, 0.0, 0.0, 0.0], "PR002": [5.0, 0.0, 0.0, 5.0]},
+        },
+        book={
+            "C1/free/PR001/sell": [1, 4, 10.0, 139],
+            "C2/free/PR001/buy": [2, 2, 10.0, 139],  # diff-city, zero spread (bid == ask)
+        },
+    )
+    d140 = _make_day_row(
+        140,
+        bg_deliv=[{"job_id": 1, "src": "C1", "dest": "C2", "pid": "PR001", "quantity": 2}],
+        events=[{"event": "accept", "id": 100}, {"event": "deliver", "id": 100}],
+        contracts={"100": {"src": "C1", "dest": "C2", "pid": "PR001", "quantity": 1}},
+        flows={
+            "C1": {
+                "PR001": {"opening": 4.0, "closing": 4.0},
+                "PR002": {"opening": 1.0, "closing": 1.0},
+            },
+            "C2": {
+                "PR001": {"opening": 0.0, "closing": 0.0},
+                "PR002": {"opening": 5.0, "closing": 5.0},
+            },
+        },
+        stock={
+            "C1": {"PR001": [4.0, 0.0, 0.0, 4.0], "PR002": [1.0, 0.0, 0.0, 1.0]},
+            "C2": {"PR001": [3.0, 0.0, 0.0, 3.0], "PR002": [5.0, 0.0, 0.0, 5.0]},
+        },
+    )
+    res_art = analyze_records(
+        "ART",
+        init_base,
+        [d139, d140, {"complete": True, "day": 140, "rng": 0}],
+        fm,
+        cities=("C1", "C2"),
+        start_day=139,
+        day_count=2,
+        enforce_fixed_anchors=False,
+    )
+    _check(res_art["max_flow_res"] < ABS_TOL and res_art["max_city_win_res"] < ABS_TOL, "art residuals should be 0")
+    p1_d0, p1_d1 = res_art["p_daily"]["PR001"]
+    p2_d0 = res_art["p_daily"]["PR002"][0]
+    _check(p1_d0["infra_ship"] == 2 and p1_d0["infra_arr"] == 0 and p1_d0["relay_ship"] == 1 and p1_d0["relay_arr"] == 0, "d139 ship/arr split wrong")
+    _check(p1_d1["infra_arr"] == 2 and p1_d1["relay_arr"] == 1, "d140 cross-window delivery wrong")
+    _check(p1_d0["diff_city_pairs"] == 1 and p1_d0["raw_spread_pos"] == 0, "diff-city zero-spread tracking wrong")
+    _check(p2_d0["npc_buy"] == 1 and p2_d0["npc_sell"] == 0 and p2_d0["infra_arr"] == 5, "npc_buy vs infra_arr wrong")
+    _check(classify_movement_state(p1_d0["infra_ship"] + p1_d0["relay_ship"], 0, 0) == "shipped_not_delivered", "d139 PR001 movement_state wrong")
+    _check(classify_movement_state(0, 0, p2_d0["npc_buy"]) == "npc_bought_unconfirmed", "d139 PR002 npc_bought movement_state wrong")
+    # Opening stock drawdown on C1 PR001: 10 -> 4
+    _check(abs(res_art["cp_win_open"][("C1", "PR001", 3)] - 10.0) < 1e-9 and abs(res_art["cp_win_close"][("C1", "PR001", 3)] - 4.0) < 1e-9, "opening drawdown mismatch")
+    # Arrival stock increase on C2 PR002: 0 -> 5
+    _check(abs(res_art["cp_win_open"][("C2", "PR002", 3)] - 0.0) < 1e-9 and abs(res_art["cp_win_close"][("C2", "PR002", 3)] - 5.0) < 1e-9, "arrival stock increase mismatch")
+
+    # 5b. Unknown product ID rejection in flows / base / recipes
+    d_unk_flow = _make_day_row(139, flows={"C1": {"PR999": {"opening": 0.0, "closing": 0.0}}, "C2": {}})
+    _assert_raises(
+        lambda: analyze_records("UNK_FLOW", init_base, [d_unk_flow, {"complete": True, "day": 139}], fm, cities=("C1", "C2"), start_day=139, day_count=1, enforce_fixed_anchors=False),
+        "unknown pid in flows",
+    )
+    d_unk_base = _make_day_row(139, base={"C1:B": {"nominal_outputs": {"PR999": 1.0}}})
+    _assert_raises(
+        lambda: analyze_records("UNK_BASE", init_base, [d_unk_base, {"complete": True, "day": 139}], fm, cities=("C1", "C2"), start_day=139, day_count=1, enforce_fixed_anchors=False),
+        "unknown pid in base",
+    )
+    d_unk_rec = _make_day_row(139, recipes={"C1:R": {"product_id": "PR999", "nominal": 1.0}})
+    _assert_raises(
+        lambda: analyze_records("UNK_REC", init_base, [d_unk_rec, {"complete": True, "day": 139}], fm, cities=("C1", "C2"), start_day=139, day_count=1, enforce_fixed_anchors=False),
+        "unknown pid in recipes",
+    )
+
+    # 5c. Injected flow residual MUST be rejected
+    d_res = _make_day_row(
+        139,
+        flows={"C1": {"PR001": {"opening": 10.0, "current_normal_used": 3.0, "closing": 7.5}}, "C2": {}},
+        stock={"C1": {"PR001": [7.5, 0.0, 0.0, 7.5]}, "C2": {}},
+    )
+    _assert_raises(
+        lambda: analyze_records("BAD_RES", init_base, [d_res, {"complete": True, "day": 139}], fm, cities=("C1", "C2"), start_day=139, day_count=1, enforce_fixed_anchors=False),
+        "injected flow residual",
+    )
+
+    # 5d. Double-counted transport (duplicate bg ship ID & duplicate relay deliver ID) MUST be rejected
+    d_dup_bg = _make_day_row(
+        139,
+        bg_ship=[
+            {"job_id": 99, "src": "C1", "dest": "C2", "pid": "PR001", "quantity": 1},
+            {"job_id": 99, "src": "C1", "dest": "C2", "pid": "PR001", "quantity": 1},
+        ],
+    )
+    _assert_raises(
+        lambda: analyze_records("DUP_BG", init_base, [d_dup_bg, {"complete": True, "day": 139}], fm, cities=("C1", "C2"), start_day=139, day_count=1, enforce_fixed_anchors=False),
+        "duplicate bg ship id",
+    )
+    d_dup_rel = _make_day_row(
+        139,
+        events=[{"event": "deliver", "id": 100}, {"event": "deliver", "id": 100}],
+        contracts={"100": {"src": "C1", "dest": "C2", "pid": "PR001", "quantity": 1}},
+    )
+    _assert_raises(
+        lambda: analyze_records("DUP_REL", init_base, [d_dup_rel, {"complete": True, "day": 139}], fm, cities=("C1", "C2"), start_day=139, day_count=1, enforce_fixed_anchors=False),
+        "duplicate relay deliver id",
+    )
+
+    print("PR119 PRODUCT-FLOW CHECK SELF-TEST PASS (day-seq, dup/unknown-pid, move-state, F-subtags, NA-vs-0, drawdown, arrival, cross-window-relay, residual-inject, dup-transport)")
 
 
 def main() -> int:
