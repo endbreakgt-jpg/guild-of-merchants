@@ -1,5 +1,9 @@
 # others — 資料案内
 
+**経済設計の入口**　[経済基本設計書 v1.0](specs/gom_economy_basic_design.txt) ｜ [旧版6件と移行先](archive/economy/2026-12-29/README.md)
+
+市場・在庫は第3〜4節、価格は第5節、物流・NPC・資金は第6〜8節、収益・保留事項は第9〜11節。以下の工程別記録は各作成時点のものです。
+
 このフォルダは開発資料用です。**現行のコードと古い構想・作業記録を混同しない**ため、用途別に分類しています。
 相談・設計・実装・レビューごとの参照範囲は「はじめに」に従います。
 
@@ -95,7 +99,7 @@
 
 - [C-02c-1d-6 第二次経済モデル・定量調整](specs/gom_phase4c02c_adjustment_draft_2026-12-07.txt)／[都市商品別2232明細](specs/gom_phase4c02c_adjustment_city_product_2026-12-07.txt)：第一次案への差分、全配置・レシピ、需給/物流再計算。次工程1eの暫定基準（未実装）。
 
-- [C-02c-1e 外部市場・交易経路](specs/gom_phase4c02c_external_market_draft_2026-12-07.txt)／[段階実装移行計画](specs/gom_phase4c02c_implementation_plan_2026-12-07.txt)：市場/物理経路・140日参考交易・物流再試算。1a～1eで設計を区切り、A0正本統合→A～H実装/試験後に財布/所得設計（未実装）。
+- [C-02c-1e 外部市場・交易経路](specs/gom_phase4c02c_external_market_draft_2026-12-07.txt)／[段階実装移行計画](archive/economy/2026-12-29/specs/gom_phase4c02c_implementation_plan_2026-12-07.txt)：市場/物理経路・140日参考交易・物流再試算。1a～1eで設計を区切り、A0正本統合→A～H実装/試験後に財布/所得設計（未実装）。
 
 - [C-02c-1 A0 統合設定正本](specs/gom_phase4c02c_master_canonical_2026-12-07.txt)／[列定義・照合・保留・A計画](specs/gom_phase4c02c_master_integration_2026-12-07.txt)：最新27表、2232明細再現、生成/検算ツール others/tests/gom_c02c_a0_master_check.mjs。設計正本。Aは9表を採用。
 
@@ -105,7 +109,7 @@
 
 - [C-02c-1 C 生活需要仕様](specs/gom_phase4c02c_c_household_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_c_household_test_2026-12-08.txt)／[結果・再現](tests/gom_c02c_c_household_summary.txt)／[代替消費・商人向け攻略情報原案](specs/gom_household_substitution_guide_2026-12-08.txt)：Godot 4.3でT1/T2/T3検証済み。代替の攻略利用に向けて継続保守。
 
-- [C-02c-1 D 統合設計](specs/gom_phase4c02c_d_integration_plan_2026-12-08.txt)／[D-1仕様](specs/gom_phase4c02c_d1_market_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_d1_market_test_2026-12-08.txt)／[検証結果・再現手順](tests/gom_c02c_d1_market_summary.txt)：PR #50。Godot 4.3のD-1実装・T1/T2/T3検証済み。Pilton地区内完結は維持、旧チュートリアル内容の変更可。
+- [C-02c-1 D 統合設計](archive/economy/2026-12-29/specs/gom_phase4c02c_d_integration_plan_2026-12-08.txt)／[D-1仕様](specs/gom_phase4c02c_d1_market_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_d1_market_test_2026-12-08.txt)／[検証結果・再現手順](tests/gom_c02c_d1_market_summary.txt)：PR #50。Godot 4.3のD-1実装・T1/T2/T3検証済み。Pilton地区内完結は維持、旧チュートリアル内容の変更可。
 
 - [D-2～G 先行設計台帳](specs/gom_phase4c02c_d2g_forward_design_2026-12-08.txt)／[D-2価格・需給予測・整数注文](specs/gom_phase4c02c_d2_demand_order_design_2026-12-08.txt)：実装リソース回復まで設計先行。暫定案・実装/検証前。
 
@@ -136,7 +140,7 @@
 - [D-3a 通常売買・移動・ゲーム画面](specs/gom_phase4c02c_d3a_game_spec_2026-12-08.txt)／[検証手順](tests/gom_phase4c02c_d3a_game_test_2026-12-08.txt)／[進捗](tests/gom_c02c_d3a_game_work_progress.txt)／[結果](tests/gom_c02c_d3a_game_summary.txt)／[Windows起動・再現](tests/gom_c02c_d3a_game_reproduce.md)。PR #61。
 - [プレイヤー情報・平時の商機・試遊評価 検討メモ](reference/gom_player_information_and_playtest_notes_2026-12-08.txt)：2026-12-08議論の記録、未確定の設計候補。D-3b/E/情報・イベント設計時に参照。
 - [D-3b-1 契約共通基盤・商品調達](specs/gom_phase4c02c_d3b1_contract_foundation_spec_2026-12-09.txt)／[検証票](tests/gom_phase4c02c_d3b1_contract_foundation_test_2026-12-09.txt)／[進捗](tests/gom_c02c_d3b1_contract_work_progress.txt)／[検証結果](tests/gom_c02c_d3b1_contract_summary.txt)／[起動と再現](tests/gom_c02c_d3b1_contract_reproduce.md)。PR #63、D-3b-2委託輸送は後続。
-- [市場再構想 M1〜M7](reference/gom_market_trade_rethink_notes_2026-12-09.txt)（PR #65）／[MR作業計画](specs/gom_phase4c02c_mr_market_reconstruction_plan_2026-12-09.txt)／[MR-0仕様](specs/gom_phase4c02c_mr0_market_foundation_spec_2026-12-09.txt)／[検証票](tests/gom_phase4c02c_mr0_market_foundation_test_2026-12-09.txt)／[進捗](tests/gom_c02c_mr0_market_foundation_work_progress.txt)。[監査・境界契約](specs/gom_c02c_mr0_boundary_audit.txt)／[結果](tests/gom_c02c_mr0_market_foundation_summary.txt)／[再現](tests/gom_c02c_mr0_market_foundation_reproduce.md)。PR #66でU1〜U4完了、T1/T2代表OK。
+- [市場再構想 M1〜M7](archive/economy/2026-12-29/reference/gom_market_trade_rethink_notes_2026-12-09.txt)（PR #65）／[MR作業計画](archive/economy/2026-12-29/specs/gom_phase4c02c_mr_market_reconstruction_plan_2026-12-09.txt)／[MR-0仕様](specs/gom_phase4c02c_mr0_market_foundation_spec_2026-12-09.txt)／[検証票](tests/gom_phase4c02c_mr0_market_foundation_test_2026-12-09.txt)／[進捗](tests/gom_c02c_mr0_market_foundation_work_progress.txt)。[監査・境界契約](specs/gom_c02c_mr0_boundary_audit.txt)／[結果](tests/gom_c02c_mr0_market_foundation_summary.txt)／[再現](tests/gom_c02c_mr0_market_foundation_reproduce.md)。PR #66でU1〜U4完了、T1/T2代表OK。
 - [MR-1 在庫・用途別配分](specs/gom_phase4c02c_mr1_purpose_stock_spec_2026-12-10.txt)／[検証](tests/gom_phase4c02c_mr1_purpose_stock_test_2026-12-10.txt)／[進捗](tests/gom_c02c_mr1_purpose_stock_work_progress.txt)／[参考レビュー](reference/gom_mr_review_checkpoints_2026-12-10.txt)。PR #67で実装・T1/代表T2検証済。 [検証結果](tests/gom_c02c_mr1_purpose_stock_summary.txt)／[再現](tests/gom_c02c_mr1_purpose_stock_reproduce.md)／[都市・商品集計](tests/gom_c02c_mr1_purpose_stock_120/README.md)。
 - [MR-2 需要・注文管理](specs/gom_phase4c02c_mr2_purpose_orders_spec_2026-12-10.txt)／[検証](tests/gom_phase4c02c_mr2_purpose_orders_test_2026-12-10.txt)／[結果](tests/gom_c02c_mr2_purpose_orders_summary.txt)／[再現](tests/gom_c02c_mr2_purpose_orders_reproduce.md)／[都市・商品・用途集計](tests/gom_c02c_mr2_purpose_orders_120/README.md)／[進捗](tests/gom_c02c_mr2_purpose_orders_work_progress.txt)。PR #68、U1〜U5・T1/代表T2完了。
 - [MR-3 地域相場・価格形成](specs/gom_phase4c02c_mr3_regional_price_spec_2026-12-11.txt)／[検証](tests/gom_phase4c02c_mr3_regional_price_test_2026-12-11.txt)／[結果](tests/gom_c02c_mr3_regional_price_summary.txt)／[再現](tests/gom_c02c_mr3_regional_price_reproduce.md)／[観測集計](tests/gom_c02c_mr3_regional_price_120/README.md)／[進捗](tests/gom_c02c_mr3_regional_price_work_progress.txt)。PR #69、U0〜U5・T1/代表T2完了。
