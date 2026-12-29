@@ -315,11 +315,24 @@ def parse_book(snapshot: dict, products: dict[str, dict]) -> tuple[dict, dict]:
     return sells, buys
 
 
-def get_wallets(snapshot: dict, dest: str) -> dict[str, float]:
-    funds = snapshot.get("funds") or {}
-    priv = float((funds.get("private") or {}).get(dest, math.inf))
-    pub = float((funds.get("public") or {}).get(dest, math.inf))
-    return {"private": priv, "public": pub}
+def get_wallets(snapshot: dict, dest: str, *, allow_missing: bool = False) -> dict[str, float]:
+    funds = snapshot.get("funds")
+    if not isinstance(funds, dict):
+        if allow_missing:
+            return {"private": math.nan, "public": math.nan}
+        raise AssertionError(f"missing funds dict for dest={dest}")
+    out = {}
+    for wg in ("private", "public"):
+        m = funds.get(wg)
+        if not isinstance(m, dict) or dest not in m or m[dest] is None:
+            if allow_missing:
+                out[wg] = math.nan
+                continue
+            raise AssertionError(f"missing {wg} wallet balance for dest={dest}")
+        val = float(m[dest])
+        _check(math.isfinite(val) and val >= -1e-9, f"invalid {wg} wallet for {dest}: {val}")
+        out[wg] = max(0.0, val)
+    return out
 
 
 def eval_sale_revenue(
@@ -328,15 +341,18 @@ def eval_sale_revenue(
     sale_tax_rate: float,
     wallets: dict[str, float],
     used_buy_qty: dict[str, int] | None = None,
+    *,
+    mutate_wallets: bool = False,
 ) -> tuple[int, float, float, float, list[tuple[str, int, float]]]:
     """Sell up to qty units against ordered buy_orders respecting shared buyer wallets (tax-included gross).
 
     Returns (filled_qty, gross, tax, net_rev, fills[(key, q, price)]).
+    Missing/NaN wallet balances are rejected instead of being treated as unlimited.
     """
     rem = int(qty)
     gross = 0.0
     fills: list[tuple[str, int, float]] = []
-    w_rem = {"private": wallets["private"], "public": wallets["public"]}
+    w_rem = wallets if mutate_wallets else {"private": wallets["private"], "public": wallets["public"]}
     for b in buy_orders:
         if rem <= 0:
             break
@@ -345,14 +361,16 @@ def eval_sale_revenue(
         if avail <= 0:
             continue
         wg = wallet_group(b["purpose"])
+        w_val = w_rem.get(wg)
+        _check(w_val is not None and math.isfinite(w_val), f"unobserved/non-finite {wg} wallet balance")
         price = b["price"]
-        max_by_wallet = int(math.floor((w_rem[wg] + 1e-9) / price)) if math.isfinite(w_rem[wg]) else avail
+        max_by_wallet = int(math.floor((w_val + 1e-9) / price))
         take = min(rem, avail, max_by_wallet)
         if take <= 0:
             continue
         g = take * price
         gross += g
-        w_rem[wg] -= g
+        w_rem[wg] = max(0.0, w_val - g)
         rem -= take
         fills.append((b["key"], take, price))
     filled = int(qty) - rem
@@ -491,36 +509,32 @@ def eval_mixed_load_same_od(
     closed_edges: frozenset[str] = frozenset(),
     allowed_cities: frozenset[str] | None = None,
     candidate_pids: list[str] | None = None,
+    existing_used: int = 0,
 ) -> dict | None:
     """Deterministic greedy mixed-cargo planner for a single (src, dest) charging fixed travel+toll ONCE.
 
-    Also evaluates every single-item option so it never does worse than the best single item.
+    Accounts for existing carried cargo (`existing_used`) in total travel cost & cargo tax,
+    and also evaluates every single-item option so it never does worse than the best single item.
     """
-    p_empty = net.shortest_path(src, dest, 0.0, closed_edges, allowed_cities)
-    if p_empty is None:
+    _check(existing_used >= 0 and cap >= 0, f"invalid existing_used/cap: {existing_used}/{cap}")
+    p_base = net.shortest_path(src, dest, float(existing_used), closed_edges, allowed_cities)
+    if p_base is None:
         return None
     tax_rate = net.sale_tax(dest)
-    pids = candidate_pids if candidate_pids is not None else sorted(products.keys())
+    pids = candidate_pids if candidate_pids is not None else sorted(p for p in products if products[p]["size"] is not None)
 
-    # Build unit marginal table per product (unit price from highest remaining buy order)
-    # Track remaining wallet/qty dynamically when adding 1 unit at a time
     w_rem = {"private": wallets["private"], "public": wallets["public"]}
     used_buy_qty: dict[str, int] = defaultdict(int)
     used_sell_qty: dict[str, int] = defaultdict(int)
     cargo: Counter = Counter()
     item_buy_cost: dict[str, float] = defaultdict(float)
     item_rev_after_tax: dict[str, float] = defaultdict(float)
-    item_fills: list[tuple[str, str, int, float]] = []  # (pid, key, q, price)
+    item_fills: list[tuple[str, str, int, float]] = []
 
     used_cap = 0
     total_buy = 0.0
-    # Marginal cargo tax rate per capacity unit along the chosen path
-    p_full = net.shortest_path(src, dest, float(cap), closed_edges, allowed_cities)
-    if p_full is None or p_full["days"] != p_empty["days"]:
-        p_ref = p_empty
-    else:
-        p_ref = p_empty
-    unit_tax_per_cap = (net.shortest_path(src, dest, 1.0, closed_edges, allowed_cities)["tax"] - p_ref["tax"])
+    p_plus1 = net.shortest_path(src, dest, float(existing_used + 1), closed_edges, allowed_cities)
+    unit_tax_per_cap = p_plus1["tax"] - p_base["tax"]
 
     while True:
         best_opt = None
@@ -530,23 +544,26 @@ def eval_mixed_load_same_od(
             if not si or not bl:
                 continue
             sz = products[pid]["size"]
-            if used_cap + sz > cap:
+            if sz is None or used_cap + sz > cap:
                 continue
             if used_sell_qty[pid] >= si["qty"]:
                 continue
             ask = si["price"]
-            new_used = used_cap + sz
-            new_cost = p_ref["total"] + new_used * unit_tax_per_cap
-            if total_buy + ask + new_cost > cash + 1e-9:
+            new_total_used = existing_used + used_cap + sz
+            p_cand = net.shortest_path(src, dest, float(new_total_used), closed_edges, allowed_cities)
+            if p_cand is None:
                 continue
-            # Find highest-bid available buy order fitting remaining wallet
+            if total_buy + ask + p_cand["total"] > cash + 1e-9:
+                continue
             chosen_b = None
             for b in bl:
                 avail = b["qty"] - used_buy_qty[b["key"]]
                 if avail <= 0:
                     continue
                 wg = wallet_group(b["purpose"])
-                if math.isfinite(w_rem[wg]) and w_rem[wg] + 1e-9 < b["price"]:
+                w_val = w_rem.get(wg)
+                _check(w_val is not None and math.isfinite(w_val), f"unobserved/non-finite {wg} wallet balance")
+                if w_val + 1e-9 < b["price"]:
                     continue
                 chosen_b = b
                 break
@@ -563,8 +580,7 @@ def eval_mixed_load_same_od(
             break
         _, pid, sz, ask, chosen_b, net_rev_u = best_opt
         wg = wallet_group(chosen_b["purpose"])
-        if math.isfinite(w_rem[wg]):
-            w_rem[wg] -= chosen_b["price"]
+        w_rem[wg] = max(0.0, w_rem[wg] - chosen_b["price"])
         used_buy_qty[chosen_b["key"]] += 1
         used_sell_qty[pid] += 1
         cargo[pid] += 1
@@ -574,39 +590,88 @@ def eval_mixed_load_same_od(
         item_rev_after_tax[pid] += net_rev_u
         item_fills.append((pid, chosen_b["key"], 1, chosen_b["price"]))
 
-    if not cargo:
-        return None
-    p_actual = net.shortest_path(src, dest, float(used_cap), closed_edges, allowed_cities)
-    _check(p_actual is not None, "mixed actual path unexpectedly None")
-    total_net_rev = sum(item_rev_after_tax.values())
-    total_profit = total_net_rev - total_buy - p_actual["total"]
-    if total_profit <= 1e-9:
-        return None
-    # Per-item direct contribution EXCLUDING fixed trip cost (fixed travel+toll charged once per trip)
-    per_item_contrib = {
-        pid: item_rev_after_tax[pid] - item_buy_cost[pid] - cargo[pid] * products[pid]["size"] * unit_tax_per_cap
-        for pid in cargo
-    }
-    return {
-        "src": src,
-        "dest": dest,
-        "days": p_actual["days"],
-        "hops": p_actual["hops"],
-        "routes": p_actual["routes"],
-        "used": used_cap,
-        "cargo": dict(cargo),
-        "buy_total": total_buy,
-        "travel_cost": p_actual["total"],
-        "fixed_cost": p_actual["travel"] + p_actual["toll"],
-        "cargo_tax": p_actual["tax"],
-        "net_rev": total_net_rev,
-        "net_profit": total_profit,
-        "profit_per_day": total_profit / p_actual["days"],
-        "per_item_contrib": per_item_contrib,
-        "item_buy_cost": dict(item_buy_cost),
-        "item_fills": item_fills,
-        "buy_orders_used": dict(used_buy_qty),
-    }
+    best_res = None
+    if cargo:
+        p_actual = net.shortest_path(src, dest, float(existing_used + used_cap), closed_edges, allowed_cities)
+        _check(p_actual is not None, "mixed actual path unexpectedly None")
+        total_net_rev = sum(item_rev_after_tax.values())
+        total_profit = total_net_rev - total_buy - p_actual["total"]
+        if total_profit > 1e-9:
+            per_item_contrib = {
+                pid: item_rev_after_tax[pid] - item_buy_cost[pid] - cargo[pid] * products[pid]["size"] * unit_tax_per_cap
+                for pid in cargo
+            }
+            best_res = {
+                "src": src,
+                "dest": dest,
+                "days": p_actual["days"],
+                "hops": p_actual["hops"],
+                "routes": p_actual["routes"],
+                "existing_used": existing_used,
+                "used": used_cap,
+                "total_used": existing_used + used_cap,
+                "cargo": dict(cargo),
+                "buy_total": total_buy,
+                "travel_cost": p_actual["total"],
+                "fixed_cost": p_actual["travel"] + p_actual["toll"],
+                "cargo_tax": p_actual["tax"],
+                "net_rev": total_net_rev,
+                "net_profit": total_profit,
+                "profit_per_day": total_profit / p_actual["days"],
+                "per_item_contrib": per_item_contrib,
+                "item_buy_cost": dict(item_buy_cost),
+                "item_fills": item_fills,
+                "buy_orders_used": dict(used_buy_qty),
+                "is_single_fallback": False,
+            }
+
+    # Guarantee mixed result never underperforms best single-item option on the exact same (src, dest)
+    for pid in pids:
+        si = sells.get((src, pid))
+        bl = buys.get((dest, pid))
+        if not si or not bl or products[pid]["size"] is None:
+            continue
+        sz = products[pid]["size"]
+        max_q = min(cap // sz, si["qty"], sum(b["qty"] for b in bl))
+        if max_q <= 0:
+            continue
+        ask = si["price"]
+        for q in range(1, max_q + 1):
+            p_s = net.shortest_path(src, dest, float(existing_used + q * sz), closed_edges, allowed_cities)
+            if p_s is None:
+                break
+            b_tot = q * ask
+            if b_tot + p_s["total"] > cash + 1e-9:
+                break
+            filled, _gross, _stax, net_rev, fills = eval_sale_revenue(bl, q, tax_rate, wallets)
+            if filled < q:
+                break
+            prof = net_rev - b_tot - p_s["total"]
+            if prof > 1e-9 and (best_res is None or prof > best_res["net_profit"] + 1e-9):
+                best_res = {
+                    "src": src,
+                    "dest": dest,
+                    "days": p_s["days"],
+                    "hops": p_s["hops"],
+                    "routes": p_s["routes"],
+                    "existing_used": existing_used,
+                    "used": q * sz,
+                    "total_used": existing_used + q * sz,
+                    "cargo": {pid: q},
+                    "buy_total": b_tot,
+                    "travel_cost": p_s["total"],
+                    "fixed_cost": p_s["travel"] + p_s["toll"],
+                    "cargo_tax": p_s["tax"],
+                    "net_rev": net_rev,
+                    "net_profit": prof,
+                    "profit_per_day": prof / p_s["days"],
+                    "per_item_contrib": {pid: net_rev - b_tot - q * sz * unit_tax_per_cap},
+                    "item_buy_cost": {pid: b_tot},
+                    "item_fills": [(pid, fk, fq, fp) for fk, fq, fp in fills],
+                    "buy_orders_used": {fk: fq for fk, fq, _ in fills},
+                    "is_single_fallback": True,
+                }
+    return best_res
 
 
 def run_pilton_itinerary(
@@ -651,7 +716,9 @@ def run_pilton_itinerary(
             bl = buys.get((city, pid))
             if not bl:
                 continue
-            filled, gross, stax, net_rev, fills = eval_sale_revenue(bl, held, tax_rate, wallets, used_buy_qty)
+            filled, gross, stax, net_rev, fills = eval_sale_revenue(
+                bl, held, tax_rate, wallets, used_buy_qty, mutate_wallets=True,
+            )
             if filled <= 0:
                 continue
             for key, q, _p in fills:
@@ -701,10 +768,11 @@ def run_pilton_itinerary(
 
         # 2) Choose best profitable loaded trip (direct from cur_city OR empty hop + loaded trip)
         sells, buys = parse_book(snap, products)
-        rem_cap = CARGO_CAP - used_cap()
+        cur_used = used_cap()
+        rem_cap = CARGO_CAP - cur_used
         best_plan = None
 
-        # 2a) Loaded departures directly from cur_city
+        # 2a) Loaded departures directly from cur_city (charging travel/tax on existing + new cargo!)
         for dest in sorted(PILTON_CITIES):
             if dest == cur_city:
                 continue
@@ -712,6 +780,7 @@ def run_pilton_itinerary(
             mx = eval_mixed_load_same_od(
                 net, products, cur_city, dest, sells, buys, wallets, cash, rem_cap,
                 closed_edges=closed, allowed_cities=PILTON_CITIES,
+                existing_used=cur_used,
             )
             if mx is None or day + mx["days"] > end_day:
                 continue
@@ -827,8 +896,15 @@ def run_pilton_itinerary(
         "min_cash": min_cash,
         "recon_residual": recon_res,
         "gap_to_200g_target": TARGET_PROFIT_30D - total_realized_profit,
-        "after_1x50g_loss_ge_100g": (cash - 50.0) >= 100.0,
-        "after_2x50g_loss_ge_100g": (cash - 100.0) >= 100.0,
+        "profit_after_1x50g_loss": total_realized_profit - 50.0,
+        "profit_after_1x50g_loss_ge_100g": (total_realized_profit - 50.0) >= 100.0,
+        "profit_after_2x50g_loss": total_realized_profit - 100.0,
+        "profit_after_2x50g_loss_ge_100g": (total_realized_profit - 100.0) >= 100.0,
+        "cash_diff_after_1x50g_loss": cash_diff - 50.0,
+        "cash_diff_after_1x50g_loss_ge_100g": (cash_diff - 50.0) >= 100.0,
+        "cash_diff_after_2x50g_loss": cash_diff - 100.0,
+        "cash_diff_after_2x50g_loss_ge_100g": (cash_diff - 100.0) >= 100.0,
+        "loss_sensitivity_note": "static post-period subtraction; mid-route behavior change not modeled",
         "steps": len(log_rows),
     }
     return log_rows, meta
@@ -907,9 +983,12 @@ def analyze_snapshots(
                 if rp_cnt > 0:
                     st["days_with_raw_pos"] += 1
 
-                # Find best feasible single-item trip today
+                # Find best feasible single-item trip today AND check ALL candidates for target daily rate
                 day_best_ow = None
                 day_best_rt = None
+                day_hit_target_ow = False
+                day_hit_target_rt = False
+                day_best_any_od = None
                 for (sc, spid), sinfo in sells.items():
                     if spid != pid or sc not in allowed:
                         continue
@@ -924,25 +1003,47 @@ def analyze_snapshots(
                             continue
                         qb = ev["q_best"]
                         cand = {"day": day, "src": sc, "dest": bc, "pid": pid, "scope": scope, "ev": ev}
-                        if qb["net_profit"] > 0 and (day_best_ow is None or qb["net_profit"] > day_best_ow["ev"]["q_best"]["net_profit"]):
-                            day_best_ow = cand
-                        if qb["rt_profit"] is not None and qb["rt_profit"] > 0 and (day_best_rt is None or qb["rt_profit"] > day_best_rt["ev"]["q_best"]["rt_profit"]):
-                            day_best_rt = cand
+                        if day_best_any_od is None or qb["net_profit"] > day_best_any_od["ev"]["q_best"]["net_profit"]:
+                            day_best_any_od = cand
+                        if qb["net_profit"] > 0:
+                            if qb["net_profit"] >= TARGET_DAILY * qb["days"]:
+                                day_hit_target_ow = True
+                            if day_best_ow is None or qb["net_profit"] > day_best_ow["ev"]["q_best"]["net_profit"]:
+                                day_best_ow = cand
+                        if qb["rt_profit"] is not None and qb["rt_profit"] > 0:
+                            if qb["rt_profit"] >= TARGET_DAILY * qb["rt_days"]:
+                                day_hit_target_rt = True
+                            if day_best_rt is None or qb["rt_profit"] > day_best_rt["ev"]["q_best"]["rt_profit"]:
+                                day_best_rt = cand
 
                 if day_best_ow is not None:
                     st["days_net_pos_oneway"] += 1
                     qb = day_best_ow["ev"]["q_best"]
-                    if qb["net_profit"] >= TARGET_DAILY * qb["days"]:
+                    if day_hit_target_ow:
                         st["days_target_oneway"] += 1
                     if st["best_oneway"] is None or qb["net_profit"] > st["best_oneway"]["ev"]["q_best"]["net_profit"]:
                         st["best_oneway"] = day_best_ow
                 if day_best_rt is not None:
                     st["days_net_pos_roundtrip"] += 1
                     qb = day_best_rt["ev"]["q_best"]
-                    if qb["rt_profit"] >= TARGET_DAILY * qb["rt_days"]:
+                    if day_hit_target_rt:
                         st["days_target_roundtrip"] += 1
                     if st["best_roundtrip"] is None or qb["rt_profit"] > st["best_roundtrip"]["ev"]["q_best"]["rt_profit"]:
                         st["best_roundtrip"] = day_best_rt
+
+                # Same-OD mixed load check for this product's best feasible OD today
+                if day_best_any_od is not None:
+                    sc_m, bc_m = day_best_any_od["src"], day_best_any_od["dest"]
+                    mx = eval_mixed_load_same_od(
+                        net, products, sc_m, bc_m, sells, buys, wallets_map[bc_m],
+                        INIT_CASH, CARGO_CAP, closed_edges=closed, allowed_cities=allowed,
+                    )
+                    if mx is not None:
+                        _check(mx["net_profit"] + 1e-9 >= day_best_any_od["ev"]["q_best"]["net_profit"],
+                               f"{label} {scope} day {day} {pid}: mixed underperformed single")
+                        if pid in mx["cargo"] and len(mx["cargo"]) >= 2:
+                            st["mixed_included_days"] += 1
+                            st["mixed_contrib_sum"] += mx["per_item_contrib"][pid]
 
     if verify_119_anchors and label == "F2":
         _check(raw_pair_days_global["PR028"] == 837, f"F2 PR028 raw_pos anchor mismatch: {raw_pair_days_global['PR028']} != 837")
@@ -972,10 +1073,13 @@ def analyze_snapshots(
                 "days_net_pos_roundtrip": st["days_net_pos_roundtrip"],
                 "days_target_oneway": st["days_target_oneway"],
                 "days_target_roundtrip": st["days_target_roundtrip"],
+                "mixed_included_days": st["mixed_included_days"],
+                "mixed_contrib_sum": _r4(st["mixed_contrib_sum"]),
             }
             if bo is not None:
                 ev = bo["ev"]
                 qb = ev["q_best"]
+                qmax = ev["q_max"]
                 q1 = ev["q1"]
                 row.update({
                     "best_ow_day": bo["day"],
@@ -984,6 +1088,8 @@ def analyze_snapshots(
                     "best_ow_hops": "adj" if qb["hops"] == 1 else f"multi_{qb['hops']}",
                     "best_ow_days": qb["days"],
                     "best_ow_q1_profit": _r4(q1["net_profit"]) if q1 else "NA",
+                    "best_ow_qmax_qty": qmax["qty"],
+                    "best_ow_qmax_profit": _r4(qmax["net_profit"]),
                     "best_ow_qty": qb["qty"],
                     "best_ow_used_cap": qb["used"],
                     "best_ow_bind": ev["bind_at_max"],
@@ -1041,6 +1147,7 @@ def analyze_snapshots(
                 row.update({
                     "best_ow_day": "NA", "best_ow_src": "NA", "best_ow_dest": "NA",
                     "best_ow_hops": "NA", "best_ow_days": "NA", "best_ow_q1_profit": "NA",
+                    "best_ow_qmax_qty": "NA", "best_ow_qmax_profit": "NA",
                     "best_ow_qty": "NA", "best_ow_used_cap": "NA", "best_ow_bind": "NA",
                     "best_ow_profit": "NA", "best_ow_profit_per_day": "NA",
                     "best_ow_rt_profit": "NA", "best_ow_req_sell_price": "NA",
@@ -1146,22 +1253,118 @@ def run_self_test() -> None:
     _check(net.shortest_path("RE0001", "RE0008", 0.0, frozenset(), PILTON_CITIES) is None, "should block outside Pilton")
 
     # 6. Arrival vanished / partial / itinerary conservation check
+    all_priv = {c: 500.0 for c in net.cities}
+    all_pub = {c: 0.0 for c in net.cities}
     s119 = {
         "book": {"RE0001/free/P1/sell": [1, 5, 10.0, 119], "RE0003/household/P1/buy": [2, 5, 20.0, 119]},
         "stock": {"RE0001": {"P1": [5.0, 0.0, 0.0, 5.0]}},
-        "funds": {"private": {"RE0003": 500.0}, "public": {"RE0003": 0.0}},
+        "funds": {"private": dict(all_priv), "public": dict(all_pub)},
         "blocked_edges": [],
     }
     s120_vanish = {
         "book": {},
         "stock": {},
-        "funds": {"private": {"RE0003": 500.0}, "public": {"RE0003": 0.0}},
+        "funds": {"private": dict(all_priv), "public": dict(all_pub)},
         "blocked_edges": [],
     }
     rows_it, meta_it = run_pilton_itinerary("ART", {119: s119, 120: s120_vanish}, fake_p, net, start_day=119, end_day=120)
     _check(meta_it["end_cargo_fifo_cost"] > 0 and meta_it["recon_residual"] < 1e-9, f"itinerary vanish failed: {meta_it}")
 
-    print("PR121 TRADE-VALUE CHECK SELF-TEST PASS (RT04-4.45/3.10/3.12%, 1-loss-multi-gain, cash-reserve, mixed-fixed-once, shared-wallet, pilton-boundary, vanish-itinerary-fifo)")
+    # 7. R1-1: loss tolerance must measure margin ABOVE initial 500G (profit & cash_diff separated)
+    _check(not meta_it["profit_after_1x50g_loss_ge_100g"], "R1-1: small profit must NOT pass 500+100G margin")
+    _check(not meta_it["cash_diff_after_1x50g_loss_ge_100g"], "R1-1: negative cash_diff must NOT pass 500+100G margin")
+
+    # 8. R1-2a: missing wallet MUST be rejected (no silent unlimited funds)
+    try:
+        get_wallets({"funds": {"private": {}, "public": {}}}, "RE0003")
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError("R1-2: missing wallet should raise AssertionError")
+    try:
+        eval_sale_revenue(
+            [{"purpose": "household", "qty": 1, "price": 10.0, "key": "b"}],
+            1, 0.0, {"private": math.nan, "public": 0.0},
+        )
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError("R1-2: NaN wallet should raise AssertionError")
+
+    # 9. R1-2b: existing carried cargo tax charged on (existing_used + new_used)
+    mx_no_ex = eval_mixed_load_same_od(
+        net, fake_p, "RE0001", "RE0003",
+        {("RE0001", "P1"): {"qty": 1, "price": 10.0, "key": "s1"}},
+        {("RE0003", "P1"): [{"purpose": "household", "qty": 1, "price": 30.0, "key": "b1"}]},
+        {"private": 1000.0, "public": 0.0},
+        cash=500.0, cap=40, candidate_pids=["P1"], existing_used=0,
+    )
+    mx_with_ex = eval_mixed_load_same_od(
+        net, fake_p, "RE0001", "RE0003",
+        {("RE0001", "P1"): {"qty": 1, "price": 10.0, "key": "s1"}},
+        {("RE0003", "P1"): [{"purpose": "household", "qty": 1, "price": 30.0, "key": "b1"}]},
+        {"private": 1000.0, "public": 0.0},
+        cash=500.0, cap=35, candidate_pids=["P1"], existing_used=5,
+    )
+    expected_extra_tax = 5 * 0.05 * 1.15  # rank 7 mult 1.15
+    _check(mx_no_ex is not None and mx_with_ex is not None, "R1-2 existing cargo test failed")
+    _check(abs((mx_with_ex["travel_cost"] - mx_no_ex["travel_cost"]) - expected_extra_tax) < 1e-9,
+           f"R1-2 existing cargo tax mismatch: {mx_with_ex['travel_cost'] - mx_no_ex['travel_cost']} != {expected_extra_tax}")
+
+    # 10. R1-2c: multi-product shared buyer wallet carryover in sell_carried_here
+    s119_mp = {
+        "book": {
+            "RE0001/free/P1/sell": [1, 1, 10.0, 119],
+            "RE0001/free/P2/sell": [2, 1, 10.0, 119],
+            "RE0003/household/P1/buy": [3, 1, 20.0, 119],
+            "RE0003/household/P2/buy": [4, 1, 20.0, 119],
+        },
+        "stock": {"RE0001": {"P1": [1.0, 0.0, 0.0, 1.0], "P2": [1.0, 0.0, 0.0, 1.0]}},
+        "funds": {"private": dict(all_priv), "public": dict(all_pub)},
+        "blocked_edges": [],
+    }
+    mp_priv = dict(all_priv)
+    mp_priv["RE0003"] = 25.0  # Wallet only covers ONE of the two 20G purchases (25G < 40G)
+    s120_mp = {
+        "book": {
+            "RE0003/household/P1/buy": [3, 1, 20.0, 120],
+            "RE0003/household/P2/buy": [4, 1, 20.0, 120],
+        },
+        "stock": {},
+        "funds": {"private": mp_priv, "public": dict(all_pub)},
+        "blocked_edges": [],
+    }
+    rows_mp, meta_mp = run_pilton_itinerary("MP_WALLET", {119: s119_mp, 120: s120_mp}, fake_p, net, start_day=119, end_day=120)
+    sells_mp = [r for r in rows_mp if r["action"] == "sell"]
+    _check(len(sells_mp) == 1, f"R1-2 shared wallet across 2 products should only sell 1, got {len(sells_mp)}")
+    _check(meta_mp["end_cargo_fifo_cost"] == 10.0 and meta_mp["recon_residual"] < 1e-9, "R1-2 shared wallet FIFO mismatch")
+
+    # 11. R1-3: long-distance high total profit (< target/day) vs short-distance lower total profit (>= target/day)
+    # Track PR002 in fake test: RE0001->RE0003 (1d) earns +10G (>= 6.67G/d), RE0001->RE0007 (2d) earns +11G (< 13.33G/d)
+    rev_prod = {"PR002": {"pid": "PR002", "name": "Wool", "size": 1, "base_price": 10.0}}
+    snap_rev = {
+        120: {
+            "book": {
+                "RE0001/free/PR002/sell": [1, 1, 10.0, 120],
+                "RE0003/household/PR002/buy": [2, 1, 25.0, 120],  # 1d, high profit/day
+                "RE0007/household/PR002/buy": [3, 1, 30.0, 120],  # 2d, higher total profit, lower profit/day
+            },
+            "stock": {"RE0001": {"PR002": [5.0, 0.0, 0.0, 5.0]}},
+            "funds": {"private": all_priv, "public": all_pub},
+            "blocked_edges": [],
+        },
+        121: {"book": {}, "stock": {}, "funds": {"private": all_priv, "public": all_pub}, "blocked_edges": []},
+        122: {"book": {}, "stock": {}, "funds": {"private": all_priv, "public": all_pub}, "blocked_edges": []},
+    }
+    # Monkeypatch minimal tracked list temporarily via local call
+    old_t = list(TRACKED_20_PIDS)
+    items_rev, _, _ = analyze_snapshots("REV", snap_rev, {**products, "PR002": rev_prod["PR002"]}, net, day_lo=120, day_hi=120, verify_119_anchors=False)
+    row_p2 = next(r for r in items_rev if r["scope"] == "pilton_7" and r["pid"] == "PR002")
+    _check(row_p2["best_ow_dest"] == "RE0007", f"expected higher total profit RE0007, got {row_p2['best_ow_dest']}")
+    _check(row_p2["days_target_oneway"] == 1, f"R1-3 reversal failed: short-dist RE0003 hit target/day but got {row_p2['days_target_oneway']}")
+    _check(len(old_t) == 20, "tracked list invariant")
+
+    print("PR121 TRADE-VALUE CHECK SELF-TEST PASS (RT04-4.45/3.10/3.12%, 1-loss-multi-gain, cash-reserve, mixed-fixed-once, shared-wallet, pilton-boundary, vanish-itinerary-fifo, R1-1-loss-base500, R1-2-existing-cargo+wallet-carryover+missing-reject, R1-3-target-daily-reversal)")
 
 
 def main() -> int:
