@@ -9,4 +9,6 @@ Q3,NPC内部の記憶価格表（stale intelの中身）,(未保存),price/qty,m
 Q3,NPC計画カート・拒否・縮小・仕入・販売・期末保有,decisions / npc / npc_lots,units / events,day 120..179,実測,0,同一荷物の取引ID結合は未実装（集計分離）
 Q4,プレイヤー商機（既存定義）,detail.public + player.cash,item-days / days,day 120..179,実測,NA,RE0001周辺3市のみ。NPC情報範囲とは別
 Q5,NPC現金収支分解・自己所有FIFO原価差,fleet.cash / npc / arrivals / events / npc_lots,G,day 120..179,実測,NA,委託荷は除外。未決済委託報酬等は別掲。現金残差<1e-6、FIFO残差<1e-6
+R1-1,注文生成時 reason 内訳 / raw / trigger / small_net / lead / window,(未保存),count / units / days,purpose_orders.prepare,未観測_NA,NA,morning.book / EOD book の 0 件から注文生成自体 0 件とは断定せず、コード上の small_lot 条件とスロット最大値から構造的制約を区別
+R1-2,RT14 配分前残高・消費内訳・中継再開消費・製鉄候補成立有無,origin_ticks / shipment.jobs / shipment.resumed / book,ticks / units,day 120..179,実測,NA,配分順の不採択理由列が未保存の日は候補または未確認(cause_unconfirmed)として扱う
 共通,日次非消費RNG / 丸め同点群内厳密順,(未保存),rng / rank,day 120..179,未観測_NA,NA,#116からの既知制約を継承（終端RNG 197902706のみ一致確認）

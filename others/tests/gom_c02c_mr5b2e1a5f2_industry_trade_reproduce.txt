@@ -17,13 +17,13 @@ PR #117　5f-2 追加診断（原料供給〜加工品交易）再現手順
    python3 -B others/tests/gom_c02c_mr5b2e1a5f2_industry_trade_check.py --self-test
    python3 -O -B others/tests/gom_c02c_mr5b2e1a5f2_industry_trade_check.py --self-test  # exit 1 期待
 
-3. 全60日診断集計（F1/F2 照合・残差検算・10 CSV 出力）
+3. 全60日診断集計（F1/F2 照合・残差検算・11 CSV 出力）
    python3 -B others/tests/gom_c02c_mr5b2e1a5f2_industry_trade_check.py \
      --run /tmp/gom_5f2_handoff/extracted \
      others/tests \
      --archive /tmp/gom_5f2_handoff/gom_5f2_handoff.tar.gz
 
-4. 再現性確認（2回実行・全10 CSV SHA-256 完全一致）
+4. 再現性確認（2回実行・全11 CSV SHA-256 完全一致）
    mkdir -p /tmp/gom_pr117_recheck
    python3 -B others/tests/gom_c02c_mr5b2e1a5f2_industry_trade_check.py \
      --run /tmp/gom_5f2_handoff/extracted /tmp/gom_pr117_recheck
@@ -31,12 +31,13 @@ PR #117　5f-2 追加診断（原料供給〜加工品交易）再現手順
      <(cd others/tests && sha256sum gom_c02c_mr5b2e1a5f2_industry_trade_*.csv | sort) \
      <(cd /tmp/gom_pr117_recheck && sha256sum gom_c02c_mr5b2e1a5f2_industry_trade_*.csv | sort)
 
-5. 生成 CSV SHA-256（再現確認済み）
-   ff89144719d96cf6fcc7d20320c9f31dd17ef6a2afd774784f7eca472094d523  gom_c02c_mr5b2e1a5f2_industry_trade_coal_trace.csv
+5. 生成 CSV SHA-256（R1 再現確認済み）
+   c6585c40b3fdbc1d9999965073fc3d3acc5c5dfbe6f563c452f64e2501f8d38d  gom_c02c_mr5b2e1a5f2_industry_trade_coal_trace.csv
    0eaa0852f69c3bcdee7d9805406391532ecc4c815a84e704c25c4759b047fe38  gom_c02c_mr5b2e1a5f2_industry_trade_funnel.csv
    dadbe695edcb1d6b57cc47ab02af39730472ef2d9449f1563e0b2906c7926c  gom_c02c_mr5b2e1a5f2_industry_trade_funnel_focus.csv
+   8841b4a9a8fc8561631ec942382ccd088dfbb3450f892fce14bece044b215796  gom_c02c_mr5b2e1a5f2_industry_trade_maint_audit.csv
    5f5e3a40f466d572cc710bd3c4467f5c7f528f02c693bb2e26a928cf7f94a704  gom_c02c_mr5b2e1a5f2_industry_trade_npc_pnl.csv
-   9b4e7eed6c87d095471a0dadd734a02808dfd6009146d4aad68e4d40e69cd22f  gom_c02c_mr5b2e1a5f2_industry_trade_observables.csv
+   783e3361de8c68a286c779d75356ffdcfa30d3429731a03f479aac6e58bf10ce  gom_c02c_mr5b2e1a5f2_industry_trade_observables.csv
    3cfd526c31dacf1b8f45556301572908e8210c14bae9ac65837804c87a53a482  gom_c02c_mr5b2e1a5f2_industry_trade_opportunities.csv
    88de65b4a4a6dd38200076c43373281c4bed3c758a80ccc8d734219ea8599f3d  gom_c02c_mr5b2e1a5f2_industry_trade_re0016_inputs.csv
    61adc5e05ad9a66cd49bc27fa6b4c63e3fd3ab39025ca5db9b46e381da19d2be  gom_c02c_mr5b2e1a5f2_industry_trade_smith.csv

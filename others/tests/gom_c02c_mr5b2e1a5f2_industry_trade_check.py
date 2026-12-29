@@ -186,6 +186,36 @@ def classify_re0016_arrival_purpose(purpose: str) -> str:
     return "other"
 
 
+def classify_coal_bound_day(
+    sur14: float,
+    sur01: float,
+    bg_iron: int,
+    buy_iron: int,
+    sell_14: int,
+    pre_alloc_ticks: int,
+    close_ticks: int,
+    ship_non_iron_ticks: int,
+    resume_ticks: int,
+    cost_ticks: int = 80,
+) -> str:
+    """Classifies a RE0016 IRON coal-bound day without overclaiming rt14_capacity_short from closing<80 alone."""
+    if sur14 < 1.0 and sur01 < 1.0:
+        return "source_shortage"
+    if bg_iron > 0:
+        return "in_transit_or_waiting_delay"
+    if buy_iron < 1:
+        return "no_open_iron_buy_order"
+    if sell_14 < 1:
+        return "no_open_re0014_sell_order"
+    if pre_alloc_ticks < cost_ticks:
+        return "rt14_pre_alloc_short_candidate"
+    if close_ticks < cost_ticks and resume_ticks > 0 and ship_non_iron_ticks == 0:
+        return "rt14_resume_consumed_candidate"
+    if close_ticks < cost_ticks and (ship_non_iron_ticks > 0 or resume_ticks > 0):
+        return "same_product_competition_or_capacity_candidate"
+    return "cause_unconfirmed"
+
+
 def sum_self_owned_fifo_cost(npc_lots: dict, actor: str) -> float:
     """Sums FIFO cost of NPC self-owned cargo ONLY (delegated carrier/relay cargo is excluded)."""
     total = 0.0
@@ -408,6 +438,24 @@ def analyze_run(label: str, jp: Path, masters: dict) -> dict:
     npc_pair_bought: Counter = Counter()  # (dest, pid) -> qty bought when player dest matches
     npc_pair_plan_days: Counter = Counter()
 
+    # R1-1 maintenance diagnostics (PR057/PR088)
+    maint_diag = {
+        pid: {
+            "morning_buy_open": 0,
+            "eod_buy_open": 0,
+            "slot_count_day179": 0,
+            "slot_max_unmet": 0.0,
+            "slot_proj90_max": 0.0,
+            "slot_proj90_ge1_city_days": 0,
+            "city_unmet_max": 0.0,
+            "city_unmet_ge1_city_days": 0,
+            "city_proj90_net_ge1_city_days": 0,
+            "city_proj90_net_ge1_cities": set(),
+            "day179_unmet_sum": 0.0,
+        }
+        for pid in ("PR057", "PR088")
+    }
+
     with jp.open(encoding="utf-8") as f:
         header = json.loads(next(f))
         _check(header["seed"] == EXPECTED_SEED, f"{label}: seed mismatch")
@@ -573,23 +621,50 @@ def analyze_run(label: str, jp: Path, masters: dict) -> dict:
                 bg_other = sum(j["quantity"] for j in r["bg"].values() if j["pid"] == "PR053" and j["dest"] == "RE0016" and j["purpose"] != IRON_PURPOSE)
                 arr_iron = sum(arr_by_pid_purp_ch["PR053"]["IRON"].values())
                 arr_other = sum(sum(v.values()) for pk, v in arr_by_pid_purp_ch["PR053"].items() if pk != "IRON")
-                rt14_keys = {k: v for k, v in r["origin_ticks"].items() if k.startswith("RT14|RE0014") and (label == "F1" or k.endswith("|PR053"))}
-                rt14_closing = sum(int(v["closing"]) for v in rt14_keys.values())
-                rt14_used = sum(int(v["used"]) for v in rt14_keys.values())
 
-                # Cause classification
-                if sur14 < 1.0 and sur01 < 1.0:
-                    cause = "source_shortage"
-                elif bg_iron > 0:
-                    cause = "in_transit_or_waiting_delay"
-                elif buy_iron < 1:
-                    cause = "no_open_iron_buy_order"
-                elif rt14_closing < 80 and sell_14 >= 1:
-                    cause = "rt14_capacity_short"
-                elif sent_other_14 > 0 or bg_other > 0:
-                    cause = "allocated_to_non_iron_same_city"
-                else:
-                    cause = "unpicked_or_price_other"
+                rt14_keys = {k: v for k, v in r["origin_ticks"].items() if k.startswith("RT14|RE0014") and (label == "F1" or k.endswith("|PR053"))}
+                rt14_prev = sum(int(v["prev"]) for v in rt14_keys.values())
+                rt14_added = sum(int(v["added"]) for v in rt14_keys.values())
+                rt14_overflow = sum(int(v["overflow"]) for v in rt14_keys.values())
+                rt14_pre_alloc = rt14_prev + rt14_added - rt14_overflow
+                rt14_used = sum(int(v["used"]) for v in rt14_keys.values())
+                rt14_closing = sum(int(v["closing"]) for v in rt14_keys.values())
+
+                # Exact consumption breakdown on RT14|RE0014 (and PR053 key in F2)
+                ship_rt14_non_iron_ticks = 0
+                ship_rt14_items: list[str] = []
+                for j in s["jobs"]:
+                    if j["src"] == "RE0014" and j["path"]["edges"][0] == "RT14":
+                        if label == "F2" and j["pid"] != "PR053":
+                            continue
+                        tks = int(j["size"]) * 16
+                        ship_rt14_items.append(f"{j['pid']}:{j['purpose']}->{j['dest']}({tks}t)")
+                        if not (j["pid"] == "PR053" and j["dest"] == "RE0016" and j["purpose"] == IRON_PURPOSE):
+                            ship_rt14_non_iron_ticks += tks
+                resume_rt14_ticks = 0
+                resume_rt14_items: list[str] = []
+                for jid in s["resumed"]:
+                    pj = prev["bg"].get(str(jid))
+                    if pj and pj["src"] == "RE0014" and pj["path"]["edges"][pj["index"]] == "RT14":
+                        if label == "F2" and pj["pid"] != "PR053":
+                            continue
+                        tks = int(pj["size"]) * 16
+                        resume_rt14_ticks += tks
+                        resume_rt14_items.append(f"{pj['pid']}:{pj['purpose']}->{pj['dest']}({tks}t)")
+
+                # R1-2: classify without overclaiming rt14_capacity_short from closing<80 alone
+                cause = classify_coal_bound_day(
+                    sur14=sur14,
+                    sur01=sur01,
+                    bg_iron=bg_iron,
+                    buy_iron=buy_iron,
+                    sell_14=sell_14,
+                    pre_alloc_ticks=rt14_pre_alloc,
+                    close_ticks=rt14_closing,
+                    ship_non_iron_ticks=ship_rt14_non_iron_ticks,
+                    resume_ticks=resume_rt14_ticks,
+                    cost_ticks=80,
+                )
                 coal_trace_rows.append({
                     "label": label, "day": day, "bind": ibkey,
                     "iron_desired": _r6(iron_rec.get("desired", 0.0)),
@@ -612,6 +687,7 @@ def analyze_run(label: str, jp: Path, masters: dict) -> dict:
                     "prev_buy_tin": buy_tin,
                     "prev_buy_cop": buy_cop,
                     "prev_buy_hh": buy_hh,
+                    "iron_candidate_eligible": int(buy_iron >= 1 and sell_14 >= 1 and sur14 >= 1.0),
                     "sent_iron_14": sent_iron_14,
                     "sent_other_14": sent_other_14,
                     "sent_iron_01": sent_iron_01,
@@ -619,8 +695,16 @@ def analyze_run(label: str, jp: Path, masters: dict) -> dict:
                     "bg_end_other": bg_other,
                     "arr_iron": arr_iron,
                     "arr_other": arr_other,
+                    "rt14_prev_ticks": rt14_prev,
+                    "rt14_added_ticks": rt14_added,
+                    "rt14_overflow_ticks": rt14_overflow,
+                    "rt14_pre_alloc_ticks": rt14_pre_alloc,
                     "rt14_used_ticks": rt14_used,
+                    "rt14_resume_ticks": resume_rt14_ticks,
+                    "rt14_ship_non_iron_ticks": ship_rt14_non_iron_ticks,
                     "rt14_close_ticks": rt14_closing,
+                    "rt14_ship_detail": ";".join(ship_rt14_items) if ship_rt14_items else "none",
+                    "rt14_resume_detail": ";".join(resume_rt14_items) if resume_rt14_items else "none",
                     "cause_tag": cause,
                 })
 
@@ -662,6 +746,54 @@ def analyze_run(label: str, jp: Path, masters: dict) -> dict:
                 "pr088_close": float(fr88.get("closing", 0.0)),
                 "pr088_surplus": sur88,
             })
+
+            # R1-1: PR057/PR088 maintenance order-path diagnostics (morning.book vs EOD book + slot vs city 90d projection)
+            for mk in (r.get("morning") or {}).get("book") or {}:
+                if "/PR057/buy" in mk:
+                    maint_diag["PR057"]["morning_buy_open"] += 1
+                elif "/PR088/buy" in mk:
+                    maint_diag["PR088"]["morning_buy_open"] += 1
+            for mk in r["book"]:
+                if "/PR057/buy" in mk:
+                    maint_diag["PR057"]["eod_buy_open"] += 1
+                elif "/PR088/buy" in mk:
+                    maint_diag["PR088"]["eod_buy_open"] += 1
+            by_cp_m: dict[tuple[str, str], list[dict]] = defaultdict(list)
+            for mkey, mv in (r["detail"]["industry"].get("maintenance") or {}).items():
+                parts = mkey.split(":")
+                if len(parts) >= 3 and parts[2] in ("PR057", "PR088"):
+                    by_cp_m[(parts[0], parts[2])].append(mv)
+            for (mc, mp), items in by_cp_m.items():
+                md = maint_diag[mp]
+                tot_unmet = sum(float(mv["unmet"]) for mv in items)
+                if tot_unmet > md["city_unmet_max"]:
+                    md["city_unmet_max"] = tot_unmet
+                if tot_unmet >= 1.0 - 1e-9:
+                    md["city_unmet_ge1_city_days"] += 1
+                if day == 179:
+                    md["slot_count_day179"] += len(items)
+                    md["day179_unmet_sum"] += tot_unmet
+                free_m, _pm, _phm, _sm = _surplus(r, mc, mp)
+                tot_proj90 = 0.0
+                for mv in items:
+                    um = float(mv["unmet"])
+                    if um > md["slot_max_unmet"]:
+                        md["slot_max_unmet"] = um
+                    nd = int(mv["next_due_day"])
+                    cnt90 = 0
+                    cur = nd
+                    while cur <= day + 90:
+                        cnt90 += 1
+                        cur += 30
+                    sp90 = float(mv["remaining"]) + cnt90 * float(mv["cycle_required"])
+                    if sp90 > md["slot_proj90_max"]:
+                        md["slot_proj90_max"] = sp90
+                    if sp90 >= 1.0 - 1e-9:
+                        md["slot_proj90_ge1_city_days"] += 1
+                    tot_proj90 += sp90
+                if (tot_proj90 - free_m) >= 1.0 - 1e-9:
+                    md["city_proj90_net_ge1_city_days"] += 1
+                    md["city_proj90_net_ge1_cities"].add(mc)
 
             # 3) Processed goods funnel (all 52 processed goods + PR053 in focus)
             bk = r["book"]
@@ -936,6 +1068,7 @@ def analyze_run(label: str, jp: Path, masters: dict) -> dict:
         "npc_pair_plan_days": dict(npc_pair_plan_days),
         "staple_daily": staple_daily,
         "city_staple_daily": city_staple_daily,
+        "maint_diag": maint_diag,
     }
 
 
@@ -1336,9 +1469,37 @@ def write_reports(results: dict[str, dict], u0b_meta: dict[str, dict], masters: 
         {"question": "Q3", "metric": "NPC計画カート・拒否・縮小・仕入・販売・期末保有", "source_column": "decisions / npc / npc_lots", "unit": "units / events", "timing": "day 120..179", "status": "実測", "missing_handling": "0", "limitation": "同一荷物の取引ID結合は未実装（集計分離）"},
         {"question": "Q4", "metric": "プレイヤー商機（既存定義）", "source_column": "detail.public + player.cash", "unit": "item-days / days", "timing": "day 120..179", "status": "実測", "missing_handling": "NA", "limitation": "RE0001周辺3市のみ。NPC情報範囲とは別"},
         {"question": "Q5", "metric": "NPC現金収支分解・自己所有FIFO原価差", "source_column": "fleet.cash / npc / arrivals / events / npc_lots", "unit": "G", "timing": "day 120..179", "status": "実測", "missing_handling": "NA", "limitation": "委託荷は除外。未決済委託報酬等は別掲。現金残差<1e-6、FIFO残差<1e-6"},
+        {"question": "R1-1", "metric": "注文生成時 reason 内訳 / raw / trigger / small_net / lead / window", "source_column": "(未保存)", "unit": "count / units / days", "timing": "purpose_orders.prepare", "status": "未観測_NA", "missing_handling": "NA", "limitation": "morning.book / EOD book の 0 件から注文生成自体 0 件とは断定せず、コード上の small_lot 条件とスロット最大値から構造的制約を区別"},
+        {"question": "R1-2", "metric": "RT14 配分前残高・消費内訳・中継再開消費・製鉄候補成立有無", "source_column": "origin_ticks / shipment.jobs / shipment.resumed / book", "unit": "ticks / units", "timing": "day 120..179", "status": "実測", "missing_handling": "NA", "limitation": "配分順の不採択理由列が未保存の日は候補または未確認(cause_unconfirmed)として扱う"},
         {"question": "共通", "metric": "日次非消費RNG / 丸め同点群内厳密順", "source_column": "(未保存)", "unit": "rng / rank", "timing": "day 120..179", "status": "未観測_NA", "missing_handling": "NA", "limitation": "#116からの既知制約を継承（終端RNG 197902706のみ一致確認）"},
     ]
     _save_csv(out_dir / f"{prefix}observables.csv", obs_rows)
+
+    # 10. R1-1 Maintenance order-path diagnostic summary (PR057 / PR088)
+    maint_rows = []
+    for label in ("F1", "F2"):
+        md_all = results[label]["maint_diag"]
+        for pid in ("PR057", "PR088"):
+            md = md_all[pid]
+            maint_rows.append({
+                "label": label,
+                "pid": pid,
+                "morning_buy_open_60d": md["morning_buy_open"],
+                "eod_buy_open_60d": md["eod_buy_open"],
+                "order_gen_reason_log": "NA",
+                "small_lot_window_days": 90,
+                "slot_count_day179": md["slot_count_day179"],
+                "day179_unmet_sum": _r4(md["day179_unmet_sum"]),
+                "slot_max_unmet_60d": _r4(md["slot_max_unmet"]),
+                "slot_proj90_max_60d": _r4(md["slot_proj90_max"]),
+                "slot_proj90_ge1_slot_days_60d": md["slot_proj90_ge1_city_days"],
+                "city_unmet_max_60d": _r4(md["city_unmet_max"]),
+                "city_unmet_ge1_city_days_60d": md["city_unmet_ge1_city_days"],
+                "city_proj90_net_ge1_city_days_60d": md["city_proj90_net_ge1_city_days"],
+                "city_proj90_net_ge1_unique_cities": len(md["city_proj90_net_ge1_cities"]),
+                "note": "slot_unit_cannot_reach_1_within_90d_small_lot_window" if md["slot_proj90_ge1_city_days"] == 0 else "check_slot_triggers",
+            })
+    _save_csv(out_dir / f"{prefix}maint_audit.csv", maint_rows)
 
 
 def run_self_test() -> None:
@@ -1390,7 +1551,17 @@ def run_self_test() -> None:
     # 7. Missing value formatting keeps NA distinct from 0
     _check(_r6(None) == "NA" and _r6(math.nan) == "NA" and _r6(0.0) == 0.0, "NA vs 0 formatting failed")
 
-    print("5f2 INDUSTRY-TRADE CHECK SELF-TEST PASS (day-seq, purpose-sep, delegated-excl, cash/fifo-recon, double-fee, relay-legs, opp-streak, NA-vs-0)")
+    # 8. R1-2 coal-bound day classifier regression tests (must NOT overclaim rt14_capacity_short from closing<80 alone)
+    _check(classify_coal_bound_day(0.5, 0.5, 0, 3, 0, 80, 0, 0, 0) == "source_shortage", "source_shortage")
+    _check(classify_coal_bound_day(37.0, 0.1, 1, 3, 37, 80, 0, 0, 0) == "in_transit_or_waiting_delay", "Day139 in_transit")
+    _check(classify_coal_bound_day(20.0, 0.8, 0, 0, 19, 80, 0, 0, 0) == "no_open_iron_buy_order", "no_buy")
+    _check(classify_coal_bound_day(20.0, 0.8, 0, 3, 0, 80, 0, 0, 0) == "no_open_re0014_sell_order", "no_sell")
+    _check(classify_coal_bound_day(20.0, 0.8, 0, 3, 19, 40, 40, 0, 0) == "rt14_pre_alloc_short_candidate", "pre_alloc_short")
+    _check(classify_coal_bound_day(20.0, 0.8, 0, 3, 19, 80, 0, 0, 80) == "rt14_resume_consumed_candidate", "resume_consumed")
+    _check(classify_coal_bound_day(20.0, 0.8, 0, 3, 19, 80, 0, 80, 0) == "same_product_competition_or_capacity_candidate", "Day125 same_product_comp")
+    _check(classify_coal_bound_day(20.0, 0.8, 0, 3, 19, 80, 0, 0, 0) == "cause_unconfirmed", "closing<80 without consumption evidence must be unconfirmed")
+
+    print("5f2 INDUSTRY-TRADE CHECK SELF-TEST PASS (day-seq, purpose-sep, delegated-excl, cash/fifo-recon, double-fee, relay-legs, opp-streak, NA-vs-0, r1-2-coal-classifier)")
 
 
 def main() -> int:

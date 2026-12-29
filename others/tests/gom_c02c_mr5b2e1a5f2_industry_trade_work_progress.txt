@@ -49,4 +49,17 @@ U3 [OK]
 
 次の作業
 - 責任者レビュー待ち（Draft維持）。
-- PR057/PR088 の保守需要 1 単位未満切り捨て（floor_v1）の設計相談を F3 より先に検討することを推奨。
+- PR057/PR088 の保守需要 1 単位未満切り捨て（small_lot 90日窓でも個別スロット未達）の設計相談を F3 より先に検討することを推奨。
+
+レビュー R1 対応（対象SHA 2e5b5876163893c2b6439f3959854396da1ff1c3、追加Godot起動0・経済更新0）
+- R1-1 [OK]: purpose_order_demand.gd / purpose_order_forecast.gd / local_supply.gd / purpose_orders.gd を確認。
+  - small_lot 救済（small_days=90, small_net>=1.0-EPS）を考慮しても、PR057/PR088 の個別スロット90日累計最大は 0.96 / 0.48（slot_proj90_ge1_slot_days_60d=0）。
+  - morning.book / EOD book とも 0 件だが、注文生成時 reason/raw/trigger/small_net は未保存（NA）のため生成自体 0 件とは断定せず。
+  - 都市×商品単位の90日累計（proj90-free>=1.0）参考集計を maint_audit.csv に追加: PR057 18都市・1,017市日 / PR088 1都市（RE0014）・11市日（F1/F2 共通）。
+- R1-2 [OK]: classify_coal_bound_day を実装し、closing<80 のみで rt14_capacity_short と断定する判定を廃止。
+  - 配分前残高（prev+added-overflow）・当日消費明細・中継再開消費・製鉄候補成立有無・輸送中/待機中を coal_trace.csv に記録。
+  - F1 25日: pre_alloc_short_candidate 13 / same_product_competition_or_capacity_candidate 9 / in_transit_or_waiting_delay 3。
+  - F2 37日: pre_alloc_short_candidate 20 / same_product_competition_or_capacity_candidate 13 / in_transit_or_waiting_delay 4。
+  - Day125（同一商品他用途競合候補）・Day126（配分前不足候補）・Day139（出荷済・到着待ち）を確認。--self-test に全分岐回帰試験（消費証拠なし closing<80 を cause_unconfirmed とする検査含む）を追加。
+- 再現性: --self-test OK、python3 -O 拒否 OK、2回実行で全11 CSV SHA-256 完全一致。既存8 CSV は SHA-256 不変。
+- 変更範囲: others/tests/gom_c02c_mr5b2e1a5f2_industry_trade_* のみ（15ファイル）。Draft維持、main未マージ。
