@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://japrgjjdkv0f"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2b_carrier_search/quote_order_sample.npc.translation", "res://others/tests/gom_c02b2b_carrier_search/quote_order_sample.city.translation", "res://others/tests/gom_c02b2b_carrier_search/quote_order_sample.via.translation", "res://others/tests/gom_c02b2b_carrier_search/quote_order_sample.target.translation", "res://others/tests/gom_c02b2b_carrier_search/quote_order_sample.delivery.translation", "res://others/tests/gom_c02b2b_carrier_search/quote_order_sample.quoted.translation", "res://others/tests/gom_c02b2b_carrier_search/quote_order_sample.result.translation"]
+
+source_file="res://others/tests/gom_c02b2b_carrier_search/quote_order_sample.csv"
+dest_files=["res://others/tests/gom_c02b2b_carrier_search/quote_order_sample.npc.translation", "res://others/tests/gom_c02b2b_carrier_search/quote_order_sample.city.translation", "res://others/tests/gom_c02b2b_carrier_search/quote_order_sample.via.translation", "res://others/tests/gom_c02b2b_carrier_search/quote_order_sample.target.translation", "res://others/tests/gom_c02b2b_carrier_search/quote_order_sample.delivery.translation", "res://others/tests/gom_c02b2b_carrier_search/quote_order_sample.quoted.translation", "res://others/tests/gom_c02b2b_carrier_search/quote_order_sample.result.translation"]
+
+[params]
+
+compress=true
+delimiter=0

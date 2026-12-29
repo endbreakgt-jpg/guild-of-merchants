@@ -1,0 +1,451 @@
+run,npc,city,start,last_hold,end,holds,outcome,right_censored,initial_slots,later_slots,capacity_improved,observed_events,other_npc_jobs_on_quoted_orders,same_order_loaded,extra_products_with_same_order,stay_paid_during_hold_days,orders
+S0P2,NPC01,RE0019,376,377,378,2,loaded,0,1,1.0,0,departure limit,1,1,0,1.0,79
+S0P2,NPC03,RE0010,148,148,149,1,loaded,0,1,3.0,1,departure nonnegative,0,1,0,0,92
+S0P2,NPC03,RE0013,184,185,186,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,463
+S0P2,NPC03,RE0012,249,250,251,2,empty,0,1,0.0,0,departure no_candidate,1,0,0,1.0,893
+S0P2,NPC03,RE0012,295,295,296,1,empty,0,1,0.0,0,departure,0,0,0,0,1133
+S0P2,NPC03,RE0020,342,343,344,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,154
+S0P2,NPC03,RE0019,415,415,416,1,loaded,0,1,2.0,1,departure nonnegative,1,1,0,0,79
+S0P2,NPC03,RE0019,420,421,422,2,loaded,0,1,2.0,1,departure limit,0,1,0,1.0,79
+S0P2,NPC05,RE0013,174,175,176,2,loaded,0,1,2.0,1,departure nonnegative,0,1,0,1.0,410 463
+S0P2,NPC05,RE0013,184,185,186,2,empty,0,1,0.0,0,departure no_candidate,1,0,0,1.0,463
+S0P2,NPC05,RE0020,199,199,200,1,loaded,0,1,1.0,0,departure,0,0,0,0,633
+S0P2,NPC05,RE0021,213,213,214,1,empty,0,1,0.0,0,departure no_candidate,1,0,0,0,577
+S0P2,NPC05,RE0020,248,249,250,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,762
+S0P2,NPC05,RE0020,254,254,255,1,loaded,0,2,3.0,1,departure exception,0,1,0,0,762
+S0P2,NPC05,RE0020,261,261,262,1,loaded,0,1,1.0,0,departure,0,0,0,0,974
+S0P2,NPC05,RE0022,283,283,284,1,empty,0,1,0.0,0,departure no_candidate,1,0,0,0,1068
+S0P2,NPC05,RE0013,286,286,287,1,empty,0,1,0.0,0,departure no_candidate,0,0,0,0,1083
+S0P2,NPC05,RE0002,418,419,420,2,loaded,0,2,1.0,0,departure limit,1,0,0,1.0,1608
+S0P2,NPC07,RE0016,128,128,131,1,empty,0,1,0.0,0,departure no_candidate,0,0,0,0,131
+S0P2,NPC07,RE0024,141,141,142,1,loaded,0,1,3.0,1,departure nonnegative,0,1,0,0,52
+S0P2,NPC07,RE0011,151,152,153,2,loaded,0,1,1.0,0,departure limit,0,0,0,1.0,278
+S0P2,NPC07,RE0002,186,187,188,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,525
+S0P2,NPC07,RE0013,216,216,217,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0,629
+S0P2,NPC07,RE0020,245,246,247,2,loaded,0,1,1.0,0,departure limit,0,0,0,2.0,887
+S0P2,NPC07,RE0020,253,254,255,2,loaded,0,2,1.0,0,departure no_candidate,1,0,0,1.0,762
+S0P2,NPC07,RE0020,261,261,262,1,empty,0,1,0.0,0,departure,0,0,0,0,974
+S0P2,NPC07,RE0020,343,344,345,2,loaded,0,1,1.0,0,departure exception,1,0,0,1.0,154
+S0P2,NPC07,RE0019,414,415,416,2,loaded,0,1,1.0,0,departure limit,1,1,0,1.0,79
+S0P2,NPC07,RE0017,427,428,429,2,loaded,0,1,1.0,0,departure limit,0,1,0,2.0,564
+S0P2,NPC07,RE0019,445,445,446,1,loaded,0,2,2.0,0,departure nonnegative,0,1,0,0,79
+S0P2,NPC08,RE0024,124,124,125,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,1.0,52
+S0P2,NPC08,RE0020,199,199,200,1,empty,0,1,0.0,0,departure,0,0,0,0,633
+S0P2,NPC08,RE0020,206,207,208,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,690
+S0P2,NPC08,RE0021,211,212,213,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,577
+S0P2,NPC08,RE0012,248,249,250,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,893
+S0P2,NPC08,RE0013,263,263,264,1,loaded,0,1,1.0,0,departure exception,0,0,0,0,688
+S0P2,NPC08,RE0020,287,288,289,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,1071
+S0P2,NPC08,RE0015,298,298,299,1,loaded,0,1,5.0,1,departure exception,0,0,0,0,1040
+S0P2,NPC08,RE0024,309,310,311,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,1201
+S0P2,NPC08,RE0001,375,375,376,1,loaded,0,1,2.0,1,departure exception,0,1,1,0,4
+S0P2,NPC09,RE0010,128,128,129,1,loaded,0,1,3.0,1,departure nonnegative,0,1,0,0,92
+S0P2,NPC09,RE0002,153,154,155,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,306
+S0P2,NPC09,RE0007,170,171,172,2,loaded,0,1,1.0,0,departure limit,0,1,0,2.0,38
+S0P2,NPC09,RE0002,186,187,188,2,loaded,0,2,1.0,0,departure no_candidate,1,0,0,1.0,525
+S0P2,NPC09,RE0006,213,213,214,1,loaded,0,2,14.0,1,departure,0,0,0,0,58
+S0P2,NPC09,RE0002,221,221,222,1,empty,0,2,0.0,0,departure,0,0,0,0,738
+S0P2,NPC09,RE0002,224,224,225,1,loaded,0,2,2.0,0,departure exception,0,1,0,0,738
+S0P2,NPC09,RE0002,252,253,254,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,922
+S0P2,NPC09,RE0002,270,271,272,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,1006
+S0P2,NPC09,RE0002,319,320,321,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1237
+S0P2,NPC09,RE0002,351,352,353,2,loaded,0,2,4.0,1,departure exception,0,1,1,1.0,1370
+S0P2,NPC09,RE0006,362,363,364,2,loaded,0,1,2.0,1,departure nonnegative,0,1,1,1.0,58
+S0P2,NPC09,RE0007,375,375,380,1,empty,0,1,0.0,0,departure no_candidate,0,0,0,1.0,1429
+S0P2,NPC09,RE0002,384,385,386,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1487
+S0P2,NPC09,RE0002,417,418,419,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1608
+S0P2,NPC09,RE0002,449,449,450,1,empty,0,2,0.0,0,departure,0,0,0,0,1718
+S0P2,NPC09,RE0002,454,455,456,2,loaded,0,2,2.0,0,departure exception,0,1,0,1.0,1718
+S0P2,NPC09,RE0009,470,470,471,1,loaded,0,1,1.0,0,departure exception,0,1,0,0,135
+S0P3,NPC01,RE0013,178,178,179,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0,409
+S0P3,NPC01,RE0013,216,216,217,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0,654
+S0P3,NPC01,RE0015,273,273,274,1,loaded,0,1,5.0,1,departure nonnegative,0,0,0,0,1037
+S0P3,NPC01,RE0021,296,296,297,1,empty,0,1,0.0,0,departure no_candidate,0,0,0,0,1181
+S0P3,NPC01,RE0020,326,326,327,1,loaded,0,2,3.0,1,departure exception,0,1,1,0,154
+S0P3,NPC01,RE0014,422,422,423,1,empty,0,1,0.0,0,departure no_candidate,0,0,0,0,1764
+S0P3,NPC01,RE0004,462,462,463,1,loaded,0,2,1.0,0,departure exception,0,1,0,0,64
+S0P3,NPC03,RE0010,148,148,149,1,loaded,0,1,3.0,1,departure nonnegative,0,1,0,0,92
+S0P3,NPC03,RE0006,167,167,168,1,loaded,0,1,2.0,1,departure nonnegative,0,0,0,0,421
+S0P3,NPC03,RE0004,181,181,182,1,loaded,0,2,1.0,0,departure exception,1,0,0,0,56
+S0P3,NPC03,RE0007,195,196,197,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,38
+S0P3,NPC03,RE0007,220,220,221,1,loaded,0,1,2.0,1,departure exception,0,1,1,0,38
+S0P3,NPC03,RE0013,248,248,249,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0,884
+S0P3,NPC03,RE0006,371,371,372,1,loaded,0,2,3.0,1,departure,1,0,0,0,65
+S0P3,NPC03,RE0020,420,421,422,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,1758
+S0P3,NPC03,RE0018,447,448,449,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,1841
+S0P3,NPC05,RE0024,206,207,208,2,loaded,0,1,3.0,1,departure nonnegative,0,1,0,1.0,52
+S0P3,NPC05,RE0013,227,228,229,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,769
+S0P3,NPC05,RE0020,249,250,251,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,933
+S0P3,NPC05,RE0002,286,286,287,1,empty,0,2,0.0,0,departure no_candidate,1,0,0,0,1122
+S0P3,NPC05,RE0004,331,331,332,1,loaded,0,1,4.0,1,departure exception,0,1,1,0,56
+S0P3,NPC05,RE0001,336,336,337,1,loaded,0,1,2.0,1,departure nonnegative,1,1,0,0,124
+S0P3,NPC07,RE0016,128,128,131,1,empty,0,1,0.0,0,departure no_candidate,0,0,0,0,131
+S0P3,NPC07,RE0024,141,141,142,1,loaded,0,1,3.0,1,departure nonnegative,0,1,0,0,52
+S0P3,NPC07,RE0011,151,152,153,2,loaded,0,1,1.0,0,departure limit,0,0,0,1.0,278
+S0P3,NPC07,RE0004,179,180,181,2,loaded,0,1,2.0,1,departure limit,0,1,0,1.0,56
+S0P3,NPC07,RE0002,205,206,207,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,665
+S0P3,NPC07,RE0002,222,223,224,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,771
+S0P3,NPC07,RE0002,284,284,285,1,empty,0,2,0.0,0,departure,0,0,0,0,1122
+S0P3,NPC07,RE0006,346,346,347,1,loaded,0,1,2.0,1,departure nonnegative,1,1,1,0,65
+S0P3,NPC07,RE0002,352,353,354,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1430
+S0P3,NPC07,RE0002,386,387,388,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1587
+S0P3,NPC07,RE0007,469,469,470,1,loaded,0,1,2.0,1,departure exception,0,0,0,0,1912
+S0P3,NPC08,RE0024,124,124,125,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,1.0,52
+S0P3,NPC08,RE0007,170,171,172,2,empty,0,1,0.0,0,departure,0,0,0,2.0,38
+S0P3,NPC08,RE0006,213,214,215,2,loaded,0,1,2.0,1,departure,0,0,0,1.0,58 65
+S0P3,NPC08,RE0002,284,285,286,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1122
+S0P3,NPC08,RE0001,294,294,295,1,empty,0,1,0.0,0,departure,0,0,0,0,124
+S0P3,NPC08,RE0001,303,303,304,1,loaded,0,1,2.0,1,departure nonnegative,1,1,0,0,124
+S0P3,NPC08,RE0001,323,323,324,1,loaded,0,1,4.0,1,departure nonnegative,0,0,0,0,124
+S0P3,NPC08,RE0006,371,371,372,1,loaded,0,2,3.0,1,departure nonnegative,0,1,1,0,65
+S0P3,NPC08,RE0006,406,407,408,2,loaded,0,1,2.0,1,departure nonnegative,0,0,0,1.0,58
+S0P3,NPC08,RE0001,430,430,431,1,empty,0,1,0.0,0,departure,0,0,0,0,1785
+S0P3,NPC08,RE0002,448,449,450,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1849
+S0P3,NPC08,RE0006,469,470,471,2,loaded,0,2,2.0,0,departure exception,0,1,1,1.0,58
+S0P3,NPC09,RE0010,128,128,129,1,loaded,0,1,3.0,1,departure nonnegative,0,1,0,0,92
+S0P3,NPC09,RE0002,153,154,155,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,306
+S0P3,NPC09,RE0006,189,190,191,2,loaded,0,1,1.0,0,departure exception,0,0,0,1.0,58 65
+S0P3,NPC09,RE0002,192,192,193,1,loaded,0,2,2.0,0,departure exception,0,1,0,0,524
+S0P3,NPC09,RE0007,199,200,201,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,513
+S0P3,NPC09,RE0002,205,206,207,2,empty,0,1,0.0,0,departure no_candidate,1,0,0,1.0,665
+S0P3,NPC09,RE0007,243,244,245,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,901
+S0P3,NPC09,RE0006,284,284,285,1,loaded,0,1,2.0,1,departure,0,0,0,0,65
+S0P3,NPC09,RE0004,289,289,290,1,loaded,0,2,1.0,0,departure,0,0,0,0,56
+S0P3,NPC09,RE0001,294,295,296,2,loaded,0,1,6.0,1,better_capacity departure,0,1,1,1.0,124
+S0P3,NPC09,RE0001,314,315,316,2,loaded,0,1,4.0,1,departure nonnegative,0,0,0,1.0,124
+S0P2xl,NPC01,RE0019,376,377,378,2,loaded,0,1,1.0,0,departure limit,1,1,0,1.0,79
+S0P2xl,NPC01,RE0002,485,486,487,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1823
+S0P2xl,NPC01,RE0002,507,508,509,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,1888
+S0P2xl,NPC01,RE0002,515,516,517,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1931
+S0P2xl,NPC01,RE0002,558,559,560,2,loaded,0,1,1.0,0,departure no_candidate,0,0,0,1.0,2089
+S0P2xl,NPC01,RE0017,726,727,728,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,564
+S0P2xl,NPC01,RE0006,768,769,770,2,loaded,0,2,1.0,0,departure limit,0,1,0,0.0,58
+S0P2xl,NPC01,RE0008,776,777,778,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2658
+S0P2xl,NPC01,RE0006,819,820,821,2,loaded,0,2,1.0,0,departure,0,0,0,0.0,58
+S0P2xl,NPC01,RE0004,836,837,838,2,loaded,0,1,2.0,1,departure limit,0,1,0,1.0,64
+S0P2xl,NPC01,RE0008,921,922,923,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2937
+S0P2xl,NPC01,RE0016,1021,1022,1023,2,loaded,0,1,1.0,0,departure nonnegative,1,0,0,1.0,3167
+S0P2xl,NPC01,RE0011,1041,1041,1042,1,loaded,0,1,2.0,1,departure no_candidate,1,0,0,0,3202
+S0P2xl,NPC01,RE0020,1082,1083,1084,2,loaded,0,2,2.0,0,departure limit,0,1,0,0.0,3284
+S0P2xl,NPC01,RE0020,1090,1091,1092,2,loaded,0,1,2.0,1,departure limit,0,1,0,0.0,3302
+S0P2xl,NPC01,RE0019,1124,1125,1126,2,loaded,0,2,3.0,1,departure exception,0,1,0,0.2,79
+S0P2xl,NPC01,RE0023,1278,1279,1280,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.0,246
+S0P2xl,NPC01,RE0020,1298,1299,1302,2,loaded,0,2,1.0,0,departure limit no_candidate,1,0,0,0.0,3695
+S0P2xl,NPC01,RE0016,1421,1422,1423,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,3864
+S0P2xl,NPC01,RE0017,1425,1426,1427,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,564
+S0P2xl,NPC01,RE0019,1446,1447,1448,2,loaded,0,1,1.0,0,departure limit,1,1,0,1.0,79
+S0P2xl,NPC01,RE0020,1487,1487,1488,1,empty,0,1,0.0,0,departure no_candidate,1,0,0,0,3956
+S0P2xl,NPC01,RE0019,1490,1491,1492,2,loaded,0,2,2.0,0,departure limit,0,1,0,0.0,79
+S0P2xl,NPC01,RE0019,1502,1503,1504,2,loaded,0,1,2.0,1,departure nonnegative,1,1,0,0.2,79
+S0P2xl,NPC01,RE0019,1508,1509,1510,2,loaded,0,1,2.0,1,departure limit,1,1,0,0.2,79
+S0P2xl,NPC01,RE0019,1516,1517,1518,2,loaded,0,2,2.0,0,departure limit,0,1,0,0.0,79
+S0P2xl,NPC01,RE0019,1524,1525,1526,2,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0.0,79
+S0P2xl,NPC01,RE0019,1539,1539,1540,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0,79
+S0P2xl,NPC03,RE0010,148,148,149,1,loaded,0,1,3.0,1,departure nonnegative,0,1,0,0,92
+S0P2xl,NPC03,RE0013,184,185,186,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,463
+S0P2xl,NPC03,RE0012,249,250,251,2,empty,0,1,0.0,0,departure no_candidate,1,0,0,1.0,893
+S0P2xl,NPC03,RE0012,295,295,296,1,empty,0,1,0.0,0,departure,0,0,0,0,1133
+S0P2xl,NPC03,RE0020,342,343,344,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,154
+S0P2xl,NPC03,RE0019,415,415,416,1,loaded,0,1,2.0,1,departure nonnegative,1,1,0,0,79
+S0P2xl,NPC03,RE0019,420,421,422,2,loaded,0,1,2.0,1,departure limit,0,1,0,1.0,79
+S0P2xl,NPC03,RE0012,621,622,623,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2303
+S0P2xl,NPC03,RE0010,644,644,645,1,loaded,0,1,1.0,0,departure exception,0,1,0,0.0,1834
+S0P2xl,NPC03,RE0011,649,650,651,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.6,2380
+S0P2xl,NPC03,RE0016,655,655,656,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0,2390
+S0P2xl,NPC03,RE0016,660,660,661,1,loaded,0,1,1.0,0,departure nonnegative,0,0,0,0,2407
+S0P2xl,NPC03,RE0016,663,663,664,1,loaded,0,1,4.0,1,departure no_candidate,0,0,0,0,2407
+S0P2xl,NPC03,RE0016,666,667,668,2,loaded,0,1,1.0,0,departure nonnegative,0,0,0,1.0,2418
+S0P2xl,NPC03,RE0019,776,776,777,1,loaded,0,2,3.0,1,departure exception,0,1,0,0,79
+S0P2xl,NPC03,RE0019,787,787,788,1,loaded,0,2,3.0,1,departure exception,0,1,0,0,79
+S0P2xl,NPC03,RE0018,791,792,793,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2688
+S0P2xl,NPC03,RE0018,840,841,842,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2764
+S0P2xl,NPC03,RE0002,935,935,936,1,loaded,0,1,1.0,0,departure no_candidate,0,0,0,0,2983
+S0P2xl,NPC03,RE0002,948,948,949,1,loaded,0,2,2.0,0,departure exception,0,1,0,0,2965
+S0P2xl,NPC03,RE0008,969,970,971,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,3057
+S0P2xl,NPC03,RE0006,981,981,982,1,loaded,0,1,3.0,1,departure nonnegative,0,1,1,0,58
+S0P2xl,NPC03,RE0006,1069,1070,1071,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,58
+S0P2xl,NPC03,RE0006,1077,1077,1078,1,loaded,0,1,8.0,1,departure exception,0,0,0,0,58
+S0P2xl,NPC03,RE0006,1175,1176,1177,2,loaded,0,2,1.0,0,departure exception,0,0,0,1.0,58
+S0P2xl,NPC03,RE0001,1190,1190,1191,1,loaded,0,1,2.0,1,departure exception,0,0,0,0,2785
+S0P2xl,NPC03,RE0006,1259,1259,1260,1,loaded,0,1,2.0,1,departure nonnegative,0,1,1,0,3535
+S0P2xl,NPC03,RE0001,1279,1280,1281,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2785
+S0P2xl,NPC03,RE0004,1313,1314,1315,2,loaded,0,1,2.0,1,departure limit,0,1,0,1.0,56
+S0P2xl,NPC03,RE0001,1347,1347,1348,1,loaded,0,1,3.0,1,departure nonnegative,0,1,1,0,3714
+S0P2xl,NPC03,RE0001,1393,1394,1395,2,loaded,0,1,3.0,1,departure exception,0,1,1,1.0,3545
+S0P2xl,NPC03,RE0001,1398,1399,1400,2,loaded,0,1,4.0,1,departure nonnegative,0,1,1,1.0,3545
+S0P2xl,NPC03,RE0001,1414,1414,1415,1,loaded,0,1,3.0,1,departure exception,0,1,1,0,3545
+S0P2xl,NPC03,RE0001,1419,1419,1420,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0,3545
+S0P2xl,NPC03,RE0001,1431,1432,1433,2,loaded,0,1,2.0,1,departure nonnegative,0,1,0,1.0,3545
+S0P2xl,NPC03,RE0001,1439,1440,1441,2,loaded,0,1,2.0,1,departure nonnegative,0,1,0,1.0,3545
+S0P2xl,NPC03,RE0001,1451,1452,1453,2,loaded,0,1,2.0,1,departure nonnegative,0,1,0,1.0,3545
+S0P2xl,NPC03,RE0001,1459,1459,1460,1,loaded,0,1,2.0,1,departure exception,0,1,1,0,3545
+S0P2xl,NPC03,RE0001,1462,1463,1464,2,loaded,0,1,2.0,1,departure nonnegative,0,1,0,1.0,3545
+S0P2xl,NPC03,RE0004,1482,1482,1483,1,loaded,0,2,3.0,1,departure nonnegative,0,1,1,0,64
+S0P2xl,NPC03,RE0004,1507,1508,1509,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,64
+S0P2xl,NPC03,RE0004,1517,1517,1518,1,loaded,0,2,3.0,1,departure nonnegative,0,1,1,0,64
+S0P2xl,NPC05,RE0013,174,175,176,2,loaded,0,1,2.0,1,departure nonnegative,0,1,0,1.0,410 463
+S0P2xl,NPC05,RE0013,184,185,186,2,empty,0,1,0.0,0,departure no_candidate,1,0,0,1.0,463
+S0P2xl,NPC05,RE0020,199,199,200,1,loaded,0,1,1.0,0,departure,0,0,0,0,633
+S0P2xl,NPC05,RE0021,213,213,214,1,empty,0,1,0.0,0,departure no_candidate,1,0,0,0,577
+S0P2xl,NPC05,RE0020,248,249,250,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,762
+S0P2xl,NPC05,RE0020,254,254,255,1,loaded,0,2,3.0,1,departure exception,0,1,0,0,762
+S0P2xl,NPC05,RE0020,261,261,262,1,loaded,0,1,1.0,0,departure,0,0,0,0,974
+S0P2xl,NPC05,RE0022,283,283,284,1,empty,0,1,0.0,0,departure no_candidate,1,0,0,0,1068
+S0P2xl,NPC05,RE0013,286,286,287,1,empty,0,1,0.0,0,departure no_candidate,0,0,0,0,1083
+S0P2xl,NPC05,RE0002,418,419,420,2,loaded,0,2,1.0,0,departure limit,1,0,0,1.0,1608
+S0P2xl,NPC05,RE0002,482,482,483,1,empty,0,2,0.0,0,departure,0,0,0,0,1823
+S0P2xl,NPC05,RE0006,551,552,553,2,loaded,0,1,2.0,1,departure nonnegative,0,1,1,1.0,1909 58
+S0P2xl,NPC05,RE0006,561,562,563,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,1909
+S0P2xl,NPC05,RE0002,584,585,586,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,2181
+S0P2xl,NPC05,RE0008,630,631,632,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2326
+S0P2xl,NPC05,RE0002,635,635,636,1,empty,0,1,0.0,0,departure no_candidate,0,0,0,0,2342
+S0P2xl,NPC05,RE0001,651,651,652,1,loaded,0,1,2.0,1,departure exception,1,1,1,0,1876
+S0P2xl,NPC05,RE0001,655,655,656,1,empty,0,1,0.0,0,departure,0,0,0,0,1876
+S0P2xl,NPC05,RE0010,686,686,687,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0,1834
+S0P2xl,NPC05,RE0006,697,697,698,1,loaded,0,1,2.0,1,departure nonnegative,0,1,1,0,58
+S0P2xl,NPC05,RE0013,942,943,944,2,loaded,0,1,1.0,0,departure exception,0,1,0,1.0,3012
+S0P2xl,NPC05,RE0018,989,990,991,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.0,3103
+S0P2xl,NPC05,RE0020,1029,1030,1032,2,empty,0,2,0.0,0,departure no_candidate,1,0,0,1.0,3182
+S0P2xl,NPC05,RE0018,1040,1041,1042,2,loaded,0,1,30.0,1,departure no_candidate,1,0,0,0.0,3200
+S0P2xl,NPC05,RE0016,1058,1058,1059,1,loaded,0,1,1.0,0,departure nonnegative,1,0,0,0,3241
+S0P2xl,NPC05,RE0017,1076,1076,1084,1,loaded,0,1,1.0,0,departure no_candidate,1,0,0,0,564
+S0P2xl,NPC05,RE0019,1120,1121,1122,2,loaded,0,1,1.0,0,departure limit,1,1,0,0.0,79
+S0P2xl,NPC05,RE0019,1126,1127,1128,2,loaded,0,1,1.0,0,departure limit,1,1,0,0.0,79
+S0P2xl,NPC05,RE0017,1169,1170,1171,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,564
+S0P2xl,NPC05,RE0019,1188,1189,1190,2,loaded,0,2,2.0,0,departure limit,1,1,0,1.0,79
+S0P2xl,NPC05,RE0020,1386,1387,1388,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.0,3803
+S0P2xl,NPC05,RE0020,1411,1412,1413,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,3842
+S0P2xl,NPC05,RE0019,1462,1463,1464,2,loaded,0,1,2.0,1,departure nonnegative,2,1,0,0.2,79
+S0P2xl,NPC05,RE0019,1476,1477,1478,2,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0.0,79
+S0P2xl,NPC05,RE0019,1482,1482,1483,1,loaded,0,2,3.0,1,departure exception,2,1,0,0,79
+S0P2xl,NPC05,RE0020,1491,1492,1493,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,3970
+S0P2xl,NPC05,RE0019,1533,1534,1535,2,loaded,0,1,2.0,1,departure limit,1,1,0,0.0,79
+S0P2xl,NPC07,RE0016,128,128,131,1,empty,0,1,0.0,0,departure no_candidate,0,0,0,0,131
+S0P2xl,NPC07,RE0024,141,141,142,1,loaded,0,1,3.0,1,departure nonnegative,0,1,0,0,52
+S0P2xl,NPC07,RE0011,151,152,153,2,loaded,0,1,1.0,0,departure limit,0,0,0,1.0,278
+S0P2xl,NPC07,RE0002,186,187,188,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,525
+S0P2xl,NPC07,RE0013,216,216,217,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0,629
+S0P2xl,NPC07,RE0020,245,246,247,2,loaded,0,1,1.0,0,departure limit,0,0,0,2.0,887
+S0P2xl,NPC07,RE0020,253,254,255,2,loaded,0,2,1.0,0,departure no_candidate,1,0,0,1.0,762
+S0P2xl,NPC07,RE0020,261,261,262,1,empty,0,1,0.0,0,departure,0,0,0,0,974
+S0P2xl,NPC07,RE0020,343,344,345,2,loaded,0,1,1.0,0,departure exception,1,0,0,1.0,154
+S0P2xl,NPC07,RE0019,414,415,416,2,loaded,0,1,1.0,0,departure limit,1,1,0,1.0,79
+S0P2xl,NPC07,RE0017,427,428,429,2,loaded,0,1,1.0,0,departure limit,0,1,0,2.0,564
+S0P2xl,NPC07,RE0019,445,445,446,1,loaded,0,2,2.0,0,departure nonnegative,0,1,0,0,79
+S0P2xl,NPC07,RE0018,498,499,500,2,loaded,0,1,1.0,0,departure exception,0,1,0,1.0,1853
+S0P2xl,NPC07,RE0004,653,653,654,1,loaded,0,1,2.0,1,departure nonnegative,0,1,1,0,56
+S0P2xl,NPC07,RE0001,656,657,658,2,loaded,0,1,3.0,1,departure exception,0,0,0,1.0,1876
+S0P2xl,NPC07,RE0006,696,696,697,1,loaded,0,1,4.0,1,departure,0,0,0,0,58
+S0P2xl,NPC07,RE0001,804,804,805,1,loaded,0,1,1.0,0,departure exception,0,0,0,0,2659
+S0P2xl,NPC07,RE0006,852,853,854,2,loaded,0,1,2.0,1,departure exception,1,1,1,1.0,58
+S0P2xl,NPC07,RE0012,871,872,873,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2828
+S0P2xl,NPC07,RE0016,1022,1023,1024,2,loaded,0,1,2.0,1,departure no_candidate,2,0,0,1.0,3167 3179
+S0P2xl,NPC07,RE0011,1039,1040,1041,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.0,3202
+S0P2xl,NPC07,RE0017,1074,1075,1076,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,564
+S0P2xl,NPC07,RE0020,1085,1086,1087,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.6625,3296
+S0P2xl,NPC07,RE0019,1102,1102,1103,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0,79
+S0P2xl,NPC07,RE0019,1107,1107,1108,1,loaded,0,2,3.0,1,departure exception,0,1,0,0,79
+S0P2xl,NPC07,RE0019,1114,1115,1116,2,loaded,0,1,2.0,1,departure limit,0,1,0,0.0,79
+S0P2xl,NPC07,RE0017,1121,1122,1123,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,564
+S0P2xl,NPC07,RE0019,1139,1139,1140,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0,79
+S0P2xl,NPC07,RE0019,1144,1145,1146,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.2,79
+S0P2xl,NPC07,RE0019,1150,1151,1152,2,loaded,0,2,3.0,1,departure exception,1,1,0,0.0,79
+S0P2xl,NPC07,RE0019,1189,1190,1191,2,loaded,0,2,1.0,0,departure limit,2,1,0,0.0,79
+S0P2xl,NPC07,RE0019,1195,1196,1197,2,loaded,0,1,2.0,1,departure limit,0,1,0,0.0,79
+S0P2xl,NPC07,RE0019,1203,1203,1204,1,loaded,0,1,5.0,1,departure no_candidate,0,1,0,0,79
+S0P2xl,NPC07,RE0017,1270,1271,1272,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.0,564
+S0P2xl,NPC07,RE0020,1297,1298,1299,2,loaded,0,1,2.0,1,departure limit,0,1,0,0.0,3695
+S0P2xl,NPC07,RE0020,1382,1382,1383,1,loaded,0,1,2.0,1,departure exception,0,1,1,0.0,3795
+S0P2xl,NPC07,RE0016,1422,1422,1423,1,empty,0,1,0.0,0,departure no_candidate,1,0,0,0,3864
+S0P2xl,NPC07,RE0019,1463,1463,1464,1,loaded,0,1,6.0,1,departure no_candidate,2,1,0,0,79
+S0P2xl,NPC07,RE0019,1468,1468,1469,1,empty,0,2,0.0,0,departure,0,0,0,0,79
+S0P2xl,NPC07,RE0019,1481,1482,1483,2,loaded,0,2,1.0,0,departure limit,2,1,0,0.0,79
+S0P2xl,NPC07,RE0020,1485,1485,1486,1,loaded,0,1,3.0,1,departure,0,0,0,0,3956
+S0P2xl,NPC07,RE0019,1508,1509,1510,2,loaded,0,1,1.0,0,departure limit,1,1,0,0.0,79
+S0P2xl,NPC07,RE0019,1514,1514,1515,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0,79
+S0P2xl,NPC07,RE0019,1519,1520,1521,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.2,79
+S0P2xl,NPC07,RE0019,1525,1526,1527,2,loaded,0,1,2.0,1,departure limit,1,1,0,0.0,79
+S0P2xl,NPC07,RE0019,1533,1534,1535,2,loaded,0,1,1.0,0,departure limit,1,1,0,0.0,79
+S0P2xl,NPC07,RE0019,1539,1540,1541,2,loaded,0,1,2.0,1,departure limit,1,1,0,0.0,79
+S0P2xl,NPC07,RE0019,1547,1547,1548,1,empty,0,1,0.0,0,departure,1,0,0,0,79
+S0P2xl,NPC08,RE0024,124,124,125,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,1.0,52
+S0P2xl,NPC08,RE0020,199,199,200,1,empty,0,1,0.0,0,departure,0,0,0,0,633
+S0P2xl,NPC08,RE0020,206,207,208,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,690
+S0P2xl,NPC08,RE0021,211,212,213,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,577
+S0P2xl,NPC08,RE0012,248,249,250,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,893
+S0P2xl,NPC08,RE0013,263,263,264,1,loaded,0,1,1.0,0,departure exception,0,0,0,0,688
+S0P2xl,NPC08,RE0020,287,288,289,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,1071
+S0P2xl,NPC08,RE0015,298,298,299,1,loaded,0,1,5.0,1,departure exception,0,0,0,0,1040
+S0P2xl,NPC08,RE0024,309,310,311,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,1201
+S0P2xl,NPC08,RE0001,375,375,376,1,loaded,0,1,2.0,1,departure exception,0,1,1,0,4
+S0P2xl,NPC08,RE0008,531,532,533,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,1986
+S0P2xl,NPC08,RE0006,539,539,540,1,loaded,0,2,2.0,0,departure nonnegative,0,0,0,0,1909
+S0P2xl,NPC08,RE0006,558,559,560,2,loaded,0,1,2.0,1,departure no_candidate,0,0,0,1.0,1909
+S0P2xl,NPC08,RE0002,621,622,623,2,loaded,0,2,4.0,1,departure nonnegative,0,1,0,1.0,2296
+S0P2xl,NPC08,RE0006,635,636,637,2,loaded,0,1,2.0,1,departure exception,0,1,0,1.0,58
+S0P2xl,NPC08,RE0016,662,663,664,2,loaded,0,1,1.0,0,departure no_candidate,0,0,0,1.0,2407
+S0P2xl,NPC08,RE0004,762,762,763,1,loaded,0,1,1.0,0,departure nonnegative,0,1,0,0,64
+S0P2xl,NPC08,RE0006,800,801,802,2,loaded,0,2,1.0,0,departure limit,0,1,0,0.0,58
+S0P2xl,NPC08,RE0006,812,813,814,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,58
+S0P2xl,NPC08,RE0008,824,825,826,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2733
+S0P2xl,NPC08,RE0006,835,836,837,2,loaded,0,1,2.0,1,departure exception,0,1,1,2.0,58
+S0P2xl,NPC08,RE0006,844,845,846,2,loaded,0,2,1.0,0,departure limit,0,1,0,0.3975,58
+S0P2xl,NPC08,RE0006,850,851,852,2,loaded,0,2,1.0,0,departure limit,0,1,0,0.0,58
+S0P2xl,NPC08,RE0008,872,873,874,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2831
+S0P2xl,NPC08,RE0016,1010,1010,1011,1,loaded,0,1,1.0,0,departure no_candidate,1,0,0,1.0,3150
+S0P2xl,NPC08,RE0016,1020,1021,1022,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.32,3167
+S0P2xl,NPC08,RE0017,1024,1025,1026,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,564
+S0P2xl,NPC08,RE0016,1032,1032,1033,1,empty,0,1,0.0,0,departure no_candidate,1,0,0,0,3192
+S0P2xl,NPC08,RE0023,1082,1083,1084,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.0,246
+S0P2xl,NPC08,RE0023,1092,1093,1094,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.0,246
+S0P2xl,NPC08,RE0019,1170,1171,1172,2,loaded,0,2,2.0,0,departure limit,1,1,0,0.0,79
+S0P2xl,NPC08,RE0023,1276,1276,1277,1,empty,0,1,0.0,0,departure,0,0,0,0,246
+S0P2xl,NPC08,RE0023,1286,1287,1288,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.2,246
+S0P2xl,NPC08,RE0023,1427,1428,1429,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.0,246
+S0P2xl,NPC08,RE0023,1433,1434,1435,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,246
+S0P2xl,NPC08,RE0023,1476,1477,1478,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.0,246
+S0P2xl,NPC08,RE0023,1486,1487,1488,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,246
+S0P2xl,NPC08,RE0023,1525,1526,1527,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.0,246
+S0P2xl,NPC08,RE0023,1535,1536,1537,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,246
+S0P2xl,NPC09,RE0010,128,128,129,1,loaded,0,1,3.0,1,departure nonnegative,0,1,0,0,92
+S0P2xl,NPC09,RE0002,153,154,155,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,306
+S0P2xl,NPC09,RE0007,170,171,172,2,loaded,0,1,1.0,0,departure limit,0,1,0,2.0,38
+S0P2xl,NPC09,RE0002,186,187,188,2,loaded,0,2,1.0,0,departure no_candidate,1,0,0,1.0,525
+S0P2xl,NPC09,RE0006,213,213,214,1,loaded,0,2,14.0,1,departure,0,0,0,0,58
+S0P2xl,NPC09,RE0002,221,221,222,1,empty,0,2,0.0,0,departure,0,0,0,0,738
+S0P2xl,NPC09,RE0002,224,224,225,1,loaded,0,2,2.0,0,departure exception,0,1,0,0,738
+S0P2xl,NPC09,RE0002,252,253,254,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,922
+S0P2xl,NPC09,RE0002,270,271,272,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,1006
+S0P2xl,NPC09,RE0002,319,320,321,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1237
+S0P2xl,NPC09,RE0002,351,352,353,2,loaded,0,2,4.0,1,departure exception,0,1,1,1.0,1370
+S0P2xl,NPC09,RE0006,362,363,364,2,loaded,0,1,2.0,1,departure nonnegative,0,1,1,1.0,58
+S0P2xl,NPC09,RE0007,375,375,380,1,empty,0,1,0.0,0,departure no_candidate,0,0,0,1.0,1429
+S0P2xl,NPC09,RE0002,384,385,386,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1487
+S0P2xl,NPC09,RE0002,417,418,419,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1608
+S0P2xl,NPC09,RE0002,449,449,450,1,empty,0,2,0.0,0,departure,0,0,0,0,1718
+S0P2xl,NPC09,RE0002,454,455,456,2,loaded,0,2,2.0,0,departure exception,0,1,0,1.0,1718
+S0P2xl,NPC09,RE0009,470,470,471,1,loaded,0,1,1.0,0,departure exception,0,1,0,0,135
+S0P2xl,NPC09,RE0011,600,601,602,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2246
+S0P2xl,NPC09,RE0023,657,658,659,2,loaded,0,1,2.0,1,departure nonnegative,0,1,0,1.0,2028
+S0P2xl,NPC09,RE0016,674,674,675,1,loaded,0,1,1.0,0,departure nonnegative,0,0,0,0,2441
+S0P2xl,NPC09,RE0023,783,784,785,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,246
+S0P2xl,NPC09,RE0023,833,834,835,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,246
+S0P2xl,NPC09,RE0023,839,840,841,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,246
+S0P2xl,NPC09,RE0016,1028,1029,1030,2,loaded,0,1,1.0,0,departure no_candidate,0,0,0,0.0,3187
+S0P2xl,NPC09,RE0017,1074,1075,1086,2,empty,0,1,0.0,0,departure no_candidate,1,0,0,1.0,564
+S0P2xl,NPC09,RE0020,1110,1110,1111,1,empty,0,1,0.0,0,departure no_candidate,1,0,0,0,3318
+S0P2xl,NPC09,RE0019,1133,1134,1135,2,loaded,0,1,2.0,1,departure limit,0,1,0,0.0,79
+S0P2xl,NPC09,RE0019,1141,1142,1143,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,79
+S0P2xl,NPC09,RE0019,1188,1189,1190,2,loaded,0,2,1.0,0,departure limit,1,1,0,0.0,79
+S0P2xl,NPC09,RE0018,1282,1283,1284,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.0,3672
+S0P2xl,NPC09,RE0020,1308,1309,1333,2,loaded,0,1,1.0,0,departure exception no_candidate,3,1,0,0.0,3711
+S0P2xl,NPC09,RE0019,1444,1445,1446,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,79
+S0P2xl,NPC09,RE0019,1470,1470,1471,1,loaded,0,2,2.0,0,departure nonnegative,0,1,0,0,79
+S0P2xl,NPC09,RE0019,1481,1482,1483,2,loaded,0,2,3.0,1,departure no_candidate,2,1,0,1.0,79
+S0P2xl,NPC09,RE0020,1485,1486,1487,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,3956
+S0P2xl,NPC09,RE0020,1495,1496,1497,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.0,3975
+S0P2xl,NPC09,RE0019,1520,1521,1522,2,loaded,0,1,1.0,0,departure limit,1,1,0,0.0,79
+S0P2xl,NPC09,RE0018,1525,1526,1527,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,4026
+S0P2xl,NPC09,RE0019,1530,1531,1532,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,79
+S0P3long,NPC01,RE0013,178,178,179,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0,409
+S0P3long,NPC01,RE0013,216,216,217,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0,654
+S0P3long,NPC01,RE0015,273,273,274,1,loaded,0,1,5.0,1,departure nonnegative,0,0,0,0,1037
+S0P3long,NPC01,RE0021,296,296,297,1,empty,0,1,0.0,0,departure no_candidate,0,0,0,0,1181
+S0P3long,NPC01,RE0020,326,326,327,1,loaded,0,2,3.0,1,departure exception,0,1,1,0,154
+S0P3long,NPC01,RE0014,422,422,423,1,empty,0,1,0.0,0,departure no_candidate,0,0,0,0,1764
+S0P3long,NPC01,RE0004,462,462,463,1,loaded,0,2,1.0,0,departure exception,0,1,0,0,64
+S0P3long,NPC01,RE0002,485,485,486,1,loaded,0,2,4.0,1,departure no_candidate,1,0,0,0,1960
+S0P3long,NPC01,RE0002,515,516,517,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,2084
+S0P3long,NPC01,RE0015,654,654,655,1,empty,0,1,0.0,0,departure no_candidate,0,0,0,0,1411
+S0P3long,NPC01,RE0016,672,672,673,1,empty,0,1,0.0,0,departure,0,0,0,0,2532
+S0P3long,NPC01,RE0017,701,701,702,1,empty,0,1,0.0,0,departure,0,0,0,0,568
+S0P3long,NPC01,RE0018,791,792,793,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2817
+S0P3long,NPC01,RE0019,801,802,803,2,loaded,0,1,1.0,0,departure limit,1,1,0,0.0,79
+S0P3long,NPC03,RE0010,148,148,149,1,loaded,0,1,3.0,1,departure nonnegative,0,1,0,0,92
+S0P3long,NPC03,RE0006,167,167,168,1,loaded,0,1,2.0,1,departure nonnegative,0,0,0,0,421
+S0P3long,NPC03,RE0004,181,181,182,1,loaded,0,2,1.0,0,departure exception,1,0,0,0,56
+S0P3long,NPC03,RE0007,195,196,197,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,38
+S0P3long,NPC03,RE0007,220,220,221,1,loaded,0,1,2.0,1,departure exception,0,1,1,0,38
+S0P3long,NPC03,RE0013,248,248,249,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,0,884
+S0P3long,NPC03,RE0006,371,371,372,1,loaded,0,2,3.0,1,departure,1,0,0,0,65
+S0P3long,NPC03,RE0020,420,421,422,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,1758
+S0P3long,NPC03,RE0018,447,448,449,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,1841
+S0P3long,NPC03,RE0006,509,510,511,2,loaded,0,1,2.0,1,departure nonnegative,0,1,1,1.0,2058 58
+S0P3long,NPC03,RE0008,548,548,549,1,empty,0,1,0.0,0,departure,0,0,0,1.0,2207
+S0P3long,NPC03,RE0016,673,674,675,2,loaded,0,1,2.0,1,departure nonnegative,0,1,0,1.0,2532
+S0P3long,NPC03,RE0020,692,693,694,2,loaded,0,1,2.0,1,departure limit,0,1,0,0.0,2577 2580
+S0P3long,NPC03,RE0019,733,734,735,2,loaded,0,1,2.0,1,departure limit,1,1,0,0.0,79
+S0P3long,NPC03,RE0019,795,796,797,2,loaded,0,2,3.0,1,departure exception,2,1,0,0.0,79
+S0P3long,NPC03,RE0017,802,803,804,2,loaded,0,1,1.0,0,departure exception,0,1,0,1.0,568
+S0P3long,NPC03,RE0019,819,820,821,2,loaded,0,2,2.0,0,departure nonnegative,0,1,0,0.0,79
+S0P3long,NPC03,RE0019,825,826,827,2,loaded,0,1,2.0,1,departure limit,0,1,0,0.2,79
+S0P3long,NPC05,RE0024,206,207,208,2,loaded,0,1,3.0,1,departure nonnegative,0,1,0,1.0,52
+S0P3long,NPC05,RE0013,227,228,229,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,769
+S0P3long,NPC05,RE0020,249,250,251,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,933
+S0P3long,NPC05,RE0002,286,286,287,1,empty,0,2,0.0,0,departure no_candidate,1,0,0,0,1122
+S0P3long,NPC05,RE0004,331,331,332,1,loaded,0,1,4.0,1,departure exception,0,1,1,0,56
+S0P3long,NPC05,RE0001,336,336,337,1,loaded,0,1,2.0,1,departure nonnegative,1,1,0,0,124
+S0P3long,NPC05,RE0017,508,508,509,1,loaded,0,1,1.0,0,departure exception,0,1,0,0,568
+S0P3long,NPC05,RE0008,723,723,724,1,loaded,0,1,1.0,0,departure exception,0,1,0,0,2651
+S0P3long,NPC05,RE0008,770,771,772,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2757
+S0P3long,NPC05,RE0006,780,781,782,2,loaded,0,1,2.0,1,departure limit,0,1,0,1.0,58
+S0P3long,NPC05,RE0006,812,813,814,2,loaded,0,1,2.0,1,departure nonnegative,0,1,1,1.0,58
+S0P3long,NPC05,RE0008,816,817,818,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2865
+S0P3long,NPC07,RE0016,128,128,131,1,empty,0,1,0.0,0,departure no_candidate,0,0,0,0,131
+S0P3long,NPC07,RE0024,141,141,142,1,loaded,0,1,3.0,1,departure nonnegative,0,1,0,0,52
+S0P3long,NPC07,RE0011,151,152,153,2,loaded,0,1,1.0,0,departure limit,0,0,0,1.0,278
+S0P3long,NPC07,RE0004,179,180,181,2,loaded,0,1,2.0,1,departure limit,0,1,0,1.0,56
+S0P3long,NPC07,RE0002,205,206,207,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,665
+S0P3long,NPC07,RE0002,222,223,224,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,771
+S0P3long,NPC07,RE0002,284,284,285,1,empty,0,2,0.0,0,departure,0,0,0,0,1122
+S0P3long,NPC07,RE0006,346,346,347,1,loaded,0,1,2.0,1,departure nonnegative,1,1,1,0,65
+S0P3long,NPC07,RE0002,352,353,354,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1430
+S0P3long,NPC07,RE0002,386,387,388,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1587
+S0P3long,NPC07,RE0007,469,469,470,1,loaded,0,1,2.0,1,departure exception,0,0,0,0,1912
+S0P3long,NPC07,RE0002,483,484,485,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1960
+S0P3long,NPC07,RE0012,623,624,625,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2416
+S0P3long,NPC07,RE0013,627,628,629,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2431
+S0P3long,NPC07,RE0011,674,675,676,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2531
+S0P3long,NPC07,RE0014,678,679,680,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2544
+S0P3long,NPC07,RE0016,687,688,689,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,2564
+S0P3long,NPC07,RE0019,725,725,726,1,loaded,0,2,2.0,0,departure nonnegative,0,1,0,0,79
+S0P3long,NPC07,RE0020,818,818,819,1,empty,0,1,0.0,0,departure no_candidate,0,0,0,0.0,2875
+S0P3long,NPC07,RE0019,821,821,822,1,loaded,0,2,2.0,0,departure exception,1,1,0,0,79
+S0P3long,NPC08,RE0024,124,124,125,1,loaded,0,1,2.0,1,departure nonnegative,0,1,0,1.0,52
+S0P3long,NPC08,RE0007,170,171,172,2,empty,0,1,0.0,0,departure,0,0,0,2.0,38
+S0P3long,NPC08,RE0006,213,214,215,2,loaded,0,1,2.0,1,departure,0,0,0,1.0,58 65
+S0P3long,NPC08,RE0002,284,285,286,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1122
+S0P3long,NPC08,RE0001,294,294,295,1,empty,0,1,0.0,0,departure,0,0,0,0,124
+S0P3long,NPC08,RE0001,303,303,304,1,loaded,0,1,2.0,1,departure nonnegative,1,1,0,0,124
+S0P3long,NPC08,RE0001,323,323,324,1,loaded,0,1,4.0,1,departure nonnegative,0,0,0,0,124
+S0P3long,NPC08,RE0006,371,371,372,1,loaded,0,2,3.0,1,departure nonnegative,0,1,1,0,65
+S0P3long,NPC08,RE0006,406,407,408,2,loaded,0,1,2.0,1,departure nonnegative,0,0,0,1.0,58
+S0P3long,NPC08,RE0001,430,430,431,1,empty,0,1,0.0,0,departure,0,0,0,0,1785
+S0P3long,NPC08,RE0002,448,449,450,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,1849
+S0P3long,NPC08,RE0006,469,470,471,2,loaded,0,2,2.0,0,departure exception,0,1,1,1.0,58
+S0P3long,NPC08,RE0020,511,511,512,1,loaded,0,1,1.0,0,departure exception,0,1,0,0,2048
+S0P3long,NPC08,RE0020,668,668,670,1,loaded,0,1,1.0,0,departure exception no_candidate,1,0,0,1.0,2518
+S0P3long,NPC08,RE0020,676,676,677,1,loaded,0,2,3.0,1,departure exception,0,1,1,0,2533
+S0P3long,NPC08,RE0020,683,683,684,1,empty,0,1,0.0,0,departure,0,0,0,0,2556
+S0P3long,NPC08,RE0016,688,688,689,1,loaded,0,1,5.0,1,departure no_candidate,1,0,0,0,2564
+S0P3long,NPC08,RE0016,691,692,693,2,loaded,0,1,2.0,1,departure,0,0,0,1.0,2576
+S0P3long,NPC08,RE0020,697,697,702,1,loaded,0,1,1.0,0,departure limit no_candidate,0,0,0,0,2593
+S0P3long,NPC08,RE0019,727,727,728,1,loaded,0,2,3.0,1,departure exception,1,1,0,0,79
+S0P3long,NPC08,RE0017,750,751,752,2,loaded,0,1,1.0,0,departure limit,0,1,0,0.5325,568
+S0P3long,NPC08,RE0017,800,801,802,2,loaded,0,1,10.0,1,departure,0,0,0,1.0,568
+S0P3long,NPC09,RE0010,128,128,129,1,loaded,0,1,3.0,1,departure nonnegative,0,1,0,0,92
+S0P3long,NPC09,RE0002,153,154,155,2,loaded,0,2,2.0,0,departure limit,0,1,0,1.0,306
+S0P3long,NPC09,RE0006,189,190,191,2,loaded,0,1,1.0,0,departure exception,0,0,0,1.0,58 65
+S0P3long,NPC09,RE0002,192,192,193,1,loaded,0,2,2.0,0,departure exception,0,1,0,0,524
+S0P3long,NPC09,RE0007,199,200,201,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,513
+S0P3long,NPC09,RE0002,205,206,207,2,empty,0,1,0.0,0,departure no_candidate,1,0,0,1.0,665
+S0P3long,NPC09,RE0007,243,244,245,2,loaded,0,1,1.0,0,departure limit,0,1,0,1.0,901
+S0P3long,NPC09,RE0006,284,284,285,1,loaded,0,1,2.0,1,departure,0,0,0,0,65
+S0P3long,NPC09,RE0004,289,289,290,1,loaded,0,2,1.0,0,departure,0,0,0,0,56
+S0P3long,NPC09,RE0001,294,295,296,2,loaded,0,1,6.0,1,better_capacity departure,0,1,1,1.0,124
+S0P3long,NPC09,RE0001,314,315,316,2,loaded,0,1,4.0,1,departure nonnegative,0,0,0,1.0,124
+S0P3long,NPC09,RE0012,672,673,674,2,empty,0,1,0.0,0,departure no_candidate,0,0,0,1.0,2528
+S0P3long,NPC09,RE0014,707,707,710,1,loaded,0,1,1.0,0,departure limit no_candidate,0,1,0,0.0,2610
+S0P3long,NPC09,RE0019,726,727,728,2,loaded,0,2,6.0,1,departure no_candidate,2,1,0,0.3,79
+S0P3long,NPC09,RE0019,795,796,797,2,loaded,0,2,6.0,1,departure no_candidate,2,1,0,0.0,79
+S0P3long,NPC09,RE0019,801,802,803,2,loaded,0,1,1.0,0,departure limit,1,1,0,1.0,79

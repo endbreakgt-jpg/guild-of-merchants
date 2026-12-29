@@ -1,0 +1,7 @@
+E5-2c-2b 検証票 / 2026-11-30 / 全項目未実施
+基準 24531add63f98f98dab183f4a9034f336e20f0fb。仕様 gom_phase4c01be52c2b_public_spending_spec_2026-11-30.txt。運用 economy_test_policy.txt。
+T1 A01 起動・構文、4mode/設定検証、legacy実効off。A02 都市rank/陸路ユニーク数/港level、追加都市、週周期、支出順、追加費reserve/cap。A03 funds0/少額/旧負/十分、treasury不変、private負、確保金不変、未払いと実脚の区別。A04 不正/欠落口座・非有限値・複数脚失敗の原子性、乱数不使用、在庫/価格/産業/治安等の直接変化なし。A05 ver3/master3、旧ver2/rev1〜3/PR19保存、旧設定off、同設定復元、周期直前/直後save、二重徴収防止、不正拒否/backup/失敗load/元ファイル不変。
+T2 B01 基準main vs off 120日（外部両mode、会計accounting・NPC extended）、資金legacy実効off、状態/次乱数一致。B02 代表extended外部external計測OFF/ON/detail OFF状態・次乱数一致。B03 実脚・個別口座/世界純資金/商品残差・既存公共台帳照合、未払い・参考額の別記、途中終了・出力障害。
+T3 C01 seed40401 Day120 B accounting/NPC extended、外部2×公共4mode 360日と120日途中集計。外部external/NPC offで公共off/extended追加比較。C02 都市別公共残高・費用見積/実額/不足・支払率・不足連続予定回数、民間債務、外部純流出、NPC・工房・物流・交易機会。C03 計測時間/容量/可能ならメモリ、比較表・都市/NPC詳細・異常一覧を別ファイル、要約先頭に合否/主要数値/残課題。
+T4 D01 余力時に外部external/NPC extended/公共off・extended 720日、代表追加seed40402。未実施理由を記録。D02 公共0の都市を隔離し訪問/市場/基礎生産が止まらず、収入後次周期で支払再開（自動補填なし）。
+E01 Windows版0.4.0-dev.6、既存操作・EXP/保存・開閉3回。E02 SHA/環境/再現コマンド/設定/未実施/制約、要約と詳細分離。

@@ -1,0 +1,33 @@
+Guild of Merchants / C-02c-1 D-2a 価格形成・生活需要価格接続 仕様書
+2026-12-08 / 実装指示正本（比較用開発profile）
+基準main c623859621bbcd4ae3f10168e00da18a6f67a912（PR52マージ後、PR50 D-1実装済）
+参照: はじめに.txt、引継.txt、憲法、gom_phase4c02c_d_integration_plan_2026-12-08.txt、gom_phase4c02c_d1_market_spec_2026-12-08.txt、tests/gom_c02c_d1_market_summary.txt、gom_phase4c02c_c_household_spec_2026-12-08.txt、gom_phase4c02c_d2_demand_order_design_2026-12-08.txt、gom_phase4c02c_forward_design_review_resume_2026-12-08.txt、gom_phase4c_economy_review_crosscut_plan_2026-12-08.txt、gom_phase4c_economy_observer_design_2026-12-08.txt。検証票は gom_phase4c02c_d2a_price_test_2026-12-08.txt。
+先行設計承認・PR52マージ後の段階実装。ここで確定するのは比較試験方式で、最終経済係数ではない。
+
+【1. 範囲・既存互換】
+economy_v1はWorld.select_economy_profile("economy_v1",options)による入樹前選択、bare headless World/手動step/turn0。追加option price_policy="closed_fixed"（欠落時既定）/"local_v1"/"local_sensitive_v1"。未知型/値、途中変更は拒否。closed_fixedはD-1そのもの、従来option/呼出/runner/checkpoint JSON/schema1の互換と結果維持。local_v1のk=.25、local_sensitive_v1のk=.75、その他同じ。既存legacyの初期化/price/日次処理/save3/trace21/乱数は変更しない。新価格は別の責務（例 MarketPriceSystem RefCountedまたはMarketTrial内独立policy）に実装。既存マスター/生産/C政策/サービス/定格2232、初期738市場・82通常品・標準備蓄/維持分散・旧rank資金を変更しない。
+D-2aでは市場登録固定、資金固定、従来の明示試験incoming（登録済のみ）許可、NPC/注文/倉庫/中継/外部/水運/腐敗/イベント/通常save/player売買なし、公共支出/還流off。価格計算以外の経済構造を増やさない。近隣相場/慣性off/価格ロット感応度はD-2cの感度候補に保留。価格の最終調整・商機の実現可能利益評価はD-2b/c以降。D-1のmode guardを安易に解除しない。
+
+【2. 価格ポリシー】
+各登録cid,pidの base>0, T=既存小数target>=0, q=core完了後のqty>=0。
+T>0のとき不足s=max(0,1-q/T)、local_target=base*clamp(1+k*(1-q/T),.5,2.0)。T=0はs=0、local_target=base。Tをepsilon/1へ引上げない。極小Tと巨大qの除算overflowを避ける（q>=Tの場合、下限飽和を判定してから比率を計算; 全中間値finite）。sは[0,1]。価格mid_new=prev_mid+alpha*(local_target-prev_mid)。初期mid=base。prevが正しく範囲内ならmidも[.5base,2base]。数値丸め許容以外の不正値を黙って修復しない。登録priceはWorld.priceを唯一の現在中値とする。
+初期Day119等: s0を初期q/Tから算出、EMA0=s0、mid=base、spread0=clamp(.10+.10*EMA0,.04,.30)。以後 EMA_new=EMA_prev+.30*(s-EMA_prev)、spread_new=clamp(.10+.10*EMA_new,.04,.30)。ask=max(1,mid*(1+spread/2))、bid=max(1,mid*(1-spread/2))。全通常品base>=5のため実質下限は発動しない。closed_fixedは初期/毎日mid=ask=bid=base、既存挙動維持。未登録はbaseの参考値のみ、bid/askを返す互換APIでも参考扱い、価格状態/履歴/EMAを生成しない。未知city/pidは既存trialの0/エラー規約。新API get_market_trial_price_info(cid,pid)候補は registered/reference_only,day,base,mid,bid,ask,target,qty,class,ema,spread,local_target 等を返す非変異deep copy。未観測値は明示null（初期local_targetは計算しても参照値と明示）。価格情報が取引可能性を保証しない。
+price_classは通常82品について以下の暫定固定分類（現正本 products.csv と household/demand_products.csv から照合済み）。H優先、DG01～08非H food、DG12/13 textile、明示metal/spice、残other。旧categoryとは独立。class/policy表をコード内の明示定義または別の政策ファイルとし、全82品の一意対応を検証、マスターに暗黙追加しない。未知通常品は明示エラー。追加商品時にclass承認。
+fresh alpha=.40 (11): PR004 PR005 PR017 PR023 PR043 PR044 PR045 PR046 PR047 PR048 PR071
+food alpha=.15 (15): PR003 PR006 PR008 PR011 PR022 PR024 PR025 PR037 PR038 PR042 PR049 PR050 PR064 PR072 PR083
+textile alpha=.08 (6): PR027 PR028 PR029 PR035 PR075 PR087
+metal alpha=.03 (8): PR019 PR020 PR036 PR052 PR055 PR056 PR069 PR078
+spice_dye alpha=.05 (2): PR026 PR033
+other alpha=.10 (40): PR001 PR002 PR007 PR009 PR010 PR012 PR013 PR014 PR015 PR016 PR018 PR021 PR030 PR031 PR032 PR034 PR039 PR040 PR041 PR051 PR053 PR054 PR057 PR058 PR059 PR060 PR061 PR062 PR063 PR065 PR067 PR068 PR073 PR074 PR076 PR077 PR079 PR082 PR084 PR088
+履歴は各登録市場の初期dayから日次完了midを1日1点、最大60点（最新dayを含む）。同日重複不可。現在midとの一致。日中価格更新なし。新profileの価格時系列は旧価格履歴とは別に明示、後続の近隣遅延/情報取得に使える形。旧historyを新profileの価格へ混入させない。
+
+【3. 一括日次・状態】
+World.prepare_market_trial_day→MarketTrial.prepareで前日確定価格snapshotを検査→B→C.prepare_market_day(day,B.closing_stock,日初midの辞書)→事業/公共→物量検算→日終価格候補を全登録市場について一括準備→commit_ticketで市場/産業/延期/価格/EMA/履歴/日付を一括採用。closed_fixedのC呼出経路は既存維持。Cの価格調整/代替/延期は既存C政策、Cの価格indexと希望・実消費は日初価格を反映し、日終価格を当日の消費に遡及しない。cons/prodの既存4列は定格互換（consは基準Hのまま）として保持し、当日の価格調整希望は明示C reportのdesired_quantities等から参照。D-1固定では同じ値。価格を理由に在庫/資金/設備を直接変更しない。
+_validate_marketはfixedでは既存固定価格/資金/市場キー/定格検証のまま、localでは価格状態の整合（登録キー、base・価格範囲、履歴最新、EMA/spread、状態day、内部確定値との一致）を検証。未知/非有限/負・不正価格/履歴/追加市場拒否。World.price外部改変は許可しない。候補をprepareした後に価格/在庫/資金/価格state/dayが変化したticketを拒否、二重/foreign/stale不可。fail_atの既存4点を維持、local用price（価格候補準備後・commit前）を追加。失敗時stock/price/B/C/EMA/履歴/funds/day/turn/通知/次RNG不変。同日訂正再試行可。価格の計算順/辞書順によらない、乱数なし。外部入力/戻り値を変更しても内部stateを変えない。detail=falseでも価格・検算・履歴・C計算は同一。
+試験checkpoint: fixedは既存schema1/形式/指紋・restoreの厳密性保持。local系はschema2候補（別明示versionでも可、報告）、price_policy・価格政策指紋・class表/係数/履歴長/最終日を識別、価格state（EMA/履歴/必要な価格情報）を保存。現在価格は既存priceに一度保存、履歴最新との一致を検証。価格stateに全市場在庫を複製しない。既存exact Float64 hex JSON APIを再利用。全登録キー/型/finite/非負/日付/連続履歴長<=60（初期から不足なく必要点）/範囲/相互整合、異policy/schema/master/fingerprint/余分な項目拒否。fixed↔local/2種local間の暗黙移行なし。候補全検証後に一括restore、失敗不変。通常save3は触らない。
+version候補: game_versionは現main値からdev番号を一つ進める場合は既存運用に従い報告。save3/master5/legacy trace21維持。旧state回帰の除外は保存時刻・game_versionのみ、D-1 fixed checkpointのschema/状態を無条件更新しない。
+
+【4. 計測・完了】
+既存D-1 runner/checkerは再現可能に保つ。新runner/独立checkerをothers/testsへ。O-1の先行列として新価格走行のheaderにrun metadata/price_policy/class/係数/master/seed/start、各dailyにday/phase、registered市場の日初mid/日終mid/EMA/spread/bid/ask/local_target/T/q/s、C価格希望と実消費/代替/延期、数量/資金収支、state digest。詳細offでは必要最小値・digestを出し制御同値、旧trace21に混ぜない。全履歴を稼働Worldに保持しない（制御用60点のみ）。観測出力のschema/単位/取得可能項目を文書化。O-0はD-1データを対象として独立PR、D-2aビューア統合を要求しない。
+保証: 物量/資金/原子性/保存復元/旧回帰/観測有無一致。診断: 小数target<1、空在庫・余剰、価格変動幅・局所飽和/実mid、商品/都市別の価格と生活価格調整/代替/延期/設備/不足、基準価格からの変化・履歴、実行時間/出力。経済状態の改善、全都市の需給充足、利益/商機確保は合格条件ではない。遊戯性評価は価格の候補情報のみ、NPC/交易が未接続なので実現利益は評価外。外部レビューの五軸と三指標をsummaryで区別。
+実装後は仕様との差異、試験結果/再現コマンド、引継/索引、主要変更関数を記録。D-2bではD-2a実測を基準に需給予測/注文/既存陸運へ接続する。

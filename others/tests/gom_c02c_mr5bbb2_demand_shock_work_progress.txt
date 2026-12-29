@@ -1,0 +1,27 @@
+Guild of Merchants / MR-5b-Bb-2 作業進捗
+2026-12-15 / Linux検証済・レビュー待ち
+文書基準main 101cd51dfaff56c1faba306dfc161d916e8c6dc2
+branch docs/phase4c02c-mr5bbb2-demand-shock-20261215
+依存PR83マージ確認済。main取込コミット9343b3db452880b0752574aa2c2b074518c74f84。
+仕様 others/specs/gom_phase4c02c_mr5bbb2_demand_shock_spec_2026-12-15.txt
+検証 others/tests/gom_phase4c02c_mr5bbb2_demand_shock_test_2026-12-15.txt
+前工程 others/tests/gom_c02c_mr5bbb1_road_shock_summary.txt / reproduce.md / work_progress.txt
+Merge main 2e22dbdc4d6378178f778d222020ab93ce5d975f into PR84。PR83マージ済、平時原本SHA一致。次U0
+U0 固定Piltonエール日程、起動条件・封鎖排他・対象マスター検証。次は候補伝搬
+U1 価格反応後の階層別補正と非変異候補を実消費・保護・定常予測・当日再投影へ伝搬。開発表示と初日起動確認
+U2 日程・当日倍率指紋、Pilton階層別希望/消費/代替と定常予測を独立記録。次S2
+U2 独立価格反応・代替上限・不足・物量・定常予測検算。PR83 S0全45日再検算OK。S2 Day137まで一致確認
+A01–03 起動・価格応答・在庫別消費・両境界故障と局所投影・UI試験を追加。実行待ち
+B01 S2 D45 851e6a1 GitHub 5a2aa0adb42a0d63d68e65598c3a77efd718ea67 0 150.602 370468 21756025B 35e863efbd43023e866ea9bd0ed000baf6bc15fd7d4980a54d4e85fc186a20a4 RNG197902706 全日検算OK
+U2 共通集計と酒類・大麦の日別比較。外乱中Piltonエール買残48→158個日、実消費は両条件とも0。次は回帰・境界検証
+fast 0b6cb9b 0 84.305 343872 2217337B cc1b89d7505df22b53f263a09b5698bb5f673f901daf3d3a29d39065c76dee31 RNG197902706
+off 0b6cb9b 0 20.284 290120 13108B c9f220315f75e5e83e211f5837138c4676d875802c3a5535fb90fb0daba20395 RNG197902706
+DL 0b6cb9b 0 18.918 305172 644056B c3ff3914b4448dcc4378bbd7f8bdbaac0c4d7c12e6fe64f17651373e0e7cbdf7 RNG197902706
+DLB 0b6cb9b 0 21.837 305132 677348B 2fe005255db1a0dbdc661b50d7ab80b93a7d55842b8d33534dba6d4bc4f10d05 RNG197902706
+B00 監査有無26日・A10・DL/DLB各8日一致。PR83封鎖原本再検算・改変負例OK
+A01〜03 UI・両境界故障注入・3都市/24都市再投影OK。実行コード9450176。0 89.598 447540 94B 1e934e1ec8aa78b1da05b76a98b5754e0bca7e0edbacd7487404256c100645f6 RNG197902706
+A01 全階層希望0時の省略キー参照を既存_addで修正。価格・在庫別消費・局所売買・commit停止再確認OK 0 6.972 275632 91B 7f0d224b2b923cc6143b73a50411798134cd39111319d7ebefdac84b8ef7a9fe RNG197902706
+実行記録は終了値/秒/最大RSS KiB、原本バイト、SHA256。原本sourceはローカルの対象コミット。S0 PR83 d62b58a / GitHub 3acd2cda31b83ca29829e581ab7e6bd1ed15307c 0 145.475 369712 21400394B 4db0f403467d51fbd2a952e0debe27ffb5e82a7243b7c38b431916fa49ed6568
+geo a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55 master 54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2
+B00 0b6cb9b GitHub 7fe233a6c0bd935527b46dcf69ee1095444a1c2d、UI 9450176 GitHub fa6e4e8039bda732c6233c28f9e3303c58d59ffb、zero ce30262 GitHub 038d08d2aa744f68c2c86c5a564b0b7efad7a0de
+U3 PR84 A01〜03/B00〜02 Linux完了。W01未実施。結果・再現・共通引継案を収録。次は責任者レビュー

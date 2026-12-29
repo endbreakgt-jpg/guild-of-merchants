@@ -1,0 +1,5 @@
+finance,tracking,wall_s,cpu_s,peak_rss_kib,step_s,simulation_s,analysis_s,trace_bytes
+finite,full,42.963,42.969,199316,24.002,41.096,2.933,37572101
+finite,reduced,38.813,38.82,199112,20.24,37.084,1.102,23105269
+finite,off,29.842,29.8,196712,11.899,28.105,,0
+accounting,full,42.77,42.809,199256,24.104,41.015,2.95,37593942

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://crk0n542e8ld8"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3c2r_recovery/pending.seed.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.days.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.tracking.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.finance.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.job.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.phase.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.hub.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.dest.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.pid.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.qty.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.goods.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.reward.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.waiting.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.reason.translation"]
+
+source_file="res://others/tests/gom_c01b3c2r_recovery/pending.csv"
+dest_files=["res://others/tests/gom_c01b3c2r_recovery/pending.seed.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.days.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.tracking.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.finance.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.job.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.phase.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.hub.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.dest.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.pid.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.qty.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.goods.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.reward.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.waiting.translation", "res://others/tests/gom_c01b3c2r_recovery/pending.reason.translation"]
+
+[params]
+
+compress=true
+delimiter=0

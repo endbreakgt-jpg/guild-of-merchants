@@ -1,0 +1,31 @@
+MR-5b-2e-1a-5d　schema 1 + initial.launch.queue（mode/factor/preserve/threshold）。#102 R1の5c_schema、5a_schemaを継承。
+日付は絶対日、day=dはship_day=d−1の中継・新規配分→core→d背景着→広域・直送・NPC。lo/hiは更新日両端込み。
+金額G、時間us、率%、物量個、容量8刻み＝サイズ1。I2 0.25、I3 0.50、I4 0.25＋温存、I5 0.50＋温存。
+加算rank2×factor、上限max(80,7×加算)。倍率と上限を一体で変更。無向辺、初期0、封鎖時凍結。温存は現地点到着から7日以上。
+方式別ファイル
+daily 背景物流。pending未着、waiting日末待ち、max_wait現在地連続最大、oldest_wait未着の累計延期最大、pending20うち累計20日以上。
+delayedは実際に進入できなかった個数、resumedは待ち0日も含む中継進入。held_edgesは温存辺数、held_ticksはその日の温存残。
+held_goods/held_feeは商品/運賃預託。morningは朝の製鉄木炭買い有無、bidは出荷時有無、bid_idは同一注文識別、pairsは売買組数。
+no_supplyは当該買いがあり外販可能な売りがない日。iron_sentは採択個数。日をまたぐ同じ買い残を需要量に合算しない。
+edges 日次辺別。前残＋added−expired−used=end_ticks。held=1時savedは温存量（当日残、消費や失効に加えない）。
+opening＋upstream（前辺から到着）−processed（再進入）=closing。newは初辺進入。deniedは延期、lateはうち閾値以上。
+passes 容量不足で延期した大型と、その後同辺に進入した小型の組。waitは大型の現地点待ち、thresholdは7日以上。
+pass_entries、late_entriesは日・辺・進入job重複除去。cargoは単品別、start出発、arrival空欄は179日打切り、wait累計延期。
+pairs 木炭製鉄買い×実在する売り。need残、offered売り残、free自由在庫、protected保護、limit外販上限、net_sell外販可能。
+margin=bid−ask−fee。chargedは初辺加算後、after_relayは中継後、holdは温存、cashは配分前。statusは最初の除外、
+simultaneousは同時制約。容量不足と温存併存時は物理不足を先に分類。未評価は空欄。候補化後の不成立はcompetition。
+rankは通常順位（1起点）。p1/p2各巡の直前残（ticks/buy/sell/cash）、qty採択、blocked制約、priorは共通辺・口座・売りの
+先行採択（巡/順位/買ID/売ID/個数）。first_pass_filledは一巡目同じ買いに既配分。roundedはJSON精度で同点の補助照合日。
+集計ファイル
+comparison 20日窓と通算。waiting_daysは日末待ち個日、delayedは実延期個日。held_ticksは延べ残で同じ刻みの繰越を含む。
+roadsは辺別窓、peakは日末待ち最大。cohortsは同期間出荷を179日まで追跡し完了/未着別に集計。wait20は累計延期20日以上。
+within10/exposure10は10日追跡可能な出荷（169日まで）の10日内受取数/対象数、両状態を合算。p95は昇順ceil(0.95n)。
+causesは出荷元別。absentは買いあり売りなし日、first/second_capacityは各巡直前の容量消尽（重複あり）。
+ironは16木炭の用途別。shipped/wait/pending179は出荷群、他列は窓内着。製鉄実使用はcomparison.coal_used。
+economy・cities・products・npc・settlement・coalは5cと共通。remoteは定格産地から6日以上、需要は朝買い掲示ありの市商品組、
+commonは比較全方式で掲示あり。hitは初掲示以降に全方式のいずれかで最終着。商人手元現金差は未決済を含む最終利益とは区別。
+roads補足　start_ticksは窓初残、use_pctは窓初残＋総加算に対する使用%。in_day/out_dayは中継流入/処理の日平均個数。
+size5_capacity_dayは全枠をサイズ5に使えた場合の加算換算。一般の実行可能数・中継専用枠ではない。
+causes補足　short_at_chargeは加算時点で40未満、spent_on_resumeは中継進入後に40未満。simultaneous_holdは重複あり。
+competitorsは競合による不成立の各巡に先行した採択。sharedは同一辺・売り・買い手口座の共有軸で、共有のみで原因とは限らない。
+coal_legsは16着予定木炭の実通過記録（到着日/辺/到着市）、最終用途別。comparison.longest_totalは窓内日末の未着累計延期最大。

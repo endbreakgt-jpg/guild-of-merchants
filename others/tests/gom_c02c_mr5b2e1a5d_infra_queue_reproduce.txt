@@ -1,0 +1,58 @@
+PR104　5d　Linux x86_64、Bash、Python3.12（assert有効、-B）、Godot 4.3.stable.official.77dcf97d8。
+実行はルート。本体とrunnerは933ebae。検算・集計は本書のcommit。実測保存先 /tmp/q5d、再現は空ディレクトリを使用。
+c0bd30c＝#102統合基準。実測は既存4.3クラスキャッシュ利用。初回はtools/godot/README.mdに従う。
+本試験でのI2は#102修正後154160303 bytesの原本＋logを利用。未登録。旧FAIL、短期版、別版と混ぜない。
+下記は原本保存先が残っている環境での手順。原本・監査済みCSVがある場合は重複走行しない。
+
+set -eu
+t=others/tests
+p=$t/gom_c02c_mr5b2e1a5d_infra_queue
+a=$t/gom_c02c_mr5b2e1a5a_infra
+c=$t/gom_c02c_mr5b2e1a5c_infra_evaluation
+export XDG_CACHE_HOME=/workspace/.gom/cache
+G=$(bash tools/godot/resolve_godot43.sh)
+"$G" --version
+d=$(mktemp -d)
+mkdir "$d/base"
+git archive c0bd30c0272ef9951164b93bda13fb7aff6b9703 | tar -x -C "$d/base"
+mkdir "$d/base/.godot"
+cp .godot/global_script_class_cache.cfg "$d/base/.godot/"
+for ext in log jsonl; do ln -s /tmp/infraR1/I2.$ext "$d/I2.$ext"; done
+export XDG_DATA_HOME="$d/test"
+args=(--mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=guard_v1 --mr5bb=background_v1 --mr5bb-factor=0.025 --mr5b2e1a2=reposition_v1 --mr5b2e1a5=infra8)
+"$G" --headless --script ${p}_unit.gd
+"$G" --headless --script ${a}_transport.gd -- --mr5b2e1a5d=i3 --expect-reject
+"$G" --headless --script ${a}_transport.gd -- "${args[@]}" --mr5b2e1a5d=i2 --mr5b2e1a5d=i4 --expect-reject
+for f in ${c}_r1 ${a}_transport ${p}_fault; do
+  timeout 120 "$G" --headless --script "$f.gd" -- "${args[@]}" --mr5b2e1a5d=i4
+done
+
+上記は各PASS表示、終了0、ERRORなし必須。run.shはlabel別に-data/-conf/-cacheを分離。全条件R1営業回送、seed40401、無外乱。
+以下は再検証が必要な場合の起動引数。実測は別保存先で一部並行。T2旧版省略、新版legacy明示。
+bash ${a}_run.sh "$d" "$d/base" old101 120
+bash ${a}_run.sh "$d" . new101 120 --mr5b2e1a5=legacy
+python3 -B ${p}_test.py "$d" long
+bash ${a}_run.sh "$d" . omit 8 --mr5b2e1a5=infra8
+for i in 2 3 4 5; do bash ${p}_run.sh "$d" s$i 8 --mr5b2e1a5d=i$i; done
+bash ${a}_run.sh "$d" . quiet 8 --mr5b2e1a5=infra8 --mr5b2e1a5d=i2 --infra-no-metrics
+bash ${a}_run.sh "$d" . light 8 --mr5b2e1a5=infra8 --mr5b2e1a5d=i2 --infra-no-metrics --infra-light --quiet-position
+python3 -B ${p}_test.py "$d" short
+python3 -B ${p}_audit.py "$d" I2
+for i in 3 4; do
+  bash ${p}_run.sh "$d" I$i 60 --mr5b2e1a5d=i$i
+  python3 -B ${p}_audit.py "$d" I$i
+done
+
+I5は仕様の実施条件を検算し進捗に根拠記録後のみ。本測定では73e1c76で条件成立。比較前に監査失敗を確認する。
+bash ${p}_run.sh "$d" I5 60 --mr5b2e1a5d=i5
+python3 -B ${p}_audit.py "$d" I5
+python3 -B ${p}_test.py "$d" metrics
+python3 -B ${p}_report.py "$d" I2 I3 I4 I5
+sha256sum ${p}_*.csv > "$d/repeat.sha"
+for i in 2 3 4 5; do python3 -B ${p}_audit.py "$d" I$i; done
+python3 -B ${p}_report.py "$d" I2 I3 I4 I5
+sha256sum -c "$d/repeat.sha"
+
+I2消失時は仕様U0に従う。旧版対応の再構成用コマンドは bash ${a}_run.sh "$d" "$d/base" I2 60 --mr5b2e1a5=infra8 。
+監査は旧I2原本hashを厳密に確認する。別実測は計時が変わるため同一原本扱いにせず、保存済み5c_r1_compare全日digest・
+次乱数・5cの日次非時刻列・指紋を確認し別の再現記録とする。旧原本なしでは未保存列の完全同一は未判定。

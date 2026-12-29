@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://71qjwmsda4wi"
+
+[deps]
+
+files=["res://others/tests/gom_c01be52c2b_public_spending_npc_summary.external.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.npc.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.public.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.days.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.npc.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.role.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.cash.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.net7.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.net30.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.npc.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.npc.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.commission.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.commission.translation"]
+
+source_file="res://others/tests/gom_c01be52c2b_public_spending_npc_summary.csv"
+dest_files=["res://others/tests/gom_c01be52c2b_public_spending_npc_summary.external.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.npc.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.public.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.days.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.npc.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.role.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.cash.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.net7.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.net30.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.npc.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.npc.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.commission.translation", "res://others/tests/gom_c01be52c2b_public_spending_npc_summary.commission.translation"]
+
+[params]
+
+compress=true
+delimiter=0

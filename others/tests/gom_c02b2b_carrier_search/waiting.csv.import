@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://p7qtggnwqpll"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2b_carrier_search/waiting.npc.translation", "res://others/tests/gom_c02b2b_carrier_search/waiting.city.translation", "res://others/tests/gom_c02b2b_carrier_search/waiting.start.translation", "res://others/tests/gom_c02b2b_carrier_search/waiting.end.translation", "res://others/tests/gom_c02b2b_carrier_search/waiting.days.translation", "res://others/tests/gom_c02b2b_carrier_search/waiting.right.translation"]
+
+source_file="res://others/tests/gom_c02b2b_carrier_search/waiting.csv"
+dest_files=["res://others/tests/gom_c02b2b_carrier_search/waiting.npc.translation", "res://others/tests/gom_c02b2b_carrier_search/waiting.city.translation", "res://others/tests/gom_c02b2b_carrier_search/waiting.start.translation", "res://others/tests/gom_c02b2b_carrier_search/waiting.end.translation", "res://others/tests/gom_c02b2b_carrier_search/waiting.days.translation", "res://others/tests/gom_c02b2b_carrier_search/waiting.right.translation"]
+
+[params]
+
+compress=true
+delimiter=0

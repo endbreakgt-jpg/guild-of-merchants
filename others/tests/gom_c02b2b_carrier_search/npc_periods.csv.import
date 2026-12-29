@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://h1gjafdbkmkl"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2b_carrier_search/npc_periods.start.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.end.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.npc.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.departures.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.delivered.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.zero.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.ending.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.reward.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.travel.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.travel.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.stay.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.stay.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.search.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.net.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.net.translation"]
+
+source_file="res://others/tests/gom_c02b2b_carrier_search/npc_periods.csv"
+dest_files=["res://others/tests/gom_c02b2b_carrier_search/npc_periods.start.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.end.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.npc.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.departures.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.delivered.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.zero.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.ending.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.reward.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.travel.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.travel.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.stay.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.stay.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.search.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.net.translation", "res://others/tests/gom_c02b2b_carrier_search/npc_periods.net.translation"]
+
+[params]
+
+compress=true
+delimiter=0

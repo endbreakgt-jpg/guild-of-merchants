@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cf1iw748l6616"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5ap_performance_comparison.metric.translation", "res://others/tests/gom_c02c_mr5ap_performance_comparison.n.translation", "res://others/tests/gom_c02c_mr5ap_performance_comparison.mean.translation", "res://others/tests/gom_c02c_mr5ap_performance_comparison.p50.translation", "res://others/tests/gom_c02c_mr5ap_performance_comparison.p95.translation", "res://others/tests/gom_c02c_mr5ap_performance_comparison.max.translation", "res://others/tests/gom_c02c_mr5ap_performance_comparison.total.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5ap_performance_comparison.csv"
+dest_files=["res://others/tests/gom_c02c_mr5ap_performance_comparison.metric.translation", "res://others/tests/gom_c02c_mr5ap_performance_comparison.n.translation", "res://others/tests/gom_c02c_mr5ap_performance_comparison.mean.translation", "res://others/tests/gom_c02c_mr5ap_performance_comparison.p50.translation", "res://others/tests/gom_c02c_mr5ap_performance_comparison.p95.translation", "res://others/tests/gom_c02c_mr5ap_performance_comparison.max.translation", "res://others/tests/gom_c02c_mr5ap_performance_comparison.total.translation"]
+
+[params]
+
+compress=true
+delimiter=0

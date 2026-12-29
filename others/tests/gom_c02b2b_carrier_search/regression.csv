@@ -1,0 +1,7 @@
+name,hashes,rng,equal
+B_old_vs_R0,121,1046784844,True
+S0_old_vs_R0,121,1046784844,True
+old_vs_new_off,121,1046784844,True
+old_vs_new_relay_v1,121,1046784844,True
+BR2_reduced_vs_full,121,1046784844,True
+BR2_reduced_vs_off,121,1046784844,True

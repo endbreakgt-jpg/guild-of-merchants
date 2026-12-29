@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://celaui0elpg37"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/logistics.reward.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics.origin.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics.accepted.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics.accepted.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics.reward.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics.delivered.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics.delivered.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics.reward.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/logistics.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/logistics.reward.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics.origin.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics.accepted.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics.accepted.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics.reward.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics.delivered.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics.delivered.translation", "res://others/tests/gom_c02a_economy_diagnosis/logistics.reward.translation"]
+
+[params]
+
+compress=true
+delimiter=0

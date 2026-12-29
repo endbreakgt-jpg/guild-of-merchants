@@ -1,0 +1,5 @@
+route_id,city_id,market_id,transport_mode,enabled,period_days,phase_day,capacity,priority,note
+EX_PILTON,RE0003,XM_SEA,sea,1,10,0,8,10,E5-1実験用
+EX_NODE20,RE0020,XM_SEA,sea,1,10,5,6,20,E5-1実験用
+EX_WOLKESS,RE0007,XM_NW,land,1,14,2,3,30,E5-1実験用
+EX_NODE23,RE0023,XM_SOUTH,land,1,14,8,3,40,E5-1実験用

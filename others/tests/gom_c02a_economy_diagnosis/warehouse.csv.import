@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://be5e5ketbyi3u"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/warehouse.city.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.capacity.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.occupied.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.reserved.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.occupied.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.reserved.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.max.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.reserve.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.refund.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.max.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.relay.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.daily.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.closed.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.handoff.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.mean.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.mean.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.fee.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/warehouse.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/warehouse.city.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.capacity.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.occupied.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.reserved.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.occupied.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.reserved.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.max.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.reserve.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.refund.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.max.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.relay.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.daily.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.closed.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.handoff.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.mean.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.mean.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.end.translation", "res://others/tests/gom_c02a_economy_diagnosis/warehouse.fee.translation"]
+
+[params]
+
+compress=true
+delimiter=0

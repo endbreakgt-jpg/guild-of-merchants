@@ -1,0 +1,10 @@
+left,right,mode,start_day,end_day,matched_days,next_rng,result
+bo,no,off,120,240,120,1046784844,equal
+bv,nv,observe_v1,120,240,120,1046784844,equal
+bp,np,purchase_v1,120,240,120,1046784844,equal
+bd,nd,dual_v1,120,240,120,1046784844,equal
+bm,nm,mixed_v1,120,240,120,1046784844,equal
+bl,nl,legacy/off,120,240,120,1046784844,equal
+nm,empty,mixed_v1,120,240,120,1046784844,equal
+used-full,used-off,mixed_v1,120,240,120,1046784844,equal
+used-full,used-reduced,mixed_v1,120,240,120,1046784844,equal

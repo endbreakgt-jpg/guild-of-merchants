@@ -1,0 +1,11 @@
+id,seq,speaker,text,portrait
+evt_trv_escort_intro,20,護衛,「頭、この先は少し様子が変ですぜ」,""
+evt_trv_escort_intro,10,マルク,"街道の角で、荷車が一台道を塞いでいる。",res://ui/portraits/hero_01.png
+evt_trv_escort_lbl_escort,10,,護衛に前方を調べさせる,
+evt_trv_escort_lbl_detour,10,,無理をせず迂回路を選ぶ,
+evt_trv_escort_res_safe,10,護衛,"「ただの脱輪でした。礼にと""通行手形""の噂を聞きましたよ」",
+evt_trv_escort_res_skirmish,10,護衛,待ち伏せを退けたが車輪に傷が入った。,
+evt_trv_escort_res_detour,10,,迂回したため予定より1日遅れた。,
+evt_trv_auto_clear,10,,追い風に恵まれ、街道を順調に進んだ。,
+evt_trv_noci_intro,10,,道端に落ちていた木箱を見つけた。,
+evt_trv_noci_res,10,,傷んでいない試験用の穀物を2つ回収した。,

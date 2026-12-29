@@ -1,0 +1,92 @@
+Guild of Merchants / Phase 4-C-02c-1 C 人口・生活需要・代替消費 共通基盤 実装仕様
+2026-12-08 / 設計承認済み・実装前
+基準main ec5fb0cee357a6a4ccaef703103f2da05fb9044b（PR48マージ後）
+参照: others/はじめに.txt、引継.txt、憲法、specs/gom_phase4c02c_master_canonical_2026-12-07.txt、
+gom_phase4c02c_master_integration_2026-12-07.txt、gom_phase4c02c_quantity_plan_2026-12-07.txt、
+gom_phase4c02c_adjustment_city_product_2026-12-07.txt、gom_phase4c02c_implementation_plan_2026-12-07.txt、
+A/B仕様、tests/gom_c02c_b_production_summary.txt、tests/economy_test_policy.txt。
+検証票: tests/gom_phase4c02c_c_household_test_2026-12-08.txt。
+代替の商人向け解説: specs/gom_household_substitution_guide_2026-12-08.txt（将来UI/攻略情報に転用、実装仕様は本書優先）。
+
+【1. 範囲】
+独立RefCounted HouseholdDemandSystem（scripts/household_demand_system.gd）と専用需要定義読込を追加。
+既存EconomyMasterの24都市/93商品/9階層profileとA0の需要4表を参照し、基準希望、価格調整、通常消費、欠品代替、延期返済/残/失効、商品別消費結果を計算。
+現行DemandSystem/Worldのrank/port補正・deferred_v1・市場/注文/物流/価格・NPC/資金・旧data/シーン/既定値・dev.18/save3/master5/trace21は変更しない。
+Cは明示呼出のみ。Bと同じくDまで稼働させない。Cは恒久的な商品在庫を持たず、毎日渡された利用可能在庫と価格を読む。結果として消費量/残在庫を返し、内部は延期台帳・日付のみ更新。入力辞書を変更しない。
+Dでは生産・生活・物流の唯一の在庫管理主体と原子性を設計する。Cの独立stateはゲームsaveではない。Cの消費を売上/所得/資金移動としない。現段階に購買可能額の判定はない。
+人口/階層/依存度は固定、季節・人口変動・購買資金・所得・生活水準/飢餓の社会影響・公共/事業需要・予約/腐敗・実行注文・UI・情報公開レベルは後続。
+需要量は小数、充足単位は同グループ内のみ意味を持つ。実消費は商品取引単位、異なるグループの充足を合計して栄養や実物量と解釈しない。
+
+【2. マスター・入力】
+A0のdemand_groups(23)、demand_products(55)、demand_overrides(3)、dependency_rules(9)をdata/economy_v1/household/に4CSVとして機械生成。
+加えてhousehold_policy.csv(23行、§3)、demand_products.csvにquality_tier列（下記）を付加。metadata.json: profile_id economy_v1, household_schema=1, policy_id household_v1, revision=1, source_design_sha/path, policy_source（本書）。実際のJSONフィールド名は実装で明記。
+Aの13CSV/metadata/スキーマはそのまま。需要カタログはAのsnapshotをdeep copyして参照、Aの正常読込後に明示読込。必要な厳格reader共通化はAの受理/拒否を変えない最小差分に限定、Aテスト再実行。生成/独立照合ツールをothers/testsへ。旧A0正本を変更しない。
+quality_tier=1（高級）: PR064砂糖、PR032高級ワイン、PR035絹織物、PR087毛皮製品、PR034ガラス器、PR079陶磁器、PR063宝飾品。その他0（通常）、F品は配分0/代替不可。これはCの試験用品質区分で商品価格・物流区分とは別。通常ワイン/衣服/錫器/銅器は0（階層選好はA0を維持）。高級品の通常希望を消さない。
+demand_groupsのID/正q/参照dependency/非負階層倍率、demand_productsの参照/非負配分/正の換算/非負選好/quality 0 or 1を検証。各グループ配分100%（1e-6）、正需要階層の重み合計>0、全groupに品目、重複キー拒否。Cでは一商品一生活グループ（産業等との用途重複は可、将来複数生活用途は別設計）。F/馬は正配分不可、馬は候補不可。0配分は許容するが希望/代替の対象外。Rは正配分なら定義上候補可、供給保証なし。
+overrideはA0の3行を保持、selectorはstaple_dependency_lte/city_idsのみ、参照都市・対象group・全商品対応/合計100・重複/重なりを検証（同一都市groupに複数適用は禁止）。配列順序で商品を取り違えない。品質tier/品目対応はIDで管理。
+dependency_rulesはA0の9式文字列を出典として保存し、許可されたIDと式の一致を検証、実行は名前付き関数のみ（evalなし）。d=staple_dependency、各式はA0どおり、最終依存度0..1にclip（既存24都市は範囲内）。基準値0.4..0.95の外への将来拡張はclip付きの暫定挙動。未知式拒否。
+CSV厳格型/ヘッダ/有限数/ID/参照/重複/エラー原子性はA準拠。数量/率の非有限中間計算も拒否。配布件数は試験照合値で上限でない。正常追加group/品目fixtureを許容するが明示的なpolicy/参照を必須にする。PCKに需要ファイル収録確認。
+価格入力: city→pid→正有限G/単位、欠落は商品基準価格。価格は在庫の有無と分離（欠品品の価格も利用可能）。未知都市/商品/F/馬、非正・非有限値は拒否。利用可能在庫: city→pid→非負有限量、欠落0、F/馬は0も拒否。非生活商品は保持するが消費しない。入力stock/priceの正当性を検証してから処理。市場登録/輸入予定を暗黙生成しない。
+
+【3. 暫定policy（全23グループ）】
+columns: group_id,substitute_cap,total_elasticity,retain,cap_days,repay_daily_ratio,decay_daily
+DG01,1,0,0,0,0,0
+DG02,.8,0,0,0,0,0
+DG03,.6,0,0,0,0,0
+DG04,0,0,0,0,0,0
+DG05,.7,.3,0,0,0,0
+DG06,0,0,0,0,0,0
+DG07,.6,.7,0,0,0,0
+DG08,.8,0,0,0,0,0
+DG09,0,1.2,0,0,0,0
+DG10,.6,.7,0,0,0,0
+DG11,0,1.2,0,0,0,0
+DG12,.6,.3,.8,30,.5,.01
+DG13,0,.3,.8,30,.5,.01
+DG14,0,.3,.3,7,.5,.01
+DG15,1,0,0,0,0,0
+DG16,0,0,0,0,0,0
+DG17,.5,.3,.7,45,.5,.01
+DG18,0,.3,.9,90,.5,.01
+DG19,0,.3,.5,14,.5,.01
+DG20,0,1.2,0,0,0,0
+DG21,0,0,0,0,0,0
+DG22,0,1.2,0,0,0,0
+DG23,0,1.2,0,0,0,0
+代替上限/retain/repay/decayは0..1、elasticity/cap_daysは有限非負、cap_days整数。retain=0なら残3項0、retain>0ならcap_days>0。DG23はF/0配分品を含むが実質単一候補。個別値は暫定、Hで調整。
+価格による選択変化の共通係数 .7、商品相対価格 r=clip(mid/base,.25,4)、選択重み倍率 clip(r^(-.7),.5,2)。総量倍率 clip(I^(-e),.25,1.25)。基準価格同値なら1。これらは名前付きpolicy、再評価可能。
+
+【4. 基準・価格調整需要】
+階層c（low/mid/high）・都市・groupごと:
+U0=人口×階層比/100×group q×階層倍率×依存率。
+通常重み w_i=地域override（なければ標準配分）×階層選好。正規化 s_i=w_i/sum(w)。U0=0なら消費ゼロ。q基準の品目充足 B_i=U0*s_i、品目数量=B_i/k_i（k=充足/取引単位）。
+基準希望は価格・在庫に依存しない。全2232都市商品への集計は第二次明細household列と3e-6以内（旧丸め差）。生活費の基準評価額約715.739G/日。
+価格指数 I=sum(s_i*r_i)、総希望U=U0*clip(I^(-elasticity),.25,1.25)。必需e=0の必要量を価格だけで減らさない。高価格によるU低下、安価によるU増加を記録。実際の購買力は未接続。
+商品選択: 通常/高級tierごとの基準share合計を維持し、そのtier内で s_i*clip(r_i^(-.7),.5,2) を再正規化しtierの元shareを掛ける。tier総share0なら0。安価な高級品だけで通常品の希望が高級品へ無制限移動しない。これは価格選択段階であって欠品代替ではない。
+価格調整希望 fulfillment H_i=U*価格調整share、quantity=H_i/k_i。合計U、欠品/在庫量を価格調整に使わない。0配分/0選好/非流通を正にしない。
+計測: U0/U/I、通常配分/価格配分/各商品希望量、基準希望との差（価格抑制/増加と選択変化を区別）。get_nominal_projectionは非変異、get_price_projection等も日次状態非変異。Dの物流予測は基準・価格調整・実消費を区別、実消費0を需要0としない。
+
+【5. 通常消費と欠品代替（現在需要）】
+都市別・group別、全階層を同時に扱う。通常消費は商品ごとに全階層の希望数量を合計し、在庫が足りなければ希望数量比例配分。消費数量×kが充足。全商品控除後、各階層の各希望品の不足充足 L_i=H_i-normal_i*k_i。
+代替は不足元商品iごとの予算 L_i*substitute_cap。元の不足を超えない。同じ都市/group/階層に属し、正地域配分・正階層選好・通常取引候補(F/馬除外)・正残在庫、j≠i、quality_j<=quality_i の商品だけ候補。普通→高級不可、高級→普通可、高級同士可。希望品が元から0のケースは不足lotなし。産業レシピへの適用なし、グループをまたがない。
+全lotを同時に配分する決定的方式:
+1) 残代替予算を候補jの価格調整shareに比例して充足単位で提案（候補だけで再正規化）。2) 各jの提案合計が残在庫*k_jを超えれば全lotを同率縮小。3) 実割当を元lotの残予算から、商品在庫から割当/k_jを控除。4) 使い切った商品を候補から除き再提案。全lot予算0/候補なし/浮動小数許容範囲の進捗なしで終了。各有効roundで候補商品が枯渇するか全提案が充足するため、商品数+1 roundを上限とし異常時はエラー。許容誤差を理由に現物を生成しない。
+安定キー順で集計、CSV/辞書行順に依存させない。各lotに元商品/代替先/階層/充足/数量を記録（通常/延期フェーズ別）。代替先の欠品を新たな不足元にして連鎖しない。元lotの代替予算を増やさない。通常希望を代替済み充足と二重に消費/計上しない。
+当日最終不足=U-通常充足-代替充足>=0。例: 小麦希望3、通常消費1、不足2充足。パンに代替可能なら1.333333...取引単位で2充足、上限100%の場合。主食の換算を単純個数で比較しない。
+品質・代替の仕組みは商人向け解説に記録し、データ参照APIからgroup/候補/換算/制限を取得可能にする。ゲームUIでの正確な数値公開・地域情報の取得条件は後続。
+
+【6. 延期需要】
+台帳キー city/group/class、充足単位で保存。商品別backlogにしない。初期0。日初old D、cap=U0*cap_days、decay=old*decay_daily、eligible=min(cap,max(0,old-decay))。上限超過をdiscard記録。
+現在需要を全階層で処理し終わってから、旧延期返済希望 R=min(eligible,U*repay_daily_ratio)。当日価格調整shareで商品希望へ配分、通常消費と§5同じ代替（独立フェーズ・同じ上限/品質・残在庫のみ）。返済は実充足のみ。R=0なら0。現在不足を当日旧延期として返済しない。
+新規保持 A=retain*当日の最終未充足、closing=min(cap,eligible-repaid+A)。新規保持後の超過discard、当日消失=(1-retain)*未充足。古い未返済を新規保持率で再乗算しない。価格抑制分は新規保持対象外（購買力不足の処理は後続）。必需/裁量は政策表の係数で区分、食料等はretain0。
+台帳収支 closing=old-decay-discard_open-repaid+accrued-discard_close、0<=closing<=cap。延期実消費は当日通常充足とは別。現在需要の充足率分母はU、旧延期返済で100%超にしない。通常希望と延期返済希望を物流へ出す際の重複回避はD。
+例: 衣料U0=U=1、当日未充足1、旧残0→closing .8。翌日旧残.8→.792、現在全量充足後に最大.5返済→.292。追加の延期未充足は再加算しない。
+延期を全て「買い手の確定注文」とみなさない。延期情報は潜在販売機会。
+
+【7. API・状態・検算】
+推奨: configure(master,household_dir,start_day)->Dictionary、get_nominal_projection()->Dictionary、get_price_projection(prices)->Dictionary、get_substitution_info(group_id)->Dictionary（商品ID/名称/換算/品質/通常配分/上限/制限、地域階層の取得も可能に）、step_day(day,available_stock,prices={})->Dictionary、snapshot()->Dictionary、restore(master,household_dir,state)->Dictionary。
+明示load方法・API命名差は報告。定義とstate独立。master/需要カタログ/政策の決定的指紋とschema1/profile/policy revision、start_day/last_day、延期台帳のみ保存。初回前0、全対象キー（または明示疎表規則）・範囲/型/有限値/日付検証。未知/不一致を拒否。JSON往復は1e-9以内。状態や入力を深いコピーで保護、結果参照で内部を書換不可。
+day=last_day+1のみ、結果全段階検算成功後に日付/延期残更新、失敗時は旧状態保持、訂正再試行可。stockを永続保存しない。restore/configureも原子的。
+日次結果: 都市商品別opening/current_normal_used/current_substitute_used/deferred_normal_used/deferred_substitute_used/closing、基準/価格調整数量希望、延期返済希望、class×groupごとの充足・不足・価格変化・延期収支、代替lot明細。全履歴を保持しない。priceや資金を変更しない。
+closing=opening-全消費、非負/有限、商品別/世界収支、充足・lot/品質/上限、延期収支を検算。許容残差1e-6、微小負補正1e-9以下を記録。商品やグループの異種合計を物量保存としない。乱数なし。Godot4.3/スペース/C式三項なし。
+Dへの接続で、在庫と延期stateのコミットを一つの取引境界に置くこと。Cの結果は独立試験、実市場・購買力・注文の確定ではない。

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://btjmq52ymr5aw"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.first.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.last.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.desired.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.adjacent.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.remote.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.funds.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.capacity.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.margin.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.first.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.last.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.desired.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.adjacent.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.remote.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.funds.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.capacity.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/buy_quotes_90.margin.translation"]
+
+[params]
+
+compress=true
+delimiter=0

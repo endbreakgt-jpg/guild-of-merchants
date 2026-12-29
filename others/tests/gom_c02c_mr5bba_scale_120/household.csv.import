@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bf52sdjbd72bi"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5bba_scale_120/household.group.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/household.total.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/household.current.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/household.current.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/household.deferred.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/household.deferred.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5bba_scale_120/household.csv"
+dest_files=["res://others/tests/gom_c02c_mr5bba_scale_120/household.group.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/household.total.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/household.current.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/household.current.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/household.deferred.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/household.deferred.translation"]
+
+[params]
+
+compress=true
+delimiter=0

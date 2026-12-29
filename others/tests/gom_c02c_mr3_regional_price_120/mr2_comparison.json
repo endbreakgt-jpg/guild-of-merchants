@@ -1,0 +1,34 @@
+{
+  "MR2": {
+    "world": {
+      "household_consumed_capacity": 1007.7922130236799,
+      "substitute_used_capacity": 98.63636742979314,
+      "processing_output_capacity": 839.9943707810886,
+      "household_desired_capacity": 1359.6067434551528,
+      "household_repay_requested_capacity": 10.534637231874674
+    },
+    "Pilton": {
+      "household_consumed_capacity": 309.85879462882775,
+      "substitute_used_capacity": 36.21806843441739,
+      "processing_output_capacity": 224.21872200399295,
+      "household_desired_capacity": 422.67994066469686,
+      "household_repay_requested_capacity": 2.6773750878254816
+    }
+  },
+  "MR3": {
+    "world": {
+      "household_consumed_capacity": 1005.463012496779,
+      "substitute_used_capacity": 99.47151347626975,
+      "processing_output_capacity": 842.8247373261714,
+      "household_desired_capacity": 1343.4438910029191,
+      "household_repay_requested_capacity": 10.182161807843254
+    },
+    "Pilton": {
+      "household_consumed_capacity": 308.35355993165626,
+      "substitute_used_capacity": 35.027474768904526,
+      "processing_output_capacity": 226.61689556356905,
+      "household_desired_capacity": 415.666373606797,
+      "household_repay_requested_capacity": 2.584458162338519
+    }
+  }
+}

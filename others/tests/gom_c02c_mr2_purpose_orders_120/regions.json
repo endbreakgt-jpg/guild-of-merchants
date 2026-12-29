@@ -1,0 +1,90 @@
+{
+  "world": {
+    "buys": {
+      "open_days": 56816,
+      "same_city_sale_days": 281,
+      "control_open_days": 58123,
+      "small_days": 37615,
+      "no_actual_source_days": 3059,
+      "unregistered_open_days": 13105,
+      "lead_deficit_days": 56517,
+      "multi_small_days": 11724,
+      "adjacent_open_days": 16254,
+      "remote_only_open_days": 37503,
+      "reference_trip_days": 53757,
+      "capacity_weighted_quantity": 438570,
+      "open_events": 262,
+      "update_events": 56327,
+      "close_events": 35,
+      "closed_age_sum": 615,
+      "grow_events": 153,
+      "shrink_events": 74
+    },
+    "sells": {
+      "open_days": 18288,
+      "capacity_weighted_quantity": 1580844,
+      "no_buyer_days": 2043,
+      "grow_events": 4347,
+      "update_events": 13663,
+      "shrink_events": 202,
+      "close_events": 83,
+      "open_events": 76
+    },
+    "daily": {
+      "buy_orders": 56816,
+      "sell_buy_overlap": 281,
+      "short_accounts": 0,
+      "overlapping_supplier_picks": 49802,
+      "recipe_days_reduced": 4147
+    },
+    "closed_buy_orders": 35,
+    "mean_closed_lifetime": 17.571428571428573,
+    "max_closed_lifetime": 77,
+    "active_buy_orders": 481,
+    "max_active_age": 121
+  },
+  "Pilton": {
+    "buys": {
+      "open_days": 16938,
+      "same_city_sale_days": 198,
+      "control_open_days": 17459,
+      "small_days": 10329,
+      "no_actual_source_days": 756,
+      "unregistered_open_days": 3229,
+      "lead_deficit_days": 16760,
+      "multi_small_days": 5061,
+      "adjacent_open_days": 4201,
+      "remote_only_open_days": 11981,
+      "reference_trip_days": 16182,
+      "capacity_weighted_quantity": 164497,
+      "open_events": 83,
+      "update_events": 16779,
+      "close_events": 11,
+      "closed_age_sum": 200,
+      "grow_events": 53,
+      "shrink_events": 23
+    },
+    "sells": {
+      "open_days": 6264,
+      "capacity_weighted_quantity": 554175,
+      "no_buyer_days": 834,
+      "grow_events": 1546,
+      "update_events": 4631,
+      "shrink_events": 59,
+      "close_events": 32,
+      "open_events": 28
+    },
+    "daily": {
+      "buy_orders": 16938,
+      "sell_buy_overlap": 198,
+      "short_accounts": 0,
+      "overlapping_supplier_picks": 15149,
+      "recipe_days_reduced": 1644
+    },
+    "closed_buy_orders": 11,
+    "mean_closed_lifetime": 18.181818181818183,
+    "max_closed_lifetime": 55,
+    "active_buy_orders": 142,
+    "max_active_age": 121
+  }
+}

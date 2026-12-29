@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bhf3c3xyndy3h"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/residuals.account.translation", "res://others/tests/gom_c02a_economy_diagnosis/residuals.world.translation", "res://others/tests/gom_c02a_economy_diagnosis/residuals.product.translation", "res://others/tests/gom_c02a_economy_diagnosis/residuals.market.translation", "res://others/tests/gom_c02a_economy_diagnosis/residuals.buffer.translation", "res://others/tests/gom_c02a_economy_diagnosis/residuals.backlog.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/residuals.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/residuals.account.translation", "res://others/tests/gom_c02a_economy_diagnosis/residuals.world.translation", "res://others/tests/gom_c02a_economy_diagnosis/residuals.product.translation", "res://others/tests/gom_c02a_economy_diagnosis/residuals.market.translation", "res://others/tests/gom_c02a_economy_diagnosis/residuals.buffer.translation", "res://others/tests/gom_c02a_economy_diagnosis/residuals.backlog.translation"]
+
+[params]
+
+compress=true
+delimiter=0

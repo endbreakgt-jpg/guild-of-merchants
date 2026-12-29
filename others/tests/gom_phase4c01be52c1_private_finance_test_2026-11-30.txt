@@ -1,0 +1,6 @@
+C-01b-E5-2c-1 検証票 / 全項目未実施 / 2026-11-30
+基準 e71996021a585e55d9ea7b160afab731f483b6a3。仕様 gom_phase4c01be52c1_private_finance_spec_2026-11-30.txt。
+A01 起動・旧main/新版legacy 121時点と次乱数、外部両mode、追加state/meta除外明示。A02 accounting計測OFF/ON/detail OFF同一、追加都市/NPC/口座に固定件数なし。A03 脚から更新導出、重複・不一致・NaN・未知口座・有限不足・第二脚失敗・貨物/資金rollback、負privateのみ許容（既存例外別記）。
+B01 player/NPC市場売買、税、移動費travel/tax/toll、護衛、整備、情報、定期市、屋台負net、契約成功/失敗/再試行。B02 委託出発時商品/報酬確保、納品時別支払、出荷元公共負担なし、旧job互換、同日/途中load/再試行/不正job、空荷。B03 水運受取量価格、旧港湾輸入/外部輸出入の実境界額と参考別、取引失敗時容量・在庫・資金不変。B04 負privateと債務表示、初期値0/係数1000の取引系列一致、生活・工房内部純増0。
+C01 ver3/master3、旧ver2/rev1～3、旧job、明示移行、同mode再起動・bak・精度・不正拒否・失敗load・元ファイル不変。C02 全口座/世界純資金/債務/escrow/商品残差独立照合、旧会計列整合、仮想V1/V2二重計上なし。C03 計測中save/成功・失敗load/途中停止/出力失敗、日中未確定区間。
+D01 Day120 seed40401 B legacy/external×finance legacy/accounting 120/360日、0初期比較、追加seed可能なら。全都市のprivate純位置・債務・初回負・日内最小、公共・NPC・外部純流出、委託/工房/商品/価格/商機、前工程との比較。D02 供給地Highmoor、輸入港Pilton/Node20、利益型NPC滞留、資金還流候補を分析。有限財布の正式値は未確定。E01 Windows版0.4.0-dev.4、EXP/売買/移動/護衛/整備/情報/契約/保存、開閉3回。E02 SHA・環境・実測/未実施/制約・再現手順。

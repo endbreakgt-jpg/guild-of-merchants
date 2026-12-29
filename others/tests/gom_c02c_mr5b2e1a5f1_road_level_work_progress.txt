@@ -1,0 +1,34 @@
+MR-5b-2e-1a-5f-1 街道レベル独立化　2026-12-28　PR #115 Draft
+ブランチ docs/phase4c02c-mr5b2e1a5f1-road-level-20261228
+基準main e1466d5870e11d9c7edf4fd7b37e29b5a8cb23ff（#114統合後）
+仕様 others/specs/gom_phase4c02c_mr5b2e1a5f1_road_level_spec_2026-12-28.txt
+検証 others/tests/gom_phase4c02c_mr5b2e1a5f1_road_level_test_2026-12-28.txt
+
+U0 完了（既存証拠確認・再利用判定・Lab調査・新規経済実走 0走0更新）
+- `#114 E18`（実走 `b2fa829` / `main` `e1466d5`, 60u, `78a95c19...`）を F0 基準、`T2 old101`（`7f06935`, 120u, `4b7c6135...`）を T2 基準として再利用可と判定。日次 `next_rng`（Godot 4.3 制約）と `peak_rss_kb`（`/usr/bin/time` 未導入）は不足項目として分離。
+
+U1 完了（実装・局所T1検証・新規経済実走 0走0更新 / コミット `08a7264`）
+- `data/economy_v1/mr/infra_road_levels.csv`（30辺 `RT01..32`, SHA `ebdc2212...`）、`scripts/mr5b_infra_config.gd`, `scripts/mr4_sandbox.gd`, `scripts/mr4_trade.gd`, `scripts/mr5b_infra.gd`、試験群 `others/tests/gom_c02c_mr5b2e1a5f1_road_level_*` を実装し、T1a/T1b/T1c・5e 回帰・Lab 61 tests 全 PASS。
+
+U2 完了（基準指紋再確認・承認予算4走196更新の実走完了）
+- 実行前確認: `old101`（`4b7c6135...`, 122行, `rng=197902706`）および `E18`（`78a95c19...`, 62行, `rng=197902706`, `480,094 ms`）の残存・指紋・完了状態を再確認済。
+- 実走実績（予算 4走・196更新ぴったり、実行中エラー0・途中異常停止なし）:
+  1. `T2 new_omitted`（120u, `~878,773 ms`, `307,755,044 B`, SHA `57272da8...`, `autonomy PASS 239`, `rng=197902706`）
+  2. `F1`（60u `road10`, `502,248 ms`, `157,227,961 B`, SHA `6046ddcd...`, `autonomy PASS 179`, `rng=197902706`）
+  3. `F1_quiet`（8u, `57,587 ms`, `20,526,499 B`, SHA `a117e124...`, `autonomy PASS 127`）
+  4. `F1_light`（8u, `36,818 ms`, `1,245,527 B`, SHA `a6b83166...`, `autonomy PASS 127`）
+- 再利用回避: 3走・188更新（`old101` 120u + `E18` 60u + `F1[0..8]` 8u）。
+
+U3 完了（独立監査・パリティ・F0/F1比較・再現性確認・Godot起動0/更新0）
+- パリティ・ET-3b:
+  - `T2 new_omitted` vs `old101`: 全122行パリティ PASS（`digest=58beef3c...`）+ ET-3b C01 (`110,620.16 ms`, `exit=3`: OK 9 / NG 0 / 未実施 1 [`c01:daily_rng`] / 対象外 2, 初差なし)。
+  - `F1[0..8] == F1_quiet == F1_light`: prefix-8 全8更新完全一致 PASS（`rng=197902706`）。
+- 60日独立監査（F0 再利用 + F1 `road10`）:
+  - 両走とも勘定58口検算・実体在庫・領収一致・厳密 `origin_ticks`・5d-2相当完全再生（`mat_k=218`, `rounded=1`, `blocked_days=0`）全 PASS。
+  - `--compare` 出力9件（`comparison/road_edges/origin_edges/iron_constraint/products/cities/npc/perf.csv` + `audit_summary.json`, 計 `110,944 B`）を生成し、2回実行（`21,823.14 ms` / `20,383.34 ms`）で全9件 SHA-256 完全一致（`u3_repeat.sha`）。
+- 原本保全: `/tmp/gom_5d2_runs/`, `/tmp/gom_5e_runs/`, `/tmp/gom_5f1_runs/`（`486,770,187 B`）, `/var/tmp/gom_5f1_et3b_t2/`（`13,807 B`）を保全中。
+
+R1 完了（最終レビュー R1 指摘2件対応・追加Godot起動0/更新0）
+- R1-1: `gom_c02c_mr5b2e1a5f1_road_level_check.py` で事前除外 `pref_cap_rejects`（ゲーム互換 `skip.capacity`）を維持しつつ `pref_cap_only` / `pref_hold_only` / `pref_cap_hold_combo` / `pref_other_cap_combo` に分離し、配分段階 `alloc_cap_rejects`・`alloc_cap_old8` と区別して `comparison.csv`・全30辺 `road_edges.csv`・辺×産地 `origin_edges.csv` へ出力。`--self-test` に `hold` 単独・複合理由・配分段階分離の回帰試験を追加し PASS。
+- R1-2: `summary.txt` で `PR008` を追加10品へ訂正し、`RT11|RE0010` で消失した旧8品は `PR003` のみ（3->0、追加10品では `PR008` 2->0・`PR082` 1->0）であることを明記。さらに `F1` 60日完全独立監査と `F1_quiet`（別途8日 `--audit-full` PASS）および `F1_light`（`LIGHT_DROP` 省略のため `--parity` で残余状態一致確認）の検証範囲を区別し、`reproduce.txt` へ追記。
+- 取得不能・保留: 実行モデルは同一設定で統一（モデル名・AIトークン消費量はランタイム取得不能のため **`未取得`**）。個別街道増強・工事・既定値切替・5f-2・T3/T4・`main` マージは保留、PR #115 Draft 維持。

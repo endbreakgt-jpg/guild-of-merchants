@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://begn6xlgkleeu"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/industry.city.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry.industry.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry.output.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry.actual.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry.desired.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry.utilization.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry.days.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry.zero.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/industry.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/industry.city.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry.industry.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry.output.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry.actual.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry.desired.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry.utilization.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry.days.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry.zero.translation"]
+
+[params]
+
+compress=true
+delimiter=0

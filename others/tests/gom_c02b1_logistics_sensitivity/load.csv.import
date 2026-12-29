@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://5nd1b2suwa2o"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/load.source.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/load.wall.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/load.rss.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/load.cpu.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/load.cpu.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/load.step.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/load.trace.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/load.checker.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/load.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/load.source.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/load.wall.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/load.rss.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/load.cpu.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/load.cpu.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/load.step.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/load.trace.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/load.checker.translation"]
+
+[params]
+
+compress=true
+delimiter=0

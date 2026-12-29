@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "dialog_files": [
+    "res://data/events/fixtures/ev1b/dialogs/ev1b_dialogs.csv"
+  ],
+  "events": [
+    {
+      "id": "EVT_TRAVEL_EV1B_SHOWCASE",
+      "category": "travel",
+      "layer": "road",
+      "tier": "common",
+      "weight": 100,
+      "conditions": { "all": [] },
+      "cooldown_days": 0,
+      "intro_dialog_id": "evt_ev1b_showcase_intro",
+      "choices": [
+        {
+          "id": "choice_all_seven",
+          "label_dialog_id": "evt_ev1b_showcase_lbl_all7",
+          "conditions": { "all": [] },
+          "outcomes": [
+            {
+              "id": "out_all_seven",
+              "weight": 100,
+              "conditions": { "all": [] },
+              "result_dialog_id": "evt_ev1b_showcase_res_all7",
+              "effects": [
+                { "type": "money_delta", "value": 120 },
+                { "type": "cargo_delta", "product_id": "test_wheat", "quantity": -3 },
+                { "type": "travel_days_delta", "value": 2 },
+                { "type": "convoy_condition_delta", "value": -4 },
+                { "type": "reputation_delta", "value": 0 },
+                { "type": "information_gain", "information_id": "info_bridge_repair" },
+                { "type": "flag_set", "flag_id": "ev1b_showcase_flag", "value": true }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "choice_empty_effects",
+          "label_dialog_id": "evt_ev1b_showcase_lbl_short",
+          "conditions": { "all": [] },
+          "outcomes": [
+            {
+              "id": "out_empty_effects",
+              "weight": 100,
+              "conditions": { "all": [] },
+              "result_dialog_id": "evt_ev1b_showcase_res_empty",
+              "effects": []
+            }
+          ]
+        }
+      ],
+      "auto_outcomes": []
+    }
+  ]
+}

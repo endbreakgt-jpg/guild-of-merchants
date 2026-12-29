@@ -1,0 +1,21 @@
+MR-5b-2e-1a-5a/5b インフラ物流進捗　2026-12-21
+基準main a6faafa62f153ba47ad18942dae0c31b85e5e191
+仕様 others/specs/gom_phase4c02c_mr5b2e1a5a_infra_spec_2026-12-21.txt
+検証 others/tests/gom_phase4c02c_mr5b2e1a5a_infra_test_2026-12-21.txt
+5a 設計登録。初期値は比較用で正式採用前。5b同PRで実装、5cは別工程。
+各単位で実行SHA、検証結果、未達・再開点を更新。
+PR101 docs/phase4c02c-mr5b2e1a5a-infra-20261221 元1952673b9fe833a870972b7cd70b51182abbc334。#99 R1、board、obsは登録hash一致。#100は比較可能全日同値記録を継承（追加原本なし）。#96 T2はoffのためR1で旧main対新legacy各120更新開始。4.3.stable.official.77dcf97d8。旧コピーscripts一致。出荷→翌日core→背景着→中継→委託着→手番。既存dispatch._marketの予約・再計画とfinanceの背景預託に接続。分割は契約共通＋個別予約。U0 設定解析とadjacentフィルタ、旧方式の入口。infra8本体はU2まで未完。次U1経路と配分。
+U1 7547d8bを基準に公式4.3 unit.gd PASS。設定・CSV拒否、30辺246刻み、凍結、経路再計算、同値順位、2巡、資金・価格境界を確認。旧式対象限定8日完走。次は輸送、清算、実台帳接続。
+U2 6fdb158b上の5b差分、4.3 transport.gd U2 PASS。人工10/8/6、2/2/6、2辺の60Gと2.5√2・1:2:1、異日数、部分待機・再開、故障時不変。R1のRT06封鎖で予約2をDay125へ延期、解除後消込確認。通常セーブ関連変更なし。次は日別独立監査・T2。
+U3短期 e3d5a621。4.3 seed40401 R1 Day119→127 全6本正常終了・次乱数197902706。audit.py .. short PASS。省略=legacy、infra8計時ON/OFF・detail/audit OFFの共通列同値。全記録5本94,700G等検算済。欠日・欠品・重複・容量・預託残改変を検出。実行はrun.shの出力先..、project .、8、順に省略/legacy/adjacent8/infra8/infra8 --infra-no-metrics/同 --infra-light --quiet-position。T2継続中。
+b75a38b4edc62286dab3b28d17a8b52cc42d48a50e5eb1ede7b36baefe7e66fd  ../omit101.jsonl
+812738e4677476865f97879fe9a3ffeda5089bd780abcaa4e1c2be4762a8fa05  ../leg101.jsonl
+d63806db8211419c7b13016ad6cf2491c947474f7b85b29d0198f22d5c0ba7c1  ../adj101.jsonl
+7e9eb6dc12d3fe95a8ef70c9136404286f1b12441c2aef1b26b4b15ad74d2690  ../infra102.jsonl
+f6ef91ae30165f39659b356758d6152b76728578dd632b494bf7c8a2ab2f1823  ../quiet102.jsonl
+22660ac02037b3b3d2c0cc3a87ae397fc073f354a217d5d1bb058d09938281b7  ../light102.jsonl
+U3旧側 a6faafa6相当 R1省略 seed40401 old101 120。Day239完走 exit0 次197902706。audit.py old101 PASS、広域引受6・納品5。追加T1は条件不足・重複起動拒否、過大出金・予約ID不一致の不変性、試験中save拒否PASS。新側全日照合待ち。
+b3ae07fc3ef671c8da025a7df2e394e90d978ce87c3959c00aa2bcadb337adb3  ../old101.jsonl
+U3完了 新側7547d8b legacy R1 seed40401 new101 120。Day239 exit0 次197902706。audit.py new101 PASS。旧側と初期・全120更新・footer一致。次U4集計とレビュー準備。
+89d6bbcc32d2d557bba2b3ec18449ffeb4dbbeacbcbe0fcd8d0ddd86e673dc9e  ../new101.jsonl
+U4 f08c7bef基準。集計2回cmp一致。summary/checks/schema/reproduceと日次・性能表登録。U0～U4完了、次はPRレビュー。5c・調整・main統合なし。

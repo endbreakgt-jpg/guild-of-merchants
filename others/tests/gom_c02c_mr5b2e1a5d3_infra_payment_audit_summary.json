@@ -1,0 +1,53 @@
+{
+  "A": {
+    "label": "A_I7_reused",
+    "mode": "arrival",
+    "sha256": "97d44af6d70005fdff998a524ce518b5a08b1a6a3eda2ed983ef3b3df01ba5c3",
+    "bytes": 156263403,
+    "updates": 60,
+    "final_day": 179,
+    "final_digest": "705533864c4e6ad16da81408227b414d01c46198b1095140fdbdcf76394f515f",
+    "final_rng": 197902706,
+    "shipped": 432,
+    "delivered": 396,
+    "open_end": 36,
+    "goods_paid_ship": 0.0,
+    "goods_paid_delivery": 2945.516115,
+    "goods_escrow_end": 275.616522,
+    "freight_escrow_end": 15.548581,
+    "goods_escrow_max": 321.709648,
+    "freight_escrow_max": 16.961664,
+    "accounts_checked": 58,
+    "physical_stock_checked": true,
+    "receipts_exact": true
+  },
+  "B": {
+    "label": "B_I7_dispatch",
+    "mode": "dispatch",
+    "sha256": "f7c2425f471049a8d7699c3b699cde1661b5e95d254a8d3988b310fd9d8cb869",
+    "bytes": 156323402,
+    "updates": 60,
+    "final_day": 179,
+    "final_digest": "830fa1c01e1cd1a9b42fe7e8b09812259df8bbc22eba97e570102bd65d66018c",
+    "final_rng": 197902706,
+    "shipped": 432,
+    "delivered": 396,
+    "open_end": 36,
+    "goods_paid_ship": 3221.132638,
+    "goods_paid_delivery": 0.0,
+    "goods_escrow_end": 0.0,
+    "freight_escrow_end": 15.548581,
+    "goods_escrow_max": 0.0,
+    "freight_escrow_max": 16.961664,
+    "accounts_checked": 58,
+    "physical_stock_checked": true,
+    "receipts_exact": true
+  },
+  "first_diff": {
+    "day": 122,
+    "a_digest": "d6cff82897ff093904b04273417df2e07aa5c2b65869652e0c182375d76cc506",
+    "b_digest": "f3144c21a866d7f5a37cc84428e2258c225c142a33635db31c9b94b38c1e6340",
+    "a_sent": 5,
+    "b_sent": 5
+  }
+}

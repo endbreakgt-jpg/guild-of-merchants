@@ -1,0 +1,10 @@
+#97 R1 SHA256 0cfbe0d60ac3e216981f15e70fdd7f8cc2b33f6f81f6cda56a88d50ee599881b
+#98 R1 68514aaa4dc2409edbce1e9d01dcd04e6d1b5f8ce7600a256c80e0d9d157f294
+#98 obs 4e4338c69ab50605fcf1b3832d51e45cfee0b4aade2ace7233a7d2372e803a20
+過去checks記載値。環境整理後に原本なし。全JSON同値は再確認不可。#96 schema1、seed40401、営業回送のみ、背景0.025、外乱なし、Day119→179。
+master 54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2
+geo a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55
+既存 → 再利用列と限界
+#97 daily → 60日主食・輸送・資金、他CSV → 期間、市、商品、配置等。8品の各地点各日着荷・再開は復元不能。
+#98 balance/routes → 鉱石・木炭収支、製鉄向け・併存。recipes/sites → 投入と設備。timeline/cycles/tools → 工具維持。残りの6品や全街道の出荷前照合なし。
+復元R1 → #97 auditで共通指紋・保存監査、#98観測併用で集計照合。stock/flows/detail/morning/book/receipts、shipment/received/arrivals/contracts/npcを日別に使用。boardは背景選定直前の注文・提示・道路・封鎖。時刻やsessionは旧版と比較しない。

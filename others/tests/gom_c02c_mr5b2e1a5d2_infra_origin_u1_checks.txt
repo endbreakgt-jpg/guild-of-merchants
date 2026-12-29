@@ -1,0 +1,68 @@
+MR-5b-2e-1a-5d-2　U0〜U1 検証結果・ET-3b照合・U2/U3実行計画　2026-12-26
+PR #106 / ブランチ docs/phase4c02c-mr5b2e1a5d2-infra-origin-20261222
+基準main: 7f06935e68c31c13466115318bce682b4ea9f788 / 再開時head: 2356ec5b5682abcd45a39971b15c863eb8eaf365
+参照ET-3b: PR #111 SHA 87ab1da42f4e3ac5ca82e01559393a8fa0bf68d8（読取専用、#106への取込・変更なし）
+Godot: 4.3.stable.official.77dcf97d8
+GodotバイナリSHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd
+
+1. U0 確認結果
+- 未コミット作業なし（クリーン作業ツリーから再開）。
+- #104 確定CSV（others/tests/gom_c02c_mr5b2e1a5d_infra_queue_summary.txt 等）確認済み（I5: 出荷284/最終203/未着81/待機69/主食59.56%）。
+- 既存I5原本JSONL（I5.jsonl / *5d*.jsonl）は当環境ディスク上に不在（find結果0件）。本依頼の方針通りI5原本の再生成は未実施。
+- 変更境界: scripts/mr5b_infra_queue.gd / mr5b_infra_plan.gd / mr5b_infra.gd および 5d2 専用 T1 試験・進捗・検証文書のみ。
+
+2. U1 実装要点
+- mr5b_infra_queue.gd: i6/i7/i8 を追加。is_origin / unit_ticks（i2-i5=8, i6-i8=16）/ min_cap（80/160）/ preserve_enabled。multiplier は i8=1(S), i6=2(2S), i7=4(4S)（i2-i5互換維持）。valid() は unit_ticks・min_cap をモード別検証し8/16刻み混在を防止。
+- mr5b_infra_plan.gd: 30街道のみの遅延累積台帳（origin_key = "<edge_id>|<origin_city_id>"、new_origin_ledger / charge_origin / settle_origin / materialize_origin / consume_origin）。同日再呼出の二重加算防止、区間圧縮（open_day/segments）、封鎖中は加算・上限切詰めなし。allocate()/plan() は既定8刻み共有のまま後方互換を維持し、origin_mode=true 時のみ16刻み遅延決済で未使用キー非実体化。
+- mr5b_infra.gd: origin_mode 時は _valid_origin_pending() で不変出荷元 src を事前検証、resume_waiting() は (edge, src) 単位で温存・控除（別産地の通過は阻害・追越に算入しない）、process() は複製台帳上で _build_origin_ticks()（必須5列 prev/added/overflow/used/closing・非負・closing==settle_origin 検算）を行い _prepare() 成功後にのみ原子的コミット。event.ticks は {} のまま8/16刻み混在を防止。
+
+3. T1 検証結果（すべて Godot 4.3 ヘッドレス、ERROR・Assertion failed 0件）
+- 5d2_unit (gom_c02c_mr5b2e1a5d2_infra_origin_unit.gd): PASS
+  - 全モード(i2-i8)・省略・重複・競合・不正(i9/bare/empty/I6)・8/16刻み・倍率・valid()
+  - 残高各10サイズで逐次要求 A8/A5/B8 → 共有 8/2/0、独立 8/2/8（残高 A=0, B=32）
+  - 買手注文残・買手現金の別産地間共有（二重使用なし）
+  - 逐日全枠参照計算 vs 遅延台帳（i6/i7/i8）: 奇数rank2(5,7,11,15,3)・長期未使用(C 20日)・同日再参照・上限到達・開通中ランク上下・封鎖中ランク上下と再開時切詰め・未使用キー非実体化を全日で完全一致
+  - 6/7/8日境界・別産地小口通過・同一産地温存/解除・封鎖時全産地停止・出荷元変更/空src拒否・_build_origin_ticks 封鎖凍結検算
+- フラグ起動拒否4種 (rej_no_infra8, rej_conflict, rej_dup, rej_i9): 各 5d2 REJECT PASS
+- 実シーン異常系・互換性 (gom_c02c_mr5b2e1a5d2_infra_origin_fault.gd i6/i7/i8): 各 5d2 FAULT PASS
+  - 4日進行時の origin_unit=="16ticks"・ticks=={}・origin_ticks 5列残高式・非負・blocked_edges 確認
+  - finance/receipt/forecast/goods 注入・pending src改竄・予約eta不一致のすべてで部分更新ゼロ（全スナップショット一致）
+  - 旧セーブ互換（save_to_slot(1) unsupported維持）
+- Day143契約参照回帰 (5c_infra_evaluation_r1.gd i4/i6): 各 R1 PASS
+- 既存回帰 (5a_transport i4 / 5d_fault i4): U2 PASS / held fault PASS
+- 既知の旧テスト仕様差（R1にて整合確認済み）:
+  - others/tests/gom_c02c_mr5b2e1a5d_infra_queue_unit.gd L80 の無効例のみ flag+"i6" -> flag+"i9" へ置換（#104固定版・監査期待値は無変更）。既存12件とは別枠で全項目実行し `5d PASS`（ERROR/Assertion failed 0件）。
+
+3b. R1 中間レビュー修正・追加検証（対象 3a0876a）
+- #1 履歴肥大化防止 (scripts/mr5b_infra_plan.gd):
+  - 累積 segments 配列を廃止し、各街道の単一有効区間スカラー（seg_start, seg_add, seg_cap, has_seg）に置換。
+  - 開通日に (add, cap) が変化した際のみ当該辺の既実体化キー（"<edge>|" 前方一致）を旧区間末まで _flush_road_keys() で清算して旧区間を破棄。封鎖中の変更では清算・残高切詰めなし。settle_origin() は O(1) ループなし。
+  - 連日ランク交替（60日間で毎開通日 5<->13 交替）＋封鎖/再開＋封鎖中ランク変更（3）＋長期未使用（C を45日目初実体化）＋類似辺ID（x と x2）を逐日参照計算と照合し、ledger.roads.x のキー数・var_to_bytes サイズが Day1〜60 で完全不変（segments なし）を確認（test_alternating_rank_bounded_history PASS）。
+- #2 旧5d単体試験整合 (gom_c02c_mr5b2e1a5d_infra_queue_unit.gd L80):
+  - i6 -> i9 の1点置換のみで全項目 `5d PASS`。既存12件＋旧5d単体1件＝計13件すべて PASS（ERROR/Assertion failed 0件）。
+- #3 コーディング規約 (AGENTS.md):
+  - 新規 unit/fault.gd のタブを4スペース化。
+  - mr5b_infra.gd（L33,192,193,195 相当）、mr5b_infra_plan.gd（L91,197,289 相当）、mr5b_infra_queue.gd（L28,32）の三項演算子をすべて明示 if/else へ置換。
+  - rg 検査で対象6ファイルのタブ・三項演算子 0件を確認（STYLE_OK_ZERO_TABS_ZERO_TERNARIES）。
+
+4. ET-3b（87ab1da）原本出力契約との照合・実走前ギャップ
+[充足]
+- header.seed, header.initial.day(119), header.master.fingerprint, header.geo
+- daily.day, shipment.day, received.day, shipment.jobs/resumed, received.jobs/edges, bg, receipts, funds, digest
+- 16刻み産地別台帳の生成データ（mr5b_infra.gd が shipment.origin_ticks / shipment.blocked_edges / shipment.origin_unit を生成済み）
+
+[取得不足・U2/U3前に整備が必要]
+1) トップレベル昇格（必須）: ET-3b R1 #2 は全日トップレベルに origin_ticks（必須5列）・blocked_edges（空配列[]含む）を要求する。既存 5d_run.gd は無改変とし、新 5d2_run.gd（継承）で row["origin_ticks"] / row["blocked_edges"] / row["capacity_unit"] および header.initial.launch.queue.capacity_unit を出力する必要がある。
+2) 非消費の日次乱数（取得不能・仕様通り報告）: Godot 4.3 のグローバルRNGを非消費観測できない（randi()追加は乱数列変更のため禁止）。U2/U3では footer.rng のみで終端照合し、全日共通状態とは別判定、ET-3b c01:daily_rng は「未実施」として明示する。
+3) 予約者owner（任意補助・派生値）: Dispatch.receipt(j) には owner 列がないため、出力コピー側で payer から補助付与する場合は「派生値」と明記し独立照合の証拠としない。
+4) プロヴェナンス出力（必須）: 既存 5d_run.sh は JSONL と log のみ。U2/U3 用スクリプトで Git 外に run_id 別ディレクトリ・et3b-infra-v1 計画JSON（コードSHA、Godot版・バイナリSHA-256、サイズ・SHA-256）を保存する。
+5) 既存I5原本不在（R1にて方針確定・未実行）: 再確認して不在なら U3 で #104 固定条件の60更新1回のみ復元対象（今回のR1では実行しない）。ET専用列のための追加復元は禁止。
+
+5. U2〜U3 実行計画（U1提出時点の計画メモ・後続U2〜U4で完了済み）
+※本節はU1提出時点の予定記録です。U2〜U4の実績・結果・I5復元・ET-3b照合は gom_c02c_mr5b2e1a5d2_infra_origin_checks.txt および gom_c02c_mr5b2e1a5d2_infra_origin_summary.txt を正として参照してください。
+- 実行環境: Linux x86_64、Godot 4.3.stable.official.77dcf97d8、seed=40401、初期Day119、営業回送R1、無外乱
+- 保存先（Git外・条件別分離）: /tmp/gom_5d2_runs/<run_id>/（U4/ET-3b照合完了まで保全）
+- 予定実行枠（U1提出時点メモ）:
+  - U2: 基準main(7f06935)対新版無効 120更新（各1走）、既存I2〜I5短期回帰・I6計測ON/OFF・detail OFF 各8更新
+  - U3: I6・I7 各60更新1回（I8は仕様条件成立時のみ60更新1回）。I5は再生成しない（#104参照または別途判断）→ U3承認に基づき#104固定条件で1回復元済み。
+- 出力検証: U2/U3実行前に 5d2_run.gd（上記ギャップ1/3/4）を整備し、生成原本を ET-3b（別作業ツリー 87ab1da、読取専用）で照合する。

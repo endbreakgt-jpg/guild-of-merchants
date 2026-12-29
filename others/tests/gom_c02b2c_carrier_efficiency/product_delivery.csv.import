@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://gtvpvj6sqj3w"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2c_carrier_efficiency/product_delivery.start.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/product_delivery.end.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/product_delivery.product.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/product_delivery.units.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/product_delivery.slots.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/product_delivery.perishable.translation"]
+
+source_file="res://others/tests/gom_c02b2c_carrier_efficiency/product_delivery.csv"
+dest_files=["res://others/tests/gom_c02b2c_carrier_efficiency/product_delivery.start.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/product_delivery.end.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/product_delivery.product.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/product_delivery.units.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/product_delivery.slots.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/product_delivery.perishable.translation"]
+
+[params]
+
+compress=true
+delimiter=0

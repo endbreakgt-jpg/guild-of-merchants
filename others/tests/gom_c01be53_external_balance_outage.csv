@@ -1,0 +1,10 @@
+scenario,day_from,day_to,sea_import_qty,sea_export_qty,land_import_qty,land_export_qty,sea_import_capacity,sea_export_capacity,land_import_capacity,land_export_capacity,domestic_water_received
+balanced,151,180,21,29,6,11,21.0,132.0,8.0,20.0,28.40217222
+balanced,181,210,21,24,6,12,21.0,132.0,8.0,20.0,34.49915065
+balanced,211,240,21,18,7,17,21.0,132.0,10.0,24.0,31.54642186
+outage,151,180,21,29,6,11,21.0,132.0,8.0,20.0,28.40217222
+outage,181,210,0,0,6,12,0.0,0.0,8.0,20.0,37.59216361
+outage,211,240,21,24,7,21,21.0,132.0,10.0,24.0,31.62577999
+water,151,180,21,29,6,11,21.0,132.0,8.0,20.0,28.40217222
+water,181,210,21,24,6,12,21.0,132.0,8.0,20.0,0
+water,211,240,21,24,7,15,21.0,132.0,10.0,24.0,40.11946035

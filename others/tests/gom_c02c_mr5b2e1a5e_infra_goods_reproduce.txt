@@ -1,0 +1,61 @@
+MR-5b-2e-1a-5e　再現手順（U0〜U1版）　2026-12-27
+環境: Linux x86_64, Bash, Python 3.12（-B, assert有効）, Godot 4.3.stable.official.77dcf97d8
+GodotバイナリSHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd
+infra_goods.csv SHA-256: 8d1d26cf7af508fc6bd3198d06df07687032240eb67b8aff0eef79c7ae937d9e
+infra_goods_18.csv SHA-256: f5c877f0d32aaf670cefd294c5fed5c30a728b1b39ee1c0f1a5a1f97078ae1d9
+※新規経済実走は予算承認待ち（現在0走0更新）。
+
+1. U1 局所T1検証（新規経済走行0）
+t=others/tests
+out=/tmp/gom_5e_t1
+mkdir -p "$out/xdg/data" "$out/xdg/conf" "$out/xdg/cache"
+export XDG_DATA_HOME="$out/xdg/data" XDG_CONFIG_HOME="$out/xdg/conf" XDG_CACHE_HOME="$out/xdg/cache"
+G=$(bash tools/godot/resolve_godot43.sh --check)
+BASE_ARGS=(--mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=guard_v1 --mr5bb=background_v1 --mr5bb-factor=0.025 --mr5b2e1a2=reposition_v1)
+
+# Python独立検算セルフテスト（正常 + 6故障 + python -O 拒否）
+python3 -B ${t}/gom_c02c_mr5b2e1a5e_infra_goods_check.py --self-test
+# 5e単体（T1a/T1b）
+timeout 60 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5e_infra_goods_unit.gd
+# 起動拒否10例（各引数に --expect-reject 付与）
+#   --mr5b2e1a5e / = / =goods8 / =foo / 二重指定 / i6 / i8 / 到着払い / legacy / adjacent8
+timeout 60 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5e_infra_goods_fault.gd -- "${BASE_ARGS[@]}" --mr5b2e1a5=infra8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5e=goods8 --expect-reject
+# 実シーン12日故障注入 + 独立トレース検算
+timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5e_infra_goods_fault.gd -- "${BASE_ARGS[@]}" --mr5b2e1a5=infra8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --trace="$out/E8_t1.jsonl"
+timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5e_infra_goods_fault.gd -- "${BASE_ARGS[@]}" --mr5b2e1a5=infra8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5e=goods18 --trace="$out/E18_t1.jsonl"
+python3 -B ${t}/gom_c02c_mr5b2e1a5e_infra_goods_check.py "$out/E8_t1.jsonl" goods8
+python3 -B ${t}/gom_c02c_mr5b2e1a5e_infra_goods_check.py "$out/E18_t1.jsonl" goods18
+# 既存5d-3 / 5d-2局所回帰
+timeout 60 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_unit.gd
+timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d3_infra_payment_fault.gd -- "${BASE_ARGS[@]}" --mr5b2e1a5=infra8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch
+timeout 60 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d2_infra_origin_unit.gd
+timeout 120 "$G" --headless --script ${t}/gom_c02c_mr5b2e1a5d2_infra_origin_fault.gd -- "${BASE_ARGS[@]}" --mr5b2e1a5=infra8 --mr5b2e1a5d=i7
+
+2. U2〜U3・R1〜R2 独立監査・比較・パリティ再現（Godot起動0）
+d2=/tmp/gom_5d2_runs
+d3=/tmp/gom_5d3_runs
+d5e=/tmp/gom_5e_runs
+# 厳格セルフテスト（csv8/csv18 + 20基本故障 + 60件R2-2数値型故障 + R2-1先取り分類/複数個単価/封鎖凍結/同日競合/二巡配分）
+python3 -B ${t}/gom_c02c_mr5b2e1a5e_infra_goods_check.py --self-test
+# 60日比較・5d-2準拠フルリプレイ・全CSV（iron_constraint.csv含む）再生成・再現性確認
+python3 -B ${t}/gom_c02c_mr5b2e1a5e_infra_goods_check.py --compare \
+  "$d3/B/B.jsonl" "$d3/B/B.log" "$d5e/E18/E18.jsonl" "$d5e/E18/E18.log" \
+  "${t}/gom_c02c_mr5b2e1a5e_infra_goods_"
+sha256sum -c "$d5e/r2_repeat.sha"
+# E18先頭8更新 vs E18_quiet vs E18_light パリティ照合
+python3 -B ${t}/gom_c02c_mr5b2e1a5e_infra_goods_check.py --parity \
+  "$d5e/E18/E18.jsonl" "$d5e/E18_quiet/E18_quiet.jsonl" "$d5e/E18_light/E18_light.jsonl" 8
+# T2 ET-3b c01 照合（出力先は入力 /tmp と分離）
+python3 -B -m tools.economy_test_lab infra-audit \
+  --plan "$d5e/et3b_plan_t2_120d.json" --out <isolated_out_dir> --json
+
+3. U2 実走コマンド（承認予算4走・196更新消化済・再実行不要）
+# 1/4: T2 new_omitted (120u, old101は /tmp/gom_5d2_runs/t2_120/old101.jsonl 再利用)
+mkdir -p "$d5e/t2_120"
+bash ${t}/gom_c02c_mr5b2e1a5a_infra_run.sh "$d5e/t2_120" . new_omitted 120
+# 2/4: E18 (60u, E8は /tmp/gom_5d3_runs/B/B.jsonl [SHA ca82648] 再利用)
+bash ${t}/gom_c02c_mr5b2e1a5e_infra_goods_run.sh "$d5e" . E18 60 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5e=goods18
+# 3/4: E18_quiet (8u)
+bash ${t}/gom_c02c_mr5b2e1a5e_infra_goods_run.sh "$d5e" . E18_quiet 8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5e=goods18 --infra-no-metrics
+# 4/4: E18_light (8u)
+bash ${t}/gom_c02c_mr5b2e1a5e_infra_goods_run.sh "$d5e" . E18_light 8 --mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch --mr5b2e1a5e=goods18 --infra-no-metrics --infra-light --quiet-position

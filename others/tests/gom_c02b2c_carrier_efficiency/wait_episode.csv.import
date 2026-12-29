@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bj5d8kt8km7va"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.npc.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.city.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.start.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.last.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.end.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.holds.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.outcome.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.right.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.initial.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.later.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.capacity.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.observed.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.other.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.same.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.extra.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.stay.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.orders.translation"]
+
+source_file="res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.csv"
+dest_files=["res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.npc.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.city.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.start.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.last.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.end.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.holds.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.outcome.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.right.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.initial.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.later.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.capacity.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.observed.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.other.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.same.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.extra.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.stay.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_episode.orders.translation"]
+
+[params]
+
+compress=true
+delimiter=0

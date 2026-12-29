@@ -1,0 +1,5 @@
+job,phase,source,hub,destination,pid,qty,goods_held,reward_held,reason,wait_days
+275,unload,RE0009,RE0010,RE0012,PR003,6,45.5381895237825,6,awaiting_carrier,223
+659,unload,RE0018,RE0017,RE0016,PR019,4,38.3999999928392,13,awaiting_carrier,70
+774,unload,RE0008,RE0006,RE0002,PR001,3,24.0715353341105,4.5,awaiting_carrier,16
+810,unload,RE0008,RE0006,RE0002,PR001,1,8.09088114290228,3.5,awaiting_carrier,0

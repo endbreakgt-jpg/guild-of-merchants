@@ -1,0 +1,23 @@
+Guild of Merchants / C-02c-1 D-2a 価格形成・生活需要価格接続 検証手順書
+2026-12-08 / 基準main c623859621bbcd4ae3f10168e00da18a6f67a912
+仕様: others/specs/gom_phase4c02c_d2a_price_spec_2026-12-08.txt。共通: economy_test_policy.txt、D-1検証票/summary、A/B/C検証票、外部レビュー対応・横断観測計画。
+実測結果・再現コマンド・観測列は gom_c02c_d2a_price_summary.txt。
+環境 Godot4.3 stable、別worktree/別XDG_DATA_HOME、seed40401（D-2aは乱数消費なし）、Day119開始/Day120最初のcore、legacy回帰Day120→240。基準/実装SHA、OS/版、全設定、実行コマンド/出力bytes/時間/RSS可否、独立checker結果、既知警告・未実施を記録。実行結果はOK/NG/未実施/対象外。生ログは登録しない。
+
+【T1 単体/異常/原子性】
+A-01 初期化: legacy/既存D-1 option/closed_fixed明示、local/sensitive。未知option/型/途中変更/子付き/非headless/外部/注文/倉庫/その他禁止mode拒否。82品分類を独立CSVから照合（11/15/6/8/2/40）、93定義/738市場/2232定格/初期q/T/資金を基準と一致。PCK/新政策データを追加する場合keep/import/読込確認。
+A-02 独立価格式 fixture: base=10,T=.3,q=0/.3/1、k=.25 local=12.5/10/5、k=.75=17.5/10/5。alpha=.10,prev=10では10.25/10/9.5（各独立）、感応度.75空=10.75。T=0はbase、s0。極小正T（例1e-300）と巨大有限qで飽和し有限、Tを変更しない。過剰/不正負/NaN/INF/未知classを拒否。全class alpha検算、価格下限/上限、EMA初期と継続（prev=.2,s=1→.44,spread=.144）、bid/ask計算、closed_fixed=base、未登録は参照のみ・記録なし。
+A-03 C価格時点: 価格によって希望が変わる群/商品、代替/延期を含むfixture。日初midを独立C get_price_projection/step_dayで照合、日終midを当日に使っていないこと。B/サービス定格変更なし。価格調整希望と基準cons/prodを区別。日付の前後、初日mid=baseでfixedと物量/B/C同値。後続日で実際の価格が影響するケース。
+A-04 原子性: 既存4故障+price、stock/price/funds/EMA/history/B/C/day/turn/通知/次乱数保持、訂正同日成功。外部から価格/市場/資金/候補を変える、foreign/stale/double ticket・日付誤り・未登録incomingを拒否。正常なincomingはD-1式に記録。全都市/商品を逆順入力にして状態/価格同値（数値比較方針明示）。
+A-05 履歴: 初期1点、59/60/61日処理後60点上限、連続日付/最新一致、二重更新なし、deep copy。初期EMA/初日更新、価格固定と2種localが混ざらない。価格class表・政策指紋不一致拒否。
+A-06 checkpoint: D-1 schema1既存JSON（基準実出力）をclosed_fixedへ復元、状態/未来一致。local JSON exact Float64、Day164および60日超の復元、別World/可能なら別プロセスで連続と一致。不正価格/EMA/履歴値/長さ/日付/キー/指紋・異policy/schema・壊れたJSON拒否、失敗不変。通常saveへの誤適用拒否。
+A-07 計測: full/offで計算/price/C/history/状態/次乱数一致。新出力から独立計算で全日価格式と物量・資金・C価格希望・代替/延期の収支を確認。計測出力の単位/phase/metadata、固定時/未登録の区別。独立checkerは実装価格関数を呼ばない。D-1/A/B/C単体回帰、既存Day175端数再現。
+
+【T2 旧経済・D-1互換】
+B-01 旧main（上記SHA）対新legacy、既定/代表finite 120日、121状態・次乱数。D-1 summaryの既存代表設定（需要B、finite rank×1000、external balanced_v1、公共/還流extended、demand_v1 H5、mixed/basic/relay/overlap/wait/S0）を同じ設定で実施。旧save2/3、計測full/reduced/offの同値、同一SceneTree上で明示local実行/失敗/restoreしても旧World状態・乱数非干渉。旧回帰runner/checker再利用、除外は保存時刻/game_version。
+B-02 基準D-1 runner standard/phased full continuous と新closed_fixedの360日全日digest/状態・next RNG、同一既存checker合格。120/360途中集計。既存fixture/restore・off互換も確認。fixedモードの状態に新価格stateを無条件付加しない。
+
+【T3 新価格の動的比較】
+共通 standard/phased、finite固定民間84000/公共8400/player500、NPC/注文/外部/水運/腐敗/イベント/金融日次off、incomingなし。初期資金/市場/定格一致。C-01 closed_fixed (B-02と同じrun可) 360日、C-02 local_v1 360日full、C-03 local_sensitive_v1 360日full（感度は比較のみ）、C-04 local_v1 360日off、C-05 local_v1 Day164 checkpoint別World再開→479 full（連続比較）。独立価格/数量/資金検算、詳細on/off/restoreの各日digest・次乱数を一致。C-02/03の価格による実消費/代替/延期差は意図した差、他の要因を混ぜない。120/360日集計、必要に応じ60/120日に価格履歴を点検。T4はHで代表720/1440日。
+指標: 保証=価格式/有限非負/価格state整合、各商品収支<=1e-6、補正<=1e-9、既存C延期/充足・B収支、固定資金、保存/観測同値。診断=都市商品別mid/base分布・日次最大変動、T<1/空/余剰/下限飽和、群階層の基準/調整希望/通常/代替/延期、産業/生活の差、価格時点、処理負荷。遊戯性=相場差の候補まで、NPC/取引未接続のため実現利益・継続性はD-2b/c、実試遊D-3。合理的不均衡を自動NGにしない。未取得/未接続を0としない。
+出力: gom_c02c_d2a_price_summary.txt、再現runner/checker/fixture、必要な小集計/列定義、適用SHA、保証/診断/遊戯性の節と五軸の評価可能範囲。Windows通常実画面は未提供/未実施を明記。D-2a機能と保証達成でレビュー、価格係数の最終採用はD-2c以降。

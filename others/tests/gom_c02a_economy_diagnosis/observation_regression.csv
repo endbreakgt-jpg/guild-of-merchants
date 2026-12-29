@@ -1,0 +1,6 @@
+base,trial,hashes,days,next_rng,result
+off120,obs120,121,120,1046784844,equal
+off120,red120,121,120,1046784844,equal
+off120,full_prefix,121,120,,equal
+off120,mid_prefix,121,120,,equal
+off120,long_prefix,121,120,,equal

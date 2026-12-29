@@ -1,0 +1,58 @@
+Guild of Merchants / MR-0 現行の商品移転・依存監査
+2026-12-09 / コード参照 0b07b4ead5d1f52dad845246e2ec4744146ca910（基準main 8211cfc6635f14f662dd0cd0c15e279b0760d838）
+仕様: gom_phase4c02c_mr0_market_foundation_spec_2026-12-09.txt
+対象: scripts/、ui/、scenes/、project.godot、others/tests/の起動点、tools/economy_observer/。stock/qty/cargo/lot/予約/口座の参照・代入を検索し、以下は呼出元・ガード・書込先をコードで照合。立上げ・系統別動作の実測は検証票に記録する。
+
+経路 | 起動条件・維持/切替 | 正本と副作用 | 後続接続・fixture
+01 scripts/world.gd _ready/select_economy_profile/_configure_market_trial/select_d3a_sandbox/_ready_market_trial/_market_trial_modes_valid | 既定scenes/world.tscnはlegacy。別経路のeconomy_v1は入木前の子なしheadless、外部/旧注文・倉庫等offと対象金融モード。D-3aはルート直下の専用シーン・スクリプトだけが未設定Worldを取得。立上げ後はprofile固定、landは有効設定のsignatureを確認 | マスター由来の初期stock、price、口座・actorsを整備。試験profileはlegacyの物量初期化を通らない | MR-0では起動前検証のみ。MR-1以降を有効化するまで旧経路の互換維持。選択ガードと独立起動で検証。
+02 scripts/world.gd prepare_market_trial_day/commit_market_trial_day/_adopt_market_day、scripts/economy_market_trial.gd prepare/adopt/register_market/price_quote | 単独coreはstandaloneの試験経路。land/sandboxは専用日次入口 | 候補は初期stock・price・資金・日を検証し正本を変えず算出。Worldの準備入口は保留ticketを入れ替える。採用直前もそれらを照合。adoptでWorld.stock/priceと内部B/C/価格状態、day/turnを更新。その後通知。市場登録は定義/在庫/価格を作り、入庫量を1回だけ反映。価格参照は現地のbid/askまたは固定価格 | MR-1は候補と一緒に内訳を検証/採用、MR-3は実提示と参考価格を分離。失敗注入・未登録受入・再登録・ stale候補。
+03 scripts/production_system.gd prepare_market_day/_run_day/_maintain/_produce_base/_produce_processing、scripts/household_demand_system.gd prepare_market_day/step_day/_consume/_substitute、scripts/economic_flow_ledger.gd | economy_v1 core | B工程の維持投入→基礎供給→加工（複数原材料・競合按分）→C生活需要（価格反応・階層・代替・延期）→事業/行政サービス消費→価格候補。各段階は同じ都市総在庫の候補を受け渡す。額・観測行と実物フローを区別。incomingは検証済み登録市場へのcore入力であり、landの将来入荷とは別 | MR-1で在庫用途と配分順の正式化、MR-3でC価格反応の接続。競合・多入力・代替・維持費・未登録・物量残差fixture。現順序維持。
+04 scripts/world.gd step_land_trial_day/_run_land_actors/d3a_step_day | landは日連番、完了状態、モードsignature、資金総額を事前検証。sandboxはd3a_step_dayのみ | core prepare→core adopt→契約失効→予測→注文→NPC→物量/資金検算→land完了。NPC相は中継倉庫/回収の手入れ→各actor到着/売却/計画・出発→倉庫。sandboxはland完了後にplayer到着/AUTO納品→訪問観測→週報→掲示更新→通知。landのafter_land_commitはplayer処理前。landでcore採用後に失敗した場合は停止しstandaloneの直前完了checkpointから復元、sandboxは停止 | MR-1〜5でcore候補とland完了の差を維持。境界ごとの失敗/通知/再入・同日出発fixture。
+05 scripts/economy_land_trial.gd project/basis/_update_basis/acceptance/arrivals/quantities、scripts/land_order_comparison.gd、World._classified_incoming_cargo | land/local_v1/finite。floorとreorderでETAの扱いが異なる | 当日stock・価格・B/C/サービス見通しと入荷根拠から受入/供給を計算。輸送中cargo、確定委託・中継倉庫、利益型等の暫定量を分ける。日付付き投影は既知ETAとunknownを区別し、プレイヤー契約予約は旧floorでは仮想confirmed、日付別ではunknownにも記録。現物・到着日付き貨物行に加算しない。数量監査は都市stock・NPC貨物・倉庫を各1回（sandboxはplayer貨物も加算） | MR-2: 用途別予測と既知/不明入荷、同日消化、分納・予約解除。D-2cのfloor/ETA・復元fixtureを再利用。
+06 scripts/order_system.gd evaluate/open_order/allocate/valid | off/observe/実配車の既存選択。landでcore後に日1回評価 | キーcity/pid/sideで買い優先。日次更新・縮小/消滅、同じキー存続時はID維持。希望・実行可能量・open_qtyを区別し、受諾処理でopenを消化し0で除去。確定予約自体は契約/輸送ジョブの寿命で管理。ETAは注文行の予測でなく入荷元・経路根拠から供給 | MR-2の主体/用途/価格と予約対応。既存ID・日次無変異予測、同日受諾競合fixture。
+07 scripts/finance_system.gd available/quote/settle/_prepare_settlement と World._real_settle/_settle | legacy/accounting/finite各経路。land/sandboxはfinite | 口座残高を照合。quoteは資金legを準備し書込しない。settleは全legを検証した後に口座へ適用。都市民間/公共、player/NPC、相手口座・escrowを区別。新規escrowは呼出側からstaged binding。その後の現物・ジョブ・注文更新の責務は各呼出側 | MR-2/4/5: 共通口座で多重支出禁止、手数料/税/確保金を一回決済。残高不足、取消・返金、決済失敗fixture。
+08 World._d3a_trade_quote/d3a_trade/_land_can_receive、quote_player_trade/player_buy/player_sell | sandboxでは現地・停車・有効日・行動revision、単独試験Worldの通常売買は拒否。legacyは既存分岐 | sandbox買い上限は登録stockの整数現物、容量、資金、売却は動的受入・貨物・都市資金。生活/工房用途区分なし。取引は再見積→出自plan→決済→貨物・来歴・stock/新規市場→revision・通知。legacyは実決済モード分岐、lot、流入時のbacklog吸収、価格更新。日次に限らない直接書込 | MR-4: すべての通常入口で用途制約、古い見積、同日再取引、未登録、資金/容量/通知。legacy切替前の意味を維持。
+09 World._best_trade_profit_from/_plan_and_depart/_finite_npc_sale/_arrive_and_trade | profits NPCの計画・到着。landはfinite売買/容量/受入と費用、legacyは旧処理 | 都市stockから直接仕入れ→NPC.cargo。到着/再試行は受入・資金に応じて数量決済→cargo減→都市stock/新規登録、残貨は保持。在庫・資金・価格・経路、現在/遅延価格が計画に関与 | MR-5: 未拘束余剰、買い手と用途、教示相場と真値の差。仕入・一部売却、売却拒否、残貨fixture。
+10 World._commission_offer/_dual_offer/_start_carrier_leg/_reserve_commercial_delivery/_finish_carrier_leg | 委託/購入・売却起点、市場・発注モード・経路・容量・有限資金で制限 | 成立条件と費用を再確認し代金/報酬を予約・決済。積取でstock減とNPC cargo増、注文を割当。到着で報酬・代金等を決済、cargoを荷卸・stockに流入。現物が発地点に残らない。失敗時の記録・停止はプロファイルによる | MR-5: 予約IDから積取・納品・取消、費用不足/再見積・都市未登録fixture。
+11 scripts/mixed_transport.gd、relay_transport.gd、relay_recovery.gd、warehouse_system.gd deposit/withdraw/park/handoff/tick | 混載・中継・倉庫のモードと受渡場所・所有者、財源・容量・対象貨物の検証。一般入出庫/parkは試験profileで拒否。handoffはland輸送の処理中のみ許可（内部中継） | 混載は各jobに対して市場→貨物と注文引当、到着で各荷卸。中継は荷主貨物をcarrier→倉庫→次のcarrier。倉庫予約は容量と費用の拘束。入庫済みentry.qtyが現物、支払確保金、回収担当、予約容量は別。課金・劣化/損失と受渡を記録 | MR-5: 中継で最終用途への物量を重複計上せず、札の取消と受渡を検証。二重割当、満倉、積替え、待機/回収、罰金fixture。
+12 scripts/carrier_search.gd quote/before_turn/after_turn、carrier_efficiency.gd evaluate/decision/hold | 用件探索・採算/混載候補・待機/回収、既存モード | 候補や見込を参照し、待機/探索等の補助状態を保持。市場からの現物積取は実行側へ委譲。真の市場条件を読める経路を将来情報境界で点検 | MR-5/MR-6: 見込→見積→実行を分離、到達不能とNPC情報fixture。
+13 scripts/player_contract_system.gd update_boards/accept/include_reservations/_commit_resolution/expire/deliver_at_arrival/purchase_cargo/remove_cargo、player_procurement_contract.gd candidates/prepare_accept/prepare_resolution/apply_resolution | sandbox procurementのみ。掲示都市≠納品都市、注文・資金・信用・期限を使う。通常移動の到着時のみAUTO | 公開候補は未確定。受諾で都市資金を契約escrowへ移し注文を引当（未取得の予約、ETA不明）。商品の仕入・売却はplayer.cargoと取得都市別来歴を整合。納品は納品都市購入分を除く来歴を検査し、決済→貨物・来歴減/市場増・状態・信用・通知。失効/取消は返金し予約を終了、現物を除去しない | MR-5: 用途予約・取得/移転・期限のfixture。荷主貨物やD-3b-2の種別別処理は後続。
+14 World.finalize_day/_tick_port_imports/_external_transfer/_tick_water_logistics/_tick_industries/_settle_household_day/_settle_legacy_demand/_apply_supply_events/_tick_emergency_supply/_try_release_batches/_add_stock_inflow | legacyの日次本体は_is_market_trialで早期return。外部・水運・供給・工房などは各モード/有効フラグ | 地元放出・輸入・供給、工房入力/出力、生活消費、港間輸送と損失、輸出、価格更新。外部有限資金は決済してから在庫増減。legacy流入はbacklog即時吸収。MR対象ではcore側または別途承認まで停止 | MR-1/5以降: 流入由来・消費・外部境界と資金を監査。MR-0で旧外部/水運の詳細負荷試験は未実施。
+15 World.consign/_process_auto_sales/_tick_fairs/_apply_player_decay/_roll_travel_event_for_player/legacy contracts_accept/_contracts_debug_auto_delivery、ui/debug_* | 試験sandboxは屋台・腐敗・旅イベントの旧日次を通さない。委託販売やDEVの在庫操作など公開入口もprofileで拒否 | legacyは貨物→屋台、決済/期限、旅イベントの喪失、lot ageと整数腐敗、旧契約AUTO/報酬・契約履歴。DEV初期値復元/貨物の人工加減算は正規移転でない | MR-5以降およびD-3後続。DEV・旧操作が新市場を迂回しないfixture。旧腐敗量/lot段差は今回未測定、修正なし。
+16 World.make_market_trial_checkpoint/restore_market_trial_checkpoint、economy_market_trial.gd checkpoint/prepare_restore、economy_land_trial.gd checkpoint/prepare_restore/restore、save_manager.gd pack/prepare/valid_state | 試験完了日のstandalone checkpointと通常legacy saveは別。D-3a sandboxの通常保存/試験復元は拒否 | 旧出力は設定・master/指紋・版・日・在庫・価格・B/Cとlandの貨物/注文/確保/口座等を検証して採用。準備失敗は旧状態を保持。D-2c process runnerが次RNGも比較。通常saveは旧データ検証・移行を維持 | MR-1以降は新状態が必要な場合だけ版更新。旧復元、無効modeの同一checkpoint、不正復元と次RNG。
+17 scripts/d3a_market_intel.gd、d3a_sandbox.gd/d3a_sandbox_view.gd/d3b_contract_panel.gd、scripts/map_layer.gd、ui/game_hud.gd/trade_window.gd | 旧シーンとsandboxのUIは別。通常UIは現地と過去週報・未取得を区別し、掲示は現在地。遠隔真値は通常売買へ渡さない | World真値は実行・局所観測。訪問/完了日が週報を更新。MAP座標・経路およびUI読出しは商品の正本を変更しない。診断と通常表示に別の情報境界 | MR-4/6: 価格/買手/数量・観測日の根拠、NPCとplayerの通常情報、未観測を検証。
+18 others/tests/gom_c02c_{d2b_land,d2c_order,d3a_game,d3b1_contract}_run.gd とcheck.py、tools/economy_observer/contract.md | runは明示起動・観測段階選択。viewerはファイル取込済みSQLiteの読取 | 日付・schema・checkpoint・digest・原本行、land完了後とsandbox行動後の違いを保持。detail offは未取得明細あり。計測・閲覧による状態/RNG変化はA/B検証で確認 | MR-6: 用途/予約/受渡/実提示価格・拒否を記録。旧D-1/D-2a/land schemaと原本対応を維持。
+19 scripts/master_data.gd / economy_master.gd と data/economy_v1/、scenes/・project.godot | game既定／明示実験profileのデータを別設定で読む | 商品定義の用途、生活/代替、B生産・維持、サービス、都市の初期値と経路、容量/輸送の分類をロード。用途区分と物流分類を混同しない。マスター定義は現物残高ではない | MR-1の用途根拠と未登録・初期配分。CSVと現行解釈はMR-0で変更なし。
+
+監査留保: MR-0のoffは旧市場の動作を保つ。通常買いが生活/工房の取り置きを保証しないこと、受諾済み調達の数量が所持/到着確約と一致するとは限らないこと、core採用後のland失敗が当日全体のトランザクション巻戻しではないことは、現行の境界である。新市場に接続する際の要件として扱い、ここでは修正しない。Windows実画面、旧DEV操作の全分岐、旧外部/水運・屋台・腐敗の試遊は本監査の実機確認外。
+
+【後続工程の共通境界契約 / U3】
+本節はMR-1以降の実装・レビューで守る境界。MR-0のコードは起動前のoff検証のみで、以下の用途別台帳や公開APIは実装していない。
+
+1. 所在・用途・物理量
+- 都市現物の数量正本はstock。所有・用途・引渡確保は物理量の内訳として、各区分は非負、重複なし、合計をstockと一致させる。引渡確保が既存割当の一部なら親区分の拘束として表現し、再加算しない。未拘束のうち販売可能と認められた余剰のみ提示する。
+- 地元供給・用途への割当変更で物量を二重加算しない。用途に紐付く納品は指定用途へ計上し、一般売場へ戻さない。正当な商業中継・再販用途は購入用途への最終納品と区別。生活向け現物は都市共用、生活モデル内部の階層と代替は保持し、階層別物理在庫を増やさない。
+- 移転は両端に増減を記録し、移転だけでは総量不変。新規生産、投入/消費、損失、対象世界を越える外部流入出はそれぞれの根拠を記録。未登録は市場未開設の状態を持ち、観測上の在庫0とは区別。初期配分はstock総量と資金を保存して根拠を明記する。
+- 貨物は整数・都市在庫は小数を扱う。丸めの規則と残量の所属を記述してから転送。輸送中・倉庫・市場で同じ貨物を重複計上しない。将来は所在・所有・用途・鮮度を積替え後にも引き継げる境界とし、MR-0で腐敗処理やロット構造を追加しない。
+
+2. 注文・予約・資金・価値
+- 注文は主体、用途、所在、商品、希望、実行可能、未受諾、確定予約、価格と観測日を区別。同日成立後の残量を更新し、予約IDで注文・確保資金・現物取得・納品（分納/取消/失効含む）を照合する。未取得予約は所有権や現物到着を意味しない。ETAなしと具体的ETA、容量予約と貨物、現物拘束とescrowを独立に追う。
+- 金融A案では既存都市民間資金等の口座を再利用。買い手/売り手・用途・支払責任と決済口座を分離し、共通残高で二重支出/予約を防止。行政に用いる既存公共口座の境界を保持。用途別計画から事業者独自資金や家計所得を推定しない。口座の分離はC-02c-2以降、所得・循環はC-02c-3以降。
+- 商品基準価値、地域調達参考相場、数量付き実提示を区別。根拠や有効条件、観測日、価格がない理由を保持。既知の0G、価格なし（買い手なし等）、未観測は異なる。実費は地域参考相場に含まれる推定輸送費と混同しない。
+
+3. 準備・確定・日次・保存
+- quote/prepareはstock、注文、口座、履歴、乱数を変更しない。commitで所在・所有/用途・商品/量・予約状態・容量・口座・価格・revision/対象日を再検査し、現物/割当・決済/escrow・予約/注文・来歴を一体確定。失敗では部分更新や成功通知を残さない。薄い呼出順変更だけで失敗原子性が成立するとはみなさない。多商品混載、荷主貨物・中継、複数失効時に一体確定する単位も後続のfixtureで確認する。
+- coreの候補作成と採用、land開始後に失敗した場合の停止、完了日checkpointと通知を区別。sandboxはplayer AUTO・週報・掲示まで含めた完了点を用いる。未接続の旧取引・供給・開発用書き込みを明示的に止め、部分有効化中に旧正本へ迂回させない。
+- 既存profileの設定/版/指紋、旧保存形式を維持。新状態の永続化が必要になった工程で版、検証、移行/復元、旧offと混ざらない取扱いを明記。現行MR-0はoffをoptionsへ保存しない。通常saveの追加、checkpointや観測の版更新は行っていない。
+
+4. 情報と観測
+- 世界真値、現地の取引可能条件、受信済み週報（観測日・受信日・出典）、開発診断を分離。遠隔都市の取引に当日の真値を通常NPC/プレイヤーの意思決定へ渡さない。閲覧が実行、日付、決済、乱数を進めない。観測ON/OFFは同じ経済判断・操作・乱数列を保証する。
+- 後続観測候補: 合計/用途別/拘束/移転/消費/損失、意思と未受諾・確定/納品/失効、口座と確保金・支払leg、相場/実提示/成立価格/価格根拠、受付拒否・未取得の理由、時点と原本。新しい観測形式は後続工程で決定し、既存runner/ビューアの入力・省略時の欠損の意味を維持する。
+
+5. 接続順と判断待ち
+- MR-1必須: 台帳01〜05の候補/adopt/登録と用途配分。商品カテゴリ別優先順位、行政/生活/工房の粒度・優先、初期配分、多入力・代替・維持/サービス・日次順の詳細を承認してから実装。用途別設計で決める数値・分類表はここでは未決。
+- MR-2必須: 台帳05〜07の需要見通し・注文・共通予算。予測期間、用途別注文ID、納入頻度、期限・予約解放、財源配分は詳細仕様へ。floor/ETAの既存実行は保持。
+- MR-3必須: 台帳02/03/05の地域参考相場とC価格反応。経路・有限供給・代替産地。式・費用推定・調整周期は詳細仕様へ。迂回/到達不能の局所比較から開始。
+- MR-4必須: 台帳07/08/14〜17の通常売買と現地・最小週報。旧物流/契約を明示停止し、停止条件での評価は構造診断として記録。統合市場の利益・競争評価はMR-5/6。
+- MR-5必須: 台帳09〜15の利益型・委託・混載・中継・倉庫・調達、失効/取消と用途別受渡、移転できない旧入口を停止。優先依頼やD-3b-2のプレイヤー委託、全面劣化は後続。
+- MR-6必須: 台帳12/17/18の週報、現地、都市パネル、取得済情報の境界と統合試遊。用途/契約明細・拒否理由の観測形式は候補、正式仕様で決める。MR-1の詳細設計をMR-0レビュー後に開始する。

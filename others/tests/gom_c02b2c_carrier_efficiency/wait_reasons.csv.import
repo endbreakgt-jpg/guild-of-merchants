@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cqcxdpdx8kpqo"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2c_carrier_efficiency/wait_reasons.event.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_reasons.reason.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_reasons.count.translation"]
+
+source_file="res://others/tests/gom_c02b2c_carrier_efficiency/wait_reasons.csv"
+dest_files=["res://others/tests/gom_c02b2c_carrier_efficiency/wait_reasons.event.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_reasons.reason.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/wait_reasons.count.translation"]
+
+[params]
+
+compress=true
+delimiter=0

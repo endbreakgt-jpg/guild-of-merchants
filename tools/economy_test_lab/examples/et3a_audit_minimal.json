@@ -1,0 +1,80 @@
+{
+  "schema": "et3-audit-v1",
+  "data_class": "fixture",
+  "case_id": "et3a_minimal_c01_c02_fixture",
+  "comparison_kind": "instrumentation_on_off_8d",
+  "observation_version": "et3a-sim-obs-v1",
+  "input_dir": "fixtures/et3a_minimal",
+  "check_scopes": [
+    "c01",
+    "c02"
+  ],
+  "roles": {
+    "baseline": {
+      "source_sha": "6cd0d8b88efad9cabf52111ca08c78de302c403c",
+      "seed": 40401,
+      "initial_day": 119,
+      "updates": 8,
+      "mode": "I6_mock",
+      "instrumentation": {
+        "enabled": true,
+        "detail": true
+      },
+      "artifacts": {
+        "daily_trace": {
+          "path": "baseline_trace.jsonl",
+          "sha256": "6ea381a90d66590b830312096319c1f3a86ee4540c631256734640a60a1f8c71"
+        },
+        "balances": {
+          "path": "baseline_balances.csv",
+          "sha256": "faa6553d0632088798115cbe20279bf8f57c5dc6a4d59650482092d9cd68cfbd"
+        },
+        "transactions": {
+          "path": "baseline_transactions.csv",
+          "sha256": "92387a3f109d943698af0fa9278fc4af00ed49c8db6aaf08175930e89eea7eea"
+        },
+        "reservations": {
+          "path": "baseline_reservations.csv",
+          "sha256": "5cf3d8d8beb0648801d066a01d04ac0cba690eac26be1ffec553b2e36e81eb60"
+        },
+        "settlements": {
+          "path": "baseline_settlements.csv",
+          "sha256": "ee961fab44842638416dd9a5fdf73460dfeec6749a4182d8e5c35d9fcadcd946"
+        }
+      }
+    },
+    "candidate": {
+      "source_sha": "6cd0d8b88efad9cabf52111ca08c78de302c403c",
+      "seed": 40401,
+      "initial_day": 119,
+      "updates": 8,
+      "mode": "I6_mock",
+      "instrumentation": {
+        "enabled": false,
+        "detail": true
+      },
+      "artifacts": {
+        "daily_trace": {
+          "path": "candidate_trace.jsonl",
+          "sha256": "222abb08d77f37b97178bbbfe7182217b3f9a90f0ac5b1abe47e337adf01be2e"
+        },
+        "balances": {
+          "path": "candidate_balances.csv",
+          "sha256": "faa6553d0632088798115cbe20279bf8f57c5dc6a4d59650482092d9cd68cfbd"
+        },
+        "transactions": {
+          "path": "candidate_transactions.csv",
+          "sha256": "92387a3f109d943698af0fa9278fc4af00ed49c8db6aaf08175930e89eea7eea"
+        },
+        "reservations": {
+          "path": "candidate_reservations.csv",
+          "sha256": "5cf3d8d8beb0648801d066a01d04ac0cba690eac26be1ffec553b2e36e81eb60"
+        },
+        "settlements": {
+          "path": "candidate_settlements.csv",
+          "sha256": "ee961fab44842638416dd9a5fdf73460dfeec6749a4182d8e5c35d9fcadcd946"
+        }
+      }
+    }
+  }
+}

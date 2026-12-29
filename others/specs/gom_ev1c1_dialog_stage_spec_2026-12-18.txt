@@ -1,0 +1,106 @@
+Guild of Merchants / EV-1c-1 会話ステージ拡張（左右立ち絵・背景）
+2026-12-18 / 設計承認済み / Godot 4.3
+基準main: 8810f835bb85afd7b7aa79d0854e7e81e76e4fd2（EV-1a #81、EV-1b #85 マージ済）
+ブランチ: docs/ev1c1-dialog-stage-20261218
+正本: 本書 + ../tests/gom_ev1c1_dialog_stage_test_2026-12-18.txt
+進捗: ../tests/gom_ev1c1_dialog_stage_work_progress.txt
+参照: ../はじめに.txt、../引継.txt、../並行作業ルール.txt、../00_Guild_of_Merchants_憲法_v1.0_2026-03-16.txt、
+ gom_event_development_design_2026-12-14.txt、gom_ev1a_event_core_spec_2026-12-14.txt、
+ gom_ev1b_event_lab_spec_2026-12-15.txt、../tests/gom_ev1b_event_lab_summary.txt、
+ scripts/events/README.md、scripts/events/lab/README.md、tools/godot/README.md。
+本書は上記EV-1a/1bの差分仕様。変更のない条件・抽選・効果・UI操作・保存復元の契約は継承する。
+ユーザー承認: PC向け会話で左右の立ち絵と背景を採用し、発言者を通常色、非発言者を暗色で表現する方向。
+今回: Event Labを先に整え、シナリオでも使える表示部品/データ契約とする。ゲーム全体のUIデザイン統一は別工程。
+
+1. 作業範囲・実装順序
+EV-1c-1: イベント専用CSVの拡張、表示用ステージ状態解決、独立EventPresentationの拡張、Event Labで実操作/回帰検証。
+EV-1c-2（後続、今回は設計上の接続方針のみ）: 本編会話基盤の調査・接続仕様、既存CSV互換の上で段階移行。EV-1c-1の画面レビュー後に詳細承認を得る。
+EV-2以降の移動イベント抽選・ダイスは着手しない。抽選式、効果、条件、日付、資金、乱数に変更を加えない。
+- 変更許可: scripts/events/event_catalog.gd（ヘッダー・行・ラベル・表示状態解決のみ）、scripts/events/README.md、
+  新規の独立ステージ状態ヘルパー（必要なら scripts/events/event_dialog_stage.gd）、
+  scripts/events/lab/ および scenes/event_lab/ の既存表示部品、カタログ選択/画像警告の接続、README（必要最小限）、
+  新規 scripts/events/tests/ev1c1_test.gd、必要な専用補助テスト、
+  data/events/fixtures/ev1c1/ の専用JSON/CSV/.csv.import/試験画像と当該画像のimport設定、
+  ../tests/gom_ev1c1_dialog_stage_{work_progress,summary}.txt、gom_ev1c1_dialog_stage_reproduce.md、必要な少数の画像証跡。
+- 変更禁止: event_csv_parser.gd（現パーサーは任意列数の構文解析対応済）、event_runner.gd、event_conditions.gd、event_mock_adapter.gd、event_util.gd、
+  EV-1a/1b既存fixtureと既存テスト（ev1a_test.gd/ev1b_test.gdも不変）、既存data/dialogs.csv/.import、
+  ui/Dialog.gd、ui/dialog_player.gd、CsvLoader、story/World/経済/NPC/保存、通常ゲームシーン・project.godot、共有索引・引継・他工程文書。
+  テスト修正が必要に見える場合は既存の保証を弱めず理由を報告し、追加承認まで変更しない。global class_name/Autoload/InputMap/外部依存は追加しない。
+- 並行PR #89（経済 MR-5b-2c）との差分は基準調査時非重複。再開・push前に最新main/他PR/未push作業の申告を確認。
+- U0 環境/基準/既存契約確認、U1 CSVと状態解決/局所試験、U2 表示部品/画像/レイアウト/診断、U3 Lab接続/チェックポイント/fixture、
+  U4 全局所回帰/GUI/README/結果・再現。各終了時に進捗と検証対象SHAを記録し同一PRへcommit/push。mainマージは責任者。
+
+2. CSV制作契約（JSON schema_version=1、従来のまま）
+旧形式（5列）: id,seq,speaker,text,portrait
+拡張形式（9列）: id,seq,speaker,text,portrait,portrait_left,portrait_right,active_side,background
+- ファイルごとにヘッダーの完全一致で自動判定。同一カタログ内に5列CSVと9列CSVが混在してよい。同一ファイル内の列数混在、未知/欠落/重複/順序違いのヘッダーは拒否。
+- 既存CSVの解釈、id/seq/重複、BOM/CRLF/引用符/空行、空text/DEV禁止、選択肢ラベル、未参照警告等は継承。旧5列は各行のportraitが空なら消去（保持に変更しない）。旧行辞書形状とportrait値、旧カタログのdigest生成方式を維持。
+- 新9列ではportrait_left/portrait_right/backgroundの各セル: 空文字=直前の同じID内の値を保持、CLEAR（大文字完全一致）=当該スロットを消去、res://画像パス=設定または差替え。フィールドごとに独立して処理。余分な空白を暗黙補正しない。
+- portraitは互換用。新作台本では原則空欄。拡張形式でportraitが非空の場合は旧形式同様res://パス（CLEAR不可）であり、portrait_leftが空欄のときだけ左枠に設定する補助指定とする。portrait_leftの明示パス/CLEARが優先、右枠/背景に影響しない。9列形式ではportrait空欄自体は左枠消去を意味しない。旧CSVをヘッダー変更だけで一括移行しない。
+- active_side: left / right / none / 空欄（noneと同じ）。大文字小文字厳密。各行の新しい値として評価し、直前から保持しない。発言者名や画像ファイル名からの自動推定は禁止。
+  left/right指定は解決後の対応スロットパスが非空であること（画像が未存在の場合もパスがあれば構造上は可）。空枠指定はロードエラー。noneでは存在する両枠を通常色にする（ナレーション、両者の反応、画像なし等）。
+- 新9列の画像パスはプロジェクト内res://に限定、空パス・親ディレクトリ遡及（..）・空セグメント・バックスラッシュ・外部URL/絶対/user://・制御文字・非画像拡張子を拒否。
+  新形式の対応素材はPNG/WebP/JPG/JPEG（拡張子比較は大文字小文字を区別しない）。読込/描画時の実在やTexture2D判定とは分ける。旧5列の受理規則を狭めないが、描画時の安全なリソース参照を守る。
+- label_dialog_idは従来通り1行でspeaker/portrait空。新形式の場合は追加4列が全て空でなければ拒否（CLEAR/noneもラベルには書かない）。画像ラベルや命令は追加しない。
+- 構造不正はカタログロード全体を拒否し、ファイル/物理行またはid+seq/フィールドと理由を返す。既存エラーコードを変えない。新形式専用のコードはREADMEで説明する。画像ファイル未存在・読み込み不能は後述の描画警告で会話続行。
+
+例（パスは説明用、実fixtureの素材名は実装時READMEに記載）:
+id,seq,speaker,text,portrait,portrait_left,portrait_right,active_side,background
+evt_stage_intro,10,マルク,この先の街道はどうだ？,,res://data/events/fixtures/ev1c1/art/left.png,res://data/events/fixtures/ev1c1/art/right.png,left,res://data/events/fixtures/ev1c1/art/road.png
+evt_stage_intro,20,護衛,問題なさそうです。,,,,right,
+evt_stage_intro,30,,一行は街道へ進む。,,,,none,
+evt_stage_intro,40,マルク,では行こう。,,,CLEAR,left,
+evt_stage_intro,50,,街道を後にした。,,CLEAR,,none,CLEAR
+evt_stage_label,10,,進む,,,,,
+evt_stage_result,10,,無事に到着した。,,,,none,
+※各行の9セルを厳密に維持する。前の台詞の画像を繰り返す必要はない。左右は話者固定ではなく配置枠である。
+
+3. 表示状態解決と公開契約
+- Catalogの構文検証後、同じidの行をseq整数昇順に並べてから解決する。物理行順、現在表示中のテクスチャやUI履歴に依存させない。
+  各id開始時に left/right/background="" とする。結果用idも独立。異なるidの状態は継承しない。
+  状況→選択待ちは従来と同じ最後のintro行の解決値を保持する。状況→結果はresult_idの冒頭で素材を再指定して継続/差替えできるようにする（暗黙の引継ぎなし）。自動報告も同様。
+  この境界なら、現在のRunner.get_view()が結果待ちでintro_linesを返さない契約のまま、任意行や復元時点から表示を再現できる。
+- 9列行の公開辞書に stage: {"left": String, "right": String, "background": String, "active_side": String} を付加する。
+  3画像は解決済みのres://パス又は""（CLEARという値は渡さない）。active_sideは必ずleft/right/none。
+  旧seq/speaker/text/portraitは維持。raw命令の解析用追加情報は内部に閉じ、stageがある場合はstageで描画、旧portraitを重ねて表示しない。
+  旧5列行および既存の直接view入力（stageキーなし）は従来の単一画像経路。公開APIを破壊せず拡張。
+- 現Runnerはカタログ行の深いコピーをviewへ返すため本体の変更は不要。get_view()や描画が行を変異させない。
+  新しい列値も既存のCSV原文digestに自然に含まれる。digest算法/保存schemaは不変。画像ファイルのバイナリ内容まではdigest対象に加えない。
+  保存データにテクスチャ、過去のUI状態、別の演出カーソルを追加しない。カタログ/phase/line_indexから復元。
+  CSV編集後の旧チェックポイントは現状のdigest検証で拒否。同一CSVの旧形式は従前契約に従う。正常・拒否時のR-01〜R-03a保証を維持する。
+- result_pendingでreceipt rejectedの場合は成功結果の文章/画像を一切使わず、stageも空にし従来の拒否表示のみ。
+  idle/completed/effect_pending/clear_presentation/未知phase/行なしの分岐でも全画像・フィルター・フォールバックを消去する。
+  画像の表示/再描画/適用色判定/リサイズでRunner、Mock、RNG、採番、台帳を変えない。結果候補は従来通り確定前に出さない。
+
+4. EventPresentation / Event Labの見た目と操作
+- 現行の独立3ペイン構成・操作・日本語フォント・配色・基本的な下部会話ウィンドウを活かす。ゲーム全体のテーマ変更は不要。
+  中央の表示部品に、背面（現行暗幕/ベース）、背景画像、左右の立ち絵、最前面の話者/本文/選択肢/結果/進行ボタンを階層化。
+  立ち絵が小さなワイプではなく、会話窓上の表示領域を左右で分け、下辺を揃えた大きな人物表示とする。空き枠は透明（不要な枠線/プレースホルダーを出さない）。
+  画像縦横比を保持、立ち絵は全体が見えるcontain（上下左右の切断・拡大引伸しなし）。背景はアスペクト保持のcover・中央クロップ、表示部品領域の外に描かない。黒帯より背景が満たされることを優先。背景なしなら現行ベース/暗幕へ戻る。
+  透明PNG等を自然に表示し、左右は重ねず、話者名/本文が常に読めるようにする。2人の位置を発言ごとに交換しない。
+- active_side=left/right: 当該枠は白modulate(1,1,1,1)、反対側の存在する枠はRGB 0.60（alpha=1）を初期値として減光。
+  none、または旧形式は通常色。非発言側も誰がいるかわかる明度を保つ。数値は試験UIの暫定値、調整は必要な場合に定数/テーマで行い値を報告。色以外に話者名で識別できるようにする。初版は即時切替、アニメーションや立ち絵反転/ズームは不要。
+- 1920x1080と1280x720のPCウィンドウ（実際のクライアント領域サイズを記録）で2人と背景、本文・長文・選択肢・7種効果の読める配置とスクロール、進行ボタンの操作を確認。
+  結果の効果欄や選択肢が増える場合は会話窓の高さ/スクロール領域を調整して全操作を確保する。必要なら中央の画像表示領域を狭めるが会話/ボタンを画像が遮らない。左右サイドパネルの操作・チェックポイントを残す。
+  画像ノードは入力を拾わない（MOUSE_FILTER_IGNORE等）、暗幕・操作ガード・ESC/外側クリックによる無料キャンセル禁止・選択/結果確認等のsignal契約を維持。
+- 画像読込: 旧5列の既存画像の表示・未存在時の中立fallbackを維持。新形式は空スロット非表示。非空で未存在/非Texture2D/破損時は当該スロットの旧テクスチャを確実に消し、左右枠はコンパクトな中立fallback、背景は通常ベースに戻す。CSV構造エラーと区別し、会話は続けられる。
+  未import環境の既存Image.load_from_file経路を保護し、利用可能ならTexture2Dリソースを型確認してロード。新形式は画像資源以外を実行/ロードしない。画像URL取得・外部ファイル参照は不要。
+  既存portrait_warning(path,reason)を旧経路で保持し、新形式は stage_image_warning(slot,path,reason) 等の明示的な警告をLabの開発ログへ接続。slot=left/right/background、同一表示状態の再描画で無限重複しない（複数スロットの失敗は各識別可能）。プレイヤー本文を警告で上書きしない。
+- get_rendered_snapshot()の既存キーを削除/変更しない（旧形式の意味維持）。新形式で stage に resolved path/実描画のtexture有無、visible/fallback、実際のmodulate、active_side等を追加。テストで実ノードの表示状態も確認可能とする。旧経路と拡張経路の非表示/クリアも検証。
+- Labのカタログ選択にEV-1c-1の専用fixtureを1項目追加し、既存の2項目/既定値・手入力経路を維持。既存セッション初期化、設定ロック、チェックポイント、診断ログを改修/作り直さない。
+
+5. 専用fixtureと将来の本編統合
+- 専用JSON/CSV: res://data/events/fixtures/ev1c1/ev1c1_stage_fixture.json と当該CSV。CSV .import は importer="keep"。既存fixtureを編集しない。
+  少数の強制発生シナリオ: (a) 背景+2人→左右交互の発言→維持→差替/退場→地の文→選択→成功結果/7種効果/拒否を確認、(b) 背景なし・片側なし・結果のみ・欠損素材・クリアの確認。
+  物理行を意図的にseq順とずらした台本を含む。同一カタログに旧5列の専用fixtureを併記可能、既存カタログも引き続き実行できる。
+  現行ui/portraitsには確認時guide.pngのみ。必要な2種類の識別可能な透過立ち絵（仮の人物シルエット等）、2種類の異なる背景を専用art/に小容量で追加可。既存素材は参照のみ。仮素材と明示し、本番のキャラクターデザイン/背景制作はしない。
+- EV-1c-2への申し送り: 本編 data/dialogs.csvは現在も5列。ui/dialog_player.gd はCsvLoaderとDEV行、play_from_seq、可視行の差込み、signal/中断/再開を持ち、ui/Dialog.gd は下部メッセージと入力ブロッカー、および文字送り制御を持つ。
+  後続では同一のステージ状態契約/独立した表示層を再利用する（EventRunner/Mockをシナリオの進行器として流用しない）。
+  旧CSVの単一portrait/空欄非表示を保つ。DEV実行・システムメッセージ・途中seq再開・ロード/中断/暗幕維持/入力制御の回帰を計画し、拡張台本は明示的に選択的移行する。
+  ゲーム側の変更境界と本編の背景（マップ/都市画面を残す場合を含む）を別仕様で承認後に接続。今回はUI全体統一にも着手しない。
+
+6. 完了条件
+- 新規EV-1c-1必須テスト、既存ev1a_test 18/18・ev1b_test 12/12を無改変で再実行して全件成功/EXIT=0/新規SCRIPT ERRORなし。
+- Linux GUI実操作：描画/操作の上記条件、主要phase・欠損/復元、指定2解像度で実測できた証跡。Windowsは責任者試遊。headless成功とGUI成功を区別し未実施を合格扱いしない。
+- 画像state/CSV/digest/旧互換/副作用なし/変更境界監査を報告。経済長期試験、全件import（前工程で300秒timeout済）は不要。新規CSV keepや必要な局所importは可能な範囲で確認、制約明記。通常ゲームへの接続を行わない。
+- 進捗/summary/reproduce/READMEとgit diff --check、PR head確認、同一PRへの提出まで。main未マージでレビューを待つ。

@@ -1,0 +1,13 @@
+Guild of Merchants / O-1a 可変価格観測拡張 検証票
+2026-12-08 / 基準main 153b1b9171b1853f119c7760a102ad4f4fc52e31
+仕様 gom_phase4c_observer_o1a_spec_2026-12-08.txt、O-0検証票・summary、D-2a価格summary/runner/checker参照。
+Python3.12、SQLite/OS/ブラウザ版、基準/実装SHA、元run/入力hash、再現コマンド、時間/bytes/RSS/HTTP応答、OK/NG/未実施/対象外を記録。
+
+A-01 D-2a実local/sensitive full各360日（738×360価格行）、初期/期末・全日列/compact C/flow/資金をrawと独立照合、Day119/120/239/479と任意日。price_state最終履歴、日初/終の区別、政策/分類/単位。既存checkerの実行/保存報告の確認範囲を明記。変換成功だけを独立検算合格としない。
+A-02 off: 中間在庫/日次明細/EMA/ask/bidを0埋め・補間しない。取得済checkpointの初期/期末、実保存履歴を表示する場合は由来を明記。full/off/restoreの元同値は既存報告参照。
+A-03 120/360 aggregate 5表、価格統計・期末値/比率/変動/空日/下限飽和の原表照合、日次表示なし、混在/欠落/不明/未登録/非流通を識別。D-1 4表を回帰。
+A-04 D-1 full/off/aggregate既存DB schema1・既存起動/画面/APIの互換。schema1を変更しない。新DBの再生成・明示replace、既存ファイル/原本hash不変。未知schema/政策/不正日/price key/不正数値/phase/履歴/不一致/途中破損/末尾切断をfixture検証。部分runの範囲・原本行表示。
+A-05 UI実データ: PR083 Day479 RE0010/24のmid=7/17.5G、在庫約256.81/ほぼ0（元rawと厳密照合）、local/sensitiveの相違、MAP価格倍率/凡例、都市表/商品表、日初/終、spread/EMA/local_target、在庫/価格推移、二時点、日付再生、off欠損、aggregate。群/階層のu0/u/index/通常/代替/未充足/延期、当日消費と日初価格を表示。価格差を実利益と呼ばない。元行への参照と原因追跡例。
+A-06 O-0セキュリティ/非干渉回帰: localhost GET/read-only、任意SQL/パス/POST/未知run/day/pid拒否、外部CDNなし、入力文字の安全、再起動、原本非変異。ゲームコード・既存runner/checker/CSV/save非変更をgit diffで確認。
+A-07 性能: full/off変換・DB bytes/RSS（可能なら）、価格レイヤ/日選択/時系列HTTP応答、全raw一括ロードなし。Windows実機未実施なら記載。UI完成度ではなく実データ正確性/閲覧能力を合格基準とする。
+成果物: gom_observer_o1a_summary.txt、README/contract/自動テスト/再現、既存D-1互換と実施範囲。経済本体T2/T3再走行は対象外。D-2bの経済側観測出力と混ぜず、共通引継/索引を編集しない（両PR後に統合）。

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b8s8mo721yug8"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3b_mixed/jobs_city_cost.finance.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.days.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.id.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.sale.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.sale.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.goods.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.sale.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.sale.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.goods.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.delivered.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.purchase.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.purchase.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.purchase.translation"]
+
+source_file="res://others/tests/gom_c01b3b_mixed/jobs_city_cost.csv"
+dest_files=["res://others/tests/gom_c01b3b_mixed/jobs_city_cost.finance.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.days.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.id.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.sale.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.sale.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.goods.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.sale.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.sale.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.goods.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.delivered.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.purchase.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.purchase.translation", "res://others/tests/gom_c01b3b_mixed/jobs_city_cost.purchase.translation"]
+
+[params]
+
+compress=true
+delimiter=0

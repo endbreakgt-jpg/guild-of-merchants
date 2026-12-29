@@ -1,0 +1,49 @@
+Guild of Merchants / D-3b-1 作業進捗・中断再開点
+2026-12-09 / 追加レビュー対応・再検証完了
+PR: #63 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/63
+ブランチ: docs/phase4c02c-d3b1-contract-foundation-20261209
+基準SHA: 6c84634f03b595f2d61129154d506556265969f8
+仕様: others/specs/gom_phase4c02c_d3b1_contract_foundation_spec_2026-12-09.txt
+検証: others/tests/gom_phase4c02c_d3b1_contract_foundation_test_2026-12-09.txt
+検証対象: 追加レビュー実装 0182066。旧試験のコードと条件別runner実行元はsummary。
+U0 文書登録
+U1 接続監査 完了。gom_c02c_d3b1_contract_audit.txt。
+U2 共通台帳・募集 完了。専用入口と型別調達候補、非変異の現在地掲示、日次更新。
+U3 受諾・escrow・予約 完了。
+U4 AUTO納品・来歴・期限/取消・信用 完了。
+U5 契約UI 完了。
+U6 回帰・実介入検証 完了。結果・対象外はsummary。
+A-01/A-02局所OK。Godot 4.3 Linux x86_64、分離XDG_DATA_HOME。既存D-3a startはU1のA-01でOK。
+残課題: D-3b-2委託輸送（別PR）、通常save/腐敗/屋台、情報/イベント、信用解放、報酬/バランス。D-3a赤字は診断、利益保証なし。ユーザー試遊はD-3b-2後。
+次回: PR #63の再レビュー。D-3b-2はユーザーマージ後の別PR。
+U2再現: --headless --script res://others/tests/gom_c02c_d3b1_offer_cases.gd。floor/seed40401/Day119→120。実掲示、rank上限、数量/容量/期限/期日/報酬と公開範囲、同日再抽選なし、移動中非表示、コピーと閲覧のRNG/資金/物量非変異確認。候補消失等の境界の網羅は未実施。
+U3再現: --headless --script res://others/tests/gom_c02c_d3b1_accept_cases.gd。floor/reorder_lot、seed40401 Day119→121。受諾・旧見積/重複/不正ID拒否、決済失敗注入の非変異、資金94700Gと帳簿、order割当・確定入荷/unknown ETA・予約非物量・翌日の報酬確保持を局所確認。重複掲示や予算の全境界は未実施。
+U4再現: --headless --script res://others/tests/gom_c02c_d3b1_delivery_cases.gd。局所fixtureで位置/供給/期限を固定。実売買取得、混在来歴と納品先購入品の除外、期限当日の到着AUTO、通知前DONE、報酬支払・上限で信用+0.5、決済失敗非変異、取消/期限翌日返金と信用-1、重複拒否、総資金94700G、旧checkpoint・通常save拒否を確認。全境界網羅は未実施。
+U5再現: --headless --script res://others/tests/gom_c02c_d3b1_ui_cases.gd。実sceneで開閉3回・Esc/フォーカス、内訳・適格貨物、古い見積拒否、受諾/履歴、納品先MAP、取消確認、移動中/遠隔掲示なしを確認。既存D-3a UI局所回帰OK。Windows実機未実施。
+A-06 legacy既定120日 OK。実行元27404ed、比較原本D-3a 1e48a64（6c84634とWorld/Finance/マスター/project一致）。日次・期末・次乱数1430250789一致。既存d2b_land_regression.gd default off off none。次は有限/旧save。
+A-06 legacy有限・旧v3復元120日 OK。候補928d5c9、旧原本はD-3aのver.3 Day180、読込・再保存・再読込・破損拒否・日次/期末・次乱数1046784844一致。原本SHA256 63a20e31cf7e45e3350aa5bcd9b8085c1b0cd8ab2b95868731c2849744b72acb。次は旧v2とD-2復元。
+A-06 旧v2実ファイルの移行とD-2別プロセス復元 OK。候補8d2ac8a相当の動作（局所の台帳記録差分は両経路off）。旧v2の移行digest c49362bf3ebbcb08092a6dda053ffa225ee08a2c228e799a2aface8112b8672c。D-2 Day129〜135・次乱数197902706一致。試遊再現の12日スモークで自然納品3件、独立検算OK。台帳のpostと取下げイベントを収録。
+U6 d2-floor: A-06 D-2 floor従来runner120日。D-3a保存原本と初期・全日core/land・期末/RNG一致。実行元 db287fb849100ffa1428a27110fca833dfd86eb5、次RNG 197902706、原本SHA256 d1968e3ed5a889f89c87c2d4302e6554b944b0a84e26e3c3161c224d2df79948。細目はsummary。
+U6 d2-lot: A-06 D-2 reorder_lot従来runner、120日全日・期末・次RNG一致。実行元 d5dad4ef9aa8912be98c05611fe895a20d9071ea、次RNG 197902706、原本SHA256 51c63190ecc4dd6dfb1b8c414686f41edd180b801cb60fa2383e808a9dc8dc51。細目はsummary。
+U6 off-idle: A-06 sandbox off非介入、D-3a原本と120日全日・期末・次RNG一致。実行元 b1387129d2dbef3c430beda165662c53df8d8254、次RNG 197902706、原本SHA256 709ebeb8bbcaaf578c1f4a2eef8aa4672b536326de1e1878ba5014fad61ef447。細目はsummary。
+U6 off-play: A-06/A-07 sandbox off遅延通常売買、既存120日原本と全行の操作・日次状態・期末・次RNG一致。独立検算OK。実行元 834ce28b6054d36583358f90cba3a8157650e977、次RNG 197902706、原本SHA256 69a750d18d2d4b68a4ee87900f483bc83ec9ac83365a6a83018e2c350fc18d7b。細目はsummary。
+U6 idle: A-06 procurement有効無受諾120日、掲示のみ生成。従来経済状態・日次/期末・次RNG一致。実行元 310e2978226e07c9b523be28265efb26bafe6570、次RNG 197902706、原本SHA256 dff45c0ab8f47f85eec13d57d2684c39b9c4468207125c16a2822f3bf634b9c2。細目はsummary。
+U6拡張境界再点検: 受諾時の注文予約を任意化。納品・失効・取消が共通の型別prepare_resolution/apply_resolutionを通り、委託貨物返却向けの接続点を文書化。既存調達の条件・決済・公開掲示は等価。A-01〜05の局所4fixture再実行OK。
+A-07診断の初回原本は開発専用sourceラベルが既存UIに届きスクリプトエラーとなったため除外。diagnostic専用runnerがUIを外すよう修正し、4日局所スモークと独立検算OK。次は診断120日再試験。
+U6 diagnostic: A-07 floor完全情報通常売買120日、契約off・当日情報の診断。独立収支検算OK。実行元 3e393510eccd618a4d16bdbe20c4027a398e1d0f、次RNG 197902706、原本SHA256 77ce3720dc6549e48731448641cd3f03e8f11b627fbd030650d8795fb90b36f6。細目はsummary。
+U6 procurement: A-07 floor調達のみ120日。通常公開情報、独立収支検算OK。実行元 a545918518765b81565f8386749d8aa6097472b6、次RNG 197902706、原本SHA256 c66d2243cbde69cf02703939abae3e897b427525633e4825eb59b7f7509fbf04。細目はsummary。
+U6 mixed: A-07 floor調達と通常売買併用120日。通常公開情報、独立収支検算OK。実行元 41a3cfb68fb47b969671b224fc0457eaaf9ee9e5、次RNG 197902706、原本SHA256 8bd40687bcb31251761649be545a41dc46a4fac34122baa3b2573e60481f0cb1。細目はsummary。
+U6 browse: A-06 併用120日core/直接 と off/閲覧/ターン。経済・契約・来歴・信用・全receipt・次RNG一致。実行元 e0f442cda48b212bee1e02be66020e2acdcaa277、次RNG 197902706、原本SHA256 b65f7e9b58fd04a3694b0a7ccf525ca7f25d92fa88104d5fae73df075af7e278。細目はsummary。
+U6 lot-mixed: A-07 reorder_lot併用120日。通常公開情報、独立収支検算OK。実行元 6c7104c3bf3b622b0bdd9577ed3b5b8d36abe34f、次RNG 197902706、原本SHA256 b89af3ef1a874e167b29376358418c14a041da56dad5b9c7e56dfd201c433bcc。細目はsummary。
+U6 mixed-long: A-07 floor併用代表360日。通常公開情報、独立収支検算OK。実行元 e7ce71367603fbf37f0ccb314c69d2cdb4126b84、次RNG 197902706、原本SHA256 2152f55e408585dd3ba48ca6113d0b11d1d06bf9f8610eb76bc897f80d361c4e。細目はsummary。
+追加比較の根拠: floor契約優先120日では通常売買が発生せず調達専業と同値。通常売買を優先する7日間を納品4件ごとに設ける再現条件を追加。4日計測スモークOK。ゲームコード差分なし。
+U6 rotation: A-07 floor交代制併用120日。両種の実取引成立、独立収支検算OK。実行元 f4860c88f1cccf41d481ca3a55d69381a7c5dc63、次RNG 197902706、原本SHA256 ed25a15c123033d4225d172bdda5a361b2d6507fa9dfd18c18e8f77b25883979。細目はsummary。
+A-08: Linux headlessで両モード起動、PowerShell構文確認。結果・Windows手順・再現・委託の接続点・索引・引継を反映。Windows実機は未実施。
+追加レビュー（対象d151714）: 同都市募集・受諾の拒否、mode別UI案内、D-3b-2の種別別受諾確定/貨物移転/UIを引継。A-02〜A-05の局所fixture OK。保存済み原本の同都市件数をsummaryに記録。次は契約有効の代表120日。旧360日の実績は履歴。
+追加レビュー review-mixed: floor契約優先併用、独立収支検算OK。同都市募集・受諾・納品0。実行元01820660eb721769f95c7b64e9174d566c6ed302、原本SHA256 90cece8fb45b23b8ab918adc9d907f8c3dd494ba26804e937214d695b45051e0。
+追加レビュー review-procurement: floor調達専業、独立収支検算OK。同都市募集・受諾・納品0。実行元bc1c77cebfcd97504d172c9369a8bc66ab74c632、原本SHA256 5600109dad007b7f9c98e2e78968e3c210b9147cb6015ea0182658b533c140e2。
+追加レビュー review-rotation: floor交代制、独立収支検算OK。同都市募集・受諾・納品0。実行元b5bc1077648a3b7fee52f16370f4b08c4646c308、原本SHA256 9e59e07d4a1b4bcbbca6a9f089b45fcca2741e06b3b03406ee4d14a81c5942be。
+追加レビュー review-lot: reorder_lot契約優先併用、独立収支検算OK。同都市募集・受諾・納品0。実行元002ab4bb699b57eea539eb33a136a2587ea9bec2、原本SHA256 fbba04283c615319f4c85c411aad3dd36a88d520e49f2d23a41b4167e61011fb。
+追加レビュー review-idle: floor無受諾12日、経済日次と次RNGが旧off原本と一致。同都市募集・受諾・納品0。実行元b7eee2976176e9d393fc3f58035ca8146fb75f79、原本SHA256 d2c124152e7e04379c0624ca834cebbdfcd8ca7677843a9f459ca2787cac0187。
+追加レビュー review-browse: floor併用、観測off・閲覧・ターン待機の代表短期回帰で日次・契約・レシート・次RNG一致（共通期間）。同都市募集・受諾・納品0。実行元5e883a630c5bb7ce2d8c4ee9165391ebae5591b9、原本SHA256 16e069d19743206032a41198fe9842e3af9f2918a3fd903b55ca77bf37e222e0。
+追加レビュー: 影響した4つの120日条件と無受諾/閲覧の短期回帰を完了。360日は旧条件の履歴。価格・報酬等の調整なし。

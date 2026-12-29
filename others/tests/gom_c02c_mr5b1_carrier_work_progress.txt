@@ -1,0 +1,75 @@
+Guild of Merchants / MR-5b-1 作業進捗
+2026-12-14 / 設計承認済・Linux検証終了・レビュー待ち
+基準main 0d33fb1bf7ee4861d5e7e65ed553fa4ffbbcb722（PR75マージ済）
+branch docs/phase4c02c-mr5b1-carrier-20261214
+仕様 others/specs/gom_phase4c02c_mr5b1_carrier_spec_2026-12-14.txt
+検証 others/tests/gom_phase4c02c_mr5b1_carrier_test_2026-12-14.txt
+前工程 tests/gom_c02c_mr5ap_performance_summary.txt / tests/gom_c02c_mr5a_profit_npc_summary.txt
+設計側静的確認: data/routes.csvの無向最短区間で既存6人のcoreは24/24都市、単独担当8都市。Godot実行地理はU0で照合。
+U0 境界/初期配置/商圏: 下記参照
+U1 候補/予算/Policy: 下記参照
+U2 原子的集荷/予約/混載: 下記参照
+U3 到着/日次/UI: 下記参照
+U4 T1/T2: 下記参照
+U5 経済比較/性能: 下記参照
+A01〜06 局所・起動結果はsummary参照（通常World既知警告あり）。B00〜03完了。Windows W01未実施。T3/T4対象外。次はレビュー・実機確認。
+
+Godot4.3 77dcf97d8 Linux headless、seed40401 Day119、XDG分離。条件 実行SHA（局所は直前実装）終了Day exit 秒 RSS KiB bytes SHA256 RNG。基準0d33fb1。
+ref-A 0d33fb1bf7 129 0 28.676 289632 13115 01f8b9b165f03db2e19984a2a1b723bf1f919e61f191f6602ae4041a911d1dc8 197902706
+ref-off 0d33fb1bf7 126 0 20.09 283664 322 3a68ae695554b8bc707493812383f26197152000ddd094cd2d2eb4fa68cc65af 197902706
+ref-profit_v1 0d33fb1bf7 126 0 19.902 287672 321 aba15ffa770d23d166e6815c23007aca77069ba680ff81d4dbf9bf2002b29599 197902706
+U0 新modeのみNPC追加、実地理BFS、商圏・権利境界、公開issued。旧物流World不使用。A01は基準計時後。
+U1 隣接公開情報のみで候補選択。起点は選択した業務についてのみ正式照会で一度確定。有限降順、混載の共有予算仮控除。
+ref-long 0d33fb1bf7 154 0 110.512 330872 140209 a360d366ddb75848b6926d4a255cff86edb2ac97db6c13ac31a2e6d444fdd0f0 197902706
+U0/U1 3272fc9 A01 地理全6一致、24都市被覆・単独8。94700G、境界、起点・同点・小口・残高試験OK。
+u0 0 4.82 230236 408 056c49c871b6ade542486c65a8174eb7fc88f8420fa178c42b80e575f6cd010a 197902706
+U2 finance staged mixed escrow・集荷済入荷を別管理。予約は買ID一致時のみreserved、出荷元は集荷時delivered、納品時に買IDへ反映。現物/予約変更都市各1投影。
+U3 採択→物流到着ID順→週報→9人共通ローテ→通知。公開入荷tooltip。手動試遊 --mr5a=carrier_v1。
+pilot d7a3224c76 129 0 35.893 322324 3816803 4655c1f1c9fae4cb1b87eb7add16979c10c7bcbcd1534580908c8c12b81efa38 197902706
+U4 追加防御 serial・実費・便ID・台帳整合、到着直前book観測。故障fixture実行へ。
+full e5bfd756ca 129 0 52.452 384572 3816800 eeedb604a361a6343afada9e4d76aeff1b893d5164faad53bcba84a2081c4db3 197902706
+U4 初回故障fixtureはDay119 NPC01現在地で成立便なし。実走で混載を観測したDay123 RE0004の市場で検証。10日観測ON/OFF digest全一致、到着27件、RNG一致。
+A02〜05 6196b27 混載6件、現地4日経過後の実注文、遠隔ID変化・照会拒否/部分削除、故障各段階・重複・全都市参照・入荷・原子性OK。
+mixed 0 24.133 280464 93 72eb563ea4493f7324572ebf577c4524657874ca6e7548fd35e48ae2e273924f 197902706
+U4/B01 途中Day151まで全口座・都市在庫・世界物量・自己/受託貨物・予約・ID・情報・順序一致。先行pilot/fullはserial追加前、最終B00は同項目追加後に別途取得。
+U4/U5 検証専用7日旅程・3回再起動・連打・同一ベンチdriver・通行証境界追加。B01 Day160まで独立検算一致。
+B01 Day163起点検算の都市rank参照を修正。旧運賃はlegacy_rank、余力比較は実都市rank_candidate。Day180まで再検算一致。UI公開発行日・品名を補足。
+U5 旧C 原本SHA一致 3763d8b3087933cd58113d93628f7aad0a394a2b1ede350258ec3175323a0dfa f12b600 120日再検算OK。追加走行なし。
+U5 旧D 原本SHA一致 9dbb62f8fef0f31e8cb92dd7a25741aafd82de190b3f172b15c03851d968b017 f12b600 120日再検算OK。追加走行なし。
+U5 B01途中Day196まで独立照合。見積scoreも再計算。終業時残存注文を供給不在/非隣接/価格/報酬容量/残存成立候補へ排他分類。
+U5 B03 統計driver 日次・売買・朝行動・混載別受注/納品・純連続・窓p95・影響都市/仮想日を分離。
+CL ff07b22351 239 0 503.85 391112 47978666 0798a8451e823f85b8fc24c8f35d82d5e279b267e38cb0d81a78e2603cdf0034 197902706
+B01完了 260業務255履行、期末確保129.85G。B02初回は表示編集時の構文エラーで初期化前停止。U3版からUI変更3行のみ再適用・構文確認、再開始。
+B02 Day138まで検算一致。UI差分を除きB01と同一実装。原本条件ごとに検算出力を分離。実装境界と個別再現スクリプトを追加。
+DL 5beae8705e 239 0 492.005 391004 47977238 dc515e8241021c9dd2e2b95e6d2f1fdbe630ec5a649213f17556487b9d1f6d8b 197902706
+area 0 4.863 230484 408 056c49c871b6ade542486c65a8174eb7fc88f8420fa178c42b80e575f6cd010a 197902706
+B02 5beae87 完了、255受注244納品・確保214.70G。B01/02最大残差1.1642e-10。両条件同じ4都市で委託納品0。旧C/Dと同じPilton商機算式で比較。
+audit-off 93ab0a6173 129 0 36.898 321560 4100149 8c87225ee75ac8b2e435d2a4fbe9d40cbc3efc2db870e0f1afd50b1c84687b0b 197902706
+audit-full e75a11717e 129 0 53.121 384624 4100132 0788096032647a474168d818dc4d2cc62f3e377c53d6e67cb6eb29e1e02c07ec 197902706
+post-A f2c6150025 129 0 29.142 290272 13117 cdebcf35e4f405fcdae29b2a31343422d27efd9368794ffbded53cc08d5964ea 197902706
+post-B f2c6150025 129 0 26.924 289924 9015 140767d0748000245c44be4f98bb770cbb1abffec97b584b2fde590b67ef985d 197902706
+post-C f2c6150025 129 0 30.473 297304 35278 8dbe6f59938316709e73a7022b12c6867fbdb1e57f4b777f7b632a5754dca569 197902706
+post-D f2c6150025 129 0 30.656 298076 31165 c3fb1791d496b4797a9603fb387e552c0a43fefcb00f1a6b71d79058714fd270 197902706
+post-off c27308a63f 126 0 17.716 283852 321 0269a0ff2be957219d061c0fd3acaadc9f6e4242deb2380bfc47e9aa6c70806e 197902706
+post-profit_v1 c27308a63f 126 0 19.618 288240 321 df650f39d8dba055d935d1f3eec208eb390d263d3b58b34366071b70c998fc1e 197902706
+U5 試遊・検算の再現手順と索引を追加。残作業は35日比較、UI、旧A/D長期回帰と結果整理。
+post-long c27308a63f 154 0 106.893 331196 140194 7d79f35ac8771c0a24745ef1b8adced4e5c61e5ac9219f0219352640b1460126 197902706
+load35 3fc7e133ea 154 0 131.441 354368 366089 76d24d3f8edcb8afc85cd065ae26f3231162d3bda29bb8153eaea099cd36951c 197902706
+pure 3fc7e133ea 126 0 21.262 294424 322 0ea95eb92302adae83cc56c4f65d352d1c60bcf305d9784d92f55ecfb28209f1 197902706
+ui 3fc7e133ea 126 0 31.953 481780 322 4306c65c70e70b4ecd1e3dcd1b230475be7d2ad6bd5ada9cfd4a9595764e02dc 197902706
+B03 同一環境直列 ref-long / post-long / load35 の日次p95は3135.5 / 3045.7 / 3571.6ms。load35全日がDLと一致。純連続と画面連打のDay126・次乱数一致。各便の局所再評価数を検査。計時分布はperformance.csv、日別説明変数はdaily.csv。
+layout 0 17.204 496896 434 8ab1bb7aa873b6225493bd1a37d3fe5f4e24d05074bcbe1611430c0b9079d6c2
+ledger 0 10.188 448200 99 c9efccdecbb3e29bf838beb0730bd8961bd61542a2122f2c152f22106e8827e9
+guide 0 23.132 503176 99 a2843a89b2e957915d6a688f5d3d6cd75437f13c2f3bb81ed10194942eafe31d 197902706
+d3a-start 0 5.914 444652 106 cff643b4ded44b08e288be12fa8f7c4caa2fee3b6a3056fa4aab43b9b9ff48c8
+d3a-ui 0 11.065 444832 419 6e35c3647de303b4574853706da91eb88506b2216e47abe3fda822db2d176a10
+oldnpc 0 24.416 449368 88 239022eb32084b183fba70b794d47c67be42128e9f2125605f377d2ab9f3312f 197902706
+cli 0 7.132 447640 71 552a8b7308afeeaa13d27772382204c907145770b2a7869b3a14c79bb747cffa
+world 0 3.764 192136 1109 e95b7fe1325a04121dcb967f09edcd85d7ac92ab6483de98cdc7b2f9f72faf52
+U5 検算済み4原本から注文ID別の閉鎖時年齢・未閉鎖年齢を分離。再出現なし。D-L閉鎖515/期末578。35日試験の局所仮想日数別分布も出力。既出集計に変更なし。
+oldA 3fc7e133ea 239 0 303.916 333268 35186639 5c774a7f58199cfc0a7718a8ba0e8503d4dbfef112801c2797295aa635926d57 197902706
+oldD 3fc7e133ea 239 0 435.174 363308 42576078 4bd78c343381ff0c36892494060dee2a141f0cd39e9777d77052783d9ac42205 197902706
+B00 旧A/D各120日、MR5a-P全日状態と次乱数一致、MR4/MR5a独立検算OK。A06通常World既知Linux地図・終了時警告あり。旧経済処理の本番入口・既存物流モード不変。
+原本sourceは実行環境Git。GitHubへの同一tree登録時のSHA対応（実行→PR）:
+3272fc9→226542c、6196b27→5e3cf15、ff07b22→fb257bf(CL)、5beae87→30a9209(DL)、3fc7e13→dbf8f06(area/load35/pure/ui/画面回帰/旧A・D)、93ab0a6→bdcdd55、e75a117→d3c5f5d、f2c6150→ba8214d、c27308a→a3cc70a。短期比較以降に経済コード変更なし。
+U5 集計・再現・引継完了。再開時はsummary、reproduce参照。未実施W01はWindowsで確認。mainマージはユーザー。

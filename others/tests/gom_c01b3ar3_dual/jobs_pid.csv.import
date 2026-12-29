@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bpdgh8h8ddue0"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3ar3_dual/jobs_pid.finance.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_pid.days.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_pid.id.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_pid.accepted.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_pid.accepted.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_pid.delivered.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_pid.delivered.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_pid.pending.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_pid.pending.translation"]
+
+source_file="res://others/tests/gom_c01b3ar3_dual/jobs_pid.csv"
+dest_files=["res://others/tests/gom_c01b3ar3_dual/jobs_pid.finance.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_pid.days.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_pid.id.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_pid.accepted.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_pid.accepted.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_pid.delivered.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_pid.delivered.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_pid.pending.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_pid.pending.translation"]
+
+[params]
+
+compress=true
+delimiter=0

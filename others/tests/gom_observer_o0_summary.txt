@@ -1,0 +1,55 @@
+Guild of Merchants / Phase 4-C O-0 経済観測・結果分析ビューア
+2026-12-08 / PR #54 / Linux検証結果
+基準 main c623859621bbcd4ae3f10168e00da18a6f67a912（PR #52マージ後）
+D-1生成に使用したチェックアウト 26bb43f3bf4c3db2a0e0a0ddb88c9899a79c98d2（PR #54の仕様head）
+仕様 gom_phase4c_observer_o0_spec_2026-12-08.txt、検証票 gom_phase4c_observer_o0_test_2026-12-08.txt。
+起動と再現 tools/economy_observer/README.md、列・manifest・API tools/economy_observer/contract.md。
+
+【保証・照合】
+A-01 OK。Godot 4.3でD-1標準 full/offを再生成。standard / phased_v1 / continuous / seed40401、Day119初期、Day120–479処理。既存checkerのauditを両runへ適用。--verifyの残り4条件（low/high/synchronized/restored）は未再生成。360日digest・期末checkpoint・次乱数197902706はfull/off一致。独立監査の商品収支最大残差2.0382e-12個。24都市、通常82品、全93品、定格2232組、初期738市場、日次265680市場行。初期/期末および日別全行のmarket・C classes/lots・産業・service・資金を元値と照合。初期に当日flowを付加しない。RE0001のpublic 500G・private 5000G。
+A-02 OK。既存checkerの120/360日集計4表を全行・全列比較。fullの日次実績から集計を独立再構成し、最大差120日3.837e-13、360日6.680e-13。市場2232、群階層1656、配置159は両期間共通。代替は120日2358行、360日2388行。120日にはheaderを関連付け、360日はheaderなしで通常市場登録を不明表示。照合済み報告なしの同名4表は由来未確認。欠落表、誤った期間・label、列不整合を拒否。
+A-03 OK。offの中間日に在庫・生活・産業日次値なし。固定相場・digest・固定資金と両端の在庫・登録状態・チェックポイントを確認。集計は日次操作不可。非流通、未登録、登録不明、未取得、実測0を表示上で区別。DBを指定し直した際に各runの内容を表示。
+A-04 OK。verify.pyが実データからday1とheaderの短いfixtureを作成。未知schema、列欠落/過多、負数、非有限、ID不正、配列不一致/重複、逆/飛び/重複日、JSON構文の途中破損、footer不整合、末尾の余計なレコード、上書き指定不足を拒否。切断は--allow-partial時のみ、最後の完全日に限定。失敗時の既存DB・rawのSHA不変と一時DBの消去を確認。生rawは変換前後で同一SHA。検算報告を付けた場合だけ入力SHAに対応する合格を表示。
+A-05 OK（Linux）。127.0.0.1、GET、SQLite mode=ro、固定パスを確認。無効run/日付/都市/商品/群・重複query・不正Host・POST・パストラバーサル・任意ファイル指定を拒否。異なるDB4種と空状態の起動停止を確認。
+A-06 OK。画像8192×3984px・左上原点。MapLayerの24都市座標、world.tscnに実効overrideなし、道路30・港6。現行の折れ点定義はコメントのみで実効0。ブラウザで座標重ね合わせ、都市クリック、拡縮・ドラッグを確認。海路の描画は対象外、輸送は未接続。
+  画像SHA256 cf37a31af7d24a44be949afc36d5b60c05258b7efad9bb72350f1c68fecf98ee
+A-07 OK（Linux Chromium Headless Shell 158.0.8127.0）。前後日、Day119/120/134/239/479、範囲端、スライダー、速度変更と再生停止、二時点差、地図レイヤ、都市・商品・群・階層・配置切替、時系列、空状態を確認。RE0001/PR001の在庫はDay119 12.6、120 16.4632、239 258.78、479 722.364000000001個。Day120対119の表示差は3.8632個。
+A-08 OK。下記の設備・生活例を原本と画面で照合。調達物流の未接続を明示。異品目の実数量や異なる生活群の充足単位を単純合算しない。
+A-09 OK（下表）。日/地域/対象だけを送信。時系列は取得済みの全点を保持し、nullを挟む区間をつながない。raw/DB/個人saveはGit非登録。
+A-10 OK。基準mainからの差分は観測ツールと文書。ゲーム・稼働CSV・既存runner/checker・Godot画面・既定・通常saveに差分なし。旧経済T2/T3の再走行は対象外。Windows実機は未実施。通常プレイの遊戯性は対象外。
+
+【診断例】
+Day134のDurton（RE0001）・B_FOREST。設備係数0.607142857142857。PR016（板材）維持の当日要求・不足はともに0.258333333333333個、使用0、次期限Day151、Durtonの当日期首・終値は0。商品リンクから同日Node14（RE0014）の在庫16.1083333333333個、RE0002の8.59025個を確認。原本はstandard.jsonl行16、industry.maintenance.RE0001:B_FOREST:PR016:maintenanceとflowsの該当都市・商品。記録は維持未充足と地域偏在の併存を示す。D-1で調達物流は未接続。
+同じDay134のDurton・DG01 lowは調整希望0.561、通常0.5049、代替0.0561充足。未充足の原本値は丸め水準2.776e-17。Day120の同都市DG02 lowは希望0.1428、通常0.112812、代替0.0239904、未充足0.0059976、延期返済・残0。現在充足率の分母は調整希望で、延期返済は別表示。
+
+【環境・再現】
+Debian 13.7 x86_64 / Python 3.12.16 / SQLite 3.53.1 / Godot 4.3.stable.official.77dcf97d8。
+Godot Linux ZIP SHA256 7de56444b130b10af84d19c7e0cf63cf9e9937ee4ba94364c3b7dd114253ca21。
+D-1 runnerを既存4.3インポートキャッシュを引き継いだ独立checkoutで起動。各走行で独立のXDG_DATA_HOME。
+raw SHA256（生成時刻計測を含むので再実行時にファイル全SHAは変わり得る）
+  standard.jsonl   cf1227b57684fd1ac8dafb60bb77bf0c243b63b5a448acf5c018d126534af98d
+  detail-off.jsonl 3df5c51a40ebd2d2dbffd5bf22da8080cc7bfd58ffdd4869e18f00ffe2222404
+rawサイズは242620518 / 643192 bytes。Godot側の計測は124.160 / 49.641秒（full/off、一部並走）。
+
+  O=tools/economy_observer
+  D=/absolute/path/to/d1-results
+  G=/absolute/path/to/Godot_v4.3-stable_linux.x86_64
+  BASE=c623859621bbcd4ae3f10168e00da18a6f67a912
+  SOURCE=26bb43f3bf4c3db2a0e0a0ddb88c9899a79c98d2
+  python "$O/reproduce.py" "$D" --godot "$G"
+  # 実行済みrawを使う場合は --godot を省略。reproduce.py は先に独立チェッカーを実行。
+  python "$O/observer.py" import "$D/standard.jsonl" "$D/full.sqlite" --run-id standard --base-sha "$BASE" --implementation-sha "$SOURCE" --audit-report "$D/audit.json"
+  python "$O/observer.py" import "$D/detail-off.jsonl" "$D/off.sqlite" --run-id detail-off --base-sha "$BASE" --implementation-sha "$SOURCE" --audit-report "$D/audit.json"
+  python "$O/observer.py" aggregate "$D/aggregate" "$D/a120.sqlite" --label standard --period 120 --run-id standard-120 --base-sha "$BASE" --implementation-sha "$SOURCE" --header "$D/standard.jsonl" --audit-report "$D/audit.json"
+  python "$O/observer.py" aggregate "$D/aggregate" "$D/a360.sqlite" --label standard --period 360 --run-id standard-360 --base-sha "$BASE" --implementation-sha "$SOURCE" --audit-report "$D/audit.json"
+  python "$O/verify.py" "$D"
+  python "$O/observer.py" serve "$D/full.sqlite"
+
+【性能】
+対象       変換秒    最大RSS KiB   SQLite bytes
+full       18.434         24264      278683648
+off         0.097         15152         823296
+120日       0.414         16996        2584576
+360日       0.176         15152        2629632
+HTTPは同一ホストの代表クエリ1回ずつを計測。ブラウザの描画時間は含めない。日選択は初期・120・134・239・479日、時系列はDurton/PR001/DG01/B_FOREST。
+日選択 4.58–15.50ms / 38932–91015 bytes、361日の時系列96.90ms / 34479 bytes。

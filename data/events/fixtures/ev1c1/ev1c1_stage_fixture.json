@@ -1,0 +1,133 @@
+{
+  "schema_version": 1,
+  "dialog_files": [
+    "res://data/events/fixtures/ev1c1/dialogs/ev1c1_stage_dialogs.csv",
+    "res://data/events/fixtures/ev1c1/dialogs/ev1c1_legacy_compat.csv"
+  ],
+  "events": [
+    {
+      "id": "EVT_EV1C1_STAGE_SHOWCASE",
+      "category": "travel",
+      "layer": "L1",
+      "tier": "major",
+      "weight": 60,
+      "conditions": { "all": [] },
+      "cooldown_days": 0,
+      "intro_dialog_id": "evt_c1_sc_intro",
+      "choices": [
+        {
+          "id": "ch_full_effects",
+          "label_dialog_id": "evt_c1_lbl_apply",
+          "conditions": { "all": [] },
+          "outcomes": [
+            {
+              "id": "out_full_effects",
+              "weight": 100,
+              "conditions": { "all": [] },
+              "result_dialog_id": "evt_c1_sc_res_apply",
+              "effects": [
+                { "type": "money_delta", "value": 150.5 },
+                { "type": "cargo_delta", "product_id": "salt", "quantity": 2 },
+                { "type": "travel_days_delta", "value": -1 },
+                { "type": "convoy_condition_delta", "value": 5.0 },
+                { "type": "reputation_delta", "value": 3.0 },
+                { "type": "information_gain", "information_id": "rumor_ev1c1_highway" },
+                { "type": "flag_set", "flag_id": "ev1c1_stage_tested", "value": true }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ch_none_effects",
+          "label_dialog_id": "evt_c1_lbl_calm",
+          "conditions": { "all": [] },
+          "outcomes": [
+            {
+              "id": "out_calm",
+              "weight": 100,
+              "conditions": { "all": [] },
+              "result_dialog_id": "evt_c1_sc_res_calm",
+              "effects": []
+            }
+          ]
+        }
+      ],
+      "auto_outcomes": []
+    },
+    {
+      "id": "EVT_EV1C1_STAGE_SOLO_MISSING",
+      "category": "travel",
+      "layer": "L1",
+      "tier": "minor",
+      "weight": 20,
+      "conditions": { "all": [] },
+      "cooldown_days": 0,
+      "intro_dialog_id": "evt_c1_miss_intro",
+      "choices": [],
+      "auto_outcomes": [
+        {
+          "id": "out_miss_ok",
+          "weight": 100,
+          "conditions": { "all": [] },
+          "result_dialog_id": "evt_c1_miss_res",
+          "effects": [
+            { "type": "money_delta", "value": 25.0 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "EVT_EV1C1_RESULT_ONLY_STAGE",
+      "category": "travel",
+      "layer": "L1",
+      "tier": "minor",
+      "weight": 20,
+      "conditions": { "all": [] },
+      "cooldown_days": 0,
+      "intro_dialog_id": null,
+      "choices": [],
+      "auto_outcomes": [
+        {
+          "id": "out_res_only",
+          "weight": 100,
+          "conditions": { "all": [] },
+          "result_dialog_id": "evt_c1_res_only",
+          "effects": []
+        }
+      ]
+    },
+    {
+      "id": "EVT_EV1C1_LEGACY_FIVE_COL",
+      "category": "personal",
+      "layer": "L1",
+      "tier": "minor",
+      "weight": 50,
+      "conditions": {
+        "all": [
+          { "field": "world_tags", "operator": "contains", "value": "festival" }
+        ]
+      },
+      "cooldown_days": 0,
+      "intro_dialog_id": "evt_c1_leg_intro",
+      "choices": [
+        {
+          "id": "ch_leg_ok",
+          "label_dialog_id": "evt_c1_leg_lbl",
+          "conditions": { "all": [] },
+          "outcomes": [
+            {
+              "id": "out_leg_ok",
+              "weight": 100,
+              "conditions": { "all": [] },
+              "result_dialog_id": "evt_c1_leg_res",
+              "effects": [
+                { "type": "reputation_delta", "value": 2.0 }
+              ]
+            }
+          ]
+        }
+      ],
+      "auto_outcomes": []
+    }
+  ]
+}

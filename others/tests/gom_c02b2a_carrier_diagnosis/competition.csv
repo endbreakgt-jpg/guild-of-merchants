@@ -1,0 +1,5 @@
+run,day,city,first,later,before_destination,before_units,before_score,after_destination,after_units,after_score,later_direct_observed,later_direct_units,later_departed,job_ids,order_ids
+S0720,210,RE0015,NPC05,NPC07,RE0016,1,1,,0,0,1,0,true,172,667
+S0720,294,RE0015,NPC03,NPC07,RE0016,1,0.84875,,0,0,1,0,true,361,1067
+S0720,448,RE0006,NPC03,NPC08,RE0002,1,0.25468208,RE0008,1,0.10854775,0,0,true,772,32
+B1440,868,RE0015,NPC03,NPC05,RE0016,1,0.935,,0,0,1,0,true,1399,2872

@@ -1,0 +1,43 @@
+ET-2 Economy Test Lab Godot共通実行管理 サマリー（2026-12-23）
+ブランチ: tools/et2-economy-runner-20261223 / PR: #109
+基準main: ff15b1e669c6545abbb08cde78fef13223ca4b71（作業時origin/main 17f201bf5c1762ad93374d784eb728d7dc078bf7）
+開始head: 27417490cf716acab48d9596874a26e4acf2ac9a
+実装SHA: 4aa273a5d113cce35db7cd62d5382c4578e9b747（R3修正後／B02実走対象 4396768）
+対象ゲームSHA: #104 7f06935e68c31c13466115318bce682b4ea9f788（固定・ローカルgit archive展開）
+上位設計: #107 0916361d976171378e96976349db5dca1d2fb308（未統合・参照のみ）
+
+1. 目的と実行環境
+- `#104` 短期I4（`s4`: seed=40401, Day 119->127, 8更新）を隔離起動・台帳管理・再利用・復旧する
+  共通実行管理を `tools/economy_test_lab/runner/` へ追加（ET-1既存21試験無改変）。
+- 環境: Linux Ubuntu 24.04 x86_64 / Python 3.12.16（標準ライブラリのみ）
+- Godot: `4.3.stable.official.77dcf97d8`（`resolve_godot43.sh --check`、binary SHA-256 `6e100966...756ddd`）
+- 累計実走: **Godot 1/1 走・8/8 更新**（R1/R2/R3修正後の追加起動 **0**、再利用時は版確認含め起動 0）。
+
+2. 検証ID別判定（詳細: others/tests/gom_et2_checks.txt）
+- B01 計画・隔離・Plan v2拒否・異版操作拒否・argv一致: OK（Linux）
+- B04 模擬異常系（04a〜04d＋R1予算復活防止/検査証拠整合＋R2旧台帳巻戻し保留＋R3未起動保留復旧）: OK（Linux、Godot起動0）
+- B02 唯一の実走（4396768 / #104 I4 s4・1走8更新・12/12検査・既存`audit.read` OK）: OK（Linux、再走なし）
+- B03 再利用（run再要求・resume・別out＋`--reuse-from`予算0計画・拒否時無接触）＆ET-1回帰: OK（Linux）
+- Windows 実走: 対象外（ET-1非実走機能は他OS互換維持）。
+- T1〜T4全経済保証: 対象外（ET-2は実行管理基盤の保証に限定）。
+
+3. B02 実走実測値（4396768 時点・原本は出力先保持・Git非登録・削除済一時領域）
+- 実行時間: Godot 50.4637s / 全体（展開＋実行＋外部audit）59.277s
+- 出力容量: `s4.jsonl` 20,311,778B / `s4.log` 233B（計 20,312,011B）
+- `s4.jsonl` SHA-256: `2bcb77daa39c7e7195ea586cc33e037ffe3b3ae3b5684739480536d1b73c3901`
+- `s4.log` SHA-256: `8569be0657d13ee786f3305d7ec424cd467723996a096f9f71522e186ed38b4f`（ERROR 0 / `autonomy PASS 127` 1行）
+- 終端: `day=127` / `rng=197902706` / `digest=770ba3e74dedbd5b19678ab07ce234c88010bbe25eb5524d2144116b7cff4a09`（#104一致）
+- 初期設定: `queue={mode:i4, factor:1, preserve:true, threshold:7}` / `master.fingerprint`・`geo` 完全一致
+- 外部検算: 無改変 `5d_audit.read(attempt_dir, 's4', 8)`（assert有効別プロセス）OK
+- クラスキャッシュ: 検証済 `.godot/global_script_class_cache.cfg`（2,142B、SHA-256 `7ef69d74...c2963`）を隔離複製
+
+4. 回帰・衛生（R3修正後）
+- 単体試験: `unittest` **34/34 OK**（16.242s、ET-1既存21件無改変＋ET-2模擬13件／R1〜R3回帰6件含む）
+- 既存ゲーム・経済設定・監査スクリプト・共有資料・CI: 変更ゼロ。
+
+5. 制約・申し送り
+- R3修正（`--reuse-from`同一/親子検査のmkdir・ロック取得前実施、および`held_budget`未起動保留の台帳記録による同一out `resume --reuse-from`復旧・偽造防止）は模擬試験・公開CLIで検証済み。Godot追加起動なし。
+- 軽微な表示注記: `__init__.py` の `TOOL_VERSION` は `0.1.0-et1` のまま。
+- 100ms監視間隔のため打切り時に微小な時間・容量超過が起こり得ます（実測値を記録）。
+- 異常終了残留ロック `.et1_lock` は自動破棄せず、PID停止確認後に手動削除する運用です。
+- 再現手順: `others/tests/gom_et2_reproduce.txt` 参照。ET-3未着手、`main` 未マージ。

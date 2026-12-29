@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://30uddx67wral"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5bb_background_120/roads.slots.translation", "res://others/tests/gom_c02c_mr5bb_background_120/roads.used.translation", "res://others/tests/gom_c02c_mr5bb_background_120/roads.expired.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5bb_background_120/roads.csv"
+dest_files=["res://others/tests/gom_c02c_mr5bb_background_120/roads.slots.translation", "res://others/tests/gom_c02c_mr5bb_background_120/roads.used.translation", "res://others/tests/gom_c02c_mr5bb_background_120/roads.expired.translation"]
+
+[params]
+
+compress=true
+delimiter=0

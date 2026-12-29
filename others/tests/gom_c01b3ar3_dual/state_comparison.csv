@@ -1,0 +1,8 @@
+comparison,start,days,count,next_rng,result
+main/off,120,120,121,1046784844,OK
+main/observe,120,120,121,1046784844,OK
+main/purchase,120,120,121,1046784844,OK
+main/legacy observe,120,120,121,1046784844,OK
+dual off/full,120,120,121,1046784844,OK
+dual off/reduced,120,120,121,1046784844,OK
+dual off/full,120,360,361,3775117007,OK

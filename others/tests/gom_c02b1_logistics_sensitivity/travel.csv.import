@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cna6ytngpdj3p"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/travel.kind.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.moves.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.days.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.used.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.slots.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.capacity.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.capacity.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.reward.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.quote.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.paid.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.waived.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.waived.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.loss.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.margin.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/travel.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/travel.kind.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.moves.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.days.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.used.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.slots.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.capacity.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.capacity.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.reward.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.quote.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.paid.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.waived.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.waived.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.loss.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/travel.margin.translation"]
+
+[params]
+
+compress=true
+delimiter=0

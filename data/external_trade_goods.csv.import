@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bcquyw0ytcl6k"
+
+[deps]
+
+files=["res://data/external_trade_goods.product.translation", "res://data/external_trade_goods.direction.translation", "res://data/external_trade_goods.max.translation", "res://data/external_trade_goods.price.translation", "res://data/external_trade_goods.reserve.translation", "res://data/external_trade_goods.priority.translation", "res://data/external_trade_goods.enabled.translation", "res://data/external_trade_goods.note.translation"]
+
+source_file="res://data/external_trade_goods.csv"
+dest_files=["res://data/external_trade_goods.product.translation", "res://data/external_trade_goods.direction.translation", "res://data/external_trade_goods.max.translation", "res://data/external_trade_goods.price.translation", "res://data/external_trade_goods.reserve.translation", "res://data/external_trade_goods.priority.translation", "res://data/external_trade_goods.enabled.translation", "res://data/external_trade_goods.note.translation"]
+
+[params]
+
+compress=true
+delimiter=0

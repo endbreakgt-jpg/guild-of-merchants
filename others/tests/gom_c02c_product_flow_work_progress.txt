@@ -1,0 +1,46 @@
+2026-12-29 全商品生産・流通診断　設計承認・検証票準備済み。U0～U3完了（Draftレビュー待ち）。
+ブランチ docs/phase4c02c-product-flow-20261229
+開始SHA fd743fe200bec779fd890ba544b41d16f4eb1f21
+仕様 others/specs/gom_phase4c02c_product_flow_spec_2026-12-29.txt
+検証票 others/tests/gom_phase4c02c_product_flow_test_2026-12-29.txt
+
+【完了単位】
+- U0 入力照合: 完了
+  - #116 (6f5a8d115dbed486bcd9b6f3bae95c4dfb1a0dc6) および #117 (9034a68fbda2d0b25fefc67295b58e11f549380c) の参照表をGit外読取専用で確認。
+  - /tmp/gom_5f2_handoff/extracted/SHA256SUMS 全6件OK、F1/F2サイズ・SHA-256・seed=40401・final_rng=197902706 一致。
+  - 商品マスター93品（A:83, F:8, R:2 / proc52=52, infra18=18, 重複5, 両外28）確認。
+  - Lab README 適合確認（専用Python標準ライブラリで補完）。
+- U1 局所試験: 完了
+  - gom_c02c_product_flow_check.py --self-test PASS（日列検査・原因タグA..H・NA vs 0・%計算・収支和）。
+  - python3 -O 起動拒否 PASS。
+- U2 全行再集計: 完了
+  - F1/F2 各60日連続（120〜179、期首119、終端179）、93×4×2=744一意行（products.csv）。
+  - #116 アンカー完全一致（インフラ件数 F1=533/483/50, F2=1041/979/62、塩 両43/40/3）。
+  - #117 funnel.csv（加工52品）照合差異 0件。
+  - 残差: max_flow<1e-13, max_carryover<5e-14, max_city_win<3e-13。
+  - 2回実行の生成CSV全5件 SHA-256 完全一致（ALL_CSV_REPRO_IDENTICAL=OK、12〜13秒）。
+- U3 提出: 完了
+  - 成果物: gom_c02c_product_flow_{check.py,products.csv,salt.csv,sites.csv,upstream.csv,u0_anchors.csv,summary.txt,reproduce.txt,work_progress.txt}。
+  - 新規Godot起動0、新規経済更新0、本体・マスター・Lab・既存監査・仕様/検証票未変更。
+
+【未達・未確認】
+- 日末 book の買い注文0件が「注文生成0」か「日中約定・期限切れ」かの厳密分離（原本に注文生成ログなし）。
+- F/B+F 17品の不採択理由（動的rank_mult/税率等の実測値）。
+- AI使用量（実行環境から直接取得不能のため未取得）。
+
+【再開点・次工程】
+- PR #119 を Draft 維持でレビュー依頼済み。main マージは責任者判断待ち。
+- 引き継ぎ原本 /tmp/gom_5f2_handoff/extracted/ はレビュー完了まで保全。
+
+【レビューR1対応（完了）】
+- 対象SHA: c2d54ae67b540f6fd38cc68694392d9555e25714
+- R1-1: 出荷・未着輸送中・NPC仕入れ/保有・納品/販売実績を分離し、
+  same_day_diff_city_pair_days と f_subtag / movement_state を追加。
+  全744行中 9行（すべて20日窓: F1 6行 / F2 3行）を F_TR / F_NP へ再分類。
+  既存数値列は全744行で完全不変。全期間60日（120〜179）の分類差分は0件。
+- R1-2: analyze_records() 経由の人工データ試験で重複/未知商品ID・
+  欠測 vs 明示0・期首取り崩し・入荷在庫増・分納/中継/窓跨ぎ・
+  残差注入・輸送二重計上・未着出荷とNPC仕入れ未確認の区別を補完。
+- 検証: --self-test PASS、python3 -O 拒否 PASS、#116/#117完全一致、
+  全5 CSV 2回実行 SHA-256 完全一致（ALL_CSV_REPRO_IDENTICAL=OK）。
+- 新規Godot起動0、新規経済更新0。Draft維持・main未マージ。

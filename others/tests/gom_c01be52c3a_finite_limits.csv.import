@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b7b0gn8ex8gox"
+
+[deps]
+
+files=["res://others/tests/gom_c01be52c3a_finite_limits.profile.translation", "res://others/tests/gom_c01be52c3a_finite_limits.days.translation", "res://others/tests/gom_c01be52c3a_finite_limits.finance.translation", "res://others/tests/gom_c01be52c3a_finite_limits.seed.translation", "res://others/tests/gom_c01be52c3a_finite_limits.activity.translation", "res://others/tests/gom_c01be52c3a_finite_limits.stage.translation", "res://others/tests/gom_c01be52c3a_finite_limits.payer.translation", "res://others/tests/gom_c01be52c3a_finite_limits.payer.translation", "res://others/tests/gom_c01be52c3a_finite_limits.reason.translation", "res://others/tests/gom_c01be52c3a_finite_limits.count.translation", "res://others/tests/gom_c01be52c3a_finite_limits.requested.translation", "res://others/tests/gom_c01be52c3a_finite_limits.affordable.translation", "res://others/tests/gom_c01be52c3a_finite_limits.executed.translation"]
+
+source_file="res://others/tests/gom_c01be52c3a_finite_limits.csv"
+dest_files=["res://others/tests/gom_c01be52c3a_finite_limits.profile.translation", "res://others/tests/gom_c01be52c3a_finite_limits.days.translation", "res://others/tests/gom_c01be52c3a_finite_limits.finance.translation", "res://others/tests/gom_c01be52c3a_finite_limits.seed.translation", "res://others/tests/gom_c01be52c3a_finite_limits.activity.translation", "res://others/tests/gom_c01be52c3a_finite_limits.stage.translation", "res://others/tests/gom_c01be52c3a_finite_limits.payer.translation", "res://others/tests/gom_c01be52c3a_finite_limits.payer.translation", "res://others/tests/gom_c01be52c3a_finite_limits.reason.translation", "res://others/tests/gom_c01be52c3a_finite_limits.count.translation", "res://others/tests/gom_c01be52c3a_finite_limits.requested.translation", "res://others/tests/gom_c01be52c3a_finite_limits.affordable.translation", "res://others/tests/gom_c01be52c3a_finite_limits.executed.translation"]
+
+[params]
+
+compress=true
+delimiter=0

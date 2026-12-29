@@ -1,0 +1,141 @@
+Guild of Merchants / Phase 4-C-02c-1 D-2a 価格形成・生活需要価格接続
+2026-12-08 / PR #53 / Godot 4.3検証
+基準main c623859621bbcd4ae3f10168e00da18a6f67a912
+適用元の仕様head 7456f99dc41f22665d225a74bf4c1e115e97dd1f
+実装・主な再現ツール 70e5782f1745d7e21247eb41de3bf009d4264b9d
+仕様 gom_phase4c02c_d2a_price_spec_2026-12-08.txt、検証票 gom_phase4c02c_d2a_price_test_2026-12-08.txt。
+
+【実装】
+- 裸のheadless Worldで、入樹前に select_economy_profile("economy_v1", {"price_policy": "local_v1"}) を選択する。開発比較の価格政策は closed_fixed（省略時既定）、local_v1（k=.25）、local_sensitive_v1（k=.75）。legacyは既定の通常経済。通常save3、master5、旧計測21、game_versionは従来値。
+- scripts/market_price_system.gd が82品の6分類と価格・EMA・60点履歴を管理する。未登録市場は基準価格の参考表示。価格は登録済み市場のWorld.priceだけを現在中値の正として扱う。
+- economy_market_trial.gd の prepare は日初価格を検査し、生産後の生活需要へ渡す。サービス後の収支を検査してから、日終在庫・小数目標で価格候補を計算する。World.commit_market_trial_day が数量・B/C・価格・履歴・日付を一括採用し、完了通知を送る。cons/prod列は定格。
+- get_market_trial_price_info は登録・参考の区別、現時点の価格、対象市場のEMA等を返す。get_market_trial_price_history は日付を十進文字列キーにした中値辞書のコピー。get_market_trial_price_parameters は係数と商品分類のコピー。初期local_targetは参考計算を表す。未登録・固定モードで適用されない観測値はnull、履歴は空。
+- 可変価格の試験checkpointはschema2。price_policy、政策指紋、price_stateの確定日・市場別EMA・中値履歴を追加。spreadとbid/askは導出する。ファイル内の在庫は1か所。Float64を正確に往復するD-1のJSON APIを再利用。固定はschema1と従来呼出を保持する。
+- 追加政策ファイルは不要。価格は試験内の指標で、注文・NPC・外部・水運・腐敗・金融日次・通常ゲームの売買とセーブは後続工程。O-0（PR #54）は独立。
+
+【保証指標と検証結果】
+T1
+- A-01 OK。D-1省略と明示固定、可変2方式、未知値・非文字列・途中切替・子付きWorld・禁止mode。通常82品のclassをproducts.csvと需要群・金属/香辛料明示群から独立算出（fresh/food/textile/metal/spice_dye/other=11/15/6/8/2/40）。93定義・738登録市場・519目標<1・2232定格明細・資金・標準備蓄が基準と一致。定格差は最大1.001e-6。政策データ追加時のPCK検証は対象外。
+- A-02 OK。小数・ゼロ目標、1e-300対1e300、範囲・負/NaN/INF・未知class・6慣性・EMA初期/更新・bid/ask・参考値を確認。
+- A-03 OK。Day120の数量・B/C・サービスは3方式一致。Day121の希望量は独立Cへ渡した日初midで一致し、日終midからの計算とは異なる。通常・代替・延期と定格列を監査。
+- A-04 OK。5段階故障注入でstock/price/B/C/価格state/funds/day/turn/通知/次乱数は不変。外部価格/在庫/資金/市場キー/日付変更後のticket、古い・外部・二重ticket、未登録入荷を拒否。同日再試行で入荷0.3を計上。公開情報・履歴・レポートのコピーを変更しても状態不変。
+- A-05 OK。初期1点と59/60/61日後の60点窓、最新日・中値一致、逆順CSVの状態一致。政策指紋・異policy・異schemaを拒否。
+- A-06 OK。基準mainが実際に書いたDay164のschema1 JSONを新固定で復元し、その後も一致。可変のDay164およびDay180（61日後）の別World復元を確認。異常価格/EMA/履歴日・件数・値/市場キー/指紋・壊れたJSONは拒否し状態不変。別GodotプロセスでもDay180の可変JSONを復元し、Day181〜185のexactハッシュと次の乱数が連続走行と一致。
+- A-07 OK。Aの69隔離ケースと旧save2、B/C/D-1単体、D-1 Day175の再配分端数回帰を実施。動的価格とCの価格希望・使用量・代替・延期、数量・資金を独立検算。明細の有無は下記のC-04で比較。
+
+T2
+- B-01 OK。旧mainと新legacyの既定と代表finite、Day120→240の121時点と次の乱数が一致（既定1430250789、finite 1046784844）。同一SceneTreeで可変価格の起動・失敗・成功・復元を追加し、full/reduced/offと旧save3再開も一致。legacy比較の除外はsaved_at/game_version。旧v2補完はAの単体で確認。
+- 代表finiteは需要B、rank×1000、external/balanced_v1、公共/還流extended、demand_v1 H5、mixed_v1/basic_v1/relay_v2/overlap_v1/wait_v1、S0。独立検算の残差は世界資金3.909e-11G以下、口座1e-11G以下、商品8.48e-12単位以下。管理口座の最小は0G。
+- B-02 OK。新旧D-1 standard/phased 360日fullで初期・全明細・全日ハッシュ・期末・次の乱数が一致し、既存独立checker合格。新側の詳細OFF/Day164復元も全日ハッシュ・期末・次の乱数が一致。
+
+T3
+- C-01〜C-05 OK。Day119開始、Day120〜479、seed40401、standard/phased。固定・可変標準・可変高感度のfull、可変標準off、可変標準Day164から新Worldに復元して315日。追加入荷なし。資金は民間84,000G、公共8,400G、player 500Gで全日一致。
+- 2方式×738市場×360日それぞれの日初/日終mid、target、qty、EMA、spread、bid/ask、価格入力による需要と数量収支を独立計算。最大残差2.180e-12商品単位、補正上限1e-9以内、商品収支合格上限1e-6以内。可変標準full/off/復元の全360日ハッシュ、期末状態、次の乱数197902706が一致。復元後の詳細明細も連続runと一致。
+- T4とWindows通常実画面は未実施。現工程の試験入口はLinux headless。
+
+【診断指標】
+数量は対象windowの累計、期末状態はDay239またはDay479。生活希望・通常・代替・未充足・延期残は充足単位。生活の全都市・群・階層の合計。空はqty<=1e-9、余剰はqty>target+1e-9。価格の最大日変動は|mid_new-mid_prev|/baseの最大。
+                         固定120   可変標準120    高感度120      固定360   可変標準360    高感度360
+基準生活希望             5996.63      5996.63      5996.63     17989.89     17989.89     17989.89
+価格調整後の希望         5996.63      5935.32      5842.98     17989.89     17781.62     17478.34
+通常充足                 1335.58      1400.37      1423.46      3424.12      3600.65      3642.15
+代替充足                  300.99       248.51       225.80       739.96       599.18       555.98
+未充足                   4360.07      4286.43      4193.72     13825.81     13581.78     13280.20
+DG01の未充足             1843.97      1843.17      1842.71      5955.64      5954.84      5954.38
+期末延期残                 58.09        57.82        57.31        63.84        63.55        62.78
+設備係数1未満/停止枠      146/55       146/55       146/55       151/56       151/56       151/56
+
+- Day479の中値/基準価格は可変標準.50〜1.25（中央値1.25）、高感度.50〜1.75（中央値1.75）。基準価格比での最大日変動は12.17%/34.22%。期末の空市場は597/596、余剰は139/140、価格目標の下限飽和は130/136。目標の下限飽和は平滑後の中値とは別の指標。
+- 高感度では通常充足が増え、代替が減り、価格調整後の希望も縮小した。主食の未充足と期末の設備/停止枠は大きく変わらなかった。閉鎖試験で得た比較値としてD-2b/cへ渡す。
+
+【遊戯性指標と五軸】
+- 同一品の相場差の観測例。可変標準Day479のPR083（穀粉）はRE0010が7G・256.81単位、RE0024が17.5G・ほぼ0単位。高感度のPR084（油料作物）はRE0010が4G・209.81単位、RE0022が14G・0単位。いずれも中値。費用・取引可能量・輸送時間を含む実現利益、商機の継続性と実試遊は未評価。
+- 整合性は上記の保証検算で判定。合理性は在庫・価格・希望の関係を明細で追跡可能。持続性は物流・決済・回復が接続される後段で評価。遊戯性は相場差候補まで確認。観測可能性は日次明細と復元同値を確認。最終係数の採否は後段。
+
+【観測JSONLと集計】
+- D-2a可変runnerの先頭行は observation_schema=1、profile、seed、start_day、price_policy、price_parameters（分類・係数）、initial（master指紋・政策指紋・初期状態）、nominal、products、cities、routes、ports、warehouses、detail、restore。固定runnerはD-1形式。
+- 日次行は day、phase="after_core_commit"、digest（確定試験状態のソート付き精密JSONのSHA256）、funds（public、private、treasury、playerの順）。fullは prices[cid][pid] を登録市場分だけ追加。opening_mid/mid/local_target/bid/askはG/取引単位、target/qtyは商品取引単位、ema/shortage/spreadは0〜1比率。
+- fullは flows（商品単位）、industry、service、household、max_residualを含む。household.desired/repaymentは商品単位。classesは都市:需要群:階層、基準充足、価格調整充足、価格index、通常/代替/未充足、延期11列、延期通常/代替充足の順（延期列はrunnerのDEFERRED参照）。lotsは都市・群・階層・段階・代替元/先・充足・消費数量。日初価格をこの日次の生活需要に使用。
+- 末尾行は final、rng、elapsed_usec。詳細OFFでは日付・phase・digest・fundsを出力し、同じ試験状態を確定する。D-2aログはlegacy trace21と分離し、O-0のD-1形式を維持。
+- checkerのaggregate/は120/360日別のmarkets、groups、substitutions、equipmentと、可変価格のprices（市場別、G比率及び市場日数）。観測されない未登録価格や未接続の取引実績に仮のゼロは入れない。
+
+【再現手順】
+Debian 13.7 x86_64、Godot 4.3.stable.official.77dcf97d8、Python 3.12.16。
+公式Linux ZIP SHA256 7de56444b130b10af84d19c7e0cf63cf9e9937ee4ba94364c3b7dd114253ca21。
+既存の一部の履歴CSVはGodot 4.3の一括importでエラーが発生する環境がある。隔離ツリーで実行し、解析キャッシュは既存の4.3初期化済みプロジェクトを利用可。legacyのWorldmap.png大小文字と終了時の警告は基準との共通事象。
+可変の最終コードで4条件を再実行し、独立検算済みの全行と一致（末尾の実行時間のみ別値）。
+試験run           Godot日次＋出力秒    ピークRSS KiB       JSONL bytes     独立検算秒
+固定full                    183.83           未取得          242620518         27.52
+可変標準full                200.09           242032          304967146         37.69
+可変高感度full              199.95           242140          304969248         34.76
+可変標準off                 118.72           183240            1327780          0.05
+可変標準復元full            212.26           272724          304967145         32.47
+並走を含むため所要時間は参考。offの検算は出力済みの資金・状態の同値比較。
+legacy計測あり6本は各21.1〜37.7 MB、経過約41〜85秒、RSS未取得。
+
+  G=/absolute/path/Godot_v4.3-stable_linux.x86_64
+  BASE=c623859621bbcd4ae3f10168e00da18a6f67a912
+  O=$(mktemp -d)
+  S=others/tests
+  git worktree add --detach "$O/base" "$BASE"
+  for P in . "$O/base"; do
+    XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path "$P" --editor --import
+  done
+  python "$S/gom_c02c_a_master_check.py" --fixtures "$O/a-fixtures"
+  python "$S/gom_c02c_b_production_fixtures.py" "$O/b-fixtures"
+  python "$S/gom_c02c_c_household_fixtures.py" "$O/c-fixtures"
+  python "$S/gom_c02c_d1_market_fixtures.py" "$O/d1-fixtures"
+  game() { XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path "$@"; }
+  game "$O/base" --script "$PWD/$S/gom_c02c_d2a_fixed_checkpoint.gd" -- "$O/fixed-fixture.json"
+  game . --script "res://$S/gom_c02c_d2a_price_cases.gd" -- "$O/d1-fixtures" "$O/fixed-fixture.json"
+  for mode in write resume; do
+    game . --script "res://$S/gom_c02c_d2a_price_process.gd" -- "$mode" "$O/local-process.json" > "$O/local-process-$mode.log" 2>&1
+  done
+  cmp "$O/local-process-write.log" "$O/local-process-resume.log"
+  game . --script "res://$S/gom_c02c_a_master_cases.gd" -- "$O/a-fixtures/fixtures.json" "$O/a-snapshot.json"
+  python "$S/gom_c02c_a_master_check.py" --snapshot "$O/a-snapshot.json"
+  game . --script "res://$S/gom_c02c_b_production_cases.gd" -- "$O/b-fixtures"
+  game . --script "res://$S/gom_c02c_c_household_cases.gd" -- "$O/c-fixtures"
+  game . --script "res://$S/gom_c02c_d1_market_cases.gd" -- "$O/d1-fixtures"
+
+  legacy() {
+    tree=$1
+    runner=$2
+    label=$3
+    shift 3
+    game "$tree" --script "res://$S/$runner.gd" -- "$@" "$O/$label.json" "$BASE" "$O/a-fixtures/A05-bad-schema" > "$O/$label.log" 2>&1
+  }
+  A=gom_c02c_a_master_regression
+  D=gom_c02c_d2a_price_regression
+  legacy "$O/base" "$A" base-default default reduced off none
+  legacy "$O/base" "$A" base-finite finite full off write
+  legacy . "$D" new-default default reduced off none
+  legacy . "$D" new-finite finite full off none
+  for mode in full reduced off; do
+    legacy . "$D" "observe-$mode" finite "$mode" observe none
+  done
+  for mode in off observe; do
+    cp "$O/base-finite.json.save" "$O/resume-$mode.json.save"
+    legacy . "$D" "resume-$mode" finite off "$mode" resume
+  done
+  python "$S/gom_c02c_d2a_price_check.py" --regression "$O"
+
+  fixed() {
+    tree=$1
+    label=$2
+    shift 2
+    game "$tree" --script "res://$S/gom_c02c_d1_market_run.gd" -- standard phased_v1 "$@" "$O/$label.jsonl" > "$O/$label.log" 2>&1
+  }
+  fixed "$O/base" base-fixed full continuous
+  fixed . fixed full continuous
+  fixed . fixed-off-restored off restore
+  local_trial() {
+    label=$1
+    shift
+    game . --script "res://$S/gom_c02c_d2a_price_run.gd" -- "$@" "$O/$label.jsonl" > "$O/$label.log" 2>&1
+  }
+  local_trial local local_v1 full continuous
+  local_trial sensitive local_sensitive_v1 full continuous
+  local_trial off local_v1 off continuous
+  local_trial restored local_v1 full restore
+  python "$S/gom_c02c_d2a_price_check.py" --verify "$O"

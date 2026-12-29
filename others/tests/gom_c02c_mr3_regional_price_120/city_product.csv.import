@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bqpxkg2182k3o"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr3_regional_price_120/city_product.product.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.province.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.base.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.regional.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.reference.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.reason.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.buy.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.buy.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.buy.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.consumed.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.desired.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.desired.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.free.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.free.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.production.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.sell.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.sell.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.sell.translation"]
+
+source_file="res://others/tests/gom_c02c_mr3_regional_price_120/city_product.csv"
+dest_files=["res://others/tests/gom_c02c_mr3_regional_price_120/city_product.product.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.province.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.base.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.regional.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.reference.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.reason.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.buy.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.buy.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.buy.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.consumed.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.desired.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.desired.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.free.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.free.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.production.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.sell.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.sell.translation", "res://others/tests/gom_c02c_mr3_regional_price_120/city_product.sell.translation"]
+
+[params]
+
+compress=true
+delimiter=0

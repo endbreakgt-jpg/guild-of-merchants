@@ -1,0 +1,11 @@
+base,test,days,hashes,next_rng,result
+b120,n120,120,121,1046784844,equal
+bempty,nempty,120,121,1046784844,equal
+ctrlfull,ctrlred,120,121,1046784844,equal
+ctrlfull,ctrloff,120,121,1046784844,equal
+b-off,n-off,120,121,1046784844,equal
+b-observe_v1,n-observe_v1,120,121,1046784844,equal
+b-purchase_v1,n-purchase_v1,120,121,1046784844,equal
+b-dual_v1,n-dual_v1,120,121,1046784844,equal
+b-mixed_v1,n-mixed_v1,120,121,1046784844,equal
+b-legacy,n-legacy,120,121,1046784844,equal

@@ -1,0 +1,414 @@
+Phase 4-C-01b-E5-2c-1 都市民間資金・実決済 検証
+基準: e71996021a585e55d9ea7b160afab731f483b6a3（PR #17のマージ後、競合解消を含むmain）
+実装ソース: e5501dc1c38bcbaee2210cfc2c55c5fcfe62c995
+Godot 4.3.stable.official.77dcf97d8 Linux、Python 3 Decimal。
+時点: Day120開始、Day240とDay480で集計。需要B・物流方式C、プレイヤー無介入。
+seed設定後にNPC初期化・天気予報を同じ順で実行。状態比較は保存対象をキー順正規化しSHA-256で比較。版番号・時刻等のメタは比較外。資金初期係数の比較では民間ポジションだけを除外し、商品代金・報酬の確保を含む輸送業務と実取引列も照合。
+
+実装と列の意味
+- finance_system.gd: settleが構造化された実口座を正本へ解決し、全脚を加算して口座ごとの更新を一度だけ確定。未知口座、非有限値、残高不足を事前確認。民間だけ診断債務を許容。旧プレイヤー屋台の損失は互換例外。
+- World: _market_finance/_accounting_npc_arrival/_plan_and_departで売買、_travel_legs/player_move_viaで移動費の内訳、_actor_boundary_paymentで整備・情報・護衛・市の支払い。屋台は税をtreasuryへ、契約報酬は未管理依頼主のまま。
+- World: _reserve_commercial_delivery/_finish_carrier_leg。出発時中値×数量と報酬を納品先privateから別々に確保。納品時は資金と貨物を確定。公共会計の旧業務は旧確保金から報酬だけ支払い。
+- World/external_trade_system.gd: 水運の受取数量×出荷値と外部取引の実決済。run_phaseはWorldの取引成功後に上限と容量を確定。計測observerはその結果を観測。既存の品目・価格式・数量条件は維持。
+- SaveManager.prepare_finance/valid_jobとMasterData.city_ranks。ver3/master3。旧セーブはlegacy、新しいaccountingは同モデルで復元し、追加都市を係数から補完。保存済みの都市に対応する民間データの欠落・不明なモデルは拒否。
+- economy_telemetry.gd/finance_ledger.gd: schema7。finance_private_dailyに民間純位置・日内最低・債務・初回債務確定日。finance_world_dailyに民間純資金、現金相当、債務、品代・報酬確保金、外部実入出を追加。旧会計表の公共残高・公共確保金は区別。
+- 世界純資金 = 全実口座の符号付き合計 = 非負現金相当 − 民間診断債務 − 既存例外の負値。V1/V2は資金legacyの計測に限る。accountingでは仮想明細はヘッダーのみ。
+- 既定 legacy・外部legacy・需要B。ゲーム版0.4.0-dev.4。初期試験値はランク×1,000G、全都市計84,000G。ゼロ係数でも民間不足を理由とした取引停止は行わない。
+
+再現手順
+1. 基準mainとPR版を別worktreeへ。Linux Godot 4.3で各走行に別々の空のXDG_DATA_HOMEを指定。
+2. PR版: Godot --headless --path <worktree> --script res://others/tests/gom_c01be52c1_private_run.gd -- <外部legacy|external> <120|360> <off|full|reduced> <seed> <出力ファイル> <資金legacy|accounting> <係数> <core|full_state>
+   旧main: res://others/tests/gom_c01be52b_finance_run.gdを使用し、出力ファイルまでの引数を渡す。
+   full_stateは民間純位置もハッシュに含める。coreは従来保存領域のみ。次乱数は出力のrng=。計測ONは最終行に計測フォルダ。
+3. python3 others/tests/gom_c01be52c1_private_check.py --detail "<計測フォルダ>"
+   実決済脚から個別口座・世界純資金・現金相当・債務・確保・外部流出入を再計算。商品の保有量と流入出から商品残差も再計算。
+4. 空の隔離XDG_DATA_HOMEで --script res://others/tests/gom_c01be52c1_private_cases.gd を実行。既存のセーブを使うWindows確認は下記。
+5. 旧形式は各旧版で gom_c01be52b_finance_compat.gd を -- write、新版の別プロセスで同じデータフォルダを -- read で確認。
+
+Windowsで確認する操作
+1. ブランチをGodot 4.3で起動。CITY/MAPの版0.4.0-dev.4と新規ゲームがlegacyであることを確認。従来のセーブをテスト用スロットから読み込み、所持金・積荷・移動を確認。
+2. 隔離したシーン設定でWorldルートの finance_mode を accounting に設定し、新規ゲームを起動。private_funds_per_rank は1,000を指定。テスト用スロットと既存プレイ用スロットを分ける。
+3. EXP計測を開始し、売買、整備、有料情報、護衛、移動を行う。翌日後にEXPを終了し、session.txtでschema7・accountingを確認。finance_private_daily.csvとfinance_transactions.csvで現金相当、債務、取引脚を確認。EXPを3回開閉。
+4. 委託輸送が継続中の日に空のスロットへ保存し、再起動後にロード。発送日に確保された商品代金と報酬が、到着時にそれぞれ一度だけ支払われることを確認。
+5. 同じ手順で係数0の新規ゲームを開始。民間残高が負の状態でも支払・物流が続くことを確認。旧セーブの既存案件は公共確保報酬のみであることを確認。
+
+検証票
+A01 OK: 最新mainと新版資金legacyの全121/361状態、次乱数一致。120日 legacy 1430250789 / external 1046784844、360日 legacy 2102247921 / external 3775117007。
+A02 OK: accountingの全361状態（民間ポジション含む）と次乱数が計測OFF・ON・商品別明細OFFで一致。追加都市の保存補完を隔離フィクスチャで確認。
+A03 OK: 未知口座、非有限額、厳格残高での不足、後続脚失敗は全残高不変。重複口座脚は1更新に集約。NPC売却失敗の在庫・履歴・価格・積荷、および水運拒否時の在庫の不変を確認。
+B01 OK（World API）: 売買と通常税、移動travel/tax/toll分割、護衛、整備、情報、市、赤字屋台とtreasury、契約の報酬・積荷不足・再試行。契約内部確定処理の強制失敗は未実施。
+B02 OK: 代金・報酬の別確保と納品。旧公共案件の維持。出荷後に価格を変更した輸送の再開、破損確保額の拒否、再試行で二重支払なし。
+B03 OK: 国内水運・旧港輸入・外部輸出入の境界額、品代評価、計測OFF動作。決済口座を隔離条件で欠落させた外部取引は在庫・経路容量・共有上限を維持し、当日の取引完了マーカーを進めないことを確認。
+B04 OK: 初期係数0/1,000の継承比較で、民間ポジション以外の状態・取引明細（セッションID除外）・次乱数が一致。
+C01 OK（ヘッドレス）: 旧ver.2、旧ver.3 rev1〜3の生成元から再起動ロード、同モード復元、バックアップ、数値精度、不明モデルと欠落ポジション拒否、旧ファイル不変。旧案件のまま明示的に会計実験へ切り替え・報酬支払。追加都市を隔離マスターへ補完し通知。
+C02 OK: 実明細から個別・世界・外部・債務・品代と報酬の確保/支払いを照合。保有量と商品流入出を独立再計算。資金legacyはV1/V2を維持。
+C03 OK（一部）: 計測中保存、失敗ロードで計測継続、日中操作の未確定集計を確認（介入試験では契約42Gなど15脚を日次確定前に記録）。ディスク障害による出力失敗、実画面での途中停止は未実施。
+D01 OK: 4条件と係数0の120/360日比較。追加seedは末尾。
+D02 OK: 都市・NPC別収支を集計し、下記に記載。
+E01 未実施: Windows画面操作。
+E02 OK: SHA・試験コマンド・実測・未実施を掲載。
+
+seed40401の読み取り
+- 会計legacyの追跡開始時の世界純資金は10,700G。accounting（係数1,000）は民間初期資金84,000Gを含む94,700G。単純な期末残高比較から制度の優劣を判断しない。
+- 同じ外部モードなら資金legacyとaccountingで都市市場・工房・水運の日次出力が一致。委託出発/納品は外部legacyで556/553件、外部externalで467/466件。終点の羊毛のHighmoor仕入→Pilton売却の単価差（税・旅費控除前）は4.66G / 4.91G。金融制度の違いによる品揃えや工房稼働率の変化はこの試行では観測されなかった。
+- accounting・360日で、外部legacyは輸入19,033.38G、外部externalは輸入22,865G・輸出890G。外部純流出はそれぞれ19,033.38G / 21,975G。NPCの利益型3人がNPC資金の85.7% / 86.6%を保有。資金legacyの境界にあった市場決済はaccountingでは都市内部・都市間へ付け替わる。
+- Highmoorの民間期末は4,946.20G / 4,761.84G。委託品代の純受取は1,957.91G / 1,600.27G。供給地の受取を追跡できる一方、Piltonは民間期末−5,858.23G / −5,019.15G、Node20は−1,831.48G / −4,899.85G。外部externalの2港の輸入支払は各10,800G。Piltonの輸出受取528Gを含めても、輸入費を埋めていない。
+- 係数1,000で債務を一度でも計上したのは外部モードごとに5都市。0では両モードとも24都市。世界純資金が負になっても、非負現金相当・都市金庫・NPC所持金は別々に計上される。後続で比較する資金還流の着眼点は、NPC利益の滞留、輸入拠点の外部流出、および供給地への商品代金の配分。
+- 確保金は世界内部の移動。診断債務は未資金化の試験残高。期末商品確保と報酬確保は分離。正式な資金初期額は未決定。
+
+既知の制約
+- Linux起動時のWorldmap.png名と終了時リソースの警告は基準mainでも発生。今回の範囲では資金・商品照合への影響は観測されなかった。
+- 非負現金相当と診断債務は純ポジションから導出。資金制約・還流や正式な信用制度は次工程。
+- 一般のプレイヤー操作・UIはWindowsで要確認。係数やプリセットを変える検証は隔離シーン/セーブで実施。
+
+--- seed40401 legacy-legacy ---
+max_residual account 4.3E-11 world 4.20E-11 product 1.069E-11
+period 120 closing=15294.120 funds=9056.661 npc=5730.460 private_position=0.000 private_debt=0.000 cash_equivalent=15294.120 goods_escrow=0.000 reward_escrow=7.000
+flows boundary_in=31440.038 boundary_out=26845.918 external_in=0.000 external_out=0.000
+market workshop_pct=63.231 buyable_all=135 npc_trade_profit=4034.289 commission_departures 170 commission_deliveries 168
+profit_npc cash=3829.460 share_pct=66.826
+debt_cities 0 first -
+period 360 closing=37861.182 funds=12023.671 npc=25322.511 private_position=0.000 private_debt=0.000 cash_equivalent=37861.182 goods_escrow=0.000 reward_escrow=15.000
+flows boundary_in=159162.414 boundary_out=132001.232 external_in=0.000 external_out=0.000
+market workshop_pct=58.513 buyable_all=158 npc_trade_profit=21108.511 commission_departures 556 commission_deliveries 553
+profit_npc cash=21708.511 share_pct=85.728
+debt_cities 0 first -
+
+--- seed40401 external-legacy ---
+max_residual account 6.8E-11 world 7.0E-11 product 9.7E-12
+period 120 closing=15558.671 funds=9051.391 npc=5999.780 private_position=0.000 private_debt=0.000 cash_equivalent=15558.671 goods_escrow=0.000 reward_escrow=7.500
+flows boundary_in=31542.347 boundary_out=26683.676 external_in=0.000 external_out=0.000
+market workshop_pct=63.204 buyable_all=135 npc_trade_profit=3995.943 commission_departures 169 commission_deliveries 167
+profit_npc cash=4096.280 share_pct=68.274
+debt_cities 0 first -
+period 360 closing=36597.225 funds=12188.844 npc=23904.631 private_position=0.000 private_debt=0.000 cash_equivalent=36597.225 goods_escrow=0.000 reward_escrow=3.750
+flows boundary_in=150371.486 boundary_out=124474.261 external_in=0.000 external_out=0.000
+market workshop_pct=57.177 buyable_all=158 npc_trade_profit=20356.710 commission_departures 467 commission_deliveries 466
+profit_npc cash=20702.381 share_pct=86.604
+debt_cities 0 first -
+
+--- seed40401 legacy-on ---
+max_residual account 4.5E-11 world 8.861E-11 product 1.069E-11
+period 120 closing=88497.064 funds=9452.961 npc=5730.460 private_position=72776.137 private_debt=0.000 cash_equivalent=88497.064 goods_escrow=30.506 reward_escrow=7.000
+flows boundary_in=0.000 boundary_out=6202.936 external_in=0.000 external_out=6202.936
+market workshop_pct=63.231 buyable_all=135 npc_trade_profit=4034.289 commission_departures 170 commission_deliveries 168
+profit_npc cash=3829.460 share_pct=66.826
+debt_cities 0 first -
+gross_price_gap PR002 Highmoor_to_Pilton 4.326 ask 10.5625685203556 bid 14.8889900664747 source_qty 193.768894361948
+reason commission_goods_pay 3943.744
+reason commission_goods_reserve 3974.251
+reason commission_reward_pay 701.000
+reason commission_reward_reserve 708.000
+reason external_import 6202.936
+reason market_purchase 26845.918
+reason market_sale 30525.625
+reason market_tax 914.413
+reason npc_travel_service 311.700
+reason npc_travel_tax 111.548
+reason npc_travel_toll 27.000
+reason water_goods 1455.980
+city RE0001 buyable/qty 9/182 funds 592.140 closing_position=4327.13436969286 first_debt_day= max_debt=0
+city RE0002 buyable/qty 6/55 funds 408.453 closing_position=2295.55764137142 first_debt_day= max_debt=0
+city RE0003 buyable/qty 12/101 funds 758.101 closing_position=2922.79558085434 first_debt_day= max_debt=0
+city_flow RE0003 commission_goods_pay 480.321
+city_flow RE0003 commission_goods_reserve -473.838
+city_flow RE0003 commission_reward_reserve -40.500
+city_flow RE0003 external_import -3627.422
+city_flow RE0003 market_purchase 1184.978
+city_flow RE0003 market_sale -1342.840
+city_flow RE0003 market_tax -43.246
+city_flow RE0003 npc_travel_service 13.800
+city_flow RE0003 water_goods -228.457
+city RE0004 buyable/qty 11/479 funds 379.699 closing_position=3065.70239601182 first_debt_day= max_debt=0
+city_flow RE0004 commission_goods_pay 398.432
+city_flow RE0004 commission_goods_reserve -99.290
+city_flow RE0004 commission_reward_reserve -13.500
+city_flow RE0004 market_purchase 2116.644
+city_flow RE0004 market_sale -2280.361
+city_flow RE0004 market_tax -67.622
+city_flow RE0004 npc_travel_service 11.400
+city RE0005 buyable/qty 7/201 funds 541.859 closing_position=4353.95264214377 first_debt_day= max_debt=0
+city RE0006 buyable/qty 7/207 funds 342.734 closing_position=3610.36633892072 first_debt_day= max_debt=0
+city RE0007 buyable/qty 4/32 funds 522.961 closing_position=4592.21666026362 first_debt_day= max_debt=0
+city RE0008 buyable/qty 4/49 funds 507.817 closing_position=4753.7752128824 first_debt_day= max_debt=0
+city RE0009 buyable/qty 5/71 funds 334.265 closing_position=2834.29279177372 first_debt_day= max_debt=0
+city RE0010 buyable/qty 4/47 funds 363.101 closing_position=2826.54651538653 first_debt_day= max_debt=0
+city RE0011 buyable/qty 5/76 funds 327.733 closing_position=3343.72566586749 first_debt_day= max_debt=0
+city RE0012 buyable/qty 4/79 funds 382.064 closing_position=2202.0351957003 first_debt_day= max_debt=0
+city RE0013 buyable/qty 4/52 funds 365.317 closing_position=2334.40386338496 first_debt_day= max_debt=0
+city RE0014 buyable/qty 4/17 funds 365.579 closing_position=2977.36818929772 first_debt_day= max_debt=0
+city RE0015 buyable/qty 4/67 funds 373.550 closing_position=3022.6677054367 first_debt_day= max_debt=0
+city RE0016 buyable/qty 3/38 funds 317.181 closing_position=2901.79696379486 first_debt_day= max_debt=0
+city RE0017 buyable/qty 3/23 funds 313.002 closing_position=2724.09202039593 first_debt_day= max_debt=0
+city RE0018 buyable/qty 8/14 funds 300.000 closing_position=2628.1226749762 first_debt_day= max_debt=0
+city RE0019 buyable/qty 4/132 funds 300.000 closing_position=2974.35724901434 first_debt_day= max_debt=0
+city RE0020 buyable/qty 8/122 funds 300.000 closing_position=909.960087947447 first_debt_day= max_debt=0
+city_flow RE0020 commission_goods_pay 139.349
+city_flow RE0020 commission_goods_reserve -9.987
+city_flow RE0020 commission_reward_reserve -3.500
+city_flow RE0020 external_import -2575.514
+city_flow RE0020 water_goods 359.613
+city RE0021 buyable/qty 4/35 funds 320.987 closing_position=2977.53294548241 first_debt_day= max_debt=0
+city RE0022 buyable/qty 4/54 funds 383.041 closing_position=1663.82149198632 first_debt_day= max_debt=0
+city RE0023 buyable/qty 8/142 funds 325.622 closing_position=3707.25527498656 first_debt_day= max_debt=0
+city RE0024 buyable/qty 3/38 funds 327.755 closing_position=2826.65774959336 first_debt_day= max_debt=0
+period 360 closing=75666.622 funds=13495.371 npc=25322.511 private_position=36251.023 private_debt=14087.506 cash_equivalent=89754.129 goods_escrow=82.718 reward_escrow=15.000
+flows boundary_in=0.000 boundary_out=19033.378 external_in=0.000 external_out=19033.378
+market workshop_pct=58.513 buyable_all=158 npc_trade_profit=21108.511 commission_departures 556 commission_deliveries 553
+profit_npc cash=21708.511 share_pct=85.728
+debt_cities 5 first 262
+gross_price_gap PR002 Highmoor_to_Pilton 4.655 ask 10.8878763470794 bid 15.5433020336084 source_qty 545.429143584155
+reason commission_goods_pay 15275.899
+reason commission_goods_reserve 15358.616
+reason commission_reward_pay 2414.000
+reason commission_reward_reserve 2429.000
+reason external_import 19033.378
+reason market_purchase 132001.232
+reason market_sale 154500.784
+reason market_tax 4661.631
+reason npc_travel_service 957.300
+reason npc_travel_tax 335.740
+reason npc_travel_toll 98.000
+reason water_goods 3358.987
+city RE0001 buyable/qty 9/495 funds 1219.545 closing_position=2008.18285999791 first_debt_day= max_debt=0
+city RE0002 buyable/qty 11/172 funds 902.107 closing_position=-4518.29169864081 first_debt_day=318 max_debt=4518.29169864081
+city RE0003 buyable/qty 11/141 funds 1261.674 closing_position=-5858.2329749999 first_debt_day=301 max_debt=5861.25588363038
+city_flow RE0003 commission_goods_pay 1795.363
+city_flow RE0003 commission_goods_reserve -2747.736
+city_flow RE0003 commission_reward_reserve -166.000
+city_flow RE0003 external_import -11484.413
+city_flow RE0003 market_purchase 15951.059
+city_flow RE0003 market_sale -15190.101
+city_flow RE0003 market_tax -489.194
+city_flow RE0003 npc_travel_service 73.600
+city_flow RE0003 water_goods -600.811
+city RE0004 buyable/qty 11/1312 funds 393.073 closing_position=4946.20226575312 first_debt_day= max_debt=0
+city_flow RE0004 commission_goods_pay 2088.891
+city_flow RE0004 commission_goods_reserve -130.983
+city_flow RE0004 commission_reward_reserve -29.750
+city_flow RE0004 market_purchase 2730.999
+city_flow RE0004 market_sale -2649.583
+city_flow RE0004 market_tax -78.571
+city_flow RE0004 npc_travel_service 15.200
+city RE0005 buyable/qty 6/637 funds 541.859 closing_position=3325.22946415474 first_debt_day= max_debt=0
+city RE0006 buyable/qty 9/526 funds 527.252 closing_position=3431.22495364178 first_debt_day= max_debt=0
+city RE0007 buyable/qty 4/27 funds 758.034 closing_position=2656.79058691319 first_debt_day= max_debt=0
+city RE0008 buyable/qty 7/149 funds 587.466 closing_position=3911.92958524827 first_debt_day= max_debt=0
+city RE0009 buyable/qty 5/90 funds 500.250 closing_position=2829.23738589008 first_debt_day= max_debt=0
+city RE0010 buyable/qty 5/67 funds 554.200 closing_position=2384.72442770887 first_debt_day= max_debt=0
+city RE0011 buyable/qty 5/249 funds 497.327 closing_position=1844.71921229444 first_debt_day= max_debt=0
+city RE0012 buyable/qty 6/96 funds 736.750 closing_position=-1021.899803369 first_debt_day=367 max_debt=1731.8321703124
+city RE0013 buyable/qty 4/74 funds 457.716 closing_position=1972.82053478884 first_debt_day= max_debt=0
+city RE0014 buyable/qty 4/112 funds 427.826 closing_position=2483.69753579935 first_debt_day= max_debt=0
+city RE0015 buyable/qty 5/125 funds 473.921 closing_position=2213.978757771 first_debt_day= max_debt=0
+city RE0016 buyable/qty 5/176 funds 481.975 closing_position=-857.601961337129 first_debt_day=287 max_debt=1754.92802370448
+city RE0017 buyable/qty 5/19 funds 322.386 closing_position=2445.87960778122 first_debt_day= max_debt=0
+city RE0018 buyable/qty 9/34 funds 311.815 closing_position=2170.27080002731 first_debt_day= max_debt=0
+city RE0019 buyable/qty 4/336 funds 309.520 closing_position=3627.88302009734 first_debt_day= max_debt=0
+city RE0020 buyable/qty 10/360 funds 359.239 closing_position=-1831.48000071549 first_debt_day=262 max_debt=1831.61981031071
+city_flow RE0020 commission_goods_pay 509.271
+city_flow RE0020 commission_goods_reserve -199.357
+city_flow RE0020 commission_reward_reserve -36.500
+city_flow RE0020 external_import -7548.965
+city_flow RE0020 market_purchase 3855.601
+city_flow RE0020 market_sale -1853.511
+city_flow RE0020 market_tax -54.964
+city_flow RE0020 npc_travel_service 11.400
+city_flow RE0020 water_goods 485.545
+city RE0021 buyable/qty 5/193 funds 412.124 closing_position=2219.23728384975 first_debt_day= max_debt=0
+city RE0022 buyable/qty 3/112 funds 503.499 closing_position=520.690800168756 first_debt_day= max_debt=0
+city RE0023 buyable/qty 10/393 funds 392.376 closing_position=5116.01443683074 first_debt_day= max_debt=0
+city RE0024 buyable/qty 5/88 funds 563.436 closing_position=229.816084951889 first_debt_day= max_debt=0
+
+--- seed40401 external-on ---
+max_residual account 6.8E-11 world 5.678E-11 product 9.7E-12
+period 120 closing=87420.000 funds=9452.991 npc=5999.780 private_position=71420.164 private_debt=117.351 cash_equivalent=87537.351 goods_escrow=39.565 reward_escrow=7.500
+flows boundary_in=352.000 boundary_out=7632.000 external_in=352.000 external_out=7632.000
+market workshop_pct=63.204 buyable_all=135 npc_trade_profit=3995.943 commission_departures 169 commission_deliveries 167
+profit_npc cash=4096.280 share_pct=68.274
+debt_cities 1 first 235
+gross_price_gap PR002 Highmoor_to_Pilton 4.326 ask 10.5625685203556 bid 14.8889900664747 source_qty 193.768894361948
+reason commission_goods_pay 3868.965
+reason commission_goods_reserve 3908.530
+reason commission_reward_pay 703.500
+reason commission_reward_reserve 711.000
+reason external_export 352.000
+reason external_import 7632.000
+reason market_purchase 26683.676
+reason market_sale 30624.864
+reason market_tax 917.483
+reason npc_travel_service 309.400
+reason npc_travel_tax 109.508
+reason npc_travel_toll 26.000
+reason water_goods 1451.563
+city RE0001 buyable/qty 9/187 funds 589.725 closing_position=4433.75819173612 first_debt_day= max_debt=0
+city RE0002 buyable/qty 6/58 funds 408.453 closing_position=2209.6837829754 first_debt_day= max_debt=0
+city RE0003 buyable/qty 12/94 funds 755.396 closing_position=3262.68060457197 first_debt_day= max_debt=0
+city_flow RE0003 commission_goods_pay 347.787
+city_flow RE0003 commission_goods_reserve -414.429
+city_flow RE0003 commission_reward_reserve -36.000
+city_flow RE0003 external_export 240.000
+city_flow RE0003 external_import -3600.000
+city_flow RE0003 market_purchase 1322.523
+city_flow RE0003 market_sale -1343.475
+city_flow RE0003 market_tax -43.266
+city_flow RE0003 npc_travel_service 11.500
+city_flow RE0003 water_goods -221.959
+city RE0004 buyable/qty 11/479 funds 379.699 closing_position=3109.15161475018 first_debt_day= max_debt=0
+city_flow RE0004 commission_goods_pay 441.882
+city_flow RE0004 commission_goods_reserve -99.290
+city_flow RE0004 commission_reward_reserve -13.500
+city_flow RE0004 market_purchase 2116.644
+city_flow RE0004 market_sale -2280.361
+city_flow RE0004 market_tax -67.622
+city_flow RE0004 npc_travel_service 11.400
+city RE0005 buyable/qty 7/201 funds 541.859 closing_position=4272.66987331971 first_debt_day= max_debt=0
+city RE0006 buyable/qty 7/207 funds 342.734 closing_position=3610.36633892072 first_debt_day= max_debt=0
+city RE0007 buyable/qty 4/58 funds 528.110 closing_position=3904.42618614592 first_debt_day= max_debt=0
+city RE0008 buyable/qty 4/49 funds 507.817 closing_position=4753.77521289326 first_debt_day= max_debt=0
+city RE0009 buyable/qty 5/71 funds 334.265 closing_position=2834.90920109521 first_debt_day= max_debt=0
+city RE0010 buyable/qty 4/47 funds 363.101 closing_position=2826.54664760322 first_debt_day= max_debt=0
+city RE0011 buyable/qty 5/76 funds 327.733 closing_position=3337.13854286257 first_debt_day= max_debt=0
+city RE0012 buyable/qty 4/79 funds 382.064 closing_position=2202.03506728309 first_debt_day= max_debt=0
+city RE0013 buyable/qty 4/52 funds 365.317 closing_position=2334.40386635067 first_debt_day= max_debt=0
+city RE0014 buyable/qty 4/17 funds 365.579 closing_position=2977.36818930337 first_debt_day= max_debt=0
+city RE0015 buyable/qty 4/67 funds 373.550 closing_position=3022.66770539051 first_debt_day= max_debt=0
+city RE0016 buyable/qty 3/38 funds 317.181 closing_position=2901.79695226486 first_debt_day= max_debt=0
+city RE0017 buyable/qty 3/23 funds 313.002 closing_position=2723.75275115723 first_debt_day= max_debt=0
+city RE0018 buyable/qty 8/14 funds 300.000 closing_position=2630.77969833051 first_debt_day= max_debt=0
+city RE0019 buyable/qty 4/132 funds 300.000 closing_position=2974.35447077581 first_debt_day= max_debt=0
+city RE0020 buyable/qty 8/129 funds 300.000 closing_position=-117.350861908216 first_debt_day=235 max_debt=126.668882922296
+city_flow RE0020 commission_goods_pay 139.369
+city_flow RE0020 commission_goods_reserve -9.987
+city_flow RE0020 commission_reward_reserve -3.500
+city_flow RE0020 external_import -3600.000
+city_flow RE0020 water_goods 356.767
+city RE0021 buyable/qty 4/35 funds 320.987 closing_position=2977.51504773671 first_debt_day= max_debt=0
+city RE0022 buyable/qty 4/54 funds 383.041 closing_position=1665.00279145092 first_debt_day= max_debt=0
+city RE0023 buyable/qty 8/134 funds 325.622 closing_position=3746.07397552196 first_debt_day= max_debt=0
+city RE0024 buyable/qty 3/38 funds 327.755 closing_position=2826.65775572196 first_debt_day= max_debt=0
+period 360 closing=72725.000 funds=13257.944 npc=23904.631 private_position=35049.307 private_debt=14586.437 cash_equivalent=87311.437 goods_escrow=9.368 reward_escrow=3.750
+flows boundary_in=890.000 boundary_out=22865.000 external_in=890.000 external_out=22865.000
+market workshop_pct=57.177 buyable_all=158 npc_trade_profit=20356.710 commission_departures 467 commission_deliveries 466
+profit_npc cash=20702.381 share_pct=86.604
+debt_cities 5 first 235
+gross_price_gap PR002 Highmoor_to_Pilton 4.914 ask 10.6297929987883 bid 15.5433020336084 source_qty 544.562769219303
+reason commission_goods_pay 11939.785
+reason commission_goods_reserve 11949.153
+reason commission_reward_pay 2002.250
+reason commission_reward_reserve 2006.000
+reason external_export 890.000
+reason external_import 22865.000
+reason market_purchase 124474.261
+reason market_sale 145970.192
+reason market_tax 4401.294
+reason npc_travel_service 936.900
+reason npc_travel_tax 348.650
+reason npc_travel_toll 108.000
+reason water_goods 3102.590
+city RE0001 buyable/qty 7/450 funds 1198.591 closing_position=1831.28578466021 first_debt_day= max_debt=0
+city RE0002 buyable/qty 9/147 funds 932.914 closing_position=-2777.31778870325 first_debt_day=358 max_debt=3706.78513135438
+city RE0003 buyable/qty 10/108 funds 1229.679 closing_position=-5019.15296330278 first_debt_day=329 max_debt=5387.90332801125
+city_flow RE0003 commission_goods_pay 1759.072
+city_flow RE0003 commission_goods_reserve -1360.885
+city_flow RE0003 commission_reward_reserve -97.500
+city_flow RE0003 external_export 528.000
+city_flow RE0003 external_import -10800.000
+city_flow RE0003 market_purchase 13008.148
+city_flow RE0003 market_sale -14256.236
+city_flow RE0003 market_tax -459.119
+city_flow RE0003 npc_travel_service 71.300
+city_flow RE0003 water_goods -411.933
+city RE0004 buyable/qty 12/1260 funds 499.638 closing_position=4761.84360939682 first_debt_day= max_debt=0
+city_flow RE0004 commission_goods_pay 1723.465
+city_flow RE0004 commission_goods_reserve -123.192
+city_flow RE0004 commission_reward_reserve -20.750
+city_flow RE0004 market_purchase 6095.064
+city_flow RE0004 market_sale -5770.135
+city_flow RE0004 market_tax -171.108
+city_flow RE0004 npc_travel_service 28.500
+city RE0005 buyable/qty 8/661 funds 590.963 closing_position=2586.84454509533 first_debt_day= max_debt=0
+city RE0006 buyable/qty 10/555 funds 553.546 closing_position=2253.35057672482 first_debt_day= max_debt=0
+city RE0007 buyable/qty 8/68 funds 638.121 closing_position=2189.94708003819 first_debt_day= max_debt=0
+city RE0008 buyable/qty 4/163 funds 556.695 closing_position=4495.85706721947 first_debt_day= max_debt=0
+city RE0009 buyable/qty 6/79 funds 474.270 closing_position=2682.14427672842 first_debt_day= max_debt=0
+city RE0010 buyable/qty 5/101 funds 597.731 closing_position=1997.64136530176 first_debt_day= max_debt=0
+city RE0011 buyable/qty 6/227 funds 432.595 closing_position=2707.81167240261 first_debt_day= max_debt=0
+city RE0012 buyable/qty 6/140 funds 686.725 closing_position=-1027.01063040454 first_debt_day=393 max_debt=1538.18679766061
+city RE0013 buyable/qty 4/72 funds 454.692 closing_position=2124.7064834073 first_debt_day= max_debt=0
+city RE0014 buyable/qty 4/113 funds 461.078 closing_position=2443.45165620238 first_debt_day= max_debt=0
+city RE0015 buyable/qty 5/134 funds 478.436 closing_position=1911.32026650016 first_debt_day= max_debt=0
+city RE0016 buyable/qty 5/166 funds 491.056 closing_position=-863.104404282237 first_debt_day=287 max_debt=2063.64903523418
+city RE0017 buyable/qty 4/18 funds 322.386 closing_position=2465.04743035306 first_debt_day= max_debt=0
+city RE0018 buyable/qty 9/34 funds 311.815 closing_position=2066.70439245049 first_debt_day= max_debt=0
+city RE0019 buyable/qty 4/336 funds 309.520 closing_position=3747.08821749898 first_debt_day= max_debt=0
+city RE0020 buyable/qty 10/378 funds 359.239 closing_position=-4899.85119165531 first_debt_day=235 max_debt=4909.4357883188
+city_flow RE0020 commission_goods_pay 510.275
+city_flow RE0020 commission_goods_reserve -235.595
+city_flow RE0020 commission_reward_reserve -51.000
+city_flow RE0020 external_import -10800.000
+city_flow RE0020 market_purchase 4090.801
+city_flow RE0020 market_sale -1853.511
+city_flow RE0020 market_tax -54.964
+city_flow RE0020 npc_travel_service 11.400
+city_flow RE0020 water_goods 482.743
+city RE0021 buyable/qty 5/193 funds 412.124 closing_position=2215.20505286024 first_debt_day= max_debt=0
+city RE0022 buyable/qty 3/112 funds 503.499 closing_position=571.913182384987 first_debt_day= max_debt=0
+city RE0023 buyable/qty 10/349 funds 345.588 closing_position=4119.07614635479 first_debt_day= max_debt=0
+city RE0024 buyable/qty 4/76 funds 417.042 closing_position=2464.50522783967 first_debt_day= max_debt=0
+
+--- seed40401 legacy-zero ---
+max_residual account 9.219E-11 world 9.661E-11 product 1.069E-11
+period 120 closing=4497.064 funds=9452.961 npc=5730.460 private_position=-11223.863 private_debt=12973.580 cash_equivalent=17470.644 goods_escrow=30.506 reward_escrow=7.000
+flows boundary_in=0.000 boundary_out=6202.936 external_in=0.000 external_out=6202.936
+market workshop_pct=63.231 buyable_all=135 npc_trade_profit=4034.289 commission_departures 170 commission_deliveries 168
+profit_npc cash=3829.460 share_pct=66.826
+debt_cities 24 first 121
+period 360 closing=-8333.378 funds=13495.371 npc=25322.511 private_position=-47748.977 private_debt=52870.302 cash_equivalent=44536.924 goods_escrow=82.718 reward_escrow=15.000
+flows boundary_in=0.000 boundary_out=19033.378 external_in=0.000 external_out=19033.378
+market workshop_pct=58.513 buyable_all=158 npc_trade_profit=21108.511 commission_departures 556 commission_deliveries 553
+profit_npc cash=21708.511 share_pct=85.728
+debt_cities 24 first 121
+
+--- seed40401 external-zero ---
+max_residual account 9.883E-11 world 1.5178E-10 product 9.7E-12
+period 120 closing=3420.000 funds=9452.991 npc=5999.780 private_position=-12579.836 private_debt=14405.235 cash_equivalent=17825.235 goods_escrow=39.565 reward_escrow=7.500
+flows boundary_in=352.000 boundary_out=7632.000 external_in=352.000 external_out=7632.000
+market workshop_pct=63.204 buyable_all=135 npc_trade_profit=3995.943 commission_departures 169 commission_deliveries 167
+profit_npc cash=4096.280 share_pct=68.274
+debt_cities 24 first 121
+period 360 closing=-11275.000 funds=13257.944 npc=23904.631 private_position=-48950.693 private_debt=52578.701 cash_equivalent=41303.701 goods_escrow=9.368 reward_escrow=3.750
+flows boundary_in=890.000 boundary_out=22865.000 external_in=890.000 external_out=22865.000
+market workshop_pct=57.177 buyable_all=158 npc_trade_profit=20356.710 commission_departures 467 commission_deliveries 466
+profit_npc cash=20702.381 share_pct=86.604
+debt_cities 24 first 121
+
+最終取引コールバックの再検証: external両資金モードで360日・次乱数まで直前の結果と一致。
+
+追加seed40402、accounting・係数1,000
+
+legacy-seed2
+max_residual account 7.6E-11 world 8.16E-11 product 1.007E-11
+period 120 closing=87796.927 funds=9554.553 npc=6190.895 private_position=71504.414 private_debt=0.000 cash_equivalent=87796.927 goods_escrow=39.565 reward_escrow=7.500
+flows boundary_in=0.000 boundary_out=6903.073 external_in=0.000 external_out=6903.073
+market workshop_pct=63.204 buyable_all=133 npc_trade_profit=4566.925 commission_departures 169 commission_deliveries 167
+profit_npc cash=4287.395 share_pct=69.253
+debt_cities 0 first -
+period 360 closing=75132.905 funds=13532.020 npc=24903.633 private_position=36171.792 private_debt=10763.142 cash_equivalent=85896.048 goods_escrow=18.461 reward_escrow=7.000
+flows boundary_in=0.000 boundary_out=19567.095 external_in=0.000 external_out=19567.095
+market workshop_pct=57.417 buyable_all=143 npc_trade_profit=21407.229 commission_departures 503 commission_deliveries 501
+profit_npc cash=21596.133 share_pct=86.719
+debt_cities 6 first 262
+
+external-seed2
+max_residual account 5.9E-11 world 5.940E-11 product 9.47E-12
+period 120 closing=87420.000 funds=9452.991 npc=5999.780 private_position=71420.164 private_debt=116.396 cash_equivalent=87536.396 goods_escrow=39.565 reward_escrow=7.500
+flows boundary_in=352.000 boundary_out=7632.000 external_in=352.000 external_out=7632.000
+market workshop_pct=63.204 buyable_all=135 npc_trade_profit=3995.943 commission_departures 169 commission_deliveries 167
+profit_npc cash=4096.280 share_pct=68.274
+debt_cities 1 first 235
+period 360 closing=72725.000 funds=13257.945 npc=23904.660 private_position=35049.276 private_debt=14585.597 cash_equivalent=87310.597 goods_escrow=9.368 reward_escrow=3.750
+flows boundary_in=890.000 boundary_out=22865.000 external_in=890.000 external_out=22865.000
+market workshop_pct=57.177 buyable_all=158 npc_trade_profit=20356.739 commission_departures 467 commission_deliveries 466
+profit_npc cash=20702.410 share_pct=86.604
+debt_cities 5 first 235

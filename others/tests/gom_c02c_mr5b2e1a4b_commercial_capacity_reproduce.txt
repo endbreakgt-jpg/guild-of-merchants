@@ -1,0 +1,16 @@
+PR100 Linux x86_64 Python3.12 assert有効、4.3.stable.official.77dcf97d8 公式ZIP SHA512検証。dはリポジトリ外。実行元d03a8a946ebdbf7b6329431d79498c6deb66a894、本体は#99走行元と同じ。#99のR1.jsonl、同.board、同.obs、#100のsnap.jsonl.viewは生ログのため非登録。過去の原本がない環境ではhash一致・旧全列比較は保証できない。二重走行しない。
+今回の環境は#99の通常コピーd/r（クラスキャッシュあり）と通常8日plain.jsonlを継承、scripts一致確認。新規環境では同SHAのgit archiveをd/rへ展開し共通手順のimport後class cacheを確認。リポジトリ直下で以下。Godotはシステム既定版を使わない。
+set -eu
+d=$(realpath ..)
+z=others/tests/gom_c02c_mr5b2e1a4b_commercial_capacity
+G=$(bash tools/godot/resolve_godot43.sh)
+"$G" --version
+# 今回のみ実施済み、追加原本がある場合は次行を省く
+bash ${z}_run.sh "$d"
+# 以下は保存断面のみ。viewは通常コピーに隔離観測を加えた作業先。見積だけなら通常コピーでも可。
+cp ${z}_oracle.gd ${z}_cart.gd "$d/view/others/tests/"
+"$G" --headless --path "$d/view" --script ${z}_oracle.gd
+python3 -B ${z}_test.py
+python3 -B ${z}_build.py "$d" "$d/out" "$G" "$d/view"
+for f in "$d"/out_*.csv; do cmp "$f" "$z${f#"$d/out"}"; done
+# 出力prefixは専用の空ディレクトリを推奨。build末尾にカンマ区切りの品ID列を追加可能。別区分は登録表と比較しない。

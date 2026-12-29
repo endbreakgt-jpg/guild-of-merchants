@@ -1,0 +1,24 @@
+Guild of Merchants / MR-0 検証手順書
+2026-12-09 / 基準 8211cfc6635f14f662dd0cd0c15e279b0760d838
+仕様: ../specs/gom_phase4c02c_mr0_market_foundation_spec_2026-12-09.txt、運用 economy_test_policy.txt、はじめに.txt。
+目的: 挙動不変の準備工程で必要十分な確認を行い、長期経済比較は経済挙動が変わる後続へ集中。
+結果はOK/NG/未実施/対象外、根拠/実行SHA/環境/再現条件を記録。未実施を合格扱いしない。
+
+T1 / 必須
+A-01 起動・構文: Godot 4.3で既存legacy、economy_v1設定経路、D-3a sandboxのfloor/offとprocurement_v1が起動できること。既存資産import、警告差分確認。Windows実機は別記。
+A-02 設定: 未指定/offの選択一致、未知キーの既存拒否、market_reconstruction_modeに未知値/未実装有効値/非文字列/空を与え拒否、失敗後設定/状態/次乱数不変。起動後再設定拒否、legacyと既存sandboxの起動/ガードを破らない。設定の正規化により旧指紋/版/保存出力を不必要に変更しない。既存fixtureを活用し新規は小規模。
+A-03 静的監査: U1の全重点経路を台帳に照合、未対応/未確認を明示。stock正本、日次順、全取引の直接書込、予約/資金/来歴、観測/保存、現off経路の隔離、後続接続点を確認。U3契約が今回実装済みでないことを明示。
+A-04 既存checkpoint: land完了日checkpointの復元/状態と次RNG、未知profile/不正設定拒否、保存指紋の互換を既存fixtureで確認。通常saveについては新機能追加なし、legacyの既存保存fixtureを影響に応じ確認。D-3a通常保存未対応を変更しない。旧schemaを新schemaに置換しない。既存PR結果再利用時は変更経路/条件/版を照合、再利用根拠明記。
+A-05 代表局所: 通常売買・調達契約の受諾/失効/納品（既存offer/accept/delivery等fixture）と起動ガードを再確認。設定・guard変更の影響する経路を優先し、全fixtureを無条件再実行しない。選択/省略の根拠を残す。資金・商品・予約・通知不整合はNG。
+
+T2 / 必須
+B-01 legacy旧main vs 新main候補、120日代表1条件、既存T2 runner/checker/正本設定を使用。同一seed/start/マスター、日次状態と次RNG、既存比較除外規則を照合。基準原本を再利用できるなら再実行不要（基準SHA/影響範囲/条件/観測項目/独立検算の根拠を記録）。不明なら同条件で実行。
+B-02 economy_v1代表120日: Day119 seed40401 standard/phased_v1 local_v1 mixed_relay_v1 paid_v1 floor_v1 policy_default finite、外部/腐敗/イベントoff。D-3a sandboxの契約off通常売買またはD-3b-1 runnerのidle floorを代表とし、基準と新候補の同一行動条件を比較。既存runnerの正確な設定/実行条件を記録し、MR offを明示指定するfixtureを用いて未指定との等価を確認。日次状態・資金/商品/注文/価格/actors/倉庫/貨物・次乱数、適用時はplayer/契約/来歴/信用を含む。経済挙動に影響する変更を加えた場合はMR-0の範囲逸脱として差し戻す。
+B-03 観測ON/OFF/閲覧の代表比較: B-02の120日原本と同じ条件を用い、別のdetail off代表120日を比較（同じ実行を重複させずB-02と共用可）。状態/次RNG/操作一致。短期fixtureのみで差がない場合も120日必須を勝手に省略せず、環境制約時は理由付き未実施/レビュー判定。既存観測契約とrunnerを維持。
+B-04 既存契約有効の回帰: A-05に加えて代表短期の通常行動（目安12〜30日）を既存D-3b-1 runnerで比較、状態/次RNG・収支・契約を確認。B-02で同一条件の契約有効120日を実施していれば短期追加を省略可。PR #63の最新120日結果の再利用は条件一致と影響範囲の根拠が必要。旧同都市契約を含む360日を最新条件として使わない。契約ロジック変更は禁止。
+
+T3/T4
+C-01 360日経済比較、720〜1440日長期耐久、全seed×全注文/価格/NPCモード、収益性・新市場価格試算はMR-0では対象外（経済挙動不変の準備工程）。MR-1〜6で代表新機能条件を正式決定、MR-4初期120日、MR-5〜6統合代表360日、長期は適切な節目。必要な保証試験の未実施を対象外にすり替えない。
+
+再現/省リソース
+既存 others/tests/gom_c02c_d3a_game_reproduce.md、gom_c02c_d3b1_contract_reproduce.md、D-2b/D-2c再現、economy_test_policyを使用。既存D-3b-1 run/check scripts（gom_c02c_d3b1_contract_run.gd/check.py、offer/accept/delivery等cases）。実行前に実際のコマンド引数を確認。Godotバージョン/OS/クリーンSHA/seed/日数/全設定/schema/分離XDG_DATA_HOME/完了footer/生データhash/次RNG/独立検算/処理時間と出力サイズ（可能ならRSS）を記録。生ログは非登録。短いfixture→T2代表、各条件完了ごと進捗commit。既存の比較基準を保存、再現できない原本を再利用済みとしない。再実行の必要な範囲を限定。テスト基盤の大改造は行わない。summary（目安100〜200行）と再現手順を登録。

@@ -1,0 +1,7 @@
+comparison,days,start,end,order_book,rng,result
+旧finance/物流 legacy のobserve回帰,120,120,240,True,1046784844,OK
+基準main / off,120,120,240,False,1046784844,OK
+基準main / observe_v1,120,120,240,True,1046784844,OK
+purchase_v1 計測off/full,120,120,240,True,1046784844,OK
+purchase_v1 計測off/reduced,120,120,240,True,1046784844,OK
+purchase_v1 計測off/full,360,120,480,True,3775117007,OK

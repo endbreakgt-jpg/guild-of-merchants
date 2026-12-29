@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cmh7k0vm43bs"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.npc.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.bucket.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.first.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.last.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.reward.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.npc.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.npc.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.npc.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.travel.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.travel.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.travel.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.npc.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.npc.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.npc.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.npc.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.bucket.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.first.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.last.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.reward.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.npc.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.npc.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.npc.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.travel.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.travel.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.travel.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.npc.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.npc.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/npc_cost_periods.npc.translation"]
+
+[params]
+
+compress=true
+delimiter=0

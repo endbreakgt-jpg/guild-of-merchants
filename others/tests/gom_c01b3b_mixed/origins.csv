@@ -1,0 +1,7 @@
+order_mode,finance_mode,days,origin,accepted,accepted_qty,first_wait_days,first_orders,all_wait_days,delivered,delivered_qty,travel_days,pending,pending_qty
+mixed_v1,finite,120,purchase,52,80,681,37,1788,52,80,96,0,0
+mixed_v1,finite,120,sale,118,284,926,65,4304,116,275,182,0,0
+mixed_v1,finite,360,purchase,263,402,3241,185,18492,261,400,420,2,2
+mixed_v1,finite,360,sale,476,1059,2971,169,58068,475,1058,693,1,1
+mixed_v1,accounting,120,purchase,56,78,685,41,1820,55,77,98,1,1
+mixed_v1,accounting,120,sale,112,310,924,54,4365,111,309,179,1,1

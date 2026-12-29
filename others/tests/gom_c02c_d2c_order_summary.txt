@@ -1,0 +1,197 @@
+Guild of Merchants / Phase 4-C-02c-1 D-2c 発注方式比較・商機評価
+2026-12-08 / PR #58 / Godot 4.3 検証
+基準main 01283fee5ef5832c59179377e5d91f520374581a（PR #56/#57マージ後）
+適用元仕様head f8196986218be91344619586900ed666a003d2c7
+実装head 8dae1cbf4b28ca806cfd303dc28f5fac8a0cb504（D-2cコード。検証文書のコミットを除く）
+仕様 gom_phase4c02c_d2c_order_comparison_spec_2026-12-08.txt、検証票 gom_phase4c02c_d2c_order_comparison_test_2026-12-08.txt。
+観測契約 gom_c02c_d2c_observation_contract.txt（land_trial/schema3）。O-1bはD-2cレビュー・マージ後。
+
+【実装・方式】
+economy_v1 headless試験にorder_quantity_policyとarrival_policyを追加。既定floor_v1はD-2bの予測、状態署名、
+checkpoint schema3を維持。durable30/90、reorder_floor/lotはschema4に制御用の疎な日付予測と政策を保存。
+日付予測はcore後一回。定常需要/供給と維持期日・延期希望を分ける。調達日数Lは実道路の最短路、
+基準出荷余剰→構造上の候補→unknown。配車/納品保証ではない。既存のranks、cap30、6物流+3利益、費用・
+価格・報酬、マスターを試験で共通使用。Aは基準のまま、Kは適格な少量品だけ1個保護。
+発注点方式は確定ETAを日付別に評価し、日付不明/超過分を期末上限で控除。legacy_total対照は予定入荷の
+扱いだけ変える。注文と委託jobは別。既存資金/倉庫/陸運処理を再利用。商機分析は記録の後処理。
+
+【T1 保証】
+D-1/D-2aの既存T1ケースを陸運offで再実行し、既存の固定価格・可変価格の復元もOK。
+A-01/A-02/A-04/A-05 OK。方式のガード、0.99/1/1.01、30/90少量、H除外と基準保護、最短複数区間、
+stock/structural/unknown、発注点/補充目標、時点不足、当日core後到着、期間末/外/不明/暫定を確認。
+A-03 OK（実データ照合と非変異fixture）。実runの2/5日予測と日付明細、維持・延期を独立再構成。
+A-06/A-07 OK（代表reorder_lotと既存floor）。D-2bケースを実行し、購入/売却直送40不正復元を含む。
+新schema4は不正な予測・政策を拒否し、前状態を保持。Day128 exact JSONを別プロセスへ復元し、7日分と
+次乱数197902706が一致。初回検証でJSONの辞書順による長期和の微差で復元を拒否したため、許容差で
+整合を確認して記録済み精密値・整数判断を保持するよう修正。
+A-08 OK。ask10/bid15/q8/費用25/税5%で9G。全部/一部売却、原価、制約、価格下落、登録欠損をfixture。
+道路見積・容量税・toll・売却税は元worldの見積と独立式を照合。分析は世界/RNGへアクセスしない。
+A-09 OK（代表条件）。schema3 core/detail/off。独立検算は予測・発注整数・資金・商品・貨物・価格。
+段階別の利益型拒否（reorder_lot、120日）: PROFIT_ACCEPTANCE=2315、PROFIT_COST=21、
+PROFIT_NO_SOURCE=45221、PROFIT_PRICE_GAP=28502、PROFIT_STOCK=1100。
+D-2b旧runner/schema2と既存ビューアは従来通り。観測の制御外の追加集計はPythonで実施。
+
+【T2 回帰】
+B-01 OK。基準mainと新コードのlegacy既定/代表finite各120日。121時点、終状態、次RNGを実照合。
+除外は時間測定と保存操作名。基準側の通常saveを新側で読み込んだ代表finiteも一致。
+既定の次RNG1430250789、代表finite1046784844。従来の終了時リソース警告は両側で記録。
+B-02 floor OK。基準mainのD-2b runnerと新規floorを先頭120日で比較し、全日digest/core_digestが一致。
+基準側360日の同じrunを後続T3のfloorとして再利用。基準120日offで終状態・次RNG197902706も一致。
+B-02 reorder_lot OK。core連続360日の先頭120日と、off連続・detail Day164復元の120日で全日digestと
+core_digestが一致。120日同士では終状態と次RNG197902706も一致。
+D-1/D-2aの全360日再走行、旧legacyの全トレース/全対照再走行は未実施。経路非変更、対象外の組合せを
+抑えるため。PR #56の独立検算済み記録を補助証拠として参照し、本工程の再実測へは算入しない。
+
+【T3 120日比較】
+Day119→239、seed40401、standard/phased_v1/nominal/local_v1/mixed_relay_v1/paid_v1、初期94700G。
+6条件の状態・総資金を確認。core独立監査は代表reorder_lot。残り新4対照はsummary入力による比較。
+以下の買希望/lotは都市商品日数、受注/納品はjob件数、運賃は実払G、DG01 lowは群内同一階層の未充足。
+条件                    買希望   lot      受注  納品  容量日  空荷   運賃G      期末市場  DG01 low未充足
+floor                    10092        0    333   325    5592   192   1723.135     738          949.747
+durable30                24602    14472    531   526    6920   186   1908.225     738          866.828
+durable90                47671    37581    571   565    6409   185   1837.488     750          893.084
+reorder_floor            12097        0    276   271    5209   170   1495.863     738          999.379
+reorder_lot              46276    34026    604   597    6846   176   1841.653     754          909.831
+reorder_lot legacy_total 46763    34530    550   538    6373   164   1731.945     752          949.166
+ETA分離: 同方式のpolicy_defaultは対照より納品+59件、空荷+12脚、容量日+473、運賃+109.708G。
+短期のdurable30はDG01 lowの未充足が最小。reorder_lotは納品最多。比較条件すべてで利益型の実出発・売却は
+各3件。reorder_lotはETAと低頻度需要の両方を含み、期末市場も多かったため360日代表に選定。
+長期はfloor（基準run再利用）とreorder_lotの2条件。別seed、recent7、価格感度、その他の360日は未実施。
+
+【非介入商機 120日】
+500G・容量30。全国590400、Pilton両端137760の経路方向×商品×日を各条件で走査。
+表は出発黒字候補／到着記録で現金収支が正となる候補。到着記録範囲はDay239まで。
+条件                    全国      Pilton両端    全国（情報遅延） Pilton両端（情報遅延）
+floor                   4096/3934     791/742        4079/3917             790/741
+durable30               3441/3259     521/458        3418/3235             518/454
+durable90               3282/3083     415/346        3268/3068             414/345
+reorder_floor           4814/4671    1213/1175       4800/4652            1212/1174
+reorder_lot             3307/3095     532/449        3289/3077             531/448
+reorder_lot legacy_total 3531/3336    511/429        3511/3316             510/428
+現時点情報のreorder_lotは全国で完売3073、未売あり180、範囲外54。Piltonは完売449、未売あり78、範囲外5。
+反復する経路×商品は全国51、Pilton12。最長連続115日/110日。到着時の最大現金収支/日24.239G/7.426G。
+NPC相当200Gは全条件で全国1件が出発黒字、到着黒字0。Piltonは出発黒字0。
+reorder_lotの全国では、候補母集団のうち未登録428810、所在地制約140528、価格/利幅19316、受入1230、
+在庫512、費用3。これは日末からの仮想判定。既存利益型の実出発/売却3件とは数える時点と母集団が異なる。
+未売原価・現金収支・完売利益は個票で区別。同日競合の候補利益を合算しない。
+
+【T3 代表360日 Day119→479】
+条件              買希望   受注   納品  容量日   空荷       運賃G  期末市場  DG01 low未充足
+floor            31990   1026   1021  18301    574   5392.695     738        3031.616
+reorder_lot     141472   1526   1519  19022    553   5373.360     754        3110.852
+全日総資金94700G。独立検算の最大残差（core／決済・物流）:
+floor 2.18e-12／1e-11、
+reorder_lot 2.24e-12／1e-11。許容1e-6内。
+reorder_lotの少量適格かつ予測時点の在庫1未満は120日で48449都市商品日、
+360日で146209都市商品日、最長360日。
+期末設備1未満はfloor 150／reorder_lot 151件。
+以下はfloor／reorder_lot（360日）。日末在庫が目標超の都市商品日 54475/62241、
+当日入荷と搬出がともにある都市商品日 0/0、確定ETA不明の貨物日
+699/498、納品までの日数の中央値 2/1。
+OPEN注文日の平均経過日 155.41/
+160.12、mid変動の都市商品日 90141/105767、
+価格上下限の都市商品日 29446/29598。
+reorder_lotのLの内訳（stock/structural/unknown、都市商品日）:
+455764/74595/178121。
+同日入搬出は現物の由来をひも付けた再輸出件数ではない。滞留の個体別追跡は原記録に識別子が無いため未実施。
+設備増減、代替、返済、注文資金ブロック、日数分布はdiagnosticsで再取得可。群階層・商品・工房別結果はauditのaggregateへ。
+5方式すべての個別商品・口座の独立再構成は未実施。floor基準とreorder_lotの詳細を優先し、対照条件はsummaryの
+集計・日次状態と総資金を確認。T3の比較結果から既定方式は変更していない。
+
+【非介入商機 360日】
+全国1771200、Pilton両端413280の経路方向×商品×日を各条件で走査。到着記録はDay479まで。
+表は出発黒字／到着記録で現金収支が正となる候補。
+条件                        全国           Pilton両端        全国（情報遅延） Pilton両端（情報遅延）
+floor                13415/13005         2337/2200       13396/12977         2336/2199
+reorder_lot          11747/11284         1366/1114       11729/11266         1365/1113
+NPC相当200Gは両条件とも全国で出発黒字1件、到着黒字0件。Piltonは出発黒字0件。
+
+【実行環境】
+Debian 13.7 x86_64、Python 3.12.16、Godot 4.3.stable.official.77dcf97d8。
+Linux x86_64公式ZIP SHA256 7de56444b130b10af84d19c7e0cf63cf9e9937ee4ba94364c3b7dd114253ca21。
+4.3 editor importキャッシュを準備。各走行は独立XDG_DATA_HOME。約16–19 MBのsummaryと、独立検算用coreを分離。
+主要実測のsource_shaは実行開始時に指定した親52d3cd7。作業ツリーには当日ETA修正を適用済みで、
+実測と最終コードの経済計算は同一。ports/warehouses等の追加観測ヘッダは別途2日detailで確認。
+計測（Godot秒、JSONLバイト。並行実行あり。時間は目安）:
+  floor: 110.56s, 16464736 B（120日 summary）
+  durable30: 180.30s, 18046876 B（120日 summary）
+  durable90: 204.71s, 18850256 B（120日 summary）
+  reorder-floor-final: 197.14s, 17995078 B（120日 summary）
+  reorder-lot-legacy-final: 232.96s, 19094647 B（120日 summary）
+  floor-reference: 397.44s, 897019466 B（360日 core、独立集計 60.38s）
+  reorder_lot: 837.36s, 1960706306 B（360日 core）
+reorder_lotの監査は生成開始後に並行で追尾したため待ち時間を含む。独立集計単独の実行時間は未計測。
+raw・通常save・試験checkpointはGit登録外。ピークRSSは未取得。Windows実画面、T4、実介入商機は対象外または未実施。
+
+【再現】
+リポジトリのルートからLinuxで実行。SOURCEは実際の実行checkout SHA。基準側はD-2b既存runner。
+  G=/absolute/path/Godot_v4.3-stable_linux.x86_64
+  BASE=01283fee5ef5832c59179377e5d91f520374581a
+  SOURCE=$(git rev-parse HEAD)
+  O=$(mktemp -d)
+  S=others/tests
+  git worktree add --detach "$O/base" "$BASE"
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path "$O/base" --editor --import
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --editor --import
+  game() { XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path "$@"; }
+  game . --script "res://$S/gom_c02c_d2c_order_cases.gd"
+  game . --script "res://$S/gom_c02c_d2b_land_cases.gd"
+  python "$S/gom_c02c_d1_market_fixtures.py" "$O/d1-fixtures"
+  game "$O/base" --script "res://$S/gom_c02c_d2a_fixed_checkpoint.gd" -- "$O/fixed-fixture.json"
+  game . --script "res://$S/gom_c02c_d1_market_cases.gd" -- "$O/d1-fixtures"
+  game . --script "res://$S/gom_c02c_d2a_price_cases.gd" -- "$O/d1-fixtures" "$O/fixed-fixture.json"
+  for mode in write resume; do
+    game . --script "res://$S/gom_c02c_d2c_order_process.gd" -- "$mode" "$O/process.json" > "$O/process-$mode.log"
+    rg '^(checkpoint |next RNG )' "$O/process-$mode.log" > "$O/process-$mode.digest"
+  done
+  cmp "$O/process-write.digest" "$O/process-resume.digest"
+  python "$S/gom_c02c_d2c_opportunity.py"
+
+  legacy() {
+    checkout=$1; label=$2; scenario=$3; action=$4
+    game "$checkout" --script "res://$S/gom_c02c_d2b_land_regression.gd" -- "$scenario" off off "$action" "$O/$label.json" "$BASE" unused > "$O/$label.log" 2>&1
+  }
+  legacy "$O/base" legacy-base-default default none
+  legacy "$O/base" legacy-base-finite finite write
+  legacy . legacy-new-default default none
+  legacy . legacy-new-finite finite none
+  cp "$O/legacy-base-finite.json.save" "$O/legacy-resume.json.save"
+  legacy . legacy-resume finite resume
+python - "$O" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+def read(label):
+    row = json.loads((Path(sys.argv[1]) / (label + ".json")).read_text())
+    for key in ("elapsed_usec", "step_usec", "save_action"):
+        row.pop(key, None)
+    return row
+assert read("legacy-base-default") == read("legacy-new-default")
+assert read("legacy-base-finite") == read("legacy-new-finite") == read("legacy-resume")
+PYTHON
+
+  game "$O/base" --script "res://$S/gom_c02c_d2b_land_run.gd" -- mixed_relay_v1 paid_v1 360 core continuous "$O/floor-reference.jsonl" > "$O/floor-reference.log" 2>&1
+  run() {
+    label=$1; shift
+    game . --script "res://$S/gom_c02c_d2c_order_run.gd" -- "$@" "$O/$label.jsonl" "$SOURCE" > "$O/$label.log" 2>&1
+  }
+  run floor floor_v1 policy_default 120 summary continuous
+  game "$O/base" --script "res://$S/gom_c02c_d2b_land_run.gd" -- mixed_relay_v1 paid_v1 120 off continuous "$O/floor-reference120-off.jsonl"
+  run durable30 durable30_v1 policy_default 120 summary continuous
+  run durable90 durable90_v1 policy_default 120 summary continuous
+  run reorder-floor reorder_floor_v1 policy_default 120 summary continuous
+  run reorder-lot-legacy reorder_lot_v1 legacy_total 120 summary continuous
+  run reorder-lot-off reorder_lot_v1 policy_default 120 off continuous
+  run reorder-lot-restore reorder_lot_v1 policy_default 120 detail restore
+  run reorder-lot-360 reorder_lot_v1 policy_default 360 core continuous
+  python "$S/gom_c02c_d2b_land_check.py" "$O" --label floor-reference
+  Q="$S/gom_c02c_d2c_order_check.py"
+  python "$Q" compare "$O"/{floor,floor-reference120-off,floor-reference}.jsonl
+  python "$Q" compare "$O"/{reorder-lot-360,reorder-lot-off,reorder-lot-restore}.jsonl
+  python "$Q" audit "$O/reorder-lot-360.jsonl"
+  python "$Q" summary "$O"/{floor,durable30,durable90,reorder-floor,reorder-lot-legacy,reorder-lot-360}.jsonl
+  python "$Q" diagnostics "$O"/{floor-reference,reorder-lot-360}.jsonl
+  python "$Q" opportunity --days 120 "$O"/{floor,durable30,durable90,reorder-floor,reorder-lot-legacy,reorder-lot-360}.jsonl
+  python "$Q" opportunity "$O"/{floor-reference,reorder-lot-360}.jsonl
+  # 代表の個別商機明細が必要な場合:
+  python "$S/gom_c02c_d2c_opportunity.py" "$O/reorder-lot-360.jsonl" --details "$O/opportunities.csv"

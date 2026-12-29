@@ -1,0 +1,49 @@
+PR95 MR-5b-2e-1a-1 / Linux x86_64 Python 3.12、assert有効
+基準main 310fa4441b83ba4985bb3bc48c561f28b6245f5f、開始e02ce56173379b1636db0d9a2e43dc39ec7370a7、計測8cf56aa765b81c31571c9632aa7b1d9e6a5d2029。成果物はPR head。
+#94と同じ軽量素材・既存import cacheのヘッドレスコピーに対象scriptsを反映。下記はインポート済みプロジェクトから新しい一時コピーを作る例。既存原本がある場合は自然走行を繰り返さず検算から使用。生ログと試験コピーはコミット不要。
+set -e
+G=$(bash tools/godot/resolve_godot43.sh)
+"$G" --version # 4.3.stable.official.77dcf97d8、公式zip SHA512照合済
+d=$(mktemp -d)
+t="$d/game"
+cp -a . "$t"
+q=others/tests/gom_c02c_mr5b2e1_staple_diagnosis
+z=others/tests/gom_c02c_mr5b2e1a1_order_dispatch
+trial95() (
+ cd "$t"
+ XDG_DATA_HOME="$d/$1-data" XDG_CONFIG_HOME="$d/$1-conf" XDG_CACHE_HOME="$d/$1-cache" "$G" --headless --script "$2.gd" -- "$d/$1.jsonl" "$3" --mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=guard_v1 --mr5bb=background_v1 --mr5bb-factor=0.025 > "$d/$1.log" 2>&1
+ ! grep ERROR "$d/$1.log" || exit 1
+)
+trial95 old ${q}_run 8
+python3 -B ${z}_inject.py "$t"
+trial95 new ${z}_run 8
+for case in mixed quote r1; do trial95 "$case" "${q}_$case" 0; done
+python3 -B ${z}_short.py "$d"
+trial95 B91 ${z}_run 60
+trial95 book ${z}_book 0
+trial95 boundary ${z}_boundary 0
+python3 -B ${q}_audit.py "$d"
+python3 -B ${z}_audit.py "$d/B91.jsonl"
+python3 -B ${z}_tests.py
+for part in report flows coverage; do
+ python3 -B ${z}_$part.py "$d/B91.jsonl" "$d/one"
+ python3 -B ${z}_$part.py "$d/B91.jsonl" "$d/two"
+done
+for f in "$d"/one_*.csv; do cmp "$f" "$d/two_${f##*/one_}"; cmp "$f" "${z}_${f##*/one_}"; done
+U0 旧原本が利用できる場合 python3 -B ${z}_base.py /path/to/previous/B91.jsonl （旧SHA256 7fb8c1fa30a25702211431bad4ea902416aa9a9f9f9649af0c63380e8b355d39）。新原本にも同じ照合を実施。旧新8日除外はsession,us,usec,usec_search,usec_quote,match_usec,elapsed。追加観測は別ファイル。引数0の局所例は各fixture固有の準備更新のみ。観測コピー生成は元ファイルSHA、挿入先1件、挿入除去後バイト一致を要求。計測後の各SHA256は下記。計測時間とsessionは実行ごとに変動。
+B 275.231秒（親のmonotonic）、子最大RSS 440092 KiB。通常ゲーム性能ではない。
+B91.jsonl 152424565 bytes 7e6447ff3002eb34c42544c9a1e7e8bf1935133ca52a848c1c1f1cabc7b4344b
+B91.jsonl.obs 37630650 bytes cee7d7ff1e1153e4d0599161fc6a4d13aa33f9801c6a078ffd1ad341b94bb2f9
+economy_market_trial 2 900a15f67de71c5c898ecc1b95cf4251fe2cd47d16c5bc08bddad7d50b24b739
+purpose_orders 3 aabc270fe8898a46b923d9f5d8af0c3f163be4afaeef5c235b9f49e37ad22853
+mr4_trade 3 f432e7a7ee1b8ab6ea2a8ca9b2db5570bebfff0f780de5a2ad68546f17dc3336
+mr5b_dispatch 3 6b6caa75f0bdd446819034052108b56cfe5344acae0aeb8e971330452a072168
+mr5b_policy 4 89e644a9b77cba124c8d742460cb2705d0d05a8d456aac819b7c975af120cdb6
+mr5b_relay_policy 1 cee8fb1704ed5469fcd3550877ee8fddb5fa85de1bdbe6d0642d035360d73cbd
+mr5b_relay 1 3361e96a57be1e07f8836fd10da2a7adb3ce246fa2ad856d0ef8b10f689e26ea
+90e4f1455f6c0e507cfccee6e1e9b5b56e4c54fab0e2db840fba3c3b034dd534  others/tests/gom_c02c_mr5b2e1_staple_diagnosis_constraints.csv
+14df35d6cc5af4ddbae76cdea90ee8a14d306ddf5697f19cc39940cffb714564  others/tests/gom_c02c_mr5b2e1_staple_diagnosis_unmet.csv
+0a587596f3b78c094ed614ceba9062f843da2bb4fb673502f1c39b69dc5d0c35  others/tests/gom_c02c_mr5b2e1_staple_diagnosis_run.gd
+3492fceb676d903cf0c35e0c7dff76a000e03e2c46a3ae55941e1a33f2849eee  data/economy_v1/cities.csv
+e17024111e075343017bbed09b4d000a583b306222dcebfc1780817f6f84a883  data/economy_v1/household/demand_products.csv
+0a6d67f97d23db2cc89751c01a6feb3eee6d635c2a2ceb35bc8c4d5eb1e968ad  data/economy_v1/household/household_policy.csv

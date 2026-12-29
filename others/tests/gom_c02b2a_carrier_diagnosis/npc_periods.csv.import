@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://clmrdwq6uc785"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.start.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.end.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.npc.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.departures.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.arrivals.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.empty.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.recovery.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.delivered.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.stationary.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.zero.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.end.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.travel.translation"]
+
+source_file="res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.csv"
+dest_files=["res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.start.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.end.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.npc.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.departures.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.arrivals.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.empty.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.recovery.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.delivered.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.stationary.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.zero.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.end.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/npc_periods.travel.translation"]
+
+[params]
+
+compress=true
+delimiter=0

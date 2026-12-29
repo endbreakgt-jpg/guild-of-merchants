@@ -1,0 +1,41 @@
+5d-3 進捗 2026-12-26
+基準 8b22dbaa767375df69f42647c222a36b62ab0a89 / docs/phase4c02c-mr5b2e1a5d3-infra-payment-20261226
+開始head 71af54e502b45241197169f1cd5ac585f450d629 / U2〜U3 実走コードSHA ca8264877c4fb957c6e3b01ea81ee7008e4e2422
+Draft維持、main統合は責任者。
+仕様 others/specs/gom_phase4c02c_mr5b2e1a5d3_infra_payment_spec_2026-12-26.txt
+検証 others/tests/gom_phase4c02c_mr5b2e1a5d3_infra_payment_test_2026-12-26.txt
+
+U0 完了（再利用判定・Lab適用範囲確認）
+- `#106` `I7/I7.jsonl`（SHA `3e7a279` / A条件・到着払い）および `t2_120/old101.jsonl`（SHA `7f06935` / T2基準側）を `/tmp/gom_5d2_runs/` でSHA-256一致確認・再利用。
+- `ET-2 s4` 転用不可。`ET-3b infra-audit` は T2 `c01` に利用し、Bの即時払いは専用独立検算で検証。
+
+U1 完了（最小実装・局所T1検証）
+- 実装: `scripts/mr5b_infra_queue.gd`, `scripts/mr4_sandbox.gd`, `scripts/mr5b_infra.gd`（`--mr5b2e1a5d3=dispatch`）。
+- T1全件 PASS（`5d3_unit`, 起動拒否7例, `5d3_fault` A/B, 既存 `5d2_unit`/`5d_unit`/`5d2_fault i6/i7/i8`）。
+
+U2 完了（独立検算強化・T2 120更新・B 計測差/light 8更新）
+- 承認予算: 案1 新規4走・196更新 / 実績: 新規4走・196更新（超過0・異常停止0）。
+- 60日実走前に観測列と `gom_c02c_mr5b2e1a5d3_infra_payment_check.py` 強化を確認:
+  - `python3 -O`（assert無効）拒否、58勘定個別日末、物理在庫・`receipts` 完全一致、総資金保存のままの入金先誤り/無フラグ二重決済/無フラグ架空返金検出（`--self-test` 正常+7故障+`python -O` PASS）。
+  - 再利用 `I7.jsonl` への事前60日全件監査 PASS。
+- `T2 new_omitted`（1/4, 120u）: `old101` と全122行完全一致（壁時計除外, `digest=58beef3c...`, `rng=197902706`, `err=0`）。`ET-3b infra-audit c01`: `OK:9, NG:0, 未実施:1(c01:daily_rng), 対象外:2, first_diff:null`。
+- `B_quiet`（3/4, 8u）・`B_light`（4/4, 8u）: `B[0..8]` 再利用で `5d3 PARITY PASS prefix=8`（壁時計除外・`B_light` 省略列除外, `rng=197902706`, `err=0`）。
+
+U3 完了（B 60更新・A再利用比較・独立監査・再現性確認）
+- `B`（2/4, 60u, `--mr5b2e1a5d=i7 --mr5b2e1a5d3=dispatch`）: `pass_day=179`, `err=0`, `wall_ms=473740`。
+- `A_I7_reused`（実行SHA `3e7a279` 明記）と `B_I7_dispatch`（`ca82648`）双方で58勘定・物理在庫・`receipts`・`origin_ticks`・`94,700.0G` 保存・`job_id` 別支払時期/額/受取先 すべて PASS。
+- 全10出力ファイル（9 CSV + `audit_summary.json`）の再実行 SHA-256 完全一致（`sha256sum -c` OK）。
+- 主要結果: 出荷432/到着396/期末未着36は同一。`goods_escrow` 期末 `275.6165G -> 0.0G`（平均 `219.1379G -> 0.0G`）、`freight_escrow` は `15.5486G` 不変、回収遅延 `p50=4.0d/max=20d -> 0.0d`、売り手期末現金差 `+275.6165G`（純粋な入金時期解放、利益増ではない）。`skipped_funds=0` のため実体経済指標は同一。
+- 詳細: `gom_c02c_mr5b2e1a5d3_infra_payment_summary.txt` / `_reproduce.txt`。
+
+R1 完了（最終レビュー R1 指摘2件修正・追加Godot起動0・新規経済更新0）
+- 対象SHA: `d45f208ae904369f4386fed7b7dcf4584d2a005e`
+- R1-1: `gom_c02c_mr5b2e1a5d3_infra_payment_check.py` の木炭製鉄用途集計を `startswith("industry:")` から `purpose == IRON`（`industry:RE0016:IRON`）へ修正（`count_coal_14_16()`）。`#106 I7` 全4窓完全一致（120-139 `0/0/0/0`, 140-159 `4/2/4/2`, 160-179 `5/2/4/1`, 120-179 `9/4/8/3`、`TIN` 3件を除外）。他工業用途混在の回帰試験追加。
+- R1-2: `compare_ab()` で `EXPECTED_60D_UPDATES = 60` を明示指定し、`validate_day_sequence()` で `Day 120..179` 連続性・終端 `footer.day == 179` を厳密検証。短縮・欠落・重複・余分な日・終端日不一致の9異常回帰試験追加。
+- 既存保全原本から再集計し、変更は `comparison.csv` の `coal_14_16_iron_sent` / `coal_14_16_iron_arr` のみ。全10ファイル `r1_repeat.sha` SHA-256 完全一致。
+- `--self-test`: PASS（正常 + 7故障 + `python -O` 拒否 + R1-1他工業混在 + R1-2 9異常）。
+
+停止点（最終再レビュー待ち）
+- 既存原本 `/tmp/gom_5d2_runs/`（1.3G）・今回原本 `/tmp/gom_5d3_runs/`（464M）を Git 外保全中。
+- 未実施: `c01:daily_rng`（Godot 4.3 制約）。
+- 保留: T3/T4、5e、5f、正式採用、mainマージ。PR #113 Draft 維持。

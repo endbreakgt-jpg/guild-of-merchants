@@ -1,0 +1,4 @@
+mode,opening,residual,player_income,player_cost,delivered,locked,rng,matches,positive,after_npc,lost,added,distant_only,no_sell,residual_pair,trips,empty,mixed,jobs,load_days,cap_days,red_loaded,reward_or_capacity,carrier_delivered,reject_funds,reject_price,reject_protection,reject_purpose,reject_supply,bg_locked,bg_pending,slots,used,expired,bg_jobs,bg_capacity_days,bg_in
+DL,94700,1.1641532182693481e-10,115.87143382,11.205,244,214.7,197902706,2732,349,332,17,0,35935,6375,9391,286,150,55,255,2740,14340,4,681,244,0,0,0,0,0,0,0,0,0,0,0,0,0
+DLB,94700,1.1641532182693481e-10,33.0694763,25.5,677,301.63637289,197902706,1834,238,224,14,0,37795,4532,7167,287,176,44,207,2612,14970,0,219,199,0,0,0,0,26300,121.1,13,738,491,247,491,3617,478
+DLBa,94700,1.1641532182693481e-10,114.65064848,25.5,458,188.02634801,197902706,2270,344,324,20,0,36867,5268,8430,274,162,40,202,2705,13950,1,338,200,0,0,0,0,13186,102.17634801,10,364,268,96,268,1940,258

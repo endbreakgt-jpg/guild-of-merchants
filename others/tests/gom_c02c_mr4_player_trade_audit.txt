@@ -1,0 +1,7 @@
+PR72 U0 基準66ef355 / head f7d8c87
+A01 scripts/world.gd select_d3a_sandbox/_ready_market_trial/_market_trial_modes_valid は旧ownerと裸headlessを判定。MR4は別scene/ownerでready前固定。_save_boundary_safe、make/restore_market_trial_checkpoint、prepare_market_trial_dayを遮断。既存_is_purpose_stock_trialの旧売買・NPC・倉庫・契約・外部等のガード継続。
+A02 scripts/world.gd _d3a_ready_for_action/d3a_tradeはland前提。新入口でscripts/finance_system.gd _prepare_settlementのwritesを最終段まで保留。scripts/economy_market_trial.gd _validate_marketの口座/市場正本を成功時だけ同期。register_marketは旧価格専用。地域価格で新規登録日以後のみ履歴。
+A03 scripts/purpose_stock.gd protect/valid、purpose_orders.gd _local_plan、local_supply.gd advance/project、purpose_order_forecast.gd source_forを使用。purpose_order_book.gd evaluateは日次のみ、日中は上限縮小のみ。
+A04 scripts/world.gd d3a_depart/d3a_step_dayを使わずMarketTrial.prepare/adopt。scripts/regional_price_routes.gd edge_cost/sale_tax/tax_privilegesにlegacy_rankとdata/key_items.csvの実所持を渡す。Pilton対象2種各0.9、重複乗算なし。
+A05 scenes/d3a_sandbox.tscn、scripts/d3a_sandbox.gdとd3a_sandbox_view.gdのMAP・操作UIを参照。d3a_market_observationの旧相場週報は用途別残を持たないため専用週報。通常UIへ当日遠隔真値・口座を渡さない。
+B00〜03 旧原本hashはMR3a進捗と一致。初期/日次共通列、プレイヤー込み現物と全口座を検算。

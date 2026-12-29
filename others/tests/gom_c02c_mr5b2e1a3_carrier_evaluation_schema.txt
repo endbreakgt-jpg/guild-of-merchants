@@ -1,0 +1,21 @@
+PR97 共通診断 v1　UTF-8 CSV、日付両端含む、金額G、実数は判定後に小数8桁まで表示。空欄は非対象/分母なし。日次母集団は24市×60日。欠測をゼロにせず、必須キー欠測・重複は集計停止。20日窓3本と通算を加算しない。R0既定、R1営業回送、R2初期配置、R3併用。差分は条件−ref。シグナルは未充足減少、深刻都市日減少、または積載日と納品量の同時増加。各窓の値も表示するがR3判断は通算を起点に行う。
+
+経済（実測）
+daily 日次全国、economy 期間別全国、cities 期間別都市。wantedはDG01市場希望量、unmetは未充足、fill=100×(Σ希望−Σ未充足)/Σ希望。希望ゼロは率対象外で連続を切る。severeは丸め前日次50%未満の都市日、below70は期間70%未満の都市数。start_run/longest/end_runは窓内で左端から・最長・右端までの50%未満日数。窓外継続は隣窓の端と接続、通算は60日から再計算。全国欄severe_runは都市最大、over7は最長8日以上の都市数。RE0003がピルトン市。
+netは主食6品の基礎＋加工生産から加工投入・維持・補助・事業・公共使用を控除し#94履行換算を適用。入荷・初期在庫・家計消費を含めない。net_pctは全国実純生産/希望×100。個別市の負値も保持。暫定目標は全国90～95%、各市70%以上、半分未満は7日以内、実純生産比105～115%。達成可否を試験合否や栄養・購買負担と結び付けない。
+changes allは全キー、fixed104は#95 order_lowの日市固定。未充足>1e-9を不足。new新規、resolved解消、persistent継続、clear双方不足なし。new_qtyは新規不足量、resolved_qtyは解消されたR0不足量、persistent_gainは継続分のR0−条件。unmet_gainは解消量−新規量＋継続減、正が改善。citiesも同符号。固定104外の不足を新規としない。
+工房 input_shortは全レシピ投入未充足、maintenance_gapは維持未充足、outputは加工産出の単純個数和（品目価値・主食換算と異なる）。stoppedは定格正かつ産出≦1e-9のレシピ日、equipment_zeroはそのうち設備係数ゼロ、input_zeroは希望正で投入率ゼロ。停止要因の代理であり維持不足単独の因果は取得不能。
+
+商機（公開情報に基づく代理）
+positiveは#91 opportunityでDurtonから既知の行先×品×日で片道純益正となる件数。zero_daysはそれがない日、未観測市場の真の商機は不明。longestは窓内同一行先・同一品の最長連続既知黒字日数。span_proxyは当日までの連続長≧所要日数となる候補日数。将来の継続・成約・帰路・実利益を含まない。
+
+物流（実測）
+carriers 本人別とALL。日末の移動状態は出発日含む・到着日除外、即再出発日は新便。loaded積載日、empty通常空荷日、pickup中継迎車日、wait明示待機日、other拘束や不成立等。合計は人数×日数。load_pct=100×積載日/全担当日、used使用容量日、capacity_pct=100×使用容量日/(30×積載日)。mixedは同一便2件以上の直送出発便数。pickup_cost迎車費、empty_cost通常空荷費。completedは期間中に完了した直送・中継担当分の報酬−積載移動費−該当迎車費。after_emptyはさらに通常空荷実支出を控除、未完了費用や期跨ぎがあり現金差と一致不要。minimumは日末最低、finalは期末、ALLは6人合計の時系列から算出。daily cashは合算日末。
+productsは直送と中継最終納品の商品別個数。記載なしは検算済み該当納品ゼロ。deliveredは同範囲の単純合計、倉庫移管や背景・利益商人を除外。gapは窓内最長納品空白日数、全国欄は都市最大。需要がないだけの空白も含む。
+position は営業回送有効時のみ。eligible対象手番、none_known全経路不明、partial一部不明、evaluated/paths評価可能経路数/全経路数、adopted採択、fallback従来行動。backはZ=X、thirdは第三都市。出発窓別に走行末まで追跡。hitは到着から次の通常空荷出発前までに直送か中継の受注あり、sameは最初の実便と予定の売買ID集合一致、数量一致は問わない。missは次の空荷まで受注なし。movingは期末移動中、censoredは到着後未確定。hit_pct=100×hit/(hit+miss)。不明から逸失利益・人数不足を推定しない。
+p50_us/p95_us/max_us は#91 detail.elapsedの日次中央値、昇順ceil(.95n)番、最大。計測と同時実行の負荷を含み、実画面の所要時間とは異なる。
+
+production（実測の内訳、#94履行換算を適用するのはbaseとrecipeのみ）
+base/recipe は主食の定格rated、設備係数反映後equipped、産出actual。baseはnominal_outputs×equipment、recipeは出力desiredを使用し、desired=nominal×equipment、output=desired×input_fractionと日次フローの両方で照合。加工投入前の総産出なので両者の和は純生産ではない。
+inputとmaintenanceは全商品の必要量wanted、未充足unmet（個）。zero_linksは当該原料の必要正かつ割当ゼロを伴う停止レシピ日。複数原料が同時にゼロになり得るので商品間で加算して停止日数としない。維持未充足は同じ残が日々再計上されるため延べ量で、追加購入必要数ではない。
+grain_toolは穀物生産地の鉄製工具PR057。sitesは生産地日、startedは維持周期開始済み、reducedは設備係数1未満、floorは下限0.5に達した生産地日（誤差1e-9）。consumedは実際の使用個数、expiredは維持期限切れ未充足量。現行production_systemとindustry_requirementsに基づき係数=0.5＋0.5×周期充足率と実稼働率を全日照合。原因が生産・発注・支払・配送のどこにあるかは未特定。反実仮想を含まない。

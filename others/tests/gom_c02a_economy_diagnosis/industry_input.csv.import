@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cdo8mkyf5w4yy"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/industry_input.city.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.industry.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.pid.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.required.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.consumed.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.shortage.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.short.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.binding.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.current.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.longest.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.last.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/industry_input.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/industry_input.city.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.industry.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.pid.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.required.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.consumed.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.shortage.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.short.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.binding.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.current.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.longest.translation", "res://others/tests/gom_c02a_economy_diagnosis/industry_input.last.translation"]
+
+[params]
+
+compress=true
+delimiter=0

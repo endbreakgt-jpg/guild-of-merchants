@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bfpwubdw2ox0i"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5a_profit_npc_120/product.product.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.inputs.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.sell.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.buy.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.output.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5a_profit_npc_120/product.csv"
+dest_files=["res://others/tests/gom_c02c_mr5a_profit_npc_120/product.product.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.inputs.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.sell.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.buy.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.output.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation", "res://others/tests/gom_c02c_mr5a_profit_npc_120/product.delivery.translation"]
+
+[params]
+
+compress=true
+delimiter=0

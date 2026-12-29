@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bhq6w3pw2tsc3"
+
+[deps]
+
+files=["res://data/external_trade/balanced_v1/external_market_limits.product.translation", "res://data/external_trade/balanced_v1/external_market_limits.direction.translation", "res://data/external_trade/balanced_v1/external_market_limits.max.translation"]
+
+source_file="res://data/external_trade/balanced_v1/external_market_limits.csv"
+dest_files=["res://data/external_trade/balanced_v1/external_market_limits.product.translation", "res://data/external_trade/balanced_v1/external_market_limits.direction.translation", "res://data/external_trade/balanced_v1/external_market_limits.max.translation"]
+
+[params]
+
+compress=true
+delimiter=0

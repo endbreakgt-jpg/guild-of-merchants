@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://f0p74k34j0ps"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/delivery.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/delivery.product.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/delivery.kind.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/delivery.jobs.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/delivery.qty.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/delivery.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/delivery.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/delivery.product.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/delivery.kind.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/delivery.jobs.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/delivery.qty.translation"]
+
+[params]
+
+compress=true
+delimiter=0

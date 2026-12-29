@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bagox253tfo5d"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2c_carrier_efficiency/conditions.base.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.seed.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.start.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.end.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.trace.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.hashes.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.rng.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.state.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.orders.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.wall.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.cpu.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.cpu.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.trace.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.checker.translation"]
+
+source_file="res://others/tests/gom_c02b2c_carrier_efficiency/conditions.csv"
+dest_files=["res://others/tests/gom_c02b2c_carrier_efficiency/conditions.base.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.seed.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.start.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.end.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.trace.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.hashes.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.rng.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.state.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.orders.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.wall.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.cpu.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.cpu.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.trace.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/conditions.checker.translation"]
+
+[params]
+
+compress=true
+delimiter=0

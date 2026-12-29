@@ -1,0 +1,14 @@
+case,code_sha,finance_mode,logistics_mode,telemetry,schema,horizon_days,start_day,days,seed,wall_s,cpu_s,peak_rss_kib,loop_ms,trace_bytes,aggregation_s
+base-finite,c755858,finite,legacy,full,11,5,120,360,40401,135.326,135.208,177268,107369,82721631,
+base-accounting,c755858,accounting,legacy,off,11,5,120,120,40401,27.355,27.246,177132,18641,0,
+base-legacy,c755858,legacy,legacy,off,11,5,120,120,40401,32.655,32.616,177368,22411,0,
+new-legacy-finite,03d3c31,finite,legacy,full,12,5,120,360,40401,161.318,161.189,164428,136767,114934627,21.107
+new-demand-finite,03d3c31,finite,demand_v1,full,12,5,120,360,40401,164.500,164.345,164952,139988,114848155,18.036
+new-demand-off,03d3c31,finite,demand_v1,off,12,5,120,120,40401,41.247,41.161,164664,30672,0,
+new-demand-reduced,03d3c31,finite,demand_v1,reduced,12,5,120,120,40401,48.206,48.164,164784,38254,22264545,
+new-demand-full-120,03d3c31,finite,demand_v1,full,12,5,120,120,40401,40.777,40.699,164956,31910,39077603,
+new-legacy-accounting,03d3c31,accounting,legacy,off,12,5,120,120,40401,34.446,34.398,170696,23431,0,
+new-legacy-legacy,03d3c31,legacy,legacy,off,12,5,120,120,40401,42.900,42.763,170960,28885,0,
+load-off-legacy,03d3c31,finite,legacy,off,12,5,120,120,40401,29.938,29.847,165012,19073,0,
+load-off-demand_v1,03d3c31,finite,demand_v1,off,12,5,120,120,40401,28.282,28.269,164668,19527,0,
+new-demand-accounting,03d3c31,accounting,demand_v1,off,12,5,120,120,40401,31.288,31.189,169980,20796,0,

@@ -1,0 +1,29 @@
+PR91 MR-5b-2d / 2026-12-18  実行基準main 8ae0cbb60683c51bf66ce12cb16fbbb508747c8a
+PR89 R1 2d1570c446b3a1b59589dc82d73d8b932fd24cc0と同一本体。Linux x86_64、PR88 tools/godot/README.md の公式4.3.stable.official.77dcf97d8をGODOT_BINに設定。ヘッドレス用コピー（画像・フォント代替、既存import cache）。Python 3.11以上、assert有効、プロジェクト直下。runner da3cea368f5fa49bb4502eb63164794bbbcff917
+master 54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2
+geo a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55
+initial 0df46f9f9bf5914ff7a5558b4a828df7caf4048da9e6308306356a4865e3b8d1
+G=$(bash tools/godot/resolve_godot43.sh --check) || exit 1
+"$G" --version
+d=$(mktemp -d)
+q=others/tests/gom_c02c_mr5b2d_logistics_evaluation
+old=others/tests/gom_c02c_mr5b2c_relay_profit
+trial91() {
+ XDG_DATA_HOME="$d/$1-data" XDG_CONFIG_HOME="$d/$1-conf" XDG_CACHE_HOME="$d/$1-cache" "$G" --headless --script "${2}_run.gd" -- "$d/$1.jsonl" "$3" --mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c="$4" --mr5bb=background_v1 --mr5bb-factor=0.025
+}
+trial91 old91 "$old" 8 floor_v1
+trial91 short91 "$q" 8 floor_v1
+python3 -B "${q}_check.py" "$d"
+# 既存PR89原本をd/pB.jsonl, d/pC.jsonlに用意。無い場合のみ旧runner・同条件21日で照合用を作る。
+test -s "$d/pB.jsonl" || trial91 pB "$old" 21 guard_v1
+test -s "$d/pC.jsonl" || trial91 pC "$old" 21 floor_v1
+trial91 B91 "$q" 60 guard_v1
+python3 -B "${q}_report.py" "$d" B "${q}_B"
+trial91 C91 "$q" 60 floor_v1
+python3 -B "${q}_report.py" "$d" C "${q}_C"
+実行は条件ごとに終了0とautonomy PASS 179確認。試験時計はPython monotonic、timeout 1200、resource.RUSAGE_CHILDREN最大RSS KiB。ログとJSONLは非登録。B/Cの実測値と原本SHA256はwork_progress末尾。原本に時間・sessionを含み別runのhash一致は要求しない。
+A02旧/詳細 8日 Day119→127 どちらもexit0・次197902706。秒 RSS KiB bytes SHA256
+旧 21.146 312208 3121419 77f0567184ab2314362e6fcc615be58864535d11c92769bdcd4e90e3e1610298
+新 31.752 376216 19873897 f259f5b7802e366ec97e985884c3908ab844654494dcd40cb5a37695ef269be8
+除外 session/us/usec/usec_search/usec_quote/match_usec、追加schema/homes/detail。既存21日原本は前工程記載hash、親bidをR1上限に正規化。新schema1=旧2c+home、detail.classes/industry/public/elapsed。実測は観測有り。通常画面の速度ではない。
+python3 -B "${q}_compare.py" "$q"  # B/C明細の突合・比較表生成

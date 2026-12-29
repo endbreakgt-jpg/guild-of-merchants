@@ -1,0 +1,35 @@
+MR-5b-2a / Linux Godot 4.3.stable.official.77dcf97d8、Python3（-O不可）
+リポジトリ直下、インポート済、実行ごとに新規XDG。順番に実行。assert停止・SCRIPT ERROR・完走印欠落は失敗。
+d=$(mktemp -d)
+q=others/tests/gom_c02c_mr5b2a_relay_foundation
+s=$(git rev-parse HEAD)
+run() {
+    n=$1
+    shift
+    XDG_DATA_HOME=$d/$n-xdg XDG_CONFIG_HOME=$d/$n-conf XDG_CACHE_HOME=$d/$n-cache godot --headless --script "$@" >"$d/$n.log" 2>&1
+    cat "$d/$n.log"
+}
+run cases2 ${q}_cases.gd -- --mr5b2a=relay_v1
+run short2 ${q}_short.gd -- --mr5b2a=relay_v1
+for n in normal delay fast; do
+    run "$n" ${q}_run.gd -- "$d/$n.jsonl" --mr5bb=background_v1 --mr5bb-factor=0.025 --mr5b2a=relay_v1 "$n"
+done
+python3 -B ${q}_check.py "$d"
+diff ${q}_events.csv "$d/events.csv"
+run ale others/tests/gom_c02c_mr5bbb2_demand_shock_zero.gd -- --mr5bbb2=ale_v1 --mr5bb-factor=0.025
+run cargo others/tests/gom_c02c_mr5bbb1_road_shock_cargo.gd -- --mr5bb-factor=0.025
+run direct others/tests/gom_c02c_mr5b1_carrier_atomic.gd
+run trade others/tests/gom_c02c_mr4_player_trade_cases.gd
+run bg others/tests/gom_c02c_mr5bb_background_cases.gd
+for n in A D; do
+ run "$n" others/tests/gom_c02c_mr5ap_performance_run.gd -- "$n" 10 "$d/$n.jsonl" "$s"
+done
+for n in DL DLB base empty; do
+ args=()
+ if [ "$n" != DL ]; then args+=(--mr5bb=background_v1); fi
+ if [ "$n" = base ] || [ "$n" = empty ]; then args+=(--mr5bb-factor=0.025); fi
+ if [ "$n" = empty ]; then args+=(--mr5b2a=relay_v1); fi
+ run "$n" others/tests/gom_c02c_mr5b1_carrier_run.gd -- fastD 8 "$d/$n.jsonl" "$s" "${args[@]}"
+done
+python3 -B ${q}_regression.py "$d" "$perf" "$ale"
+# perfはMR5a+ new-A.jsonl/new-D.jsonl、aleはPR84 DL.jsonl/DLB.jsonl/S0.jsonl保管先。旧原本はGit対象外で別途必要。実時間・環境・SHA入りファイルはバイト同一を要求せず状態列で判定。

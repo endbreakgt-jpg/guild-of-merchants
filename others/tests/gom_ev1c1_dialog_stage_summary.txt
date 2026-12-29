@@ -1,0 +1,83 @@
+Guild of Merchants / EV-1c-1「会話ステージ拡張（左右立ち絵・背景）」検証結果サマリー
+2026-12-18
+
+ブランチ: docs/ev1c1-dialog-stage-20261218
+基準 main: 8810f835bb85afd7b7aa79d0854e7e81e76e4fd2
+PR: #90 (https://github.com/endbreakgt-jpg/guild-of-merchants/pull/90)
+仕様書: others/specs/gom_ev1c1_dialog_stage_spec_2026-12-18.txt
+検証手順書: others/tests/gom_ev1c1_dialog_stage_test_2026-12-18.txt
+再現手順書: others/tests/gom_ev1c1_dialog_stage_reproduce.md
+
+1. 検証環境
+- OS: Linux (Ubuntu 24.04)
+- Godot: 4.3.stable.official.77dcf97d8 (`tools/godot/resolve_godot43.sh` 解決先 `/home/antigravity/.local/share/godot/4.3-stable/Godot_v4.3-stable_linux.x86_64`)
+- GUI 実行環境: Xvfb (`1920x1080x24` / `1280x720x24`) + OpenGL3 (`Mesa - llvmpipe (LLVM 20.1.2, 256 bits)`) + `--audio-driver Dummy` + `xdotool` 実操作 + `PIL` (`x11_cap.py`) スクリーンショット取得
+
+2. 検証ID別結果一覧（OK / NG / 未実施 / 対象外）
+
+[A. 準備・境界 (U0)]
+- A-01: OK
+  - 最新 main (8810f835bb85afd7b7aa79d0854e7e81e76e4fd2 / PR #85 merge済み)、作業ブランチ docs/ev1c1-dialog-stage-20261218、PR #90 head、origin、並行PR #89 (`mr4_*`/`mr5b*`/`gom_*mr5b2c*`) との変更領域非重複、および Godot 4.3.stable.official.77dcf97d8 を確認。
+- A-02: OK
+  - 既存 EV-1a / EV-1b ベースライン回帰（18/18, 12/12）および基準旧カタログ SHA-256 digest を測定・固定。
+  - ev1a_events.json digest: 87eed7ed6e113b8ee58ab440b215804e6fd34e40daef7bf42a24e8283e64cdf0
+  - ev1b_presentation_fixture.json digest: 41336bbcf13adce6a801576f23766f3401cf0fc24d0b5fa6b0b22299fd160386
+  - 全件 `--editor --import` は既知 300 秒タイムアウト制約のため再実行しない（F-02 と整合）。
+
+[B. カタログ・CSV (U1: scripts/events/tests/ev1c1_test.gd)]
+- B-01: OK — 旧5列 CSV 行辞書のキー限定 (`seq/speaker/text/portrait`)・空白セル保持・旧カタログ 2 件の digest 基準一致・旧 fixture 無改変を確認。
+- B-02: OK — 新9列 (`id,seq,speaker,text,portrait,portrait_left,portrait_right,active_side,background`) の UTF-8 BOM/LF/CRLF・日本語・引用符内カンマ/`""` エスケープ・同一カタログ内 5列/9列混在・物理行順と異なる `seq` 昇順解決・各 ID 独立初期化・空欄保持・`CLEAR` 消去・行単位 `active_side`・旧 `portrait` 左補助適用と `portrait_left` 明示優先（パス/`CLEAR`）を確認。
+- B-03: OK — 不正ヘッダー・列数過不足・同一/異ファイル ID+seq 重複・負 `seq`・空 `text`・`speaker=DEV`・不正引用・外部/絶対/`user://`/`..`/`.`/`//`/`\`/制御文字/先頭末尾空白/非画像拡張子パス・`portrait` への `CLEAR`・大文字/空白含む不正 `active_side`・空枠への `left`/`right` 指定・`label_dialog_id` 拡張4列非空をすべて部分採用せず拒否。形式正常な未存在画像パスのみロード受理・進行拒否後の安全な未読込扱いを確認。
+- B-04: OK — `stage` の前後往復表示一貫性、`Runner.get_view()` 返却辞書改変の非伝播、`stage` 列内容変更による `catalog_digest` 変化と旧チェックポイント復元拒否を確認。
+
+[C. 実表示・副作用 (U2: scripts/events/tests/ev1c1_test.gd, 実 EventPresentation ノード使用)]
+- C-01: OK — 旧5列 `EventPresentation` 表示（実在 `guide.png`・未存在旧フォールバック・次行空による非表示・旧 snapshot キー・`portrait_warning` 互換）に加え、`res://icon.svg`（SVG）および `res://data/events/fixtures/ev1c1/art/test_gradient.tres`（`GradientTexture2D`）が旧5列カタログ/`EventPresentation` 双方で警告なく読み込まれ、非 `Texture2D` リソース（`.gd`）は C++ エラーなしで `not_texture2d` フォールバックすることを確認。新→旧→新切替時の残像ゼロを確認。
+- C-02: OK — 背景 (`STRETCH_KEEP_ASPECT_COVERED` + 中央クロップ)・左右透過立ち絵 (`LeftSlot` 0..0.485 / `RightSlot` 0.515..1.0、contain・非拡大・下辺揃え、空き枠透明)・`active_side=left/right/none/left` 実ノード `modulate`（通常 `Color(1,1,1,1)` / 減光 `Color(0.60,0.60,0.60,1)`）・画像維持/差替/片方退場/`CLEAR`/背景なし/画像なし/地の文・旧 `portrait` 二重描画なしを確認。
+- C-03: OK — 未存在画像・ヘッダ不正偽 PNG (`broken_fake_image.png`) を左右・背景各枠および同時欠損で再現し、前回画像消去・中立フォールバック表示・通常背景維持・`stage_image_warning(slot, path, reason)` 発行と同一状態再表示時の重複抑止・C++ エラー非発生（実ファイル非画像は `ResourceLoader` 回避で `not_texture2d` 返却）を確認。さらに `LeftFallback`/`RightFallback`/`LeftSlot`/`RightSlot` 実ノード矩形を直接検証し、リサイズ前後を通じて定寸コンパクト配置（縦 <= 150px）・左右サイズ完全一致・左右 Y 座標一致 (`|ΔY| <= 1.0px`)・スロット内包・ラベル非はみ出しを確認。
+- C-04: OK — 連続表示/再表示/行スキップ/リサイズ/画像消去前後で `Runner.export_state()`・`Mock.export_state()`・RNG・採番・入力辞書が不変であり、未確定段階での結果文/結果画像/効果非露出を確認。
+- C-05: OK — `clear_presentation()`・`idle`・`completed`・`effect_pending`・行なし・未知 `phase`・模擬効果拒否時に全ステージ背景/立ち絵/色調変調を即座リセットし、拒否時は成功結果素材を出さず拒否理由・`"適用なし"`・閉じるボタンが動作することを確認。
+
+[D. Event Lab 統合・復元 (U3: scripts/events/tests/ev1c1_test.gd)]
+- D-01: OK — 第3プリセット（`res://data/events/fixtures/ev1c1/ev1c1_stage_fixture.json`）を含む3種プリセット切替・手入力・初期化・強制発生、`intro -> choice -> result -> completed`、`NONE`・選択あり/なし・結果のみ・模擬成功/拒否・7種効果と長文の表示操作を確認。
+- D-02: OK — `intro` 中間行・`choice`・`result` 中間/最終行・`idle`・`completed` を実 `EventLabController` チェックポイントへ保存→`JSON` 往復→新規セッション・別表示経由で復元し、行/画像パス/texture/fallback/`modulate`/話者/本文/選択肢/効果/ボタンの一致、同 seed 同結果再現、結果復元時の効果再適用なし、別カタログ/`digest`・不正行/フォーム復元拒否時の既存状態完全保持を確認。EV-1b R-01〜R-03a は無改変再実行。
+- D-03: OK — 暗幕/立ち絵/背景/ESC キー入力で無償キャンセル・行進行しないこと、ボタン連打/キー長押し/同一フレーム重複発火ガード、進行中ロックおよび保存動作、既存シグナル干渉なしを確認。
+
+[E. GUI 実操作 (U4 + EV-1c-1-R1 補完: Xvfb + OpenGL3)]
+- E-01 (1920x1080 実操作): OK
+  - `res://scenes/event_lab/event_lab.tscn --resolution 1920x1080` で実操作検証。第3プリセット選択、初期化、`EVT_EV1C1_STAGE_SHOWCASE` 強制発生、全6行の左右発言切替 (`left -> left -> right -> left+bg差替+right CLEAR -> none 地の文 -> 両登場 right`)、選択肢選択 (`ch_full_effects`)、結果2行（全7種効果一覧 + 背景 `CLEAR`）、および結果効果欄/右実行ログのホイールスクロール操作を実操作し、本文・選択肢・全7種効果リスト・操作ボタン・左右立ち絵の比率・重なり・欠けがないことを目視確認。
+  - 証跡:
+    - `others/tests/gom_ev1c1_dialog_stage_evidence/e01_1920_left_active.png` (1920x1080)
+    - `others/tests/gom_ev1c1_dialog_stage_evidence/e01_1920_right_active.png` (1920x1080)
+    - `others/tests/gom_ev1c1_dialog_stage_evidence/e01_1920_result_7effects.png` (1920x1080)
+- E-02 (1280x720 実操作 + 動的リサイズ): OK
+  - `--resolution 1280x720` 起動での全進行完走（左右発言強調・選択肢・全7種効果結果画面）に加え、`1920x1080` 実行中ウィンドウ（`EVT_EV1C1_STAGE_SHOWCASE` 表示中）を `xdotool windowsize` で `1280x720` へ動的リサイズ→長文 (`seq=30`) への進行と本文マウスホイールスクロール→`1920x1080` へ再リサイズ→選択肢・全7種効果完了まで実操作し、最小解像度・リサイズ前後とも欠けやパネル外はみ出しがないことを目視確認。
+  - 証跡:
+    - `others/tests/gom_ev1c1_dialog_stage_evidence/e02_1280x720_left_active.png` (1280x720)
+    - `others/tests/gom_ev1c1_dialog_stage_evidence/e02_1280x720_live_resize.png` (1280x720: 動的リサイズ直後・長文表示)
+    - `others/tests/gom_ev1c1_dialog_stage_evidence/e02_1280x720_result_7effects.png` (1280x720)
+- E-03 (復元・模擬拒否・欠損揃い枠・旧カタログ切替 実操作): OK
+  - `intro_pending line=3`・`choice_pending`（効果なし選択後の巻戻し）・`result_pending line=1`（完了後の巻戻しで模擬適用件数=1のまま二重加算なし）の3種チェックポイント復元を実操作ボタンで検証。
+  - 「模擬効果を一括拒否する」ON → `EVT_EV1C1_STAGE_SHOWCASE` 選択後に `"効果を適用できませんでした（試験）"`・`理由: mock_rejected`・`"適用なし"`・ステージクリア表示を実操作確認。
+  - `EVT_EV1C1_STAGE_SOLO_MISSING` で左右同寸法・同Y座標のコンパクト欠損フォールバック枠と `STAGE WARN [background/left/right]` ログ・右ログスクロール・進行継続を確認。
+  - 左パネルから `ev1a_events.json` プリセットへ戻して初期化し、残像およびエラーがないことを確認。
+  - 証跡:
+    - `others/tests/gom_ev1c1_dialog_stage_evidence/e03_1920_result_restored.png` (1920x1080: result復元＋choice復元ログ＋模擬適用件数不変)
+    - `others/tests/gom_ev1c1_dialog_stage_evidence/e03_1920_mock_reject.png` (1920x1080: 模擬拒否・ステージクリア)
+    - `others/tests/gom_ev1c1_dialog_stage_evidence/e03_1920_missing_and_restore.png` (1920x1080: 左右Y・寸法一致フォールバック枠＋欠損警告)
+- Windows 実機 GUI 確認: 未実施（仕様書 E-03 に従い責任者試遊待ち）。
+
+[F. 回帰・インポート・監査 (U4)]
+- F-01 (ヘッドレス全自動試験): OK
+  - `"$G" --headless --path . --script res://scripts/events/tests/ev1c1_test.gd` -> ALL 12/12 CASES PASSED (EXIT=0, SCRIPT ERROR=0)
+  - `"$G" --headless --path . --script res://scripts/events/tests/ev1b_test.gd` -> ALL 12/12 CASES PASSED (EXIT=0, SCRIPT ERROR=0, 無改変)
+  - `"$G" --headless --path . --script res://scripts/events/tests/ev1a_test.gd` -> ALL 18/18 CASES PASSED (EXIT=0, SCRIPT ERROR=0, 無改変)
+- F-02 (CSV import / `.translation` / 安全読込): OK（全件 import は対象外）
+  - `data/events/fixtures/ev1c1/dialogs/*.csv.import` はすべて `importer="keep"`。`find data/events -name '*.translation'` は 0 件。実行時ヘッダ検査付き安全読込により `.godot/imported/` 不在環境でも無エラーで動作。全件 `--editor --import` は既知 300s タイムアウト制約のため対象外。
+- F-03 (変更範囲監査・文書化): OK
+  - 許可範囲外ファイル（EV-1a 既存コード/fixture/テスト、EV-1b テスト、`data/dialogs.csv`、`ui/`、`scripts/world.gd`、`project.godot`、`others/引継.txt`）の変更ゼロ、`git diff --check` エラーゼロ、並行 PR #89 とのファイル重複ゼロ。
+  - 経済長期試験・本編会話接続（EV-1c-2）・EV-2: 対象外（未着手、main 未マージ）。
+
+3. EV-1c-2 / 本編移行向け申し送り事項
+- `data/dialogs.csv`（既存本編会話テーブル）の移行時には、`speaker == "DEV"` を含む行の扱い（EV-1a/1c-1 イベントカタログでは仕様により意図的拒否）と、9列化時の `seq` 昇順解決方針（各 `id` 単位独立・空欄保持・`CLEAR` 消去）を事前確定すること。
+- `ui/Dialog.gd` への本ステージ表示部品（`EventPresentation` または共通ステージ層）接続・ESC 抑止ポリシー切替（本編通常会話 vs イベント会話）・本編専用立ち絵アセット配置は EV-1c-2 詳細設計後に実施すること。
+- 本番 `.import` 生成が必要な運用段階では Windows 環境または分割インポートで Texture2D `.import` を整備すること（現行 Event Lab 層は `.import` 未生成 PNG も `Image.load_from_file()` で安全表示可能）。

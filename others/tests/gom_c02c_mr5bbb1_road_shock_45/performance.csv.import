@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://4dog7s77wg8e"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5bbb1_road_shock_45/performance.period.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/performance.n.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/performance.median.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/performance.p95.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/performance.max.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/performance.scans.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/performance.projected.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5bbb1_road_shock_45/performance.csv"
+dest_files=["res://others/tests/gom_c02c_mr5bbb1_road_shock_45/performance.period.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/performance.n.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/performance.median.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/performance.p95.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/performance.max.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/performance.scans.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/performance.projected.translation"]
+
+[params]
+
+compress=true
+delimiter=0

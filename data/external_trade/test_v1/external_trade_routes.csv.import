@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b4pqag6gobgad"
+
+[deps]
+
+files=["res://data/external_trade/test_v1/external_trade_routes.city.translation", "res://data/external_trade/test_v1/external_trade_routes.market.translation", "res://data/external_trade/test_v1/external_trade_routes.transport.translation", "res://data/external_trade/test_v1/external_trade_routes.enabled.translation", "res://data/external_trade/test_v1/external_trade_routes.period.translation", "res://data/external_trade/test_v1/external_trade_routes.phase.translation", "res://data/external_trade/test_v1/external_trade_routes.capacity.translation", "res://data/external_trade/test_v1/external_trade_routes.priority.translation", "res://data/external_trade/test_v1/external_trade_routes.note.translation"]
+
+source_file="res://data/external_trade/test_v1/external_trade_routes.csv"
+dest_files=["res://data/external_trade/test_v1/external_trade_routes.city.translation", "res://data/external_trade/test_v1/external_trade_routes.market.translation", "res://data/external_trade/test_v1/external_trade_routes.transport.translation", "res://data/external_trade/test_v1/external_trade_routes.enabled.translation", "res://data/external_trade/test_v1/external_trade_routes.period.translation", "res://data/external_trade/test_v1/external_trade_routes.phase.translation", "res://data/external_trade/test_v1/external_trade_routes.capacity.translation", "res://data/external_trade/test_v1/external_trade_routes.priority.translation", "res://data/external_trade/test_v1/external_trade_routes.note.translation"]
+
+[params]
+
+compress=true
+delimiter=0

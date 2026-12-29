@@ -1,0 +1,10 @@
+run,account_error,world_error,product_error,market_error,buffer_error,backlog_error
+S0R0long,9.1E-11,9.820E-11,1.107E-11,,,
+BR0long,9.3E-11,9.826E-11,9.98E-12,,,
+S0R1,1E-10,1.4142E-10,1.142E-11,,,
+BR1,9.1E-11,9.154E-11,1.074E-11,,,
+S0R2,8.6E-11,9.130E-11,1.102E-11,,,
+BR2,9.32E-11,1.1196E-10,1.10E-11,,,
+BR3,9.6E-11,1.0157E-10,1.062E-11,,,
+BR2full360,1.03E-11,4.800E-11,9.78E-12,1E-12,4E-13,1E-14
+BR1long,1E-10,1.3938E-10,9.19E-11,,,

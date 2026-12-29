@@ -1,0 +1,55 @@
+ET-3a　2026-12-23　基準main 6cd0d8b88efad9cabf52111ca08c78de302c403c
+ブランチ tools/et3a-economy-audit-20261223 / PR #110 / 開始head 8c4e0c879f30e30ce58ef15278bf3c165271a508
+仕様 others/specs/gom_et3a_economy_audit_spec_2026-12-23.txt
+検証 others/tests/gom_et3a_economy_audit_test_2026-12-23.txt
+U0 既存監査対応と入力例 / U1 CLI / U2 回帰比較 / U3 独立検算 / U4 回帰・提出
+各Uで対象SHA、完了・未達、結果位置、再開点を更新。全工程Godot起動0、更新0。
+#106の実原本接続・実一致確認はET-3b。原本の保持状況と同一環境での照合可否を引き渡す。
+
+[完了] U0 基準確認・既存監査対応整理・最小入力例と期待値固定（開始SHA 8c4e0c879f30e30ce58ef15278bf3c165271a508 / Godot起動0・更新0）
+- 環境・基準確認: Linux Ubuntu 24.04 x86_64 / Python 3.12.16（標準ライブラリのみ）。基準 `origin/main` `6cd0d8b88efad9cabf52111ca08c78de302c403c`（#107/#109統合済）確認。既存ET-1/ET-2単体試験 **34/34 OK (13.780s)** 無改変確認。#106 `caa6eee2e1ca744f066664887da3887dfe4d6d4f` の検証票U2〜U4は参照のみ（取り込みなし）。
+- 5a/5c/5d 対応と不足列整理（詳細: `tools/economy_test_lab/README.md`）:
+  - 5a (`accounts`/`physical`/`ledger`/`compare`)・5c (`Escrow.step`/`immediate`)・5d (`infra_queue_audit.py` `read`/`replay`/`verify`) とET-3a中間表現（日次状態＋次RNG、期首・期末残高、取引イベント、予約、預託・決済明細、元ファイル相対パス＋行番号）を対応付け。
+  - 不足列を確認: ①既存5a/5c/5d JSONLは末尾 `footer.rng` のみで各日行の非消費 `next_rng` が未出力、②背景 `bg` 取引に明示的 `escrow_id`/`settlement_id`/`delivery_id`（分納識別）列がない、③予約のイベント履歴列（`reserve`/`release`）がスナップショット（`receipts`/`protected`）から分離されていない、④#106固有の出荷元キー別容量台帳は5d `shipment.ticks` に未収録。
+- 最小入力例と独立期待値の事前固定:
+  - `tools/economy_test_lab/examples/et3a_audit_minimal.json` および `examples/fixtures/et3a_minimal/*`（8更新: Day119初期 A現金100/在庫10・B現金20 → Day120 A在庫7/輸送中3・B現金14/預託6/予約3 → Day121〜127 A現金106/在庫7・B現金14/在庫3/預託0/予約0、C01次RNG `197902701..197902708`）。
+  - 定数・スキーマ定義: `tools/economy_test_lab/audit/__init__.py`, `tools/economy_test_lab/audit/constants.py`。
+
+[完了] U1 計画検証・入出力隔離・公開CLI `audit` とU1異常系検証（直前SHA 0e287b5 / Godot起動0・更新0）
+- 実装: `tools/economy_test_lab/cli.py`（`audit` サブコマンド、v1/v2との相互誤投入拒否）、`audit/models.py`、`audit/plan.py`、`audit/io_strict.py`、`audit/c01_compare.py`、`audit/c02_reconcile.py`、`audit/engine.py`。
+- U1検証（`TestU1CliAndIsolation` 3試験・多数サブケース全OK）:
+  - 公開CLI: 日本語・空白パス、別cwdからの相対参照（`--plan`/`--out`/`input_dir`/`artifacts.*.path`）、正常例 `exit=0`、`stdout` 単一厳密JSON、`summary.txt<=80`行、絶対パス非露出、元ツリー完全不変。
+  - 形式不正(`exit=2`): JSON/JSONL重複キー、CSV重複見出し、`bool`日数（計画/JSONL/CSV）、`NaN`（計画/JSONL/CSV）、未知キー・未知CSV列（黙殺禁止）、`data_class="real_data"` の模擬認定拒否、パス逸脱（`..`/絶対パス/`\`）、入力と出力の同一/親子・リポジトリ内出力・シンボリックリンク（中間経路含む）・既存結果上書き（`mkdir`/ロック取得前に拒否し元ツリー完全不変）。
+  - 証拠不足(`exit=3`): 原本ファイル欠落・SHA-256不一致（`stdout` 単一厳密JSON・元ツリー不変）。
+
+[完了] U2 C01模擬 全日状態・次乱数比較および計測比較検証（直前SHA 42f215e / Godot起動0・更新0）
+- 実装・検証（`audit/c01_compare.py`, `TestU2C01FullDayComparison` 全OK）:
+  - `legacy_vs_disabled_120d`（Day119起点・120更新 Day120..239）と8更新計測比較（`instrumentation_on_off_8d` および `detail_off_8d`）をそれぞれ独立検査し、事前登録済み時刻/detail除外差のみで `exit=0`。
+  - 途中不一致後の再収束: Day150のみ在庫差（翌日復帰）＋Day151のみ次RNG差（翌日復帰）・Day239終端digest/rng完全一致ケースで `c01_footer=OK` でも `exit=1`、初差 `day=150`（`state.stocks.RE0001.PR001`）と失敗両検査 `["c01_daily_state", "c01_daily_rng"]`（各ファイル・行番号付き）を特定。
+  - 個別異常検出: 乱数差のみ(Day160)、欠日(Day140)、重複日(Day145)、逆順(Day149→148)、未知状態フィールド差(`state.untracked_new_subsystem.hidden_flag`, Day135)を全て `exit=1` で個別特定。
+  - 全日比較成功禁止: seed違い（計画不一致=`exit=2`、原本header不一致=`exit=1`）および終端のみ資料（`trace_granularity="terminal_only"` → `c01_daily_state`/`c01_daily_rng` が `未実施` で `exit=3`）を確認。
+
+[完了] U3 C02模擬 独立残高・預託・予約・決済検算と変異検証（直前SHA 22da0fd / Godot起動0・更新0）
+- 実装・検証（`audit/c02_reconcile.py`, `TestU3C02IndependentReconciliation` 全OK）:
+  - 基本例（Day119初期 A現金100/在庫10・B現金20 → Day120 3個出荷・6預託・3予約でA在庫7/輸送中3・B現金14/預託6/予約3 → Day121全着でA現金106/在庫7・B現金14/預託0/在庫3/予約0）: 全4検査OK・`exit=0`。
+  - 別例（分納2回 `DL1`/`DL2`、中継辺通過 `relay_pass` 非再出荷/非納品、売手予約 `RES_S1` の非現物加算と解除、期末未着2個・残預託4G・残予約2の繰越）: 全4検査OK・`exit=0`。
+  - 個別変異（変異後に計画SHA-256を再計算し、ファイルhash照合を通過させた上で検算本体で検出確認）:
+    - 明細欠落(`TX121_1`削除) → `exit=1` (`c02_stock_transit:baseline`, day=121, owner=A)
+    - 重複決済(`DL1`への2重 `settle`) → `exit=1` (`c02_settlement_uniqueness:baseline`, day=121, delivery_id=DL1)
+    - 所有者間相殺誤り（現金 A+5/B-5 総額120G維持・在庫 A+1/B-1 総量10維持） → 各 `exit=1` (`c02_cash_escrow:baseline` / `c02_stock_transit:baseline`, day=121, owner=A)
+    - 輸送中消失（Day120 A `in_transit` 3→0） → `exit=1` (`c02_stock_transit:baseline`, day=120, owner=A)
+    - 予約残留（全着後Day121に `RES1` 未解除） → `exit=1` (`c02_reservations:baseline`, day=121, reservation_id=RES1)
+    - 必須資料一式欠落（`settlements` 欠落） → `exit=3` (`c02_cash_escrow:baseline`/`c02_settlement_uniqueness:baseline` が `未実施`)
+
+[完了] U4 最終回帰・再現性確認・提出資料整備（実装SHA d76e6665eb0e37287d2ed69364f471e0df31b304 / Godot起動0・更新0）
+- 全自動試験: `python3 -B -m unittest discover -s tools/economy_test_lab/tests -v` → **42/42 OK (29.038s)**（ET-1既存21件無改変＋ET-2既存13件無改変＋ET-3a新規8件）。
+- 別出力先再分析一致: `TestU4DeterminismAndAuditHygiene`（OK例・Day150/151再収束NG例）および同梱最小例CLI 2回実行（`31.42ms` / `31.11ms`, 入力 `15,213B`, 出力 `24,035B`, `summary.txt` `39行`）で判定・初差・`checks.json` 完全一致、元ツリー不変を確認。
+- 衛生・境界: `audit/*.py` の禁止importなし、`git diff --check` クリーン、変更は許可範囲（`tools/economy_test_lab/` と `others/tests/gom_et3a_*`）に厳密限定。
+- 成果物: `others/tests/gom_et3a_summary.txt`（<=80行）, `others/tests/gom_et3a_checks.txt`, `others/tests/gom_et3a_reproduce.txt`, `others/tests/gom_et3a_work_progress.txt`, `tools/economy_test_lab/README.md`。
+- 未達・申し送り: 実案件(#106)原本接続・T2/既存監査との実照合は **ET-3b** 対象（今回未実施）。3a合格は実案件C01〜C03の保証を含まない。
+
+[完了] R1 レビュー指摘2件修正・公開CLI回帰（対象 37e1fc2 / 修正実装SHA a9c41dee05f1d04e6d34d0cc050d8413742eadae / Godot起動0・更新0）
+- 1. 出荷紐づき予約の買手/売手 `owner` 照合: `audit/c02_reconcile.py` で `buyer_order` は `sh["buyer"]`、`seller_stock` は `sh["seller"]` と `rv.owner` を照合（`reserve_shipment_owner_mismatch`）。`rv_issues` ソートで予約イベント根本原因を同日残高差より先頭へ配置。
+- 2. 解除行 `release` の `shipment_id` 突合: `audit/c02_reconcile.py` で任意列 `rv.shipment_id` 非空時に出荷存在・商品・買手/売手・予約元 `rs["shipment_id"]`・納品 `dl["shipment_id"]` を突合（未存在 `SH999`・別出荷 `SH2` を各 `exit=1` 検出、空欄時は既存仕様維持）。
+- 回帰: 公開CLI回帰 `TestET3aR1Fixes` 2件追加。`unittest` **44/44 OK (32.108s)**（既存42件・正常分納維持）。
+- 次: R1 再レビュー待ち（PR #110、ET-3b/#106未着手、`main` 未マージ）。

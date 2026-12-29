@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://cc8qk6lgr4er1"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5b1_carrier_120/trips.day.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.id.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.actor.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.src.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.dst.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.eta.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.jobs.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.load.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.fee.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.reward.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.goods.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.buy.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.sell.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.fulfilled.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5b1_carrier_120/trips.csv"
+dest_files=["res://others/tests/gom_c02c_mr5b1_carrier_120/trips.day.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.id.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.actor.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.src.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.dst.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.eta.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.jobs.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.load.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.fee.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.reward.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.goods.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.buy.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.sell.translation", "res://others/tests/gom_c02c_mr5b1_carrier_120/trips.fulfilled.translation"]
+
+[params]
+
+compress=true
+delimiter=0

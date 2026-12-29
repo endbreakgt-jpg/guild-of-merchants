@@ -1,0 +1,22 @@
+EV-1b「Event Lab・独立イベントUI」作業進捗
+作業ブランチ: docs/ev1b-event-lab-20261215
+PR: #85 (https://github.com/endbreakgt-jpg/guild-of-merchants/pull/85)
+
+[完了] U0: 仕様書・EV-1a公開API・既存会話UI調査と境界確認
+[完了] U1: 独立EventPresentation UI・効果フォーマッタ・表示専用fixture実装 (B-01〜B-02)
+[完了] U2: EventLabController（状態機械・模擬拒否・任意Context・乱数隔離）実装 (C-01〜C-04, D-01〜D-02)
+[完了] U3: Event Lab 3ペイン画面・チェックポイント・ログ・ネタバレ診断実装 (D-03)
+[完了] U4: 初回検証（ev1b_test 9/9, ev1a_test 18/18, GUI起動/基本操作キャプチャ）
+[完了] レビュー指摘対応 (R-01〜R-04):
+  - R-01: restore_checkpoint における Runner/MockAdapter 整合・状態別記録・採番・seed・カタログ検証を追加・試験
+  - R-02: UI入力同期エラー時の抽選/強制発生/プリセット/idle時保存抑止および進行中保存を修正・試験
+  - R-03: form 13キー・型・任意構造検証および空 form 代替禁止を実装・試験
+  - R-04: Xvfb実GUIにて不足シナリオ（祭りなし強制拒否・自動報告・護衛なし1択+Return進行・チェックポイント復元）を追加検証し、実施/未実施を分離記録
+[完了] 最終追加修正 (R-02a・R-03a):
+  - R-02a: save_checkpoint() にフォーム構造・入力値検証を追加し、不正値保存時にエラー表示・前チェックポイント保持・状態不変・正常復元および進行中保存を維持
+  - R-03a: restore_checkpoint() で validate_form_structure(meta["form"]) を事前実行し、form=null の代替検証を禁止・状態不変を検証
+  - 最終回帰確認: ev1b_test.gd ALL 12/12 PASSED (EXIT=0) / ev1a_test.gd ALL 18/18 PASSED (EXIT=0)
+
+残課題・対象外:
+- Windows 実機確認（F-01）: 未実施（責任者環境で別途実施）
+- 全件インポート（300秒タイムアウト）・長期経済試験・EV-2着手: 対象外・禁止事項遵守

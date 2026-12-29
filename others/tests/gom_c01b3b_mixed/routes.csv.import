@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://tj3mpxjv5fxq"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3b_mixed/routes.finance.translation", "res://others/tests/gom_c01b3b_mixed/routes.days.translation", "res://others/tests/gom_c01b3b_mixed/routes.source.translation", "res://others/tests/gom_c01b3b_mixed/routes.destination.translation", "res://others/tests/gom_c01b3b_mixed/routes.moves.translation", "res://others/tests/gom_c01b3b_mixed/routes.jobs.translation", "res://others/tests/gom_c01b3b_mixed/routes.cap.translation"]
+
+source_file="res://others/tests/gom_c01b3b_mixed/routes.csv"
+dest_files=["res://others/tests/gom_c01b3b_mixed/routes.finance.translation", "res://others/tests/gom_c01b3b_mixed/routes.days.translation", "res://others/tests/gom_c01b3b_mixed/routes.source.translation", "res://others/tests/gom_c01b3b_mixed/routes.destination.translation", "res://others/tests/gom_c01b3b_mixed/routes.moves.translation", "res://others/tests/gom_c01b3b_mixed/routes.jobs.translation", "res://others/tests/gom_c01b3b_mixed/routes.cap.translation"]
+
+[params]
+
+compress=true
+delimiter=0

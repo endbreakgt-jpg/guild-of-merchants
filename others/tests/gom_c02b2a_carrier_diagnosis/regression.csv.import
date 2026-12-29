@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bc3dt2m1xmw00"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2a_carrier_diagnosis/regression.hashes.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/regression.next.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/regression.trace.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/regression.state.translation"]
+
+source_file="res://others/tests/gom_c02b2a_carrier_diagnosis/regression.csv"
+dest_files=["res://others/tests/gom_c02b2a_carrier_diagnosis/regression.hashes.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/regression.next.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/regression.trace.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/regression.state.translation"]
+
+[params]
+
+compress=true
+delimiter=0

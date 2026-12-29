@@ -1,0 +1,23 @@
+D-3a U1 固定参照監査 / PR #61
+対象 head 0f89e6305c7217ff652355dc0fd01998c642d298、base 7ee73511db4a860395fb0fa59fbd2b133af007ec。
+全 tracked scripts/ui/scenes/project.godot/data 内の稼働テキストを対象。全4 tscn は scenes/ 内。
+python3 others/tests/gom_c02c_d3a_reference_audit.py > /tmp/gom-d3a-references.tsv
+原本ファイル/行/関数かscene節/処置案/試験ID/参照文字列を出力。基準結果は9786ヒット/93ファイル
+（単一行の複数分類あり、CSVの固定定義を含む）。検索は索引であり、以下の入口の呼出しと分岐を併せて判断する。
+
+対象・入口 | 固定参照/影響 | 処置 | 試験
+project.godot / scenes/world.tscn / world._ready | 既定scene、子Story/Dialog/HUDが親前にready | legacy維持、D-3a専用sceneで明示起動 | A-01
+world.select_economy_profile/_ready_market_trial | 裸headless、Day、finite S0、地理/資金指紋 | 既存入口維持、専用scene証明を別入口に要求 | A-01,A-05
+data/products.csv / data/economy_v1/products.csv / economy_master.gd | PR036鉄塊35G/容量2→42G/容量3、PR068宝石は旧稼働商品表に無く新100G/容量1 | 名前・価格・容量を各profileの正本から解決、PR081/held等は対象外 | A-01,A-03
+world.load_data/_normalize_targets_after_load / csv_loader.gd / master_data.gd | 旧供給、旧補完と固定rank、port/import優先PR032〜035 | 新経済カタログとD-2資金・地理を再利用、旧マスター書換なし | A-01,A-05
+world.step_one_turn/step_one_day/finalize_day/_adopt_market_day/step_land_trial_day | timer・可視ダイス・旧消費・旧価格と経済日 | sandbox専用経路でcore→land→到着、旧副作用を隔離 | A-02
+world.player_move/player_move_via/_calc_edge_travel_cost/_travel_legs | 隣接路、護衛、税・toll、到着日・積載 | 新見積と決済を陸路1脚で接続、旧護衛はoff | A-02
+world.quote_player_trade/player_buy/player_sell/_market_sale_legs / ui/trade_window.gd | 旧backlog即吸収・単日価格再計算・腐敗lot | sandbox専用市場境界、整数・実受入と同日価格不変 | A-03
+world._generate_weekly_reports/_capture_weekly_market_intel/get_weekly_market_city_bids | 当期の全市場と前週の受信情報が併存 | sandbox表示は現地と受信済情報のみ、日付・出典を明示 | A-04
+ui/game_hud.gd / ui/menu_panel.gd / scripts/map_layer.gd | Debug/Story/Save/護衛と画面選択、実MAPと都市押下 | 地図を再利用、sandboxの操作入口だけを公開 | A-01,A-04
+scripts/story.gd / data/dialogs.csv / scenes/world.tscn | DEV/TUTの旧固定価格・羊毛等の貨物/条件、演出移動 | Storyノードをsandboxに登録しない | A-01
+world._contracts_make_offer_for_city/contracts_try_auto_deliver_at/consign/_apply_player_decay | 旧契約境界決済・屋台・腐敗・定期市 | sandboxで未接続、D-3b/c | A-01,A-03
+world.save_to_slot/load_from_slot/_save_boundary_safe/_make_save_payload / save_manager.gd | 旧v2/v3とheadless checkpoint | 通常sandbox save/loadはoff、旧互換を検証 | A-01,A-05
+
+経済状態へ書き込めないことの実行検証は各実装単位で行う。台帳の検索分類は入口候補であり、
+上記の処置は本コミットの時点では実装前。

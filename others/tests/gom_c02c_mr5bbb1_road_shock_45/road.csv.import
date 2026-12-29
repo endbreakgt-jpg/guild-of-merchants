@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b6ocbmdbyagn8"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.period.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.edge.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.actor.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.departures.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.empty.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.units.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.capacity.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.travel.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.tax.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.toll.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.via4.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.slots.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.expired.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.csv"
+dest_files=["res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.period.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.edge.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.actor.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.departures.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.empty.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.units.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.capacity.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.travel.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.tax.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.toll.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.via4.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.slots.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/road.expired.translation"]
+
+[params]
+
+compress=true
+delimiter=0

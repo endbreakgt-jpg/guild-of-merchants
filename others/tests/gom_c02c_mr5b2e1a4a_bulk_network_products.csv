@@ -1,0 +1,9 @@
+product_id,name,base_price,carry_size,logistics_class,trade_channel,initial_flow,decay_review,origin,household_candidate,processing_input,processing_output,base_output,business_requirement,public_or_service_requirement,value_per_size
+PR001,丸太,10,8,B,B,A,-,D,0,1,0,1,0,0,1.25
+PR016,板材,18,4,M,G,A,-,D,0,1,1,0,1,1,4.5
+PR073,石材,5,10,B,B,A,-,D,0,0,0,1,0,1,0.5
+PR053,木炭,6,5,B,B,A,-,D,1,1,1,0,1,0,1.2
+PR052,鉄鉱石,6,6,B,B,A,-,D,0,1,0,1,0,0,1.0
+PR003,小麦,8,5,B,B,A,-,D,1,1,0,1,0,0,1.6
+PR022,大麦,8,5,B,B,A,-,D,1,1,0,1,0,0,1.6
+PR042,ライ麦,7,5,B,B,A,-,D,1,1,0,1,0,0,1.4

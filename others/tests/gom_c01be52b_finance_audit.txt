@@ -1,0 +1,33 @@
+C-01b-E5-2b 資金変異監査
+基準 main a7cbe030bcde519e1e97fc86c1ebf2ae2ea6e404。ゲームコードの差分なしで調査開始。
+対象: 全 *.gd / *.tscn、シナリオコマンド、イベント、デバッグ、マスターとSaveManager。
+検索: cash / funds / treasury / reserved_reward の代入・増減・辞書生成、set/call、
+関連する fee/tax/reward/repair/rumor/contract/stall/escort の呼び出しと最終更新を確認。
+
+関数・入口 | 現行変異 | 分類
+World.load_data / init_traders / init_player / _ensure_player_integrity | 都市funds、NPC・プレイヤーcashの初期値・欠落値 | 初期状態
+World._apply_save_payload・SaveManager.prepare | player/NPC、funds/treasury、輸送中jobを復元。互換補完あり | ロード境界
+World._plan_and_depart | NPC→未管理市場（購入）、NPC→到着都市funds（旅費合計） | 実決済
+World._arrive_and_trade | 未管理市場→NPC（gross−tax）、同市場→到着都市funds（tax） | 実決済
+World._dispatch_commission | 出荷元funds→個別job確保金 | 実決済
+World._finish_carrier_leg | 個別job確保金→NPC、積荷・jobの既存ガード。一度のみ | 実決済
+World._start_carrier_leg | 委託・空荷移動の旅費・通行料は観測値。空荷移動への報酬なし | 参考
+World.player_buy / player_sell | プレイヤー→市場仕入、市場→プレイヤーnet、都市funds税 | 実決済
+World.player_move → player_move_via | プレイヤー→辺の到着都市funds、護衛追加費→未管理 | 実決済
+World.apply_escort_offer_selection | 雇用料→出発都市funds（都市取得不可時は未管理） | 実決済
+MenuPanel._on_maint → World.pay_maintenance | プレイヤー→未管理、整備低下量による現行費用、日付進行はUI | 実決済
+MenuPanel._buy_rumor → World.pay_rumor | プレイヤー→未管理、生成前の支払、無料・生成不成立も現行順 | 実決済
+World.join_fair | プレイヤー→未管理参加費 | 実決済
+World.consign | プレイヤーの貨物を屋台へ、現金なし | 物品
+World._process_auto_sales | 未管理買い手→プレイヤー（gross−tax）、treasury税、プレイヤー→未管理手数料・日費用 | 実決済
+World.contracts_try_auto_deliver_at / _contracts_apply_result | 未管理依頼主→プレイヤー、確定前失敗時は戻し、期限切れ・不足は支払なし | 実決済
+World._tick_port_imports / 国内水運 / _external_transfer | 物品量のみを変更、旧計測とV2は参考評価 | 物品
+Worldの生産・消費・工房・劣化 | 物品量のみ。民間集約で内部活動は純増0 | 物品
+GameHUD待機 | get_stay_fee_for_current_city の存在チェックと確認文言のみ。基準Worldに当該実装・控除なし | 決済なし
+事件・移動ダイス・噂・StoryのDEV/TUT・TEST INV・シーン・デバッグ | 操作対象は貨物・市場・状態・表示等、別の現金変異なし | 決済なし
+
+補足:
+- 取引脚のnetが負の場合は方向反転。屋台の実所持金は従来の gross−tax−commission−fee を同じ順で加算し、税脚と2種類の未管理費用を記録。
+- 旧NPCの移動費控除のclampと受取側の全額加算を維持。算術・未知差分は残差で観測する。
+- 初期化とロードはセッションの外。初期／補完残高は開始スナップショット、既存セッションは成功ロード前に終了。調整額には通常取引を混ぜない。
+- 仮想会計の出荷時単価はアクティブな委託単位で一時保持。計測開始前の委託は実確保残高から支払い、仮想商品代金はpartialとして数量のみ記録。

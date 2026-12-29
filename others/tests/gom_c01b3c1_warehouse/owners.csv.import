@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bocygrbn18oqg"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3c1_warehouse/owners.owner.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.deposit.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.quantity.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.unpaid.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.daily.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.decay.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.fees.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.refund.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.closed.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.handoff.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.withdraw.translation"]
+
+source_file="res://others/tests/gom_c01b3c1_warehouse/owners.csv"
+dest_files=["res://others/tests/gom_c01b3c1_warehouse/owners.owner.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.deposit.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.quantity.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.unpaid.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.daily.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.decay.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.fees.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.refund.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.closed.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.handoff.translation", "res://others/tests/gom_c01b3c1_warehouse/owners.withdraw.translation"]
+
+[params]
+
+compress=true
+delimiter=0

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bhqmpy06r1dxq"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3c2_relay/pending_360.phase.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.source.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.hub.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.destination.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.pid.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.qty.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.goods.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.reward.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.reason.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.wait.translation"]
+
+source_file="res://others/tests/gom_c01b3c2_relay/pending_360.csv"
+dest_files=["res://others/tests/gom_c01b3c2_relay/pending_360.phase.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.source.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.hub.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.destination.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.pid.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.qty.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.goods.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.reward.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.reason.translation", "res://others/tests/gom_c01b3c2_relay/pending_360.wait.translation"]
+
+[params]
+
+compress=true
+delimiter=0

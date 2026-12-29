@@ -1,0 +1,54 @@
+Guild of Merchants / ET-1 経済試験の計画・既存CSV再分析・比較・出力
+2026-12-23　設計承認済み。実装・検証担当 Antigravity。統合は制作責任者。
+基準main 7f06935e68c31c13466115318bce682b4ea9f788、ブランチ tools/et1-economy-test-lab-20261223
+上位設計 PR #107 / 0916361d976171378e96976349db5dca1d2fb308
+https://github.com/endbreakgt-jpg/guild-of-merchants/blob/0916361d976171378e96976349db5dca1d2fb308/others/specs/gom_economy_test_lab_design_2026-12-23.txt
+https://github.com/endbreakgt-jpg/guild-of-merchants/blob/0916361d976171378e96976349db5dca1d2fb308/others/tests/gom_economy_test_lab_acceptance_2026-12-23.txt
+未統合でも上記を参照可能。#107のブランチは取り込まない。本工程の検証票 others/tests/gom_et1_economy_test_lab_test_2026-12-23.txt。
+
+1 作業境界
+- 自然言語の比較依頼を担当AIがJSONに落とし、1回の呼出しで過去データから比較表・検査根拠・要約を得る。ユーザーの数値転記不要。初版の実データ対応は#104の5d形式。#89/#91は既存tools/economy_summaryの使い分けをREADMEで案内する。
+- 変更可は tools/economy_test_lab/（README、サンプル計画、標準ライブラリのテストを含む）、others/tests/gom_et1_work_progress.txt、gom_et1_summary.txt、gom_et1_reproduce.txt、gom_et1_checks.txt（後3点もothers/tests/）。既存の仕様・検証票、共有文書、既存CSV・監査・ビューア、ゲーム、CI、依存設定は変更しない。
+- Python 3.11以上、追加依存なし。Linux必須。Windows互換のパス・改行・文字コードを採用し実機未確認なら明記。Godot取得・起動、自然走行、Git操作のツールへの組込み、ネット通信、大型データ複製を行わない。T1〜T4の本体保証には代用不可。
+
+2 利用契約（リポジトリ直下）
+python -B -m tools.economy_test_lab export --plan tools/economy_test_lab/examples/infra_queue.json --out <専用出力先>
+同じ引数で plan / analyze / compare / export を選択可能にする。各コマンドは不足する前段を内部実行し、逐次4回の操作を必須にしない。--jsonで処理結果、生成先、段階別再利用理由と終了値を標準出力に返す。診断は標準エラー。引数なしのhelp、READMEにLinux/Windows例。runとresumeは未対応を明示。
+- plan はメタデータ・入力指紋、実行上限、比較可否、必要列・証拠不足と依存を提示。日次集計やGodot実行なし。
+- analyze は独立集計し日別検査。compare は指定された基準対各候補の差を出し、参照表とも照合。export は人間向け要約を加える。
+- 終了値0=依頼された範囲成功、1=検査NG、2=不正な計画・入出力障害、3=証拠不足・未対応の検査・比較不能。優先2→1→3→0。指定済み入力ファイルの欠落は3、読取権限等の障害は2。データ破損は1。未要求の原本監査は未実施で集計成功可。明示要求した原本監査は3。失敗時も安全な範囲で証拠を保存。
+
+3 計画v1（下記相当の実用例を同梱）
+{
+  "version":1, "profile":"infra_queue_5d_v1", "purpose":"explore",
+  "source_sha":"7f06935e68c31c13466115318bce682b4ea9f788",
+  "input_dir":"others/tests", "seed":40401, "initial_day":119, "updates":60,
+  "baseline":"I2", "candidates":["I3","I4","I5"], "windows":[[120,179]],
+  "checks":["daily","reference"], "max_runs":0, "max_updates":0,
+  "metrics":["sent","arrived","end_pending","fill","us_p50","us_p95","us_max","logistics_us_p50","logistics_us_p95","logistics_us_max"],
+  "example_limit":3
+}
+- input_dir はリポジトリ直下基準または指定した絶対パス。ファイル名は固定prefix gom_c02c_mr5b2e1a5d_infra_queue_ ＋ economy.csv、選択方式_daily.csv、comparison.csv。任意の実行式を受けない。出典SHAは保存表を取得した版であり元の実走SHAとは区別する。
+- 固定条件は上記の版・profile・purpose・SHA・seed・初期日・更新数・両予算。JSON型を厳格にし、真偽値の数値扱い、重複キー、空配列、重複ID、未知キー・指標・範囲外・不明な方式は2。検査dailyとreferenceは必須。追加指定raw_auditは3。example_limitは0〜100。I2〜I5の任意の1基準と他の1〜3候補を選べる。意図した差は5d_schemaの容量倍率・温存。I5の過去表閲覧に新規走行の許可は不要。
+- windows は120〜179の閉区間。重複なし。各窓を別々に表示。参照表の同一窓が存在しなければ照合は3、日別から計算できた値は部分結果と明示。未知の版・別seedを混ぜない。全方式の共通表は選択方式のみ集計。元CSVに存在しない設定は「出典申告」と記す。
+
+4 エビデンスと比較
+- 保存表の既知のGit blob ID（SHA-1、git blob形式、下記）を同梱し、取得した各ファイルの生バイトSHA-256も記録。入力を変更して同じ出典と主張した場合、出典一致扱いせず診断を続ける。CRLFのみの差はLF正規化後の一致を別記。人工fixtureは検査関数を直接試し、出典不一致だけで検出試験を済ませない。
+economy.csv a609b709e3e550e801fd66a7444d8e0fb23cbe02
+comparison.csv 52128781d84b0a1fe99119c1dc9541aaddad8318
+I2_daily.csv df938bec15061684c197fe4b0a79d47131161cfe
+I3_daily.csv 13803ab25bd05550ede8b3529497c57acb16ecb7
+I4_daily.csv 8187c4754548e9eeec95aa3a2a7291c0fd8ab20c
+I5_daily.csv 982e73bae2b26d6d992a47aeb80561275a16dfb8
+- CSVをUTF-8（BOM許容）で読み、列名・列数・必須値・有限性・型を検査。空欄を0にしない。未使用の任意列欠測は許容。mode,dayをキーにし、各系列60行の連続性を検査。日別出荷・到着の照合、前日末未着＋出荷−到着＝当日末未着を検算。初期0。窓途中は前日実測を使う。負の数量・時間はNG。
+- 集約元はeconomyのwanted,unmetと各dailyのsent,arrived,pending,us,logistics_us。充足率は100×(1−Σunmet/Σwanted)、分母0は未定義。時間はμs、中央値・昇順ceil(0.95N)番目・最大。比較表を計算元にしない。比較キーmode,lo,hiは一意。個数・時刻統計は厳密、率は絶対差1e-8ポイント以内、丸めは表示のみ。
+- 候補−基準の絶対差。率はポイント、他は元単位。相対変化率は基準0なら未定義。比較不能をゼロと表示しない。性能は過去の並行負荷が異なる参考値。自動採否・因果断定をしない。
+- 同じ入力に対する検査と指標と表示の再利用を分離。入力内容、実効条件、処理の版（手動版＋処理ソース指紋等）、指標定義、窓、表示設定に応じ下流だけ無効化。表示件数変更だけで日別検算を再実施しない。完了印と出力hashを検証し、破損・中断時は別試行に保存。条件の異なる結果を混ぜない。
+
+5 出力
+- --out配下の専用ディレクトリに新規試行単位で安全に出力。既存の無関係なファイルや原本を上書きしない。危険なリンク、入力内への出力、同時書込みを拒否。台帳を最後に確定。調査用の一時結果と完成物を区別。
+- plan.json、manifest.json、checks.json、metrics.csv、comparison.csv、summary.txt。上位設計8節を適用。検査ID・範囲・期待値・実測・最初の差異・元の行/日/方式、判定内訳、定義版・単位・分母・件数・欠測理由を追跡可能にする。ローカル絶対パスや秘密は共有対象外。JSONにNaN等を使わない。
+- 要約80行以内。主要差、例外件数・代表例、未実施、再利用段階、実走0、詳細参照先、次の確認。例数指定が多ければ詳細へ送る。既存表の再分析成功と経済保証を区別。自動生成一式をGitに積まない。
+
+6 進行
+U0 規約・範囲・基準・入力照合。U1 計画とCSV読取。U2 検算・比較。U3 再利用・出力。U4 自動試験・再現・PR更新。単位別に進捗を保存し指定ブランチへpush。共有資料や他担当ブランチの変更はしない。ET-2以降は別工程。

@@ -1,0 +1,93 @@
+MR-5b-2e-1a-5d-3　I7 商品代の出荷時決済　U2〜U3 実施結果・独立監査要約　2026-12-26
+PR #113（Draft維持） / ブランチ docs/phase4c02c-mr5b2e1a5d3-infra-payment-20261226
+基準 main: 8b22dbaa767375df69f42647c222a36b62ab0a89
+実走コード SHA: ca8264877c4fb957c6e3b01ea81ee7008e4e2422（※U2〜U3新規差分は others/tests/ 配下の試験・監査・文書のみで scripts/ 無変更）
+Godot: 4.3.stable.official.77dcf97d8（バイナリ SHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd）
+承認予算: 案1 新規4走・196更新 / 実績: 新規4走・196更新（超過0・異常停止0）
+保留事項: T3/T4、5e、5f、正式採用、mainマージ（すべて未着手）
+
+1. 原本台帳・実行 SHA 差異・保全状況
+※既存原本 `/tmp/gom_5d2_runs/`（1.3G）および今回原本 `/tmp/gom_5d3_runs/`（464M）は最終レビュー終了まで Git 外で保全。
+- `old101`（T2 基準・再利用）: 実行SHA `7f06935e68c31c13466115318bce682b4ea9f788` / 120更新 / 307,755,068 B
+  - JSONL SHA-256: `4b7c6135c6696f3acdd326ed818f9ac2fbc94a0d25b9dc2bc90d30780cc18bf2` / log err=0
+- `new_omitted`（新規1/4・T2 省略版）: 実行SHA `ca8264877c4fb957c6e3b01ea81ee7008e4e2422` / 120更新 / 307,755,032 B
+  - JSONL SHA-256: `16ab53dee9af3727843a7474f65c108fe1fa5fbd53991d6c7cfaf1be49345b62` / log err=0
+- `A_I7`（A条件・到着払い・再利用）: **実行SHA `3e7a279e93dc155e0f3f97a4cc174adaed720ee8`（`#106` `main` 統合済 `1b399823d023a6edc00fc401d4c2c6abe131ebe5`）** / 60更新 / 156,263,403 B
+  - JSONL SHA-256: `97d44af6d70005fdff998a524ce518b5a08b1a6a3eda2ed983ef3b3df01ba5c3` / log err=0
+  - ※実行 SHA 差異の明記: `A_I7` は `#106` 時点の `3e7a279` 実行物であり、`B`（`ca82648`）とは `5d-3` 実装差（および `#111`/`#112` 等の試験・ツール統合差）を含む。ただし `5d-3` 省略版の `T2` 120更新非干渉が完全一致しており、A条件（到着払い）のコード経路・列構成は無変更維持であることを確認済み。
+- `B`（新規2/4・I7 + `--mr5b2e1a5d3=dispatch`）: 実行SHA `ca8264877c4fb957c6e3b01ea81ee7008e4e2422` / 60更新 / 156,323,402 B
+  - JSONL SHA-256: `f7c2425f471049a8d7699c3b699cde1661b5e95d254a8d3988b310fd9d8cb869` / wall_ms=473740 / log err=0
+- `B_quiet`（新規3/4・`--infra-no-metrics`）: 実行SHA `ca8264877c4fb957c6e3b01ea81ee7008e4e2422` / 8更新 / 20,424,819 B
+  - JSONL SHA-256: `190ed0ebb52ce778fdbb5cb622b4e3791257f00d0262f1fa67bf7fa33b1b0c87` / wall_ms=53673 / log err=0
+- `B_light`（新規4/4・`--infra-no-metrics --infra-light --quiet-position`）: 実行SHA `ca8264877c4fb957c6e3b01ea81ee7008e4e2422` / 8更新 / 1,141,400 B
+  - JSONL SHA-256: `015053c11caf1e7f885fbd50c62996049a03b17b03a37a06898186b2a535ed69` / wall_ms=34593 / log err=0
+
+2. 独立検算の強化・観測列事前確認（60日実走前実施）
+- 観測列確認: `initial.launch.queue`（Bのみ `payment_mode="dispatch"` を `gom_c02c_mr5b2e1a5d3_infra_payment_run.gd`/`_light.gd` で記録、`T2` 省略版は既存 `5a` ランナー維持）、`funds`（player/private×24/public×24/treasury）、`fleet`（NPC×9 cash/cargo/carrier_job）、`bg`（`reserved_goods`/`freight`/`payment_mode`）、`receipts`、`shipment`（`jobs`/`skipped`/`origin_ticks`/`payment_mode`）、`received`（`edges`/`jobs`）、`arrivals`、`npc`、`contracts`/`events`、`stock`/`flows`/`book`/`player`、`footer.rng` の全列を確認済み。
+- `gom_c02c_mr5b2e1a5d3_infra_payment_check.py` 強化内容:
+  - Python `assert` 無効（`python3 -O`）時はモジュール読込時および `main()` で `RuntimeError("Assertions required: do not run with python -O")` を送出し非0終了で拒否。
+  - **58勘定すべての個別日末残高**を期首＋明細から独立再構成（`abs_tol = 1e-7G`）。
+  - **総資金が一致する不正**を含む7種＋`python3 -O` 拒否を `--self-test` で検証（**PASS**）:
+    1. Bの `reserved_goods` 預託漏れ
+    2. 納品時の二重支払フラグ
+    3. 納品時の架空返金フラグ
+    4. 方式不整合（`payment_mode` 混入）
+    5. **入金先誤り（総資金 175G 保存）**: `RE0001` でなく `RE0003` に +10G
+    6. **無フラグ二重決済（総資金 175G 保存）**: 納品時に `RE0001` +10G・`RE0003` -10G
+    7. **無フラグ架空返金（総資金 175G 保存）**: 納品時に `RE0001` -10G・`RE0002` +10G
+    8. `python3 -O -B ... --self-test` の非0終了拒否
+  - **R1-1（木炭製鉄用途集計）**: `startswith("industry:")` を `purpose == IRON`（`industry:RE0016:IRON`）へ修正（`count_coal_14_16()` 抽出）。実データ内訳は `IRON`（出荷4・到着3）、`TIN`（出荷3・到着3）、`household`（出荷2・到着2）の計出荷9・到着8で、`#106 I7` と全4窓で完全一致。他工業用途（`TIN`, `SMITH`）混在の回帰試験を `--self-test` に追加。
+  - **R1-2（60日比較の連続性・終端検証）**: `compare_ab()` で `EXPECTED_60D_UPDATES = 60` を明示指定し、`validate_day_sequence()` で `Day 120..179` の件数・連続性・終端 `footer.day == 179` を厳密検証。短縮・欠落（59日/60日シフト）・重複（61日/60日末尾欠落）・余分な日・終端日不一致の計9異常系を `--self-test` に追加。
+  - 物理在庫保存（`stock` + `cargo` + `bg` + `carrier_job` + `contracts` vs 期首 + `flows`）、`receipts` 完全一致、`origin_ticks` 保存式、運賃計算式・`ask+fee<=bid`・支払先整合、全期間 `94,700.0G` 保存を検査。
+  - R1再集計は既存保全原本のみ使用（追加Godot起動0・新規経済更新0・`scripts/` 無変更）。
+
+3. U2 結果（T2 非干渉120更新・B 計測差/light 8更新）
+- **T2 非干渉120更新（`old101` 対 `new_omitted`）**: **PASS**
+  - 全122行（`initial` + Day 120〜239 + `footer`）が壁時計タイマー項目（`us`, `usec`, `match_usec`, `usec_quote`, `usec_search`, `session`）を除き完全一致。
+  - 終端 `digest`: `58beef3c561a8079b2dc3901f9aa7bed466cfb9a3229ec8b936f9a5350d029de` / `rng`: `197902706`。
+  - **ET-3b `infra-audit` (`c01`)**: `OK: 9, NG: 0, 未実施: 1 (c01:daily_rng), 対象外: 2, first_diff: null`（exit 3: Godot 4.3 で非消費の日次 RNG 取得不可という既知制約のみ）。
+  - ※`new_omitted` は 10分ラッパータイムアウト後も Godot PID `147980` が正常継続したため再起動せず完了待機（再走0）。
+- **B 先頭8更新再利用・計測差/light 比較（`B[0..8]` 対 `B_quiet` 対 `B_light`）**: **PASS**
+  - `5d3 PARITY PASS prefix=8 B[0..8] == B_quiet == B_light (rng=197902706)`（壁時計タイマー除外・`B_light` は既定省略列除外）。
+  - ※`B` の即時決済は ET-3b `c02` 預託前提と異なるため、B 側の検証は専用独立検算 `gom_c02c_mr5b2e1a5d3_infra_payment_check.py` を使用。
+
+4. U3 結果（A 再利用 vs B 出荷時決済・60更新 Day 120〜179・seed=40401）
+- **独立監査**: `A_I7_reused`・`B_I7_dispatch` 双方で **60日連続性（Day 120..179, footer=179）・58勘定個別日末・物理在庫・`receipts` 完全一致・`origin_ticks`・`94,700.0G` 保存・`job_id` 別支払先/額/時点 すべて PASS**。
+- **出力再現性**: `comparison.csv` 他 全10ファイル（9 CSV + `audit_summary.json`）が R1 再集計の再実行でも SHA-256 完全一致（`r1_repeat.sha` 全件 OK）。
+- **初差（A 対 B）**:
+  - Day 120: 出荷0・同一 `funds` / 同一 `digest`
+  - Day 121: `job_id=1`（`RE0014 -> RE0015`, 18G, 1日便）が出荷・当日着のため期末残荷0・同一 `funds` / 同一 `digest`
+  - **Day 122**: 日末を跨ぐ未着荷が初発生（例 `RE0001`: `funds.private` A=`5008.4` / B=`5020.4`, `reserved_goods` A=`6` / B=`0`）、`funds`・`digest` ともに分岐。
+- **主要比較指標（全期間 Day 120〜179、詳細は `*_comparison.csv`・20日窓含む）**:
+  - 出荷 / 到着 / 期末未着: A=`432 / 396 / 36`、B=`432 / 396 / 36`（同一）
+  - **商品預託 `goods_escrow`（期末 / 平均 / 最大）**:
+    - A（到着払い）: `275.6165G / 219.1379G / 321.7096G`
+    - B（出荷時払い）: **`0.0G / 0.0G / 0.0G`**（完全解消）
+  - **運賃預託 `freight_escrow`（期末 / 平均 / 最大）**:
+    - A: `15.5486G / 11.6873G / 16.9617G`
+    - B: `15.5486G / 11.6873G / 16.9617G`（同一・運賃預託は維持）
+  - **商品代支払額（出荷時 / 到着時 / 合計）**:
+    - A: `0.0G / 2945.5161G / 2945.5161G`（期末未払 `275.6165G`、`2945.5161 + 275.6165 == 3221.1326G`）
+    - B: `3221.1326G / 0.0G / 3221.1326G`（期末未払 `0.0G`）
+  - **売り手資金回収日数（全期間コホート 432件）**:
+    - A: 回収済 `396`・期末未払 `36`、`p50=4.0日 / p95=15日 / max=20日 / mean=4.9899日`（未払経過 `p50=3.0日 / max=13日`）
+    - B: 回収済 `432`・期末未払 `0`、**`p50=0.0日 / p95=0日 / max=0日 / mean=0.0日`**
+  - **売り手民間現金合計（Day 179 期末）**:
+    - A: `82,985.4308G` / B: `83,261.0473G`（差 **`+275.6165G`**＝A の期末 `goods_escrow` と都市別にも誤差 `<=0.0001G` で完全一致。**利益増ではなく純粋な入金時期前倒しによる流動性解放**）
+    - 主な都市別解放額: `RE0022 +52.0674G`, `RE0010 +44.9242G`, `RE0008 +37.3250G`, `RE0004 +34.0000G`, `RE0006 +24.0000G`, `RE0019 +23.0000G`, `RE0014 +22.3000G`
+  - **資金不足不成立 `skipped_funds` / 最小都市現金**:
+    - A/B ともに全期間 `skipped_funds = 0`（`min_cash` A/B とも `1275.1508G`）。このため Day 120〜179 では資金制約が発火せず、`skipped_capacity=7198`, `skipped_price=517`, `fill_pct=67.9944%`, `below50_city_days=375`, `net_prod_pct=83.0558%`, `coal_only_days=29`, `coal_14_16_sent=9 (iron=4)`, `coal_14_16_arr=8 (iron=3)`（`#106 I7` 全4窓完全一致: 120-139 `0/0/0/0`, 140-159 `4/2/4/2`, 160-179 `5/2/4/1`, 120-179 `9/4/8/3`）, `positive_opp_days=81`, `zero_opp_days=14`, `npc_cash_change=+366.9693G`, `waiting_days=926`, `delayed=94`, `resumed=817`, `oldest_wait=11`, `materialized_keys_end=157`, `overflow_ticks=136020` は **すべて A/B 同一**。
+  - **処理時間（全期間 Day 120〜179）**:
+    - 日次 `us` p50/p95/max: A=`7.39s / 8.95s / 10.88s`、B=`7.34s / 8.94s / 10.86s`
+    - インフラ `log_us` p50/p95/max: A=`1.26s / 1.87s / 3.06s`、B=`1.26s / 1.80s / 1.99s`（劣化なし）
+
+5. 制約・未実施・次工程判断材料
+- **未実施**: `c01:daily_rng`（Godot 4.3 制約、終端 `footer.rng=197902706` のみ照合）。
+- **所見**: 短期 60更新（Day 120〜179）では全都市で現金余力が大きく（`min_cash=1,275.15G`、`skipped_funds=0`）、出荷時決済は `goods_escrow` を 0 にし回収遅延（p50 4日/max 20日）を完全に解消したものの、実体経済指標（充足率・生産・商機・NPC収支・待機）への副作用・波及効果は未発火。資金制約が将来発火する長期局面（T3 360日 / T4 720〜1440日）で再検証するか、または現行確認をもって設計判断へ進むかは責任者判断（いずれも現在保留）。
+- **PR #113 は Draft 維持・`main` 未マージ**。
+
+6. 成果物一覧（`others/tests/gom_c02c_mr5b2e1a5d3_infra_payment_*`）
+- `*_run.gd`, `*_light.gd`, `*_run.sh`: B 用 `payment_mode` 記録ランナー
+- `*_check.py`: 58勘定・物理在庫・`python -O` 拒否・総資金保存故障検出・比較CSV・8日パリティ検算
+- `*_comparison.csv`, `*_daily_escrow.csv`, `*_cities.csv`, `*_settlement.csv`, `*_npc.csv`, `*_purpose_split.csv`, `*_wait_dist.csv`, `*_seller_collect.csv`, `*_perf.csv`, `*_audit_summary.json`
+- `*_summary.txt`（本書）, `*_reproduce.txt`, `*_u1_checks.txt`, `*_work_progress.txt`

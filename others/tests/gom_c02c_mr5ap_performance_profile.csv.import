@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dty2whty1nt8p"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5ap_performance_profile.function.translation", "res://others/tests/gom_c02c_mr5ap_performance_profile.calls.translation", "res://others/tests/gom_c02c_mr5ap_performance_profile.inclusive.translation", "res://others/tests/gom_c02c_mr5ap_performance_profile.exclusive.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5ap_performance_profile.csv"
+dest_files=["res://others/tests/gom_c02c_mr5ap_performance_profile.function.translation", "res://others/tests/gom_c02c_mr5ap_performance_profile.calls.translation", "res://others/tests/gom_c02c_mr5ap_performance_profile.inclusive.translation", "res://others/tests/gom_c02c_mr5ap_performance_profile.exclusive.translation"]
+
+[params]
+
+compress=true
+delimiter=0

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dm7nr773cqeue"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2c_carrier_efficiency/score_audit.quotes.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/score_audit.changed.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/score_audit.negative.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/score_audit.two.translation"]
+
+source_file="res://others/tests/gom_c02b2c_carrier_efficiency/score_audit.csv"
+dest_files=["res://others/tests/gom_c02b2c_carrier_efficiency/score_audit.quotes.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/score_audit.changed.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/score_audit.negative.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/score_audit.two.translation"]
+
+[params]
+
+compress=true
+delimiter=0

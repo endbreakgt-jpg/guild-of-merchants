@@ -1,0 +1,34 @@
+各CSV共通　modeはI0 legacy、I1 adjacent8、I2 infra8。lo/hi両端含む。金額G、数量個、日付絶対日。
+I2はR1修正後の正常走行を正本とする。*_dailyは5a_schema準拠。d行はd−1背景出荷→日替り→d背景着→広域・委託着→NPC後。
+economy日次・comparison窓・delta前者−後者（率はポイント）。wanted/unmetはDG01各階層currentの市場希望・不足。
+fill=100×(1−不足合計/希望合計)。netは#97の主食換算産出−加工投入−維持・補助・事業・公共使用、net_pctは希望比%。
+local/citiesは都市日次・窓。left/longest/rightは日次50%未満の冒頭/最長/末尾連続。zeroは8品合計在庫ゼロ商品日、
+protectedは保護量延べ、blockedは自由在庫が保護以下かつ売り掲示あり。input_want/usedは全工房延べ、iron/coal_usedは16製鉄、
+coal_arr/iron_arrは16木炭全着/製鉄向け、toolsは16産出、tool_bidは穀物向け朝の残数延べ、equipmentは穀物拠点日平均。
+npcは移動中の積荷を8品だけbulk/他だけother/混載mixed/空荷empty、非移動still。cash_changeは手元差。
+positiveは#97 Durton既知黒字行先商品日、longestは同一候補最長、span_proxyは継続日数が所要以上の候補日。
+productsは8品＋重点5品。needは#99定格需要（8品のみ有効）、ratedは定格産出、buyは朝掲示数量延べ、
+zeroは総在庫ゼロ日（無需要含む）、direct/relay/background/merchantは最終着内訳、pendingは末日背景未着。
+distanceは8品を定格産出正の最寄り市から最短街道日数で固定。local地元、NA到達不能（今回なし）。
+pairsは全組、allは窓内買い掲示あり、commonは3条件共通。first初掲示、arrival以後初着、wait差日、hit到達組、miss期間内無着。
+longestは買い掲示継続中の最長無着、open_gap末尾、resumeは着荷歴ありで需要中空白後再着した日。窓ごとに履歴を区切る。
+coalは最終着個票。商人はFIFO仕入日から売却直前まで保有と移動を追跡。図は発/通過（再通過含む）/着。線は方向、数量は表。
+roadsは辺別。I0/1は発生・失効・使用を個枠、I2は1/8サイズ刻み。endは全方式で残刻み、queuedは次辺待ち個日。
+reject_*は旧rejected/新skippedの延べ数、条件間で母集団が異なる。空欄は非適用。deltaは共通値のみ、日次で窓専用列の0は対象外。
+balances/settlementは全市日末/窓。producesは定格8品、shipped/paid/heldは背景出荷売価/着入金/商品預託。
+origin/via/destinationは沿線還流。materials/maintenance/supplementは民間industry商品調達額（全方式、予約時または現物売買時、
+拠点と品目で維持・補助・残りを原料に分類）。netは他用途を含む民間口座差。minimum/endは日末最低/末日、peakは最大預託。
+immediateはI2各日末cash+held。adjusted_min/endは補正系列最低/末日。jobs/契約contractsはI2、paid空欄は179日打切り。
+elapsedは入金または打切り−出荷、Dは固定経路日数、extraは完了時elapsed−D。契約は全個完了時のみpaid。
+
+R1滞留分析　r1_* は修正後I2の背景物流のみ（ironの他方式、compareの旧側を除く）。数量は個。
+compare 初期119、120～179日、footerの順。old/newは状態digest、changedは比較除外後の差異列。rngはfooterのみ。
+pending 期末未着。edgeは待ち先または移動中の街道、origin/targetはその向き。ageは出荷後経過、
+waitは今の辺での連続待ち（移動中0）、total_waitは全経路で進入できずに延期した累計日数。groupsは同じ母集団の軸別集計。
+history 期末未着の移動。ship初回出発、queue上流辺着、resume次辺進入。queueのedgeは到着に使った辺。
+flow は更新行dでの街道別中継待ち。openingからd−1にresumedだけ出て、dにupstreamが入る。diff=流入−再出発。
+closingは日末待ち、new_dispatchは新規初辺進入（中継処理数に含めない）、ticksは残容量1/8サイズ単位。
+edgesは20日・通算、peakは日末最大、skippedは進入延期個日。通過待ち0日の貨物も到着日末は待ち。
+passes は出荷日基準。同一辺の両方向共通枠で大型が残容量不足になった後、より小さい便が同日進入した組。
+required/availableは大型必要量/判定時残、before/usedは小型進入前残/消費。単位は刻み。kindは再開か新規か。
+iron 製鉄買いキーRE0016/industry:RE0016:IRON/PR053/buy。背景出荷・延べ延期・未着・着荷、商人販売・直送・広域着荷。

@@ -1,0 +1,6 @@
+order_mode,finance_mode,days,unique,issued,sell,buy,updated,shrunk,CANCELLED
+dual_v1,finite,120,811,811,17181,10057,25197,1230,319
+dual_v1,finite,360,1704,1704,69155,37795,100512,4734,716
+mixed_v1,finite,120,777,777,16492,10345,24856,1204,302
+mixed_v1,finite,360,1766,1766,66365,37153,97139,4613,683
+mixed_v1,accounting,120,773,773,16541,10316,24904,1180,301

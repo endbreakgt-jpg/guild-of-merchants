@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://ba2qcs0l33g28"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.kind.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.size.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.days.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.moves.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.days.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.used.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.slots.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.capacity.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.capacity.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.reward.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.quote.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.paid.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.waived.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.waived.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.loss.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.margin.translation"]
+
+source_file="res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.csv"
+dest_files=["res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.kind.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.size.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.days.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.moves.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.days.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.used.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.slots.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.capacity.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.capacity.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.reward.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.quote.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.paid.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.waived.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.waived.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.loss.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/moves_margin.margin.translation"]
+
+[params]
+
+compress=true
+delimiter=0

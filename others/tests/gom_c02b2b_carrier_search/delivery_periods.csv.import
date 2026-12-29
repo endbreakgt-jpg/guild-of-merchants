@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dx7a1ouh8lssr"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2b_carrier_search/delivery_periods.bucket.translation", "res://others/tests/gom_c02b2b_carrier_search/delivery_periods.first.translation", "res://others/tests/gom_c02b2b_carrier_search/delivery_periods.last.translation", "res://others/tests/gom_c02b2b_carrier_search/delivery_periods.jobs.translation", "res://others/tests/gom_c02b2b_carrier_search/delivery_periods.qty.translation"]
+
+source_file="res://others/tests/gom_c02b2b_carrier_search/delivery_periods.csv"
+dest_files=["res://others/tests/gom_c02b2b_carrier_search/delivery_periods.bucket.translation", "res://others/tests/gom_c02b2b_carrier_search/delivery_periods.first.translation", "res://others/tests/gom_c02b2b_carrier_search/delivery_periods.last.translation", "res://others/tests/gom_c02b2b_carrier_search/delivery_periods.jobs.translation", "res://others/tests/gom_c02b2b_carrier_search/delivery_periods.qty.translation"]
+
+[params]
+
+compress=true
+delimiter=0

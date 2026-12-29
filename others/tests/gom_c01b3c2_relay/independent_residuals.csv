@@ -1,0 +1,7 @@
+run,account_error,world_error,product_error,market_error,buffer_error,backlog_error
+base360,1.002E-11,4.340E-11,1.001E-11,1.01E-12,4E-13,1E-14
+natural360,1.9E-11,4.818E-11,1.014E-11,1E-12,4E-13,1E-14
+final-reduced,1.011E-11,2.928E-11,7.46E-12,,,
+final-full,1.011E-11,2.928E-11,7.46E-12,9.3E-13,1E-13,1E-14
+final-acct,1E-11,4.092E-11,9.55E-12,9.6E-13,1E-13,1E-14
+natural720,9.76E-11,1.1777E-10,1.238E-11,,,

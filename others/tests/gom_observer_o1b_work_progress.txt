@@ -1,0 +1,51 @@
+Guild of Merchants / O-1b 作業進捗・中断再開点
+2026-12-08 / U1〜U6完了・PRレビュー待ち
+ブランチ: docs/phase4c-observer-o1b-20261208
+PR: #60 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/60（最新headはGitHubで確認）
+基準SHA: 53895c518a3e2ca36bb3495a0d97a593fc5a02c7
+仕様: others/specs/gom_phase4c_observer_o1b_spec_2026-12-08.txt
+検証票: others/tests/gom_phase4c_observer_o1b_test_2026-12-08.txt
+検証対象コード: U6の本記録を含むコミットのツリー（直前head dd5a804）
+U0 設計文書・進捗: 完了（PRの実際のhead確認）
+U1 adapter/DB/旧互換: 実装済み / A-01 実ログ変換・360日各coreと各summary/offの全対象日照合OK / A-02 16ケース・旧DB読取OK
+U2 API/物流MAP: 実装済み / A-03 HTTP・Chromium局所OK
+U3 注文/貨物/資金/原因追跡: 実装済み / A-04 原本全日照合＋局所HTTP/Chromium OK
+U4 複数run・商機: 実装済み / A-05 120日summary・商機・HTTP/Chromium局所OK
+U5 Windows起動・README: 実装済み / A-06 Linux起動・停止・短期実走OK、Windows bat実機未実施
+U6 最終照合・性能・回帰: 完了 / A-07 実施範囲OK。Windows実機・旧全期間再走行は未実施
+既知の制約: D-2c summaryは全物流NPC・注文個票・決済legsを未記録。core/detailが必要。
+原本: PR58の再利用ログ floor-reference（schema2 core 360日）、reorder-lot-final（schema3 core 360日）、
+contract-smoke（2日detail）、floor/reorder-lot-legacy-final（各120日summary）、reorder-lot-off-final（120日off）。
+source_shaは原本の自己申告。ETA補正済み作業ツリーで作った過去ログを含む（PR58結果の由来に従う）。
+raw/SQLiteは作業環境の d2c/、o1b/ にあり、消失時は既存runnerで代表条件を復元。本体長期再走行は対象外。
+局所再現: Python3.12.16/SQLite、 observer.py import <raw> <db> --run-id <id> --base-sha <base> --implementation-sha <source>。
+verify_land.py contract-smoke.jsonl detail.sqlite --faults: 2日1476市場・3936予測・1110イベント・1476価格形成、16異常試験OK。
+D-1/D-2a offを既存runnerで再生成・schema2の市場/時系列を確認。旧df6e322 importer作成のschema1も読取・hash不変。
+独立監査の報告と原本が紐づいていないrunは未確認。U2: verify_land_http.py detail.sqlite OK（GET/Host/POST/未知ID/重複query/任意path/DB差替えと再起動指示）。
+Chrome for Testing 149.0.7827.55 Linuxで24都市・30道路・6港、Day120→121、NPC01 50%進捗、
+選択・overlay切替・再生停止・ズーム/全域を実操作。旧DBとsummary/offの選択日をPythonで照合。
+Day120 Durton 丸太は価格形成16.4632個・最終13.4632個。補間は日次進捗のみ、未取得脚は位置を描かない。
+U3: verify_land_http.py detail.sqlite で原本行と50件ページング、order_allocate→job 1→確保金決済を照合。
+Day120 RE0001→RE0002は委託出発1脚、容量24、容量日48、実払4.94G。Chromiumで経路レイヤ/期間集計、
+予測/イベントの原本行・次ページまで操作確認。summaryの当日世界集計と脚別未取得を区別。
+U4: floor/reorder_lot+legacy_totalの120日summaryを経過日照合。納品325/538、全口座94700G（丸め誤差内）。
+floorの商機を既存分析器で包み、全国3934/Pilton742（到着現金黒字）、明細と原本hashを照合。
+原本が違う報告を拒否、同run IDを拒否、指紋・単位・範囲外を分離。Chromiumで主run切替、二系列、取得なし表示を確認。
+U5: launch_observer.batとREADME。Linuxのverify_launch.pyで別cwd、日本語/空白path、ポート競合、
+DBなし、実ポート、3回起動/停止、DB hash不変を確認。Windows実機とPython欠如のbat分岐は未実施。
+Godot4.3で基準main 53895c5のクリーンな経済コードからreorder_lot core 30日を再生成。
+SHA256 66c010518a1613bb81a9f4feacbfc23e15b7b76506397e6978717abe8aaadcfa。
+30日22338市場・59040予測・15961イベント・22327価格形成行の原本照合、Chromium表示OK。
+U6: verify_landで両core360日とdetail/summary/off、verify_land_http/compare/launch、Chrome既存schema1/
+D-2a部分記録/集計とO-1bを回帰。期末帳票・資金と原本同一性の追加検証、境界fixture計19件。
+30日新規変換8.90秒・最大67444 KiB。最終値、全原本SHA、計測と再現は gom_observer_o1b_summary.txt。
+旧D-1/D-2a fullは実ログの先頭3日、旧集計は互換fixture。raw/DBのGit登録なし。
+次回再開点: PR #60レビュー。Windows確認や修正が必要なら同じPR。ユーザーのmainマージ後はD-3。
+各単位の終了時に成果・残課題・検証対象コードSHA・次の具体作業を記録し、コミット成功を確認。
+mainマージはユーザー。実装途中の状態を完成扱いしない。
+
+追加レビュー対応（対象head c88bf137f60ecf6c87ace95ff199035e2b3d60f1）: 2件修正・局所検証/回帰OK。
+READMEのWindows 3例はJoin-Pathを使い、Linux PowerShell 7.4.7のfixtureで構文とパス/引数を確認。
+land off Day239は市場/中値footer 122行、日次資金/digest 121行。初期/途中/partial/summary/coreの
+照合、既存DBのChromium、HTTP/比較/旧DB/起動回帰OK。Windows実機未実施。詳細はsummary。
+再開点: 同一PRで追加レビュー。ユーザーがmainマージ。

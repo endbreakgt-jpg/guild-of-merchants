@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dt2720qw131nr"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3c2r_recovery/routes.seed.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.days.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.tracking.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.finance.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.source.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.hub.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.destination.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.origin.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.accepted.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.delivered.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.quantity.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.delivered.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.days.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.reward.translation"]
+
+source_file="res://others/tests/gom_c01b3c2r_recovery/routes.csv"
+dest_files=["res://others/tests/gom_c01b3c2r_recovery/routes.seed.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.days.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.tracking.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.finance.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.source.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.hub.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.destination.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.origin.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.accepted.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.delivered.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.quantity.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.delivered.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.days.translation", "res://others/tests/gom_c01b3c2r_recovery/routes.reward.translation"]
+
+[params]
+
+compress=true
+delimiter=0

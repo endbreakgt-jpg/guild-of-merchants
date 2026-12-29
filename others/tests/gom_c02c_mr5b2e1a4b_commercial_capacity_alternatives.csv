@@ -1,0 +1,244 @@
+day,job,actor,role,city,here,blocked,allowed,fits,cash,fare,isolated_net,screen,why,active_turn
+128,35,NPC01,carrier,RE0001,0,1,0,1,202.735,1.995,1.505,0,area busy info position stale,0
+128,35,NPC02,profit,RE0001,0,1,0,1,116.970552044,4.6075,-0.422476133,0,area busy info position stale,0
+128,35,NPC03,carrier,RE0008,0,0,1,1,198.6775,1.995,1.505,0,info position stale,0
+128,35,NPC04,profit,RE0010,0,1,1,1,184.6,3.895,0.290023867,0,busy info position stale,0
+128,35,NPC05,carrier,RE0014,0,1,0,1,195.3575,1.995,1.505,0,area busy info position stale,0
+128,35,NPC06,profit,RE0015,0,1,0,1,136.456333333,5.035,-0.849976133,0,area busy info position stale,0
+128,35,NPC07,carrier,RE0016,0,1,0,1,193.025,1.995,1.505,0,area busy info position stale,0
+128,35,NPC08,carrier,RE0023,0,1,1,1,184.525,1.995,1.505,0,busy info position stale,0
+128,35,NPC09,carrier,RE0009,0,1,1,1,201.9325,1.995,1.505,0,busy info position stale,0
+128,36,NPC01,carrier,RE0001,0,1,0,1,202.735,5.795,-1.295,0,area busy info position stale,0
+128,36,NPC02,profit,RE0001,0,1,0,1,116.970552044,12.2075,-8.679520644,0,area busy info position stale,0
+128,36,NPC03,carrier,RE0008,0,0,0,1,198.6775,5.795,-1.295,0,area info position stale,0
+128,36,NPC04,profit,RE0010,0,1,0,1,184.6,11.495,-7.967020644,0,area busy info position stale,0
+128,36,NPC05,carrier,RE0014,0,1,1,1,195.3575,5.795,-1.295,0,busy info position stale,0
+128,36,NPC06,profit,RE0015,0,1,0,1,136.456333333,12.635,-9.107020644,0,area busy info position stale,0
+128,36,NPC07,carrier,RE0016,0,1,1,1,193.025,5.795,-1.295,0,busy info position stale,0
+128,36,NPC08,carrier,RE0023,0,1,1,1,184.525,5.795,-1.295,0,busy info position stale,0
+128,36,NPC09,carrier,RE0009,0,1,0,1,201.9325,5.795,-1.295,0,area busy info position stale,0
+131,49,NPC01,carrier,RE0004,0,1,0,1,216.6275,3.99,1.01,0,area busy info position,0
+131,49,NPC02,profit,RE0007,0,0,0,1,188.256472418,7.79,-5.859268097,0,area info position,0
+131,49,NPC03,carrier,RE0008,0,1,1,1,193.8775,3.99,1.01,0,busy info position,0
+131,49,NPC04,profit,RE0011,0,0,1,1,182.7,7.79,-5.859268097,0,info position,0
+131,49,NPC05,carrier,RE0014,0,1,0,1,200.9325,3.99,1.01,0,area busy info position,0
+131,49,NPC06,profit,RE0013,0,1,0,1,151.109666667,8.74,-6.809268097,0,area busy info position,0
+131,49,NPC07,carrier,RE0020,0,1,0,1,189.225,3.99,1.01,0,area busy info position,0
+131,49,NPC08,carrier,RE0024,0,1,1,1,193.725,3.99,1.01,0,busy info position,0
+131,49,NPC09,carrier,RE0010,0,1,1,1,196.7075,3.99,1.01,0,busy info position,0
+132,55,NPC01,carrier,RE0002,0,1,0,1,228.6775,3.99,1.01,0,area busy info position stale,0
+132,55,NPC02,profit,RE0007,0,1,0,1,184.956472418,7.79,-5.067792782,0,area busy info position stale,0
+132,55,NPC03,carrier,RE0006,0,0,1,1,193.8775,3.99,1.01,0,info position stale,0
+132,55,NPC04,profit,RE0011,0,0,1,1,182.7,7.79,-5.067792782,0,info position stale,0
+132,55,NPC05,carrier,RE0013,0,0,0,1,211.9325,3.99,1.01,0,area info position stale,0
+132,55,NPC06,profit,RE0014,0,1,0,1,148.259666667,8.74,-6.017792782,0,area busy info position stale,0
+132,55,NPC07,carrier,RE0019,0,1,0,1,184,3.99,1.01,0,area busy info position stale,0
+132,55,NPC08,carrier,RE0010,1,1,1,1,188.5,3.99,1.01,0,busy info,0
+132,55,NPC09,carrier,RE0009,0,1,1,1,210.9075,3.99,1.01,0,busy info position stale,0
+132,59,NPC01,carrier,RE0002,0,1,0,1,228.6775,5.795,-1.295,0,area busy info position,0
+132,59,NPC02,profit,RE0007,0,1,0,1,184.956472418,11.495,-5.551049117,0,area busy info position,0
+132,59,NPC03,carrier,RE0006,0,0,0,1,193.8775,5.795,-1.295,0,area info position,0
+132,59,NPC04,profit,RE0011,0,0,0,1,182.7,11.495,-5.551049117,0,area info position,0
+132,59,NPC05,carrier,RE0013,0,0,1,1,211.9325,5.795,-1.295,0,info position,0
+132,59,NPC06,profit,RE0014,0,1,1,1,148.259666667,12.445,-6.501049117,0,busy info position,0
+132,59,NPC07,carrier,RE0019,0,1,1,1,184,5.795,-1.295,0,busy info position,0
+132,59,NPC08,carrier,RE0010,0,1,0,1,188.5,5.795,-1.295,0,area busy info position,0
+132,59,NPC09,carrier,RE0009,0,1,0,1,210.9075,5.795,-1.295,0,area busy info position,0
+138,79,NPC01,carrier,RE0002,0,1,0,1,241.2125,3.99,1.01,0,area busy info position stale,0
+138,79,NPC02,profit,RE0007,0,1,0,1,183.226106487,7.79,-5.131876839,0,area busy info position stale,0
+138,79,NPC03,carrier,RE0009,0,1,1,1,179.4375,5.13,-0.13,0,busy info position stale,0
+138,79,NPC04,profit,RE0023,0,1,1,1,112.2775,8.3125,-5.654376839,0,busy position stale,0
+138,79,NPC05,carrier,RE0012,0,1,0,1,208.1325,3.99,1.01,0,area busy info position stale,0
+138,79,NPC06,profit,RE0019,0,1,0,1,150.153754072,8.4075,-5.749376839,0,area busy info position stale,0
+138,79,NPC07,carrier,RE0020,0,1,0,1,215.3875,3.99,1.01,0,area busy info position stale,0
+138,79,NPC08,carrier,RE0024,0,1,1,1,207.8875,3.99,1.01,0,busy position stale,0
+138,79,NPC09,carrier,RE0010,1,1,1,1,214.6575,3.99,1.01,0,busy info,0
+138,85,NPC01,carrier,RE0002,0,1,0,1,241.2125,2.31,1.69,0,area busy info position,0
+138,85,NPC02,profit,RE0007,0,1,0,1,183.226106487,4.21,-2.372555556,0,area busy info position,0
+138,85,NPC03,carrier,RE0009,1,1,1,1,179.4375,3.57,0.43,0,busy,0
+138,85,NPC04,profit,RE0023,0,1,1,1,112.2775,4.7875,-2.950055556,0,busy info position,0
+138,85,NPC05,carrier,RE0012,0,1,0,1,208.1325,2.31,1.69,0,area busy info position,0
+138,85,NPC06,profit,RE0019,0,1,0,1,150.153754072,4.8925,-3.055055556,0,area busy info position,0
+138,85,NPC07,carrier,RE0020,0,1,0,1,215.3875,2.31,1.69,0,area busy info position,0
+138,85,NPC08,carrier,RE0024,0,1,0,1,207.8875,2.31,1.69,0,area busy info position,0
+138,85,NPC09,carrier,RE0010,0,1,1,1,214.6575,2.31,1.69,0,busy info position,0
+138,87,NPC01,carrier,RE0002,0,1,0,1,241.2125,1.995,1.505,0,area busy position stale,0
+138,87,NPC02,profit,RE0007,0,1,0,1,183.226106487,3.895,2.044920812,0,area busy position stale,0
+138,87,NPC03,carrier,RE0009,0,1,1,1,179.4375,3.135,0.365,0,busy position stale,0
+138,87,NPC04,profit,RE0023,0,1,1,1,112.2775,4.4175,1.522420812,0,busy position stale,0
+138,87,NPC05,carrier,RE0012,0,1,0,1,208.1325,1.995,1.505,0,area busy position stale,0
+138,87,NPC06,profit,RE0019,0,1,0,1,150.153754072,4.5125,1.427420812,0,area busy position stale,0
+138,87,NPC07,carrier,RE0020,0,1,0,1,215.3875,1.995,1.505,0,area busy position stale,0
+138,87,NPC08,carrier,RE0024,0,1,1,1,207.8875,1.995,1.505,0,busy position stale,0
+138,87,NPC09,carrier,RE0010,0,1,1,1,214.6575,1.995,1.505,0,busy position stale,0
+138,88,NPC01,carrier,RE0002,0,1,0,1,241.2125,5.795,-1.295,0,area busy position stale,0
+138,88,NPC02,profit,RE0007,0,1,0,1,183.226106487,11.495,-8.454662083,0,area busy position stale,0
+138,88,NPC03,carrier,RE0009,0,1,0,1,179.4375,6.935,-2.435,0,area busy position stale,0
+138,88,NPC04,profit,RE0023,0,1,0,1,112.2775,12.0175,-8.977162083,0,area busy position stale,0
+138,88,NPC05,carrier,RE0012,0,1,1,1,208.1325,5.795,-1.295,0,busy position stale,0
+138,88,NPC06,profit,RE0019,0,1,0,1,150.153754072,12.1125,-9.072162083,0,area busy position,0
+138,88,NPC07,carrier,RE0020,0,1,1,1,215.3875,5.795,-1.295,0,busy position,0
+138,88,NPC08,carrier,RE0024,0,1,1,1,207.8875,5.795,-1.295,0,busy position stale,0
+138,88,NPC09,carrier,RE0010,0,1,0,1,214.6575,5.795,-1.295,0,area busy position stale,0
+141,103,NPC01,carrier,RE0004,0,1,0,1,257.4025,3.99,1.01,0,area busy position,0
+141,103,NPC02,profit,RE0001,0,1,0,0,137.456292201,9.1675,-6.921833333,0,area busy capacity position,0
+141,103,NPC03,carrier,RE0012,0,1,0,1,217.4075,3.99,1.01,0,area busy position,0
+141,103,NPC04,profit,RE0024,0,1,0,1,148.508294207,7.9325,-5.686833333,0,area busy position,0
+141,103,NPC05,carrier,RE0012,0,1,1,1,203.1925,5.13,-0.13,0,busy position,0
+141,103,NPC06,profit,RE0020,0,1,1,1,176.79062635,7.79,-5.544333333,0,busy position,0
+141,103,NPC07,carrier,RE0019,0,1,1,1,210.4,3.99,1.01,0,busy position,0
+141,103,NPC08,carrier,RE0010,0,1,0,1,202.7575,3.99,1.01,0,area busy position,0
+141,103,NPC09,carrier,RE0024,0,1,0,1,228.8575,3.99,1.01,0,area busy position,0
+145,120,NPC01,carrier,RE0005,0,0,0,1,268.6025,3.895,0.105,0,area position,0
+145,120,NPC02,profit,RE0005,0,0,0,1,117.805653312,7.98,-4.722166667,0,area position,0
+145,120,NPC03,carrier,RE0010,0,1,0,1,210.4825,3.895,0.105,0,area busy position,0
+145,120,NPC04,profit,RE0024,0,1,1,1,193.037519613,7.695,-4.437166667,0,busy position,0
+145,120,NPC05,carrier,RE0014,0,1,1,1,212.0175,3.895,0.105,0,busy position,0
+145,120,NPC06,profit,RE0017,0,1,0,1,124.360150808,7.885,-4.627166667,0,area busy position,0
+145,120,NPC07,carrier,RE0019,0,1,1,1,220.6825,3.895,0.105,0,busy position,0
+145,120,NPC08,carrier,RE0010,0,1,1,1,210.8275,3.895,0.105,0,busy position,0
+145,120,NPC09,carrier,RE0024,0,1,1,1,236.9275,3.895,0.105,0,busy position,0
+148,142,NPC01,carrier,RE0005,0,1,0,1,265.7025,5.795,-1.295,0,area busy info position,0
+148,142,NPC02,profit,RE0004,0,1,0,1,109.105653312,11.78,-8.80346082,0,area busy info position,0
+148,142,NPC03,carrier,RE0008,0,1,0,1,228.57,5.795,-1.295,0,area busy info position,0
+148,142,NPC04,profit,RE0012,0,1,0,1,191.66568628,11.495,-8.51846082,0,area busy info position,0
+148,142,NPC05,carrier,RE0016,0,1,1,1,216.7725,5.795,-1.295,0,busy info position,0
+148,142,NPC06,profit,RE0015,0,1,0,1,173.663817474,11.495,-8.51846082,0,area busy info position,0
+148,142,NPC07,carrier,RE0019,0,1,1,1,227.87,5.795,-1.295,0,busy position,0
+148,142,NPC08,carrier,RE0023,0,1,1,1,224.3,5.795,-1.295,0,busy info position,0
+148,142,NPC09,carrier,RE0009,0,1,0,1,243.4975,5.795,-1.295,0,area busy info position,0
+152,155,NPC01,carrier,RE0004,0,0,1,1,265.7025,3.31,0.69,0,info position,0
+152,155,NPC02,profit,RE0007,0,0,1,1,195.866409196,6.61,-4.577,0,info position,0
+152,155,NPC03,carrier,RE0008,0,0,0,1,242.9775,3.31,0.69,0,area info position,0
+152,155,NPC04,profit,RE0024,0,1,0,1,202.386020434,6.61,-4.577,0,area busy info position,0
+152,155,NPC05,carrier,RE0018,0,1,0,1,218.0825,3.31,0.69,0,area busy info position,0
+152,155,NPC06,profit,RE0015,0,1,0,1,134.923817474,7.87,-5.837,0,area busy info position,0
+152,155,NPC07,carrier,RE0019,0,1,0,1,233.39,3.31,0.69,0,area busy info position,0
+152,155,NPC08,carrier,RE0024,0,0,0,1,230.3,3.31,0.69,0,area info position,0
+152,155,NPC09,carrier,RE0012,0,1,0,1,256.9725,3.31,0.69,0,area busy info position,0
+153,160,NPC01,carrier,RE0004,0,0,0,1,265.7025,3.895,0.105,0,area position stale,0
+153,160,NPC02,profit,RE0007,0,1,0,1,192.566409196,7.695,-2.665024421,0,area busy position stale,0
+153,160,NPC03,carrier,RE0008,0,1,0,1,241.0775,3.895,0.105,0,area busy position stale,0
+153,160,NPC04,profit,RE0024,0,1,0,1,202.386020434,7.695,-2.665024421,0,area busy position stale,0
+153,160,NPC05,carrier,RE0018,0,1,1,1,218.0825,3.895,0.105,0,busy info position stale,0
+153,160,NPC06,profit,RE0016,0,1,1,1,171.990428585,7.695,-2.665024421,0,busy position stale,0
+153,160,NPC07,carrier,RE0019,0,1,1,1,233.39,3.895,0.105,0,busy position stale,0
+153,160,NPC08,carrier,RE0024,0,0,0,1,230.3,3.895,0.105,0,area position stale,0
+153,160,NPC09,carrier,RE0012,0,1,0,1,256.9725,3.895,0.105,0,area busy position stale,0
+158,183,NPC01,carrier,RE0002,0,1,0,1,270.1525,3.99,1.01,0,area busy info position,0
+158,183,NPC02,profit,RE0003,0,1,0,1,204.728048788,7.79,-5.691899348,0,area busy info position,0
+158,183,NPC03,carrier,RE0006,0,1,1,1,235.1775,3.99,1.01,0,busy info position,0
+158,183,NPC04,profit,RE0021,0,0,1,1,205.177270434,7.79,-5.691899348,0,info position,0
+158,183,NPC05,carrier,RE0018,0,1,0,1,232.03,3.99,1.01,0,area busy info position,0
+158,183,NPC06,profit,RE0019,0,1,0,1,143.157198322,8.4075,-6.309399348,0,area busy info position,0
+158,183,NPC07,carrier,RE0020,0,1,0,1,244.7775,3.99,1.01,0,area busy info position,0
+158,183,NPC08,carrier,RE0010,1,1,1,1,221.275,3.99,1.01,0,busy info,0
+158,183,NPC09,carrier,RE0024,0,0,1,1,269.7475,3.99,1.01,0,position,0
+158,187,NPC01,carrier,RE0002,0,1,0,1,270.1525,3.99,1.01,0,area busy info position,0
+158,187,NPC02,profit,RE0003,0,1,0,1,204.728048788,7.79,-5.544333333,0,area busy info position,0
+158,187,NPC03,carrier,RE0006,0,1,1,1,235.1775,3.99,1.01,0,busy position,0
+158,187,NPC04,profit,RE0021,0,0,1,1,205.177270434,7.79,-5.544333333,0,info position,0
+158,187,NPC05,carrier,RE0018,0,1,0,1,232.03,3.99,1.01,0,area busy info position,0
+158,187,NPC06,profit,RE0019,0,1,0,1,143.157198322,8.4075,-6.161833333,0,area busy info position,0
+158,187,NPC07,carrier,RE0020,0,1,0,1,244.7775,3.99,1.01,0,area busy info position,0
+158,187,NPC08,carrier,RE0010,0,1,1,1,221.275,3.99,1.01,0,busy info position,0
+158,187,NPC09,carrier,RE0024,0,0,1,1,269.7475,3.99,1.01,0,info position,0
+158,188,NPC01,carrier,RE0002,0,1,0,1,270.1525,5.89,0.11,0,area busy position stale,0
+158,188,NPC02,profit,RE0003,0,1,0,1,204.728048788,11.59,-8.103834416,0,area busy position stale,0
+158,188,NPC03,carrier,RE0006,0,1,0,1,235.1775,5.89,0.11,0,area busy position stale,0
+158,188,NPC04,profit,RE0021,0,0,0,1,205.177270434,11.59,-8.103834416,0,area position stale,0
+158,188,NPC05,carrier,RE0018,1,1,1,1,232.03,5.89,0.11,0,busy stale,0
+158,188,NPC06,profit,RE0019,0,1,1,1,143.157198322,12.2075,-8.721334416,0,busy position stale,0
+158,188,NPC07,carrier,RE0020,0,1,1,1,244.7775,5.89,0.11,0,busy position stale,0
+158,188,NPC08,carrier,RE0010,0,1,0,1,221.275,5.89,0.11,0,area busy position stale,0
+158,188,NPC09,carrier,RE0024,0,0,0,1,269.7475,5.89,0.11,0,area position stale,0
+158,193,NPC01,carrier,RE0002,0,1,0,1,270.1525,1.995,1.505,0,area busy position stale,0
+158,193,NPC02,profit,RE0003,0,1,0,1,204.728048788,3.895,2.428166667,0,area busy position stale,0
+158,193,NPC03,carrier,RE0006,0,1,1,1,235.1775,1.995,1.505,0,busy position stale,0
+158,193,NPC04,profit,RE0021,0,0,1,1,205.177270434,3.895,2.428166667,0,info position stale,0
+158,193,NPC05,carrier,RE0018,0,1,0,1,232.03,1.995,1.505,0,area busy position stale,0
+158,193,NPC06,profit,RE0019,0,1,0,1,143.157198322,4.5125,1.810666667,0,area busy position stale,0
+158,193,NPC07,carrier,RE0020,0,1,0,1,244.7775,1.995,1.505,0,area busy position stale,0
+158,193,NPC08,carrier,RE0010,0,1,1,1,221.275,1.995,1.505,0,busy position stale,0
+158,193,NPC09,carrier,RE0024,0,0,1,1,269.7475,1.995,1.505,0,info position stale,0
+158,197,NPC01,carrier,RE0002,0,1,0,1,270.1525,5.795,-1.295,0,area busy position stale,0
+158,197,NPC02,profit,RE0003,0,1,0,1,204.728048788,11.495,-8.51846082,0,area busy position stale,0
+158,197,NPC03,carrier,RE0006,0,1,0,1,235.1775,5.795,-1.295,0,area busy position stale,0
+158,197,NPC04,profit,RE0021,1,0,0,1,205.177270434,11.495,-8.51846082,0,area stale,0
+158,197,NPC05,carrier,RE0018,0,1,1,1,232.03,5.795,-1.295,0,busy position stale,0
+158,197,NPC06,profit,RE0019,0,1,0,1,143.157198322,12.1125,-9.13596082,0,area busy info position,0
+158,197,NPC07,carrier,RE0020,0,1,1,1,244.7775,5.795,-1.295,0,busy position,0
+158,197,NPC08,carrier,RE0010,0,1,1,1,221.275,5.795,-1.295,0,busy position stale,0
+158,197,NPC09,carrier,RE0024,0,0,0,1,269.7475,5.795,-1.295,0,area position stale,0
+164,213,NPC01,carrier,RE0006,0,1,0,1,262.955,3.895,0.105,0,area busy position,0
+164,213,NPC02,profit,RE0003,0,1,0,1,205.65798976,7.695,-1.137166667,0,area busy position,0
+164,213,NPC03,carrier,RE0010,0,1,0,1,240.4675,4.465,-0.465,0,area busy position,0
+164,213,NPC04,profit,RE0023,0,1,0,1,149.339770434,7.9325,-1.374666667,0,area busy position,0
+164,213,NPC05,carrier,RE0020,0,1,1,1,235.4075,4.18,-0.18,0,busy position,0
+164,213,NPC06,profit,RE0016,0,1,0,1,172.739855223,7.695,-1.137166667,0,area busy position,0
+164,213,NPC07,carrier,RE0020,0,1,0,1,242.8925,3.895,0.105,0,area busy position,0
+164,213,NPC08,carrier,RE0010,0,1,0,1,230.9025,3.895,0.105,0,area busy position,0
+164,213,NPC09,carrier,RE0012,0,1,1,1,274.78,3.895,0.105,0,busy position,0
+165,216,NPC01,carrier,RE0008,0,1,0,1,267.655,3.99,1.01,0,area busy info position,0
+165,216,NPC02,profit,RE0001,0,1,0,0,166.98048976,9.1675,-7.844166667,0,area busy capacity info position,0
+165,216,NPC03,carrier,RE0010,1,1,1,1,240.4675,4.56,0.44,0,busy info,0
+165,216,NPC04,profit,RE0024,0,1,1,1,174.93960346,7.885,-6.561666667,0,busy position,0
+165,216,NPC05,carrier,RE0020,0,1,0,1,235.4075,4.275,0.725,0,area busy info position,0
+165,216,NPC06,profit,RE0017,0,1,0,1,168.939855223,7.79,-6.466666667,0,area busy info position,0
+165,216,NPC07,carrier,RE0020,0,1,0,1,242.8925,3.99,1.01,0,area busy info position,0
+165,216,NPC08,carrier,RE0024,0,1,1,1,244.1025,3.99,1.01,0,busy position stale,0
+165,216,NPC09,carrier,RE0024,0,1,1,1,275.48,3.99,1.01,0,busy position stale,0
+168,232,NPC01,carrier,RE0006,0,1,0,1,261.6675,3.99,1.01,0,area busy info position,0
+168,232,NPC02,profit,RE0006,0,1,0,1,190.630845604,8.5025,-7.179166667,0,area busy info position,0
+168,232,NPC03,carrier,RE0013,0,1,1,1,256.2975,3.99,1.01,0,busy info position,0
+168,232,NPC04,profit,RE0011,0,1,1,1,152.15460346,7.98,-6.656666667,0,busy info position,0
+168,232,NPC05,carrier,RE0015,0,1,0,1,229.1375,4.275,0.725,0,area busy info position,0
+168,232,NPC06,profit,RE0018,0,1,0,1,163.239855223,7.79,-6.466666667,0,area busy info position,0
+168,232,NPC07,carrier,RE0020,0,1,0,1,257.7,3.99,1.01,0,area busy info position,0
+168,232,NPC08,carrier,RE0010,0,1,1,1,238.9725,3.99,1.01,0,busy info position,0
+168,232,NPC09,carrier,RE0010,0,1,1,1,270.7775,3.99,1.01,0,busy info position,0
+168,237,NPC01,carrier,RE0006,0,1,0,1,261.6675,1.995,1.505,0,area busy position stale,0
+168,237,NPC02,profit,RE0006,0,1,0,1,190.630845604,4.6075,1.715666667,0,area busy position stale,0
+168,237,NPC03,carrier,RE0013,0,1,1,1,256.2975,1.995,1.505,0,busy position,0
+168,237,NPC04,profit,RE0011,1,1,1,1,152.15460346,4.085,2.238166667,0,busy,0
+168,237,NPC05,carrier,RE0015,0,1,0,1,229.1375,2.28,1.22,0,area busy position stale,0
+168,237,NPC06,profit,RE0018,0,1,0,1,163.239855223,3.895,2.428166667,0,area busy position stale,0
+168,237,NPC07,carrier,RE0020,0,1,0,1,257.7,1.995,1.505,0,area busy position stale,0
+168,237,NPC08,carrier,RE0010,0,1,1,1,238.9725,1.995,1.505,0,busy info position,0
+168,237,NPC09,carrier,RE0010,0,1,1,1,270.7775,1.995,1.505,0,busy info position,0
+168,239,NPC01,carrier,RE0006,0,1,0,1,261.6675,5.795,-1.295,0,area busy info position,0
+168,239,NPC02,profit,RE0006,0,1,0,1,190.630845604,12.2075,-9.23096082,0,area busy info position,0
+168,239,NPC03,carrier,RE0013,0,1,0,1,256.2975,5.795,-1.295,0,area busy info position,0
+168,239,NPC04,profit,RE0011,0,1,0,1,152.15460346,11.685,-8.70846082,0,area busy info position,0
+168,239,NPC05,carrier,RE0015,0,1,1,1,229.1375,6.08,-1.58,0,busy info position,0
+168,239,NPC06,profit,RE0018,0,1,0,1,163.239855223,11.495,-8.51846082,0,area busy info position,0
+168,239,NPC07,carrier,RE0020,0,1,1,1,257.7,5.795,-1.295,0,busy position,0
+168,239,NPC08,carrier,RE0010,0,1,1,1,238.9725,5.795,-1.295,0,busy info position,0
+168,239,NPC09,carrier,RE0010,0,1,0,1,270.7775,5.795,-1.295,0,area busy info position,0
+172,251,NPC01,carrier,RE0002,0,1,0,1,267.5675,5.89,0.11,0,area busy position stale,0
+172,251,NPC02,profit,RE0005,0,0,0,1,227.645178937,11.59,-7.720123214,0,area position stale,0
+172,251,NPC03,carrier,RE0024,0,1,0,1,253.5075,5.89,0.11,0,area busy position stale,0
+172,251,NPC04,profit,RE0024,0,1,0,1,169.973825362,11.685,-7.815123214,0,area busy position stale,0
+172,251,NPC05,carrier,RE0015,0,1,1,1,238.6375,5.89,0.11,0,busy position stale,0
+172,251,NPC06,profit,RE0020,0,1,1,1,165.170613055,11.59,-7.720123214,0,busy position stale,0
+172,251,NPC07,carrier,RE0016,0,1,1,1,261.075,5.89,0.11,0,busy position stale,0
+172,251,NPC08,carrier,RE0010,0,1,0,1,246.9475,5.89,0.11,0,area busy position stale,0
+172,251,NPC09,carrier,RE0008,0,1,0,1,291.66,5.89,0.11,0,area busy position stale,0
+176,275,NPC01,carrier,RE0005,0,1,0,1,279.305,3.99,1.01,0,area busy info position,0
+176,275,NPC02,profit,RE0001,0,1,0,1,181.817078937,8.6925,-5.836833333,0,area busy info position,0
+176,275,NPC03,carrier,RE0024,0,1,1,1,261.5775,3.99,1.01,0,busy info position,0
+176,275,NPC04,profit,RE0024,0,1,0,1,180.79275988,7.885,-5.029333333,0,area busy info position,0
+176,275,NPC05,carrier,RE0015,0,1,1,1,243.65,3.99,1.01,0,busy info position,0
+176,275,NPC06,profit,RE0015,0,1,0,1,159.470613055,7.79,-4.934333333,0,area busy info position,0
+176,275,NPC07,carrier,RE0017,0,1,0,1,258.125,3.99,1.01,0,area busy info position,0
+176,275,NPC08,carrier,RE0010,0,1,1,1,255.9225,3.99,1.01,0,busy info position,0
+176,275,NPC09,carrier,RE0010,0,1,1,1,286.9925,3.99,1.01,0,busy info position,0
+178,286,NPC01,carrier,RE0005,0,0,0,1,287.575,3.99,1.01,0,area position stale,0
+178,286,NPC02,profit,RE0007,0,0,0,1,226.150588529,7.79,-6.466666667,0,area position stale,0
+178,286,NPC03,carrier,RE0010,1,1,1,1,256.3525,3.99,1.01,0,busy,0
+178,286,NPC04,profit,RE0023,0,1,1,1,129.01275988,8.17,-6.846666667,0,busy position stale,0
+178,286,NPC05,carrier,RE0013,0,0,0,1,243.65,3.99,1.01,0,area position stale,0
+178,286,NPC06,profit,RE0013,0,1,0,1,155.670613055,7.79,-6.466666667,0,area busy position stale,0
+178,286,NPC07,carrier,RE0016,0,1,0,1,259.9875,3.99,1.01,0,area busy position stale,0
+178,286,NPC08,carrier,RE0024,0,1,1,1,270.1225,3.99,1.01,0,busy position,0
+178,286,NPC09,carrier,RE0011,0,1,1,1,304.9075,3.99,1.01,0,busy position,0

@@ -1,0 +1,79 @@
+Guild of Merchants / MR-5b-2b 自律広域受注・中継計画 作業進捗
+2026-12-16 / レビュー指摘R1修正・Godot4.3 Linux代表検証完了（Windows未実施）
+PR #87 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/87（Draft）
+ブランチ: docs/phase4c02c-mr5b2b-relay-autonomy-20261216
+基準main: f7d685333b668349bcd176882d4387710d6fad1f（PR #86マージ済）
+文書作成時の直前head: 1f85535da1ba891abb41f26dd5f3d84444222e68（本進捗の追加前）
+最新headはPRで確認。検証対象コードSHA・追加防御の差分はsummary参照。
+仕様: others/specs/gom_phase4c02c_mr5b2b_relay_autonomy_spec_2026-12-16.txt
+検証票: others/tests/gom_phase4c02c_mr5b2b_relay_autonomy_test_2026-12-16.txt
+参照: 2a summary/reproduce/work_progress、はじめに.txt、引継.txt、並行作業ルール.txt、economy_test_policy.txt。
+既存未マージPR #51（先行設計・実装待ち台帳）を確認。共有文書・他班/EV・通常World・data等に無断で変更しない。
+
+単位 / 状態 / 次作業
+U0 モード・手番権限入口実装（4.7.2局所PASS、4.3未実施） モード・日次権限、2a制御互換、既存確定業務/直送優先
+U1 公開情報候補列挙実装（4.7.2純粋政策fixture PASS） 公開情報探索・回送到達計画・候補順位・正本照合
+U2 原子採択・回送・ETA接続実装（4.7.2人工早着完走・自然4件仮検算） 両担当/出発/予約/金融採択・回送と引継ぎ/ETA
+U3 複数親・独立監査・候補計測（4.7.2同倉庫2親・自然4件検算PASS、追加fixture完了） 複数親競合・独立監査・観測/負荷
+U4 自然21日・局所・監査・旧2a T1/T2代表検証、summary/reproduce/checkerと引継・索引案、Draftレビュー提出
+各単位の完了時に対象コードSHA、変更範囲、テスト結果・残課題・具体的再開点を記録してコミット。PR最新headを確認。
+
+検証状態（Linux Godot4.7.2、全項目網羅ではない。未実施詳細はsummary）
+A-01〜06 代表局所・早着/同着/不通復帰・三者競合・受注故障・独立監査 PASS
+B-01 旧代表8日・旧2a制御・PR83/84局所 PASS
+B-02 自然21日 off/auto_v1 PASS、4親完納、独立監査PASS
+B-03 21日負荷・採算実測済、履歴肥大化の個別検証未実施
+W-01 Windows/Godot4.3未実施。指定Godot4.3が未取得のため完了保証せずDraft維持。
+原本のhash・条件・再現手順・集計は本資料末尾、summary、reproduce、contracts.csv。
+
+既知の課題: PR86では前半−1.885G/後半−0.735Gの赤字、後半倉庫所在のみ、複数親間債権と同一口座保管料の競合未検証。後半回送を含む実測を残し、係数調整はMR-5b-2c。履歴走査と日次負荷の実測も行う。自然成立0件は原因分析し、人工自律fixtureで機能成立を証明。海賊シナリオは水運接続後。mainマージなし。
+次回はPR headとsummaryの未実施一覧を確認し、Godot4.3での局所・代表回帰から再開する。
+
+U0: mode PASS 197902706 (Godot 4.7.2 Linux、別環境のため4.3未実施)。後半の受付・実処理はU2で接続。Git CLI取得はTLSエラーのためGitHub APIで対象SHAのテキストを取得、画像・フォントはローカル試験用のみ代替。
+
+U1: policy PASS 197902706。同日/5日遅着/6日拒否、14日期限、入力・RNG非変異。候補数の上限設定なし。次は現地照合と回送の原子的採択。
+
+U2: fixture3 Day120受注→122後半早着→124預入引取→127納品、背景off、17.828秒/296192KiB、RNG197902706、独立検算PASS。初回自然21日4件完納・資金物量一致、終了表示がfree後のためrunnerを修正し再走中。
+U3: multi 同一RE0012容量5、Day124 占有2+予約3、RE0008費用負担の両親延長・未払回復Day132、134/136完納、全日独立検算PASS。Day131の資金を0.05に制御する強化fixture multi2 再走中。自律候補のserial/同一オブジェクト境界強化、受注故障5箇所の人工fixtureで不変PASS。監査改変7/7拒否。自然off/auto21日完走・検算PASS。前工程基準の同条件8日digest一致、旧2a代表Day126独立検算PASS。追加同日回送・経路待機fixtureと監査なし比較はU4。
+
+U4 自然・人工完走と検算済み。列: run exit/sec/peakKiB rawBytes SHA256 RNG
+off 0 49.85 325752 8685747 09ffff1448a66a3b78896b32c68044ca6fc179cc9e138327b3dc546079d5cbf8 197902706
+auto2 0 54.503 329548 8963303 195a361ef777b775dea9dabedac4abb55bd06f11caca930fe51204a946b166b7 197902706
+fast 0 51.217 323240 1868980 14b8d31eeafc27a7122a9ef8f83ca9d505872be675fb79d8e33068549dde99bf 197902706
+baseline 0 21.517 291968 3413458 3b6f2439d4923181da8f8a4a6d2644c8909dee20a38ae7acdef960da29cee16d 197902706
+control 0 18.444 281064 3079525 a244b6572c6a33995555ee06fe546f2cce258bfb2a6579fdfae547f5ebf47d3e 197902706
+fixture3 0 17.828 296192 3181939 775a66d2742d63f6c83d72158ef4d1b757a77a67338814730334e0aaff7e7974 197902706
+same2 0 19.417 296656 3195041 f6cd837af78ffcc78177834618fed365b8eeadb44280a160bae1aa85d974cd8e 197902706
+blocked 0 20.479 301472 3610896 e544c10d7e8ccfe0a888107b88b668eaecb1abdc62d18ae29357f80175de61ef 197902706
+multi3 0 35.24 284004 6063332 8a7b26d26bb9c70dea31dc31ed475134e0b1645fb8aa20190f1299f1a82a4f74 197902706
+ale 0 6.827 260220 93 65845bdbfafe1df3c3051299da2a60d9cdf9a2197c2c3a237ac08c20c613d31e 197902706
+cargo 0 10.463 257208 98 57cdbf224abc9311e4da8eca8fe2f0877f9c973c8c0e18a67893dd15443cf890 197902706
+旧2a control・8日基準digest同値と21日監査同値PASS。same2/blocked/multi3全日独立検算PASS。追加回帰進行中。
+U4: 直送atomic/背景cases/売買cases合格、PR83/84局所回帰合格。modefinal auto+背景0.05/Pilton実辺例、前半4日・後半3日、後半空荷2日3.8G、前後積載旅費14.225/10.8Gを確認。report/summary/reproduce/比較script登録。残り既定offの背景off/0.05/利益型代表8日比較（同一4.7.2基準）実行中。
+
+U4最終: 三者競合 competition PASS（背景先行、直送・中継旧候補拒否、同日一重計上）、公開情報不正source/日付/IDの追加ガード policy PASS。旧モード追加4比較すべて8日digest/次RNG同値。下記は追加原本 metadata (exit/sec/peakKiB/bytes/SHA256)。
+competition 0 4.566 216960 119378 c0a4c5a74b0fce28b713eb02f48a66fa6647865c0eac42a864c82cff65d3ec40
+gom-base-nobg 0 19.873 285348 639008 967d79ae78036024e00b5a7ad6bb9ee761ae5759777be7914350619b28dfa4d3
+gom-nobg 0 16.247 285652 639008 967d79ae78036024e00b5a7ad6bb9ee761ae5759777be7914350619b28dfa4d3
+gom-base-bg05 0 18.238 284868 647308 394cd5d11dfefbe6438db50bdfe5ad365ac460837946f071141cdb7a01b6b946
+gom-bg05 0 18.905 285128 647308 394cd5d11dfefbe6438db50bdfe5ad365ac460837946f071141cdb7a01b6b946
+gom-base-A 0 13.901 266668 10851 cba258fdc72ff8b0d4a1413b55ef815a56c9367ed9dc6795cf08c6a1117d4176
+gom-A 0 16.12 266676 10850 e2a9094716844382cb3c8ff41b934e96979562bde1d785b7b6006e9dae664f40
+gom-base-D 0 18.025 270508 21595 41ee0bc41a9a433b30434358c29080f9951553ce8671c8ea99b198b5f5474204
+gom-D 0 13.894 270832 21578 88285fa966c3547fbf33e3d1f5a495050b9f8cc4555e9b6752422d615b21d972
+次工程2cへ採算観測を渡す。未実施の4.3/Windows、全遷移故障組合せ、履歴肥大化計測はsummaryに明記。main未マージ。
+
+レビュー対応 R1（2026-12-16、基準head 630ca0623ff7563127c227669c944442ab5e8dbb、PR87 review 6365162463）
+レビューで4.3 Linux の21日自然試験・局所代表互換合格、未払時ETA不備1件。修正範囲 mr5b_relay.gd の _forecast_auto/_rent および本工程fixture/checker/資料。既定off、2a制御、費用係数、マスター不変。
+公式4.3.stable.official.77dcf97d8 Linux（レビュー環境のコピー、zip SHA512一致）、PR archiveの全68 production GDScript・51 data CSV・4 data JSONと修正前コピー一致。代替画像/フォント有。構文・起動・受注→回送→未払復帰を実行。
+R1-A (debt_late) OK: Day130未払1件でrear moving/hub ETA132、親とreceipt ETA=null。Day132 rear ready/未払3件、Day133未払4件の間null保持。Day134復帰→ETA137、Day137完納。独立検算合格、次RNG197902706。試験時間63.847秒、RSS345116KiB。R1-B/Cと2a/2b代表回帰も後続で完了（下記）。mainマージなし/Draft維持。
+R1完了: コード修正commit db632e2c2862ae80377f4d48441766d45b07b904。A-07 R1-A/B/C 全日独立検算OK、2a cases、2b blocked/multi/competition OK。レビュー4.3原本との3回帰は全日digest・主要台帳・次RNG同一。自然21日原本は未払0件で追加防御の条件を通らないため再利用。追加checkerによる原本再検算OK。未払ETA改変拒否、既存7改変拒否・contracts.csv同一。全試験Godot4.3 Linux、RNG197902706、seed40401、master/geoはsummary参照。人工試験と自然結果を区別。採算係数・マスター・他担当変更なし。
+追加原本 metadata (exit/sec/peakKiB/bytes/SHA256。casesのみlog、他jsonl):
+debt-late43 0 63.847 345116 6736063 a6c9acc4ca6886abf19eb4106dae6c1744b9cd044360ccce0e5b245f228562b5
+debt_early-43 0 68.49 348076 7529558 4408e7da876d03625b5605446d29547e28a7e53b44ceb5921f5df6ea10d43fc4
+debt_moving-43 0 45.388 337616 5580447 444fbef016d401cd3adff4b0ea89f818168ead78711963406ea19e478559a504
+fixblocked43 0 27.344 324088 3299226 44e71865fedf557ff85dcb0bafa6261fdc8ee98c07a3154487d6fe2ffe4b517f
+fixcases2a43 0 64.03 297000 97 1573ea948f6fe001a8aea641fcc5ea34f2b2c57c53e0b2653dadacd168575fb8
+fixmulti43 0 38.369 305680 5513644 559f47599fe32aa95e23a1aaa17b7910771e176e1284959859a6008e4b1286e7
+fixcompetition43 0 4.516 233840 100040 214b78b4208351ad7e0226f70c5aebd0cad08f0f8b0fa0de0948f85a0f965d1e
+R1再レビュー待ち。Draft維持。main未マージ。Windows実画面/全importの確認は残課題。

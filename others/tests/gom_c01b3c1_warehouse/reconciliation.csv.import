@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://4bch7vyenfva"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3c1_warehouse/reconciliation.tracking.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.account.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.world.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.product.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.market.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.buffer.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.backlog.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.relays.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.relays.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.relays.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.warehouse.translation"]
+
+source_file="res://others/tests/gom_c01b3c1_warehouse/reconciliation.csv"
+dest_files=["res://others/tests/gom_c01b3c1_warehouse/reconciliation.tracking.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.account.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.world.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.product.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.market.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.buffer.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.backlog.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.relays.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.relays.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.relays.translation", "res://others/tests/gom_c01b3c1_warehouse/reconciliation.warehouse.translation"]
+
+[params]
+
+compress=true
+delimiter=0

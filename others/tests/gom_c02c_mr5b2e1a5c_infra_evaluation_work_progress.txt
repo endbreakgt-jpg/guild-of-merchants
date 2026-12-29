@@ -1,0 +1,46 @@
+MR-5b-2e-1a-5c 作業進捗　2026-12-22
+基準main ab76259aa43dd4a2f9155679e57102d45b2c2078
+仕様 others/specs/gom_phase4c02c_mr5b2e1a5c_infra_evaluation_spec_2026-12-22.txt
+検証 others/tests/gom_phase4c02c_mr5b2e1a5c_infra_evaluation_test_2026-12-22.txt
+設計登録。実装・走行未着手。
+U0 原本と観測列の照合から開始
+U1 局所試験とI0
+U2 I1
+U3 I2と出荷時払い静的比較
+U4 比較総括・再現
+各Uで対象SHA・実績・検算・残課題・次作業を更新。
+
+U0 dccd75af3f722b52eca912024ee3574a2b18d26e。ab76259との差は3文書のみ。#101 hash.csv new101（307754661 bytes、89d6bbcc…）検算済だがJSONLなし。dailyには口座・需要・個票なし。#99/100原本もなくI0 legacyを60更新1回復元。I1 adjacent8/I2 infra8各60。先頭照合用に#101の8更新原本も同じrun.shで復元。追加観測なし。4.3公式、schema・手番・引数は5a_schemaと5a_run.sh継承、各label別/tmp/infra60。次U1。
+
+U1 対象1a38fe5（本体ab76259同一）。legacy 255.235秒。局所分割18→12→0・二重/欠落/予約異常PASS。I1/I2別XDG並行走行中。次I1監査。
+/tmp/infra60/I0.jsonl 119初期＋60更新、正常終了。#101監査・先頭8共通列・次乱数・商品預託照合PASS。先頭乱数は別8日footer。末尾digest・次乱数、bytes・SHA256は以下。
+I0.jsonl 153050494 ed7a570eb964d413518b495471c557cd92ee2f55cdb5a5e0ca2bc5e08ad648b8
+leg101.jsonl 20264604 dd28bd2171a4a14c2895aab556c356299922fa477b9b584c931201c5b8f4bdf8
+PASS I0 d1601c2ef2e161687d2b93e5f077fd86869f5be7a92fc723a9ddf11df3e9d53d 197902706 {'mode': 'legacy', 'updates': 60, 'us_p50': 4035584.0, 'us_p95': 4813319, 'us_max': 5466336, 'logistics_us_p50': 238048.0, 'logistics_us_p95': 725401, 'logistics_us_max': 1211501, 'sent': 139, 'arrived': 134, 'seller': 1887.3777819105958, 'fare': 0, 'delayed': 0, 'resumed': 0, 'peak_pending': 11, 'peak_open_contracts': 11, 'peak_waiting': 0, 'peak_max_wait': 0, 'peak_max_age': 2, 'peak_candidates': 52, 'peak_rebuilds': None}
+
+U2 対象1a38fe5（本体ab76259同一）。adjacent8 244.365秒。次I2。I2の実行時エラーを調査。
+/tmp/infra60/I1.jsonl 119初期＋60更新、正常終了。#101監査・先頭8共通列・次乱数・商品預託照合PASS。先頭乱数は別8日footer。末尾digest・次乱数、bytes・SHA256は以下。
+I1.jsonl 152851587 a9ecd276ba73504d509d33f58cac074e28b982509bc3d99b8ad86d302dcbfeed
+adj101.jsonl 20262977 cd79a5e746d3fe9bfe57a36504a821f381e12fca629d8ffe7a24e2b7672a418e
+PASS I1 3abe03b68ccd2bb363038a46664d7e9cafe7e75ae4d068524fef2a62463c8cf6 197902706 {'mode': 'adjacent8', 'updates': 60, 'us_p50': 3820800.0, 'us_p95': 4545766, 'us_max': 4858915, 'logistics_us_p50': 178014.0, 'logistics_us_p95': 587153, 'logistics_us_max': 885093, 'sent': 89, 'arrived': 84, 'seller': 616.0308655202488, 'fare': 0, 'delayed': 0, 'resumed': 0, 'peak_pending': 9, 'peak_open_contracts': 9, 'peak_waiting': 0, 'peak_max_wait': 0, 'peak_max_age': 2, 'peak_candidates': 38, 'peak_rebuilds': None}
+
+U3 対象1a38fe5（本体ab76259同一）。infra8 251.445秒。実行判定FAIL。Day143納品後 _supplied:88 契約84の整数/文字列キー不一致1件。主張は観測値に限定。ledgerはPASS、未着43個273.097421G、日末静的試算完了。次U4再生成・総括。
+/tmp/infra60/I2.jsonl 119初期＋60更新、正常終了。#101監査・先頭8共通列・次乱数・商品預託照合PASS。先頭乱数は別8日footer。末尾digest・次乱数、bytes・SHA256は以下。
+I2.jsonl 154160453 87414c89a20b8606ece5d9a71d425699e7a1a18ab611c7fdea9926866f8a7598
+infra102.jsonl 20311683 fee6b73c31f94a778eeec4dd03a430956a67cfd51e511d2a0d2ba5c47cc3d4d8
+LEDGER PASS I2 11de517a54a064c695cec5a2b43a23ccc010cfa55f4bd28dcd315a9f835f8efc 197902706 {'mode': 'infra8', 'updates': 60, 'us_p50': 3949111.5, 'us_p95': 4601042, 'us_max': 4910871, 'logistics_us_p50': 305418.0, 'logistics_us_p95': 521611, 'logistics_us_max': 616119, 'sent': 135, 'arrived': 92, 'seller': 729.263542908884, 'fare': 52.546965574943435, 'delayed': 1121, 'resumed': 173, 'peak_pending': 43, 'peak_open_contracts': 43, 'peak_waiting': 38, 'peak_max_wait': 35, 'peak_max_age': 55, 'peak_candidates': 136, 'peak_rebuilds': 1}
+
+U4 b4101e8から集計・監査更新。再監査I0/I1終了0、I2既知エラーで帳簿確認後終了2。比較集計と地図再生成一致。
+U0～U4実施済。I2実行FAIL、正式採用保留。次はレビュー、別承認で本体の型不一致修正と再試験。main統合なし。
+
+R1-1/2 対象3028bb087987701957d3fa069765c69ec01410dc。親IDは整数で参照。親欠落・ID不整合ではnullを返し、配分前にprocess失敗。
+Godot 4.3.stable.official.77dcf97d8 headless r1.gd PASS。対象外84、8品同日、他都市・用途・商品、欠落と文字列キー、失敗前後の状態確認。次I2のみ60更新。
+
+R1-3 690d4b48c1ea78ec488b8912434b137576ff402d。I2のみ/tmp/infraR1、seed40401、119初期＋60更新、223.591秒、終了0、独立監査PASS。
+旧I2と全日共通非時刻列・終端次乱数一致。I0/I1既存原本再利用。次R1-4滞留分析の提出。
+I2.jsonl 154160303 c2b47b3593cac23f173b2492cd74ab67cf5d584eedf3921c362c524eba86572b
+infra102.jsonl 20311683 fee6b73c31f94a778eeec4dd03a430956a67cfd51e511d2a0d2ba5c47cc3d4d8
+LEDGER PASS I2 11de517a54a064c695cec5a2b43a23ccc010cfa55f4bd28dcd315a9f835f8efc 197902706 {'mode': 'infra8', 'updates': 60, 'us_p50': 3435973.0, 'us_p95': 4144386, 'us_max': 4457598, 'logistics_us_p50': 268657.0, 'logistics_us_p95': 434902, 'logistics_us_max': 530945, 'sent': 135, 'arrived': 92, 'seller': 729.263542908884, 'fare': 52.546965574943435, 'delayed': 1121, 'resumed': 173, 'peak_pending': 43, 'peak_open_contracts': 43, 'peak_waiting': 38, 'peak_max_wait': 35, 'peak_max_age': 55, 'peak_candidates': 136, 'peak_rebuilds': 1}
+
+R1-4 cb91025。修正後I2を再集計。未着43＝待ち35＋移動8。全辺待ち増減、最古18の履歴、板材先行23組、製鉄向け木炭の背景出荷0を確認。
+比較・滞留集計再生成一致。個別不成立理由、反実仮想、期末以降は未判定。R1提出、正式採用・main統合なし。

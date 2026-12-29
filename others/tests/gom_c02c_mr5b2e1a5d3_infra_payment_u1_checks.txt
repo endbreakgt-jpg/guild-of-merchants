@@ -1,0 +1,65 @@
+MR-5b-2e-1a-5d-3　U0〜U1 実装・局所T1検証結果・再利用判定・U2以降予算案　2026-12-26
+PR #113 / ブランチ docs/phase4c02c-mr5b2e1a5d3-infra-payment-20261226
+基準main: 8b22dbaa767375df69f42647c222a36b62ab0a89 / 開始head: 71af54e502b45241197169f1cd5ac585f450d629
+Godot: 4.3.stable.official.77dcf97d8
+GodotバイナリSHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd
+新規経済実走: 0 / 本工程のT2〜T4: 予算承認待ちのためすべて保留
+
+1. U0 既存資産・再利用可否・Economy Test Lab適用範囲
+- 保全原本確認（`/tmp/gom_5d2_runs/`、すべてSHA-256一致・無傷）:
+  - `I7/I7.jsonl`（156,263,403 B, SHA-256 `97d44af6d70005fdff998a524ce518b5a08b1a6a3eda2ed983ef3b3df01ba5c3`, digest `705533864c4e6ad16da81408227b414d01c46198b1095140fdbdcf76394f515f`, `rng=197902706`, 実行版 `3e7a279`, `#106` `main`統合済 `1b39982`）
+    -> **A条件（現行I7・到着払い）として再利用可**。`5d-3` はAの挙動・列・予約・預託を無変更維持（`payment_mode` 列非追加）。
+  - `t2_120/old101.jsonl`（307,755,068 B, SHA-256 `4b7c6135c6696f3acdd326ed818f9ac2fbc94a0d25b9dc2bc90d30780cc18bf2`, digest `58beef3c561a8079b2dc3901f9aa7bed466cfb9a3229ec8b936f9a5350d029de`, `rng=197902706`, 基準 `7f06935` フラグ省略）
+    -> **T2 120更新比較の基準側として再利用可**。
+  - `t2_120/new101.jsonl`（307,755,058 B, SHA-256 `9d24f654160a4dd028064045db458bb95075bdc7cddc4298dd5b7c9181afe9d5`）は `5d-2` 時点実行であり、`5d-3` 無効版確認の代用不可。
+- Economy Test Lab 利用可否（`tools/economy_test_lab/README.md`・`#111` 統合済 `9d4a09d` 基準）:
+  - `ET-2 s4`: `#104` 固定版I4専用のため **転用不可**。
+  - `ET-3b infra-audit`:
+    - **利用可**: T2 120更新 `c01`（`old101` 対 新版省略）、B計測ON/OFF・detail OFF `c01`（8更新）、再利用A（`I7`）の `c02/c03`。
+    - **利用不可**: **B（`--mr5b2e1a5d3=dispatch`）の `c02` 預託検算**（`ET-3b` は `bg` の `reserved_goods == goods` 前提であり、即時払いを旧預託に偽装しない）。Bは専用独立検算 `gom_c02c_mr5b2e1a5d3_infra_payment_check.py` で補う。
+
+2. U1 実装内容（最小差分・3ファイル、タブ0・三項0確認）
+- `scripts/mr5b_infra_queue.gd`: `PAY_FLAG = "--mr5b2e1a5d3"`、`PAY_ARRIVAL = "arrival"`、`PAY_DISPATCH = "dispatch"`、`payment_mode(args, freight, queue_mode_value)` を追加。省略は `"arrival"`、`infra8` + `i7` + `=dispatch` のみ許可し、重複・`=arrival`・不明値・空値・bare・`i7`以外/`infra8`以外との併用は `"invalid"`。
+- `scripts/mr4_sandbox.gd`: 起動時に `queue_mode` / `payment_mode` が `"invalid"` なら `World` 生成前に `"invalid infrastructure configuration"` で拒否（既存レガシー行は無変更）。
+- `scripts/mr5b_infra.gd`:
+  - `configure()`: `payment_mode` / `dispatch_payment` を設定し不正時は拒否。
+  - `_valid_unit()`: `j.get("payment_mode", "arrival") == payment_mode` および `reserved_goods`（A=`j.goods`, B=`0.0`）を厳格検証（方式不整合・Aの緩和なし）。
+  - `escrow()`: `sum += j.reserved_goods + j.freight` へ修正（Aは `goods+freight` 不変、Bは `freight` のみ）。
+  - `issue()`: B時のみ `j["payment_mode"] = "dispatch"` を付与し、`infra_goods_dispatch` で `j.payer -> Finance.private_account(j.src)` へ `j.goods` を直接移動（運賃は従来通り `pocket(seq, true)` 預託）。`plan()` 完了後に決済するため同一バッチ入金は新規購入財源にならない。
+  - `unload()`: B時のみ到着時の商品代支払を省略し、`pay_dispatch != unit_is_dispatch` は `payment_mismatch` を立てて `_prepare()` で拒否。
+  - `process()`: 全保留荷物の `payment_mode` 一致を事前検証し、B時のみ `event["payment_mode"] = "dispatch"` を付与（Aにはキー非追加）。
+
+3. U1 局所T1検証結果（Godot 4.3 ヘッドレス、ERROR・Assertion failed すべて0件）
+- スタイル検査: 変更・新規 `.gd` 4件でタブ `0`・三項演算子 `0`（`STYLE_OK_ZERO_TABS_ZERO_TERNARIES`）。※ `mr4_sandbox.gd` L35 の既存三項は無変更維持。
+- `5d3_unit`: **`5d3 UNIT PASS`**
+  - フラグ全12拒否例・許可例
+  - A/B 同額同経路（商品10G・運賃F・2辺中継2+3=5日）: 出荷直後 買手双方`-(10+F)`、売手 A `0`/B `+10`、預託増 A `10+F`/B `F`、中継・待機・封鎖再開で追加支払/返金なし（`RE0001` 起点運賃分配 `hop1_fee/2` のみ一致）、最終着時の全勘定が A/B 完全一致（誤差 `<1e-9`）・総資金 `150.0G` 完全保存
+  - 分割出荷（qty=3, 共通contract）・同日複数注文・方式不整合 `payment_mismatch` 検出・`_valid_unit()` 改竄拒否（Bの `reserved_goods=goods` / `payment_mode` 欠落・変更、Aの `reserved_goods=0` / B荷物混入）
+- 起動拒否 7例（`dup`, `arrival`, `unknown`, `bare`, `i6`, `i5`, `legacy`）: すべて **`5d3 REJECT PASS`**
+- 実シーン A/B 故障注入（12日進行＋故障注入）: **`5d3 FAULT PASS arrival`** / **`5d3 FAULT PASS dispatch`**
+  - 納品時 `finance/receipt/forecast/goods` 注入 -> 全スナップショット不変（部分更新0）
+  - 方式不整合・`reserved_goods` 改竄 -> 全スナップショット不変
+  - 現金境界（`0.01G`不足で `funds` 拒否、同額可）・同一バッチ入金非再利用
+  - 出荷時 `finance/receipt/forecast/goods` 注入 -> 全スナップショット不変 -> 復旧後1回成功 -> 同日2回目拒否
+  - 旧セーブ互換（`save_to_slot(1)` `unsupported`）
+- 独立 Python 検算 `gom_c02c_mr5b2e1a5d3_infra_payment_check.py`:
+  - `--self-test`: **`5d3 CHECK SELF_TEST PASS (normal + 4 faults caught)`**（B預託漏れ・二重支払・架空返金・方式不整合を検出）
+  - `A_t1.jsonl` (12日): **`5d3 CHECK PASS`** (`shipped=83, delivered=57, open_end=26, goods_paid_ship=0.0, goods_paid_delivery=459.0, goods_escrow_end=225.0, freight_escrow_end=12.16975`)
+  - `B_t1.jsonl` (12日): **`5d3 CHECK PASS`** (`shipped=83, delivered=57, open_end=26, goods_paid_ship=684.0, goods_paid_delivery=0.0, goods_escrow_end=0.0, freight_escrow_end=12.16975`)
+  - 双方で `459.0 + 225.0 == 684.0`、全日の総資金 `94,700.0G`（誤差 `<=1e-7G`）・`goods_escrow`/`freight_escrow` 分離・`job_id` 別支払時期・予約存在を確認。
+  - ※ U1 独立検算は T1 局所トレース（12日）を対象としており、60日全期間の勘定別日末明細・物理在庫再構成・商業/インフラ集計CSV出力は U2/U3 承認後に拡張する。
+- 既存 `5d-2` / `5d` 局所回帰（計5件）: `5d2_unit`, `5d_unit`, `5d2_fault i6/i7/i8` **すべて PASS**。
+
+4. U2〜U3 必要最小限の実走予算案（承認前は新規経済走行 0）
+【案1（推奨・既存原本最大再利用）】
+- 計 **4走 / 196更新**（見込所要 ~23分、Git外保全 ~330 MB）:
+  1. `T2 new_omitted`: **1走 × 120更新**（`5d-3` HEAD・フラグ省略 対 再利用 `old101.jsonl` / `ET-3b c01`）
+  2. `B (I7 + --mr5b2e1a5d3=dispatch)` 自然走行: **1走 × 60更新**（`seed=40401`, Day `119→179`, 対 再利用 `#106` `I7.jsonl`。先頭8更新を `B_s` として再利用）
+  3. `B_quiet`（`--infra-no-metrics`）: **1走 × 8更新**（対 `B[0..8]` / `ET-3b c01`）
+  4. `B_light`（`--infra-no-metrics --infra-light --quiet-position`）: **1走 × 8更新**（対 `B[0..8]` / `ET-3b c01`）
+【案2（厳密同一SHAでA再走を要する場合）】
+- 案1 ＋ `A_5d3`（`I7` 到着払い）**1走 × 60更新** ＝ 計 **5走 / 256更新**（見込 ~31分、~485 MB）。
+【保留・未実施】
+- T3（360日）・T4（720〜1440日）は短期60更新比較結果のレビュー後に要否・条件を判断。
+- 日次非消費RNGは Godot 4.3 制約のため `未実施` 継続（終端 `footer.rng` のみ照合）。
+- 正式採否・5e/5f・`main`統合は未実施。

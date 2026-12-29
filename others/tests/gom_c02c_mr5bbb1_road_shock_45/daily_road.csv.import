@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://xop6st7kj8so"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.day.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.edge.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.actor.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.departures.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.empty.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.units.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.capacity.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.travel.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.tax.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.toll.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.via4.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.slots.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.expired.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.csv"
+dest_files=["res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.day.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.edge.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.actor.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.departures.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.empty.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.units.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.capacity.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.travel.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.tax.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.toll.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.via4.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.slots.translation", "res://others/tests/gom_c02c_mr5bbb1_road_shock_45/daily_road.expired.translation"]
+
+[params]
+
+compress=true
+delimiter=0

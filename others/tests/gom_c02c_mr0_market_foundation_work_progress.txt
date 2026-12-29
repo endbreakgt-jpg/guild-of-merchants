@@ -1,0 +1,27 @@
+Guild of Merchants / MR-0 作業進捗
+2026-12-09 / 実装・検証完了。PRレビュー待ち
+ブランチ docs/phase4c02c-mr0-market-foundation-20261209
+基準main 8211cfc6635f14f662dd0cd0c15e279b0760d838
+仕様 others/specs/gom_phase4c02c_mr0_market_foundation_spec_2026-12-09.txt
+検証票 others/tests/gom_phase4c02c_mr0_market_foundation_test_2026-12-09.txt
+全体計画 others/specs/gom_phase4c02c_mr_market_reconstruction_plan_2026-12-09.txt
+PR #66。開始head 0b07b4ead5d1f52dad845246e2ec4744146ca910。最新headはPRのコミット一覧を参照。
+U1 移転/依存監査: 完了（静的照合）。台帳 ../specs/gom_c02c_mr0_boundary_audit.txt。
+U2 設定・安全境界: 完了（A-02 OK、A-01起動結果は別条件記録）。
+U3 共通境界契約: 完了（A-03 OK）。
+U4 検証・引継: 完了。結果・再現・引継・関連索引を登録。
+A-01〜05、B-01〜04: 全項目OK。下記の条件別履歴参照。C-01: 対象外（挙動不変工程）。
+既存PR #63/#65マージ済。MR-0では旧挙動の維持、MR-1以降に安全に接続する境界確認に限定。長期試験を不要に追加しない。
+順序: U1→U2→U3→U4。各単位・各run終了ごとに対象SHA/条件/合否/再現情報/残課題を追記しコミット。mainマージはユーザー。
+
+2026-12-09 U1（対象 0b07b4e）: 直接書込・呼出側guard・日次順・通知/観測段階を台帳19行に記録。A-03の現行経路を照合済、後続契約の照合はU3で完了する。旧外部/水運等とWindows実機は静的範囲。
+2026-12-09 U2 / A-02 OK（対象 9c9dfce＋このコミットのguard/fixture）。Godot 4.3.stable.official.77dcf97d8 Linux x86_64、XDG分離。起動前の型/値の明示拒否、legacy/子あり/入木後/未定義キー拒否で状態・次RNG不変。未指定・明示offのDay119/121 checkpoint、Day120〜121 core報告と次RNG 197902706が一致し、明示off側で未指定側のDay119 checkpointを復元。fixture 4.22秒/RSS 419396 KiB。再現: --script res://others/tests/gom_c02c_mr0_market_foundation_cases.gd。次: A-01記録後、U3。
+2026-12-09 A-01 OK（対象 a136049 の実装差分）。Godot 4.3 Linux headless。既存 .godot のクラス/継承・MAPテクスチャimport成果を再利用。既定シーンは World ready 24都市/36商品/30経路、変更前（9c9dfce）と起動ログ差分ゼロ。同じ既存のWorldmap.png大小文字、終了時ObjectDB/リソース警告あり。economy_v1はA-02、D-3aはstart_casesでfloor/reorder・契約off、procurement_v1は専用シーンの実引数で起動。1.92/1.67/1.72秒、RSS 182612/430968/430276 KiB。Windows実機は未実施。次: U3。
+2026-12-09 U3 / A-03 OK（対象 ba1b687＋このコミットの監査契約）。台帳19経路と日次順を仕様U1と照合。U3契約に用途/量、予約/金融A、準備/確定、保存、情報/観測、後続接続と未決を登録。新台帳/APIの実装は対象外。静的差分では基準mainに対する稼働ファイルの変更はWorldの6行のみ。次: U4 A-04。
+2026-12-09 A-04 OK（対象 43b7da56631acc10c184493202557a8a776d6c4d）。既存D-2c order_process write/resume、Day128 checkpointを旧D-3a原本（SHA256 7dc610c8bc679d992baf1701d7bb6c8f5061f2141ce8219f5f31a8dedf5995cb）とバイト比較、旧原本からの復元後Day129〜135の日次digest全一致。Day135 36d122a668ed997f9bb7d19e22574f70cecaf20a695f7b5d8929f298c6bb45a7、次RNG 197902706。write/resume 15.31/13.11秒、RSS 350524/372908 KiB。既存D-3a v2_cases readで e9e087e の実ver.2 save（SHA256 25ada99200bc98ee655e366c7d01f2b6c53e48d31fdf1743fce67c10c89f4f33）からver.3復元し既存移行digest c49362bf3ebbcb08092a6dda053ffa225ee08a2c228e799a2aface8112b8672c と一致（0.82秒）。profile/不正設定とsandbox復元拒否はA-01/A-02。次: A-05。
+2026-12-09 A-05 OK（対象 0ab3b4d）。既存 d3a_trade_cases、d3b1_offer/accept/delivery_cases。floor/reorderで整数売買・古い見積・不足資金・未登録受入、調達掲示・確保/注文割当・ETA不明、出自除外・到着納品・取消/失効・信用・失敗原子性を確認。結果マーカー4本、5.93/1.67/5.49/2.79秒、最大RSS 488260 KiB。起動guardはA-01。詳細UI操作全分岐と別の移動fixtureは変更範囲外、実移動はB-02/B-04で比較。次: B-01 legacy代表120日。
+2026-12-09 B-01 OK（対象 6edaa36176d1c81862472cf1451ef0a8c89aab96）。legacy/S0、seed40401、Day120→240、default off off none。PR #63の27404ed原本（086e49968713feb07ac2892f0269dd5f7500606fbf28734be65e937aa53cb79d）を再利用。基準main 8211cfcまでの稼働差分はsandboxの契約/表示のみ、legacy World・保存・マスターと既存runnerに差分なし。既存checkerの時間・save_action除外で開始/日次121行/期末・資金・貨物・規定設定・次RNG 1430250789が一致。候補Day240状態 709e681b6d40b022c58df24cd8d4df6a55fd6bd2928db341ec016b4bb4fcaf34、原本SHA256 04a7b9b800f50ff66f4a5e7abb1435f3ca38936706cc78ae86085aa922565a00、60493 B、23.88秒、RSS 234020 KiB。次: B-02 sandbox core 120日。
+2026-12-09 B-02 OK（対象 483ccf80fb852edf7b23fbd32cb3833e4d8a8c5d）。D-3a floor_v1 120 play core quiet、契約off、Day119→239/seed40401/standard/phased_v1/local_v1/mixed_relay_v1/paid_v1/policy_default/finite・外部/腐敗/イベントoff。原本 PR #63 834ce28（69a750d18d2d4b68a4ee87900f483bc83ec9ac83365a6a83018e2c350fc18d7b）を再利用。基準mainまでの稼働差分は契約有効時・表示のみ。既存checkerで初期・core/land日次・操作・期末・次RNG 197902706が一致、別照合で日次資金/物量/貨物/位置/現金/フロー/NPC納品原本および期末原価も一致。既存checker独立検算は最大物量残差9.95e-13、買31/売45/移動108、期末現金115.685623 G。Day239 digest c91e67016a368dc6e1ea9a830cce29caf47a3ca1d1697bafbf4b6fc2614f0605。候補原本SHA256 8e5cbe148ef5d69c37d83feb6410394658197ba56d68538fc1d1bc8936707c4c、6032662 B、111.81秒、RSS 430880 KiB。明示指定同値はA-02。次: B-03 detail off/browse。
+2026-12-09 B-03 OK（対象 7fdcf62889d269bf9e8605b580e108693a45dda5）。B-02 core quiet候補を再利用し、同じfloor_v1/120日/play契約offでdetail off・MAP閲覧・ターン待機を追加。初期・日次core/land・プレイヤー操作/位置/貨物/資金/物量・期末原価・期末digest c91e67016a368dc6e1ea9a830cce29caf47a3ca1d1697bafbf4b6fc2614f0605・次RNG 197902706完全一致。既存checkerでoff原本の資金・レシート・プレイヤー貨物検算OK。off未取得の物量フローとNPC納品内訳はcore側の原本で確認。候補SHA256 6334f5c1db6eca0361009404e731fc7685030e8da64da0fb6b3503b52a552c26、3329269 B、61.82秒、RSS 430876 KiB。次: B-04 契約有効floor併用30日。
+2026-12-09 B-04 OK（対象 57302f832c9b341b3c712e13d4c9705e99b01ae1）。D-3b-1 floor_v1 30 mixed core quiet、procurement_v1、Day119→149。PR #63追加レビュー後の同戦略/期間 off browse 原本 5e883a6（16e069d19743206032a41198fe9842e3af9f2918a3fd903b55ca77bf37e222e0）を再利用。基準mainまで実行コード・データ差分なし。日次/期末・契約状態/レシート・資金・商品・来歴・信用・次RNG 197902706が一致。flowsを除く日次全フィールド一致、同都市募集/受諾/納品0。受諾4・納品4・通常売却6、期末現金285.552096 G、Pilton信用4、最大物量残差8.53e-13。Day149契約digest 44d16145958951ce8fc89e1556f8692c6e1ef38c078ec9450ada85dbce44142a。候補原本SHA256 5f542c8af94479cf9ddcbfb9461c2f2dc6449deac12bd33429e1908d3169b4aa、4752836 B、30.06秒、RSS 445688 KiB。次: U4結果・再現・引継・索引の最終照合。
+2026-12-09 U4 完了（直前head e458684、実装 a136049）。全T1/T2の合否・独立検算・原本hash・資産の既存警告・Windows未実施を summary、手順を reproduce.md に登録。C-01は対象外。次回はPR #66レビューとユーザーマージ後に、MR-1の用途別在庫詳細設計から再開。

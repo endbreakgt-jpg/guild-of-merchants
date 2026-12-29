@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dii42afpnn4i8"
+
+[deps]
+
+files=["res://others/tests/gom_c01be53_external_balance_load_metrics.seed.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.days.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.game.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.trace.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.analysis.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.wall.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.cpu.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.peak.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.account.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.world.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.product.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.external.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.profile.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.detail.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.exit.translation"]
+
+source_file="res://others/tests/gom_c01be53_external_balance_load_metrics.csv"
+dest_files=["res://others/tests/gom_c01be53_external_balance_load_metrics.seed.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.days.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.game.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.trace.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.analysis.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.wall.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.cpu.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.peak.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.account.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.world.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.product.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.external.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.profile.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.detail.translation", "res://others/tests/gom_c01be53_external_balance_load_metrics.exit.translation"]
+
+[params]
+
+compress=true
+delimiter=0

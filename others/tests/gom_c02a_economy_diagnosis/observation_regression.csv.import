@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://depd7f8buqqwq"
+
+[deps]
+
+files=["res://others/tests/gom_c02a_economy_diagnosis/observation_regression.trial.translation", "res://others/tests/gom_c02a_economy_diagnosis/observation_regression.hashes.translation", "res://others/tests/gom_c02a_economy_diagnosis/observation_regression.days.translation", "res://others/tests/gom_c02a_economy_diagnosis/observation_regression.next.translation", "res://others/tests/gom_c02a_economy_diagnosis/observation_regression.result.translation"]
+
+source_file="res://others/tests/gom_c02a_economy_diagnosis/observation_regression.csv"
+dest_files=["res://others/tests/gom_c02a_economy_diagnosis/observation_regression.trial.translation", "res://others/tests/gom_c02a_economy_diagnosis/observation_regression.hashes.translation", "res://others/tests/gom_c02a_economy_diagnosis/observation_regression.days.translation", "res://others/tests/gom_c02a_economy_diagnosis/observation_regression.next.translation", "res://others/tests/gom_c02a_economy_diagnosis/observation_regression.result.translation"]
+
+[params]
+
+compress=true
+delimiter=0

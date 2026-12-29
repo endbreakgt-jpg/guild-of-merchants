@@ -1,0 +1,8 @@
+run,days,finance,tracking,wall_s,cpu_s,step_s,trace_bytes,analysis_s
+base360,360,finite,full,151.102,150.685,86.006,111310999,11.312
+natural360,360,finite,full,151.257,150.786,86.058,112384410,11.208
+final-off,120,finite,off,37.591,37.62,14.84,0,
+final-reduced,120,finite,reduced,48.766,48.653,25.324,23344810,1.417
+final-full,120,finite,full,51.703,51.722,29.146,37741218,3.708
+final-acct,120,accounting,full,51.765,51.761,28.916,37770392,3.717
+natural720,720,finite,reduced,245.34,245.541,131.036,140093076,9.304

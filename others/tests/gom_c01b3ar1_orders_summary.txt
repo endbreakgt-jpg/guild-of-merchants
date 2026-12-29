@@ -1,0 +1,102 @@
+Guild of Merchants 3a-R-1 注文管理基盤 / 2026-12-01
+基準main de997d884dfa23994ecfe29a2278be5290661f7e（PR24後）、PR25設計3184561。
+実装の検証対象 0813d15a40326631986f0ac282e22f5b7a4977ee。ゲームdev.10／save ver3／master rev4／EXP schema13。
+Linux x86_64、Python 3.12.14、Godot 4.3.stable.official.77dcf97d8。PR22の環境記録を確認。環境既設は4.7.2だったため、
+公式godotengine/godot-buildsの4.3-stableリリースからLinux x86_64 ZIPを取得し展開した。ZIP SHA-256は7de56444b130b10af84d19c7e0cf63cf9e9937ee4ba94364c3b7dd114253ca21。
+https://github.com/godotengine/godot-builds/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+
+実装
+- scripts/order_system.gd: evaluateが1日1回、都市別の工房と全体の入荷内訳をバッチ取得する。
+  World._logistics_demand_snapshotを再利用。実NPCの物流モードとは独立。屋台後、NPC滞在サービス・到着・出発前。
+  World.get_order_stateは深いコピー。OrderSystem.restoreは検証済みの台帳だけをWorldから受け取る。
+  都市/商品/種別キーのOPENを更新。日付・連番を保ち、逆転時は取消・新ID、買いと売りの競合は買い優先。
+  発行・通常更新・縮小・取消を区別。縮小や取消は既存経済の変化を表し、納品や取引実績には算入しない。
+- issuer_type=city_commerce、issuer_idとcity_idは発注都市、payer_accountは同都市の民間口座。
+  desired_qty=open_qty、confirmed_qty=0。複数理由、発注都市中値、発行・更新日、ID、根拠と診断を保持。
+  生活・工房・商業在庫は理由タグ。個々の不足への数量配分は行わない。輸送業務を生成しない。
+- _quoteは登録済みの余剰/不足を照合。単価は出荷元中値。報酬は基本額＋商品サイズ×個数×所要日数×係数。
+  購入起点は買い手が商品と報酬を負担。売却起点は買い手が商品代、売り手が発注時の資金から報酬を負担し、売上>報酬が条件。
+  Finance.available/affordable_quantityを利用。local_powerは注文都市中値・商品代のみ。各方向の数量は単一候補の最大値。
+  相手不在・資金不足・利益条件・未登録を区別。私有資金口座がない旧モードでは資金見積0。finite以外に履行保証なし。
+  隣接では現行経路、物流商人の地域制限、適格な商人の最大公称容量を評価。capacity_blocksは地域適格な容量が1個に足りない候補。
+  現在地・手持貨物・実際の空車・稼働中・集荷への移動は未評価。非隣接は最短日数と両当事者の資金のみを参考評価、
+  容量・地域制限・中継・空荷回送・現時点の担当者は未評価。候補が複数あっても成立可能量を合算しない。
+- World._make_save_payload/load_from_slot、SaveManager.prepareを拡張。旧欠落はoff・空台帳、ロード直後は再評価なし。
+  台帳はOPEN、次ID、最終評価日のみ。既定設定・マスター・既存の経済処理・契約・乱数・精算処理は従来通り。
+- EconomyTelemetry.start: orders_daily.csvは1注文評価1行、取消は当日イベントとして旧注文の値を記録。候補組合せ明細は出力しない。
+  計測開始が途中なら発行前の注文がある。lifetime.csvのpredates_windowで区別。継続中はright_censoredで終了時の年齢のみ。
+
+測定条件と判定
+Day120開始、seed40401、需要B、external/balanced_v1、還流・公共支出extended、finite、都市ランク×1000G、物流demand_v1、5日。
+比較対象は毎日 _make_save_payload() の全state＋metaを完全精度JSONに正規化したSHA-256。開始日も比較。許容差ゼロ。
+除外はorder_book、order_mode、game_version、saved_at。計測ファイルや実時間はゲーム状態の外。observe間は別途order_book丸ごと照合。
+比較対象には民間残高、エスクロー、NPC貨物、契約、外部交易ランタイム、価格、履歴、全モード設定を含む。
+
+結果（詳細は同名フォルダ内のCSV）
+                         120日       360日
+  ユニーク注文・発行         776       1,555
+  購入OPEN延べ注文日      10,057      37,595
+  売却OPEN延べ注文日      17,181      69,094
+  継続更新（縮小以外）    25,208     100,320
+  縮小更新                 1,254       4,814
+  取消                       472       1,202
+  期末OPEN                   304         353
+- 360日の発行は購入654・売却901。OPEN延べでは売却64.8%。取消済み継続期間の中央値8日、最長313日。
+  期末353件は右打切り、観測済み年齢の中央値261日・最長360日。寿命確定として平均に混ぜない。
+- 24都市の平均OPENは最少RE0014の8.661、最多Piltonの22.544。注文ゼロは8都市・22都市日、
+  最長はNode20のDay121–127（7日）。Node23は6日。ゼロ期間はすべてDay127まで。
+- Node17は平均10.067件あるが、隣接成立候補ゼロ306日。売却2,532注文日すべてで隣接するNode16/18に
+  同じ商品の登録済み購入注文がなかった。非隣接まで見ると売却の1,380注文日に参考候補あり。
+  Boroughambeは遠方を含めても候補ゼロが最多17日、資金でゼロになる方向別判定3,272件。
+- 360日全域で登録市場間の供給元なし1,721購入注文日、販路なし21,014売却注文日。
+  隣接の参考候補ありは購入8,110／売却8,466注文日、非隣接は購入34,281／売却43,229注文日。
+  資金不足で見積0は8,957方向判定、売上が報酬を超えない判定4,691件。経路不通・地域適格容量ゼロ・発行競合はいずれも0。
+  人員・実空荷はこれらの判定外。未登録購入はPiltonで360注文日。注文生成による市場開設はない。
+- 商品別の購入希望延べ個日は小麦18,432、タラ17,907、Bベリー15,758が上位。売却は大麦549,541、生魚442,971、ひら豆413,903。
+  期間中の1注文の最大希望数は購入8・売却561。単体では登録市場の74万超の売却・未登録市場の50万個購入も確認した。
+  購入理由は生活36,876／産業4,063／商業補充37,058注文日。理由の重なりがあり、希望数には1回のみ計上する。
+
+検証票の判定
+A-01 Godot4.3で基準・変更後のプロジェクトimport、起動、対象GDScriptのcheck-only（OK）。両方でLinuxの既知の
+  Worldmap.png参照エラー（実ファイルWorldMap.png）、一部ヘッドレスrunnerの終了時ObjectDB警告を確認。Windows実画面は未実施。
+A-02～06 OK。対象ケースと前工程の機能試験を実行。8→10→5→0→50万、同日再呼出、off再切替、競合、反転、未登録、複合・無効工房、
+  購買力0と両起点の違い（55G／50G／12G）、保存・再ロード、参照コピー、欠落した旧設定、壊れた台帳の拒否と状態保持を照合。
+  日次位置はコードでも照合。NPCの既存入荷分類・旧エスクロー・ver2/3も前工程ケースで確認。
+B-01/B-02/C-01 OK。開始＋全日が完全一致。120日終了の次乱数1046784844、360日終了3775117007。
+  計測OFF/full/reducedは120日間で台帳まで完全一致、360日は計測OFF/fullでも同じ。出力先を作れない場合も1日比較。
+  物流・資金legacyの代表120日比較を実施。組合せ・期間・個別乱数はstate_comparison.csv。
+B-03 OK。360日の全管理口座に負残高なし。最大絶対残差は口座1.02e-11、世界資金4.02e-11、商品9.99e-12。
+  市場1e-12、供給バッファ4e-13、延期需要1e-14。既存取引の仕訳から独立検算した。
+C-02/C-03 OK。市・商品・継続期間・ゼロ期間・参考候補を分離。120日stepの実時間はoff・計測なし11.117秒、
+  observe・計測なし17.745秒、observe・reduced 28.972秒、observe・full 45.437秒。差6.628秒は1日あたり約55ms。
+  計測OFFの120日CPU時間はoff 12.513秒／observe 17.742秒。ピークRSSは各144,492／144,288KiB。
+  Linux共有環境1回ずつの参考値。負荷用runnerは日次ハッシュを省きUI子ノードを外す。360日fullの検算入力111,842,096バイト。
+D-01 物流legacy代表比較はOK。720日・追加seedは未実施。経済非干渉が主要判定で、今回360日を比較。
+E-01 Windows未実施。Linuxの実測範囲と区別。現時点の空荷・集荷可能性、実取引、支払、契約化は次工程以降。
+
+再現（bash。Gは展開したGodot実行ファイルの絶対パス、全試行で別のXDGを指定）
+  "$G" --version
+  "$G" --headless --editor --path . --import
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script res://others/tests/gom_c01b3ar1_orders_cases.gd
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script res://others/tests/gom_c01b3a_industry_demand_cases.gd
+  runner=res://others/tests/gom_c01be53_external_run.gd
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script "$runner" -- external 360 full 40401 /tmp/orders-full.out finite 1000 full_state extended extended balanced_v1 none res://data demand_v1 5 0813d15a40326631986f0ac282e22f5b7a4977ee observe_v1
+  full→off/reduced、observe_v1→off、360→120、出力ファイル名をそれぞれ変更。基準mainの別worktreeに今回の同一runnerのみコピーしoffで実行。
+  legacy回帰はfinanceと物流をlegacyへ変更。末尾order引数を付けた場合にのみ完全payloadモードで実行する。
+  python3 others/tests/gom_c01b3ar1_orders_compare.py /tmp/orders-off.out /tmp/orders-full.out
+  python3 others/tests/gom_c01b3ar1_orders_compare.py --orders /tmp/orders-observe.out /tmp/orders-full.out
+  python3 others/tests/gom_c01b3ar1_orders_check.py "$(tail -1 /tmp/orders-full.out)" data /tmp/order-aggregate
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script res://others/tests/gom_c01b3ar1_orders_load.gd -- observe_v1 off
+  負荷比較では第1引数off/observe_v1、第2引数off/reduced/full。日次ハッシュ・保存処理を含まない120日stepを計測。
+  会計・商品は全日全行を既存checkerで独立検算。finance_accounts_dailyの開始・終了・日中最低残高と実伝票を突合。
+  許容差0.000001。最大残差と分析時間は gom_c01b3ar1_orders/reconciliation.txt、実行負荷はload.csv。
+  CSVのbuy/sellは延べ注文日、issuedが新規発行、updatedは継続更新（同量を含む）、shrunkは縮小更新。adjacent/remote_buy/sellは
+  条件付き候補が1件以上ある注文日。funds_blocks等は起点別の候補判定回数。異なる単位は相互に加算しない。
+  productのqty_daysは注文数量の延べ個日。lifetimeの取消済みはOPENだった日数、打切りは期末までの観測日数。
+
+Windows通常確認（E-01 未実施）
+1. PR #25のブランチをGodot 4.3で開き、F6でなくF5でプロジェクトを実行。版0.4.0-dev.10を確認。
+2. 既定offで都市→市場→戻る、MAP→移動→到着、別スロット保存→ロード。都市・資金・貨物を確認。
+3. テスト用プロジェクトコピーのWorldでOrder Modeをobserve_v1に設定して新規開始。EXP計測開始後に数日待機。
+   計測を終了しsession.txtのschema_version=13・order_mode、orders_daily.csvの発行・更新とIDを確認。
+   別スロットへ保存してロード、翌日に進める。旧セーブではoff。個別Windows試験の合否は未判定。

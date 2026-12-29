@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://qk1n77klchrt"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2a_carrier_diagnosis/competition.day.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.city.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.first.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.later.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.before.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.before.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.before.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.after.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.after.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.after.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.later.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.later.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.later.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.job.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.order.translation"]
+
+source_file="res://others/tests/gom_c02b2a_carrier_diagnosis/competition.csv"
+dest_files=["res://others/tests/gom_c02b2a_carrier_diagnosis/competition.day.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.city.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.first.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.later.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.before.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.before.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.before.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.after.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.after.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.after.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.later.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.later.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.later.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.job.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/competition.order.translation"]
+
+[params]
+
+compress=true
+delimiter=0

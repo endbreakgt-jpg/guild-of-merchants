@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://csug33laoldcd"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5bba_scale_120/performance.metric.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/performance.n.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/performance.sum.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/performance.mean.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/performance.median.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/performance.p95.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/performance.max.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5bba_scale_120/performance.csv"
+dest_files=["res://others/tests/gom_c02c_mr5bba_scale_120/performance.metric.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/performance.n.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/performance.sum.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/performance.mean.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/performance.median.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/performance.p95.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/performance.max.translation"]
+
+[params]
+
+compress=true
+delimiter=0

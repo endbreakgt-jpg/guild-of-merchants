@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://if718r5ekk1b"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.finance.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.days.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.id.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.goods.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.purchase.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.purchase.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.goods.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.delivered.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.purchase.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.sale.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.sale.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.sale.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.sale.translation"]
+
+source_file="res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.csv"
+dest_files=["res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.finance.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.days.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.id.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.goods.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.purchase.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.purchase.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.goods.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.delivered.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.purchase.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.sale.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.sale.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.sale.translation", "res://others/tests/gom_c01b3ar3_dual/jobs_city_cost.sale.translation"]
+
+[params]
+
+compress=true
+delimiter=0

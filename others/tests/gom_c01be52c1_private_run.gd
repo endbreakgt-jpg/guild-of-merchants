@@ -1,0 +1,37 @@
+extends SceneTree
+
+func _initialize() -> void:
+    call_deferred("run")
+
+func run() -> void:
+    var args := OS.get_cmdline_user_args()
+    var mode := args[0]
+    var days := int(args[1])
+    var tracking := args[2]
+    var trial := int(args[3])
+    var output := FileAccess.open(args[4], FileAccess.WRITE)
+    var w = load("res://scenes/world.tscn").instantiate()
+    w.external_trade_mode = mode
+    w.finance_mode = args[5]
+    w.private_funds_per_rank = float(args[6])
+    root.add_child(w)
+    await process_frame
+    seed(trial)
+    w.init_traders()
+    w._weather_init_forecast()
+    if tracking != "off":
+        assert(w.start_economy_trace(tracking == "full"))
+    var begin := Time.get_ticks_msec()
+    for i in range(days + 1):
+        var state: Dictionary = w._extract_save_state()
+        if args.size() > 7 and args[7] == "full_state":
+            state["private_finance"] = w.city_private
+        output.store_line(JSON.stringify(state, "", true, true).sha256_text())
+        if i < days:
+            w.step_one_day()
+    output.store_line("rng=%s" % randi())
+    output.store_line("ms=%s" % (Time.get_ticks_msec() - begin))
+    if tracking != "off":
+        assert(w.stop_economy_trace())
+        output.store_line(ProjectSettings.globalize_path(w._trace.path))
+    quit()

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://p4pe41fv2yx8"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2c_carrier_efficiency/prior_p0.prior.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_p0.prior.translation"]
+
+source_file="res://others/tests/gom_c02b2c_carrier_efficiency/prior_p0.csv"
+dest_files=["res://others/tests/gom_c02b2c_carrier_efficiency/prior_p0.prior.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_p0.prior.translation"]
+
+[params]
+
+compress=true
+delimiter=0

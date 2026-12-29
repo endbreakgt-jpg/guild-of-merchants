@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "profile": "infra_queue_s4_v1",
+  "source_sha": "7f06935e68c31c13466115318bce682b4ea9f788",
+  "conditions": [
+    {
+      "id": "s4",
+      "mode": "I4",
+      "seed": 40401,
+      "initial_day": 119,
+      "updates": 8
+    }
+  ],
+  "max_runs": 1,
+  "max_updates": 8,
+  "timeout_seconds": 300,
+  "max_output_bytes": 134217728
+}

@@ -1,0 +1,37 @@
+id,role,lo,hi,bulk,other,mixed,empty,still,trips,bulk_size_days,mixed_bulk,other_size_days,delivered,wait,initial,end,change,decisions
+NPC01,carrier,120,139,9,0,2,9,0,13,222,20,18,22,0,200,237.01,37.01,explore/1 loaded/7 reposition/5 transit/7
+NPC01,carrier,140,159,2,2,2,4,10,10,35,20,24,16,4,237.01,264.3225,27.3125,declined/6 loaded/5 relay_accepted/1 reposition/4 wait/4
+NPC01,carrier,160,179,0,2,7,10,1,13,60,60,37,15,1,264.3225,284.675,20.3525,explore/1 loaded/6 relay/1 reposition/4 return/2 transit/5 wait/1
+NPC01,carrier,120,179,11,4,11,23,11,36,317,100,79,53,5,200,284.675,84.675,declined/6 explore/2 loaded/18 relay/1 relay_accepted/1 reposition/13 return/2 transit/12 wait/5
+NPC02,profit,120,139,1,0,2,11,6,13,30,25,15,9,6,200,180.126106487,-19.873893513,explore/10 profit/3 transit/1 wait/6
+NPC02,profit,140,159,3,5,2,6,4,14,103,15,47,16,4,180.126106487,158.53874297,-21.587363516,explore/7 profit/7 transit/2 wait/4
+NPC02,profit,160,179,2,0,3,9,6,12,93,35,16,21,6,158.53874297,226.150588529,67.611845559,explore/8 profit/4 transit/2 wait/6
+NPC02,profit,120,179,6,5,7,26,16,39,226,75,78,46,16,200,226.150588529,26.150588529,explore/25 profit/14 transit/5 wait/16
+NPC03,carrier,120,139,0,9,0,6,5,10,0,0,157,4,5,200,174.4975,-25.5025,explore/3 loaded/2 relay/5 relay_accepted/1 reposition/1 transit/3 wait/5
+NPC03,carrier,140,159,2,4,4,8,2,11,100,40,62,18,1,174.4975,251.6775,77.18,loaded/6 relay/2 reposition/4 return/1 transit/6 wait/1
+NPC03,carrier,160,179,2,11,0,6,1,10,60,0,148,11,0,251.6775,256.3525,4.675,loaded/3 relay/8 reposition/2 return/1 transit/6
+NPC03,carrier,120,179,4,24,4,20,8,31,160,40,367,33,6,200,256.3525,56.3525,explore/3 loaded/11 relay/15 relay_accepted/1 reposition/7 return/2 transit/15 wait/6
+NPC04,profit,120,139,0,2,0,14,4,10,0,0,22,0,4,200,112.2775,-87.7225,explore/9 profit/1 transit/6 wait/4
+NPC04,profit,140,159,0,3,6,10,1,11,100,100,58,19,1,112.2775,201.377270434,89.099770434,explore/6 profit/5 transit/8 wait/1
+NPC04,profit,160,179,0,15,2,3,0,11,50,50,58,9,0,201.377270434,189.67125988,-11.706010555,explore/6 profit/5 transit/9
+NPC04,profit,120,179,0,20,8,27,5,32,150,150,138,28,5,200,189.67125988,-10.32874012,explore/21 profit/11 transit/23 wait/5
+NPC05,carrier,120,139,3,2,1,8,6,10,60,10,5,12,2,200,208.1325,8.1325,explore/3 loaded/4 relay/6 reposition/2 transit/3 wait/2
+NPC05,carrier,140,159,4,8,3,4,1,9,72,30,87,16,0,208.1325,232.03,23.8975,explore/1 loaded/6 relay/3 reposition/1 transit/9
+NPC05,carrier,160,179,4,6,0,6,4,11,25,0,60,12,2,232.03,243.65,11.62,explore/1 loaded/4 relay/7 reposition/3 transit/3 wait/2
+NPC05,carrier,120,179,11,16,4,18,11,30,157,40,152,40,4,200,243.65,43.65,explore/5 loaded/14 relay/16 reposition/6 transit/15 wait/4
+NPC06,profit,120,139,7,0,2,11,0,12,174,10,16,8,0,200,150.153754072,-49.846245928,explore/8 profit/4 transit/8
+NPC06,profit,140,159,1,2,3,14,0,12,21,16,42,11,0,150.153754072,160.16402189,10.010267818,explore/9 profit/3 transit/8
+NPC06,profit,160,179,2,1,2,15,0,11,25,10,46,10,0,160.16402189,153.770613055,-6.393408835,explore/8 profit/3 transit/9
+NPC06,profit,120,179,10,3,7,40,0,35,220,36,104,29,0,200,153.770613055,-46.229386945,explore/25 profit/10 transit/25
+NPC07,carrier,120,139,1,2,4,13,0,11,76,70,28,13,0,200,215.3875,15.3875,explore/4 loaded/4 reposition/3 transit/9
+NPC07,carrier,140,159,4,0,6,10,0,10,120,40,32,16,0,215.3875,244.7775,29.39,loaded/5 reposition/5 transit/10
+NPC07,carrier,160,179,3,5,2,8,2,12,59,30,62,15,0,244.7775,262.0525,17.275,declined/2 explore/2 loaded/6 relay/1 relay_accepted/1 reposition/3 transit/5
+NPC07,carrier,120,179,8,7,12,31,2,33,255,140,122,44,0,200,262.0525,62.0525,declined/2 explore/6 loaded/15 relay/1 relay_accepted/1 reposition/11 transit/24
+NPC08,carrier,120,139,2,8,0,10,0,10,60,0,50,14,0,200,207.8875,7.8875,explore/2 loaded/5 reposition/3 transit/10
+NPC08,carrier,140,159,2,9,0,4,5,8,60,0,133,23,0,207.8875,235.3325,27.445,declined/5 loaded/6 reposition/2 transit/7
+NPC08,carrier,160,179,5,5,0,10,0,10,150,0,115,27,0,235.3325,264.8975,29.565,loaded/5 reposition/5 transit/10
+NPC08,carrier,120,179,9,22,0,24,5,28,270,0,298,64,0,200,264.8975,64.8975,declined/5 explore/2 loaded/16 reposition/10 transit/27
+NPC09,carrier,120,139,8,2,0,10,0,10,240,0,6,19,0,200,214.6575,14.6575,explore/2 loaded/5 reposition/3 transit/10
+NPC09,carrier,140,159,6,4,0,7,3,9,170,0,62,31,0,214.6575,265.9475,51.29,declined/3 loaded/5 reposition/4 transit/8
+NPC09,carrier,160,179,4,9,2,5,0,13,140,20,47,22,0,265.9475,304.4175,38.47,loaded/10 reposition/1 return/2 transit/7
+NPC09,carrier,120,179,18,15,2,22,3,32,550,20,115,72,0,200,304.4175,104.4175,declined/3 explore/2 loaded/20 reposition/8 return/2 transit/25

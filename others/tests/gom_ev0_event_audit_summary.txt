@@ -1,0 +1,542 @@
+【文書情報】
+文書名: Guild of Merchants / EV-0 イベント現行処理の技術監査・境界確認 報告書
+作成・更新日: 2026-12-14
+工程ID: EV-0（文書・技術監査のみ、実装なし）
+作業ブランチ: docs/ev0-event-design-20261214
+対象PR: #80 https://github.com/endbreakgt-jpg/guild-of-merchants/pull/80
+基準 main SHA: d9c0424c6daa3e00dd532f13886eb46565f46e9d
+監査対象コード SHA（監査開始時 PR #80 HEAD）: 4f35b2cfe63becbab346d7ccfe3bc38db72f31b2
+参照仕様:
+- others/specs/gom_event_development_design_2026-12-14.txt（設計正本）
+- others/specs/gom_ev0_event_audit_spec_2026-12-14.txt（EV-0仕様書）
+- others/tests/gom_ev0_event_audit_test_2026-12-14.txt（EV-0検証手順書）
+
+========================================================================
+U0: 環境・参照・基準・並行作業範囲
+========================================================================
+
+1. Git・ブランチ・PR・main差分の確認（A-01）
+- リモートURL: https://github.com/endbreakgt-jpg/guild-of-merchants.git (fetch / push)
+- 作業ブランチ: docs/ev0-event-design-20261214（origin/docs/ev0-event-design-20261214 を追跡）
+- 基準 main SHA: d9c0424c6daa3e00dd532f13886eb46565f46e9d
+- 監査開始時 PR #80 HEAD SHA: 4f35b2cfe63becbab346d7ccfe3bc38db72f31b2
+  - 既存コミット（責任者側作成）:
+    - 94a9126 docs: consolidate event design and specify EV-0 technical audit
+    - 4f35b2c docs: record EV-0 pull request number
+  - 基準 main からの既存PR差分（7件）:
+    - M others/README.md
+    - M others/specs/README.md
+    - A others/specs/gom_ev0_event_audit_spec_2026-12-14.txt
+    - A others/specs/gom_event_development_design_2026-12-14.txt
+    - M others/tests/README.md
+    - A others/tests/gom_ev0_event_audit_test_2026-12-14.txt
+    - A others/tests/gom_ev0_event_audit_work_progress.txt
+  - 担当者側の変更許可範囲（2件のみ）:
+    - A others/tests/gom_ev0_event_audit_summary.txt（本書）
+    - M others/tests/gom_ev0_event_audit_work_progress.txt
+- 最新 origin/main との差分確認:
+  - 監査開始時点の origin/main は 9fc031bba5987ee0ba9412657dd312eafce08446。
+  - d9c0424..9fc031b の更新は PR #79（ENV-0 環境確認: others/tests/gom_env0_environment_check_2026-12-14.txt 追加）のマージのみであり、PR #80 の変更ファイルとの競合はない。責任者指示なしでの origin/main 取り込み（merge）は行わない。
+- 並行PR状況（開始時点確認）:
+  - PR #80 (OPEN): docs/ev0-event-design-20261214（本作業対象）
+  - PR #77 (OPEN): docs/phase4c02c-mr5bb-background-20261214「MR-5b-B 街道単位の基礎物流」（開始時点では others/specs/ および others/tests/ の3文書追加。後続実装で経済・物流スクリプト変更が見込まれるため本体経済・共有ファイルは一切触らない）
+  - PR #51 (OPEN / DRAFT): docs/phase4c02c-d2g-forward-design-20261208（先行設計台帳）
+  - PR #79 (MERGED): test/env0-environment-check-20261214（2026-12-14T06:47:30Z に main へマージ済み）
+
+2. 実行環境・ツール・再開性（A-02 / E-01）
+- OS / シェル: Ubuntu 24.04.5 LTS (Linux 6.18.65 x86_64) / /bin/bash
+- Git: git version 2.56.1
+- Godot: 4.3.stable.official.77dcf97d8（リポジトリ外 /home/antigravity/.local/bin/godot に導入済み）
+- セッション再開性の確認区分（A-02 = 未実施）:
+  - 本監査は ENV-0 と同一の会話セッション（同一リモートVM）を継続して実施している。
+  - そのため、責任者側で作成された新規リモートブランチ `origin/docs/ev0-event-design-20261214` の `git fetch origin` → `git switch --track` 取得および PR #80 HEAD SHA (`4f35b2cfe63becbab346d7ccfe3bc38db72f31b2`) との一致は確認できた一方、「別セッション（新規VM）での Godot 4.3 再構築および作業再開」の実測は未実施である（検証票ルールに従い OK とせず「未実施」と記録）。
+- 短時間起動確認（E-01）:
+  - コマンド: `timeout 15s /home/antigravity/.local/bin/godot --headless --path . --quit-after 30`
+  - 結果: `EXIT_CODE=0`（`World ready. Cities=24, Products=36, Routes=30`）、作業ツリーへの副次差分発生なし（`git status --short` 空）。
+  - 既存ベースラインエラー（参考記録・修正対象外）:
+    - `ERROR: Resource file not found: res://ui/back/Worldmap.png`（実ファイルは `ui/back/WorldMap.png` で大文字 `M` のため、大文字小文字を区別する Linux 上でのみパス不一致が発生）
+    - 終了時 `WARNING: ObjectDB instances leaked at exit` / `ERROR: 1 resources still in use at exit`
+
+3. 実ディレクトリ構成と旧文書パスの差異（U0 tree確認）
+- `はじめに.txt` 第82行等では役割説明上 `game_hud.gd` / `menu_panel.gd` と記載されているが、実リポジトリ上の配置は `scripts/` ではなく `ui/` 配下である:
+  - `scripts/`: `world.gd`, `map_layer.gd`, `story.gd`, `save_manager.gd`, `csv_loader.gd`, `master_data.gd`, および経済/MR/契約関連スクリプト群（計53件 + `feature.patch`）
+  - `ui/`: `game_hud.gd`, `menu_panel.gd`, `dialog_player.gd`, `Dialog.gd`, `dice_overlay.gd`, `move_window.gd`, `modal_subwindows.gd`, `trade_window.gd`, `inventory_window.gd`, `save_load_window.gd`, `debug_panel.gd`, `debug_inventory_window.gd`, `rank_table.gd`, `旧debug_panel.gd`
+  - `scenes/`: `world.tscn`, `d3a_sandbox.tscn`, `mr4_sandbox.tscn`, `ui/city_mode_ui.tscn`, `ui/map_mode_ui.tscn`, `dev/map_layout_preview.tscn.tscn`
+  - `data/`: 現行CSV群、`economy_v1/`、`external_trade/`
+
+========================================================================
+U1: 既存イベント・危険度・カレンダー・一時補正の監査（B-01, B-02）
+========================================================================
+
+1. 既存4種CSVの実データ構造・ロード経路・検証・未使用/異常値（B-01）
+
+(1) data/events_travel.csv（60データ行: L2-L61）
+- 実ヘッダー: `id,weight,kind,value,tier,layer,flavor_ja`
+- ロード経路: `scripts/world.gd:3586`（`load_data()` 内 `_events_travel = _loader.load_csv_dicts(data_dir + events_travel_file)`）。
+  ※ `_is_market_trial()` が true の場合（D-1〜D-3a / MR-0〜MR-5 sandbox）は `load_data()` 冒頭 (`world.gd:3430`) で return するため読み込まれない。
+- データ検証・ローダー制約:
+  - `scripts/csv_loader.gd:4-58` (`CsvLoader.load_csv_dicts`) は各行を単純な `split(",")` で分割し `_auto_type()` で int/float/bool/String に変換するのみで、必須列検査・ID重複検査・値域検査・異常値拒否は存在しない。
+  - ダブルクォートによるカンマエスケープ非対応のため、`flavor_ja` 内に半角 `,` が含まれると列切り捨てが発生する（現行データは全角読点 `、` のみ使用）。
+- 現行値・効果適用・注意点:
+  - `tier` 内訳: `great`(5行), `good`(15行), `misc`(10行), `bad`(20行), `worst`(10行)。
+  - `layer` 内訳: `terrain`, `water`, `weather`, `bandit`, `misc`。
+  - `kind` と単位・実効果 (`_apply_travel_outcome` `world.gd:3196-3222` / `_roll_travel_event_for_player` `world.gd:3319-3345`):
+    - `days_delta`: 値は `-2`, `-1`, `1`, `2`（単位: 日数、`int(round(val))`）。`base_arrive = int(player.get("arrival_day_base", ...))` に対し `max(day + 1, base_arrive + delta)` で `player["arrival_day"]` を上書きする。**注意**: 現在値ではなく出発時基準 `arrival_day_base` への単発加算で上書きするため、同一移動中に複数回発生した場合や後述の車列整備遅延 (`world.gd:2222` は現在 `arrival_day` に加算) と競合した場合に前の遅延・短縮が上書き消滅する構造になっている。
+    - `cargo_loss_pct`: 値は `0.02`〜`0.20`（単位: 各品目所持数に対する比率 `0.0..1.0`）。全所持品目 `player["cargo"]` を走査し、`int(floor(float(have) * ratio))` 個を失う（端数切り捨てのため、`ratio=0.05` では19個以下の品目は損失0になる）。生鮮品 (`_is_perishable(pid)`) は `_lots_take(pid, loss)` により `cargo_lots` から差し引く。
+    - **疑似無効果行 `kind == "kind"`（計16行、`value=0`）**: `good_well_rest` 等のフレーバーのみ行は `kind` 列に `"none"` ではなく文字列 `"kind"` が入っている。可視ダイス経路 `_apply_travel_outcome` (`world.gd:3196-3222`) では分岐に該当せず末尾で `flavor_ja` を `_world_message()` 出力するが、非ダイス旧経路 `_roll_travel_event_for_player` (`world.gd:3319-3345`) では `days_delta`/`cargo_loss_pct` 分岐内でのみメッセージを出すため、`flavor_ja` すら出力されず無言終了する非対称がある。
+
+(2) data/events_daily.csv（18データ行: L2-L19）
+- 実ヘッダー: `id,weight,kind,value,tier,flavor_ja`
+- ロード経路: `scripts/world.gd:3585`（`load_data()` 内 `_events_daily = _loader.load_csv_dicts(data_dir + events_daily_file)`。`_is_market_trial()` 時は未ロード）。
+- 現行値・効果適用・欠落列:
+  - `tier` 内訳: `marvelous`(2), `great`(3), `good`(4), `bad`(4), `worst`(3), `critical`(2)。`layer` 列は存在しない。
+  - `kind`:
+    - `price_mult`（11行、値 `0.70`〜`1.30`）: `_effects_active` に直接価格倍率を追加。
+    - `tax_offset`（7行、値 `-0.05`〜`0.10`）: `_effects_active` に売上税率加減算を追加。
+  - **CSV未定義列の暗黙既定値**: `_apply_daily_event` (`world.gd:3156-3173`) および `_roll_daily_event` (`world.gd:3251-3268`) は `chosen.get("target_city", "*")`, `chosen.get("target_pid", "*")`, `chosen.get("duration", 1)` を読むが、**実CSVには `target_city` / `target_pid` / `duration` の3列とも存在しない**。結果として全18行が常に「全世界全都市 `*` × 全商品 `*`、残り `1` 日」で発火する（都市滞在中の個人イベントではなく、実質的に旧仕様の全世界一律価格/税率補正テーブル）。
+
+(3) data/calendar_events.csv（3データ行: L2-L4）
+- 実ヘッダー: `event_id,city_id,type,start_day,duration,fee,crowd_factor`
+- 実データ: `EV001` (`RE0003`, `fair`, `30`, `3`, `5.0`, `2.0`), `EV002` (`RE0001`, `fair`, `120`, `2`, `3.0`, `1.5`), `EV003` (`RE0002`, `fair`, `210`, `1`, `2.0`, `1.2`)。
+- ロード経路: `scripts/world.gd:4295-4316` `_load_trader_fair_calendar()`（`init_traders()` `world.gd:4228` から呼出。`_is_market_trial()` 時は未呼出）。
+- 使用箇所・未使用列・設計上の差異:
+  - `type == "fair"`（または空）のみ `fair_schedule[city_id]` に格納され、**`event_id` 列は破棄・未使用**。
+  - **`@export var enable_fairs := false` (`world.gd:7581`) が既定OFF**（`scenes/world.tscn` でもOFFのまま）のため、現行ゲームでは無効。
+  - 開催判定 (`join_fair` `world.gd:7645`, `ui/trade_window.gd:751, 781`) は `int(e["start"]) == day` の**通算日完全一致のみ**（年次周期 `% 360` なし、開催2日目以降の途中参加も不可）。さらに通常ゲーム開始日は `start_month=5, start_dom=1` → `day=120` (`world.gd:745, 7520-7527`) のため、`EV001 (start_day=30)` は初期状態で既に過去日となり到達不能。
+  - 効果範囲はプレイヤーが当日 `join_fair(city)` で参加料を払った場合に `fair_active[city]` を立て、委託屋台 (`_process_auto_sales` `world.gd:7682`、`enable_stalls` も既定 `false`) の販売速度 `boost` を乗算するだけであり、都市市場の需要・価格・NPC行動・世界状態には未接続。
+
+(4) data/route_hazards.csv（30データ行: L2-L31）
+- 実ヘッダー: `route_id,bandit,terrain,weather,water`
+- 実データ: `data/routes.csv` の全30路線（`RT01`〜`RT27`, `RT30`〜`RT32`）に対応し、各値は `0.0`〜`1.0`。
+- ロード経路: `scripts/world.gd:3505-3532`（`load_data()` 内）。`route_id_to_key` を介して双方向ソート済みキー `"RE0001-RE0002"` 形式で `route_hazard_layers[key]` と統合値 `route_hazard_map[key]` を構築。
+  - **モード差（要注意）**: `_is_market_trial()` 時は `_read_market_trial_geography()` (`world.gd:1020-1058`) が `routes.csv` のみを読んで `route_hazards.csv` を読まないため、**D-1〜D-3a / MR-4〜5 sandbox では `route_hazard_layers` / `route_hazard_map` が空 `{}` になる**。
+  - **未使用の重みキー `"politics"`**: `hazard_layer_weights` (`world.gd:532`) は `{"bandit":1.0,"terrain":0.8,"weather":0.8,"water":0.9,"politics":0.7}` を持つが、CSVに `politics` 列がないため常に `0.0` で読み込まれ、`_combine_hazard_layers()` (`world.gd:7885-7895`) の分母 `den=4.2` にのみ `0.7` が加算されている。
+
+2. 抽選ロジック・レイヤー計算・一時補正・天候・ゲームモード差（B-02）
+
+(1) メインシーンでの既定無効化と並存する3系統の関数群
+- コード上の変数宣言 (`world.gd:118-120`) は `use_event_dice = true`, `enable_travel_events = true`, `daily_event_prob = 0.40` だが、**メインシーン `scenes/world.tscn:15-16` で `use_event_dice = false`, `enable_travel_events = false` に上書きされている**ため、現行本編をそのまま起動しても日次・移動ランダムイベントは一切発生しない。
+- また `daily_event_prob` (`world.gd:120`) および `_pick_travel_event_outcome()` (`world.gd:3177`) はコードベース内で一度も参照されない**未使用（デッドコード）**である。
+- `world.gd` 内には以下の2系統が並存している:
+  - **可視ダイス系（TravelDiceV2 / DailyDice: `use_event_dice == true` 時）**:
+    - `step_one_day()` (`world.gd:1630-1633`) が `finalize_day()` を呼ばずに `day_advanced.emit(day)` で一旦抜け、`ui/game_hud.gd:553-563` `_on_day()` が `_trigger_event_rolls()` を `await` した後に `world.finalize_day()` を呼ぶ構造。
+    - 移動中 (`player.enroute == true`): 日次イベントは振らず、`enable_travel_events` が true のとき**移動1日ごとに毎朝1回** `begin_roll("travel")` (`1..100`) → `DiceOverlay` → `resolve_travel_with_roll(roll)` (`world.gd:2618-2664`) を実行。
+    - 滞在中 (`player.enroute == false`): **毎朝1回** `begin_roll("daily")` (`1..100`) → `DiceOverlay` → `resolve_daily_with_roll(roll)` (`world.gd:2602-2617`) を実行。
+  - **非可視旧抽選系（`use_event_dice == false` 時）**:
+    - `step_one_day()` (`world.gd:1635-1637`) が `_roll_daily_event()` → `_roll_travel_event_for_player()` → `finalize_day()` を同期実行。ただし `_roll_daily_event()` は冒頭 `if not use_event_dice: return` (`world.gd:3225`) で常に不発となり、`_roll_travel_event_for_player()` (`world.gd:3273-3346`) は `enable_travel_events == true` のときのみ tier/layer を使わない旧線形重み抽選（毎回全行から1件抽選）を行う。
+
+(2) TravelDiceV2 の出目区分・可変BAD・護衛/天候/車列補正と複数区間バグ
+- 実効レイヤー算出 (`resolve_travel_with_roll` `world.gd:2624-2637`):
+  1. `_get_current_route_layers(key)` (`world.gd:7924-7931`): 静的 `route_hazard_layers[key]` + 動的 `_collect_dyn_layers(key)` を `0.0..1.0` に clamp。
+  2. 天候補正 `_effective_weather_layer` (`world.gd:2545-2552`): `layers["weather"] = exposure * clamp(today_severity / 10.0, 0.0, 1.0)`（晴れ `sev 0..2`、曇り `3..5`、雨 `6..9`、嵐 `10`）。
+  3. 護衛補正 `_apply_escort_to_layers` (`world.gd:7933-7939`): `layers["bandit"] = max(0.0, bandit - escort_level * 0.15)`。
+     ※ **重要（未接続データ）**: `data/escort_templates.csv` から読まれる個別護衛オファー (`player["escort_offers"]`) の `bandit_reduce` 値や `trait_type`（`delay_risk_cut`, `convoy_wear_cut`, `bandit_loss_cut`, `toll_cut`, `extra_bandit_reduce`）は `ui/game_hud.gd:2207` の表示文言に使われるのみで、**実際の危険度計算・損耗・費用軽減には一切反映されていない**（人数等から決まる `escort_level` 0..3 × 固定 `0.15` のみ有効）。
+  4. 車列整備度補正 `_apply_convoy_condition_to_layers` (`world.gd:2225-2247`): `convoy_condition` が `70..100` で `+0.0`、`40..69` で `+0.10`、`20..39` で `+0.20`、`0..19` で `+0.30` を `terrain`, `water`, `weather` の3レイヤーに加算。
+  5. `misc` レイヤー導出: `clamp(0.15 + (1.0 - max_layer) * 0.25, 0.15, 0.40)`。
+- d100 出目→tier 変換 (`_travel_tier_from_roll_and_layers` `world.gd:2565-2590`、既定値基準):
+  - `01..02`: `great` (`travel_great_max_roll = 2`)
+  - `03..07`: `good` (`good_max = 2 + 5 = 7`)
+  - `08..(97 - b)`: `normal`（平穏、イベントなし）
+  - `(98 - b)..97`: 可変 `bad`（`b = round(water*10) + round(bandit*10) + round(terrain*10) + round(weather*10)`、`0..90` に clamp）
+  - `98`: 固定 `misc` / `99`: 固定 `bad` / `100`: 固定 `worst`
+- tier 内抽選 (`_pick_travel_event_for_tier_layers` `world.gd:8430-8487`): 当該 `tier` に候補を持つ `layer` を実効レイヤー値重みで1つ選び、そのレイヤー内の行を `weight` 重みで抽選。
+- **複数区間移動（multi-hop）での経路キー欠落問題**:
+  - `player_move_via(dest, path, escort_level)` (`world.gd:7203-7285`) は複数区間 `path`（例 `A→B→C`）の全区間日数・旅費を出発時に一括決済し、`player["city"] = A`, `player["dest"] = C`, `player["arrival_day"] = day + days_total` として中間都市に停止せず移動する。
+  - このとき `resolve_travel_with_roll` (`world.gd:2626`) および `_tick_player_convoy_condition_on_travel_day` (`world.gd:2146`) は非隣接ペア `_route_key(A, C)` を参照するため、`route_hazard_layers` に該当キーが存在せず**全危険度レイヤーが `0.0`（可変BAD幅 `b=0`、地形消耗 `0`）になる**。新設計の「都市間ルート1区間ごとの出発時ダイス集積」を実現するには、区間単位の進行管理または現在区間キーの保持が不可欠となる。
+- **車列整備による別系統の遅延抽選（重複リスク）**:
+  - `finalize_day()` 内の `_tick_player_convoy_condition_on_travel_day()` (`world.gd:1862, 2187-2224`) は `enable_travel_events` が OFF でも常時有効であり、移動日ごとに整備度を減算し、整備度70未満では確率 `1.5% / 4.0% / 8.0%` で `arrival_day` を `+1〜+2` 日遅延させ `_world_message` を出す。新移動イベントの1ルート最大1件制・遅延効果との役割分担確認が必要。
+
+(3) 日次抽選・直接価格/税率補正・危険度一時変動・天候予報の状態
+- DailyDice の出目→tier (`_dice_tier_from_roll` `world.gd:2249-2265`): `01=marvelous`, `02..05=great`, `06..15=good`, `16..85=normal`(70%), `86..95=bad`, `96..99=worst`, `100=critical`。
+- `_effects_active` の使われ方（新設計への無断移植禁止対象）:
+  - 生成元は ①日次イベント (`_apply_daily_event`) と ②情報メニューの噂実行 (`apply_rumor` `world.gd:2763-2807` — 噂を購入/実行した瞬間に世界自体の価格倍率や在庫 `stock_burst` を書き換える旧仕様！)。
+  - `price_mult` は `_price_mult_for(c, pid)` (`world.gd:2676`) を経由して Legacy 価格計算 `_update_price_for` (`world.gd:5910`) の目標中値に直接乗算される。`economy_v1` / D-2 / MR 系では `_update_price_for` が呼ばれず無効。
+  - `tax_offset` は `get_trade_tax_rate(city_id)` (`world.gd:3104-3115`) で基礎税率に直接加算される。
+  - 減衰は `step_one_day()` 冒頭の `_effects_tick_down()` (`world.gd:1626, 2666-2675`)。
+- 街道危険度の一時変動 (`route_hazard_deltas`):
+  - `add_route_layer_delta_by_id(route_id, kind, delta, duration_days)` (`world.gd:7965-7974`) で `{"val": delta, "until": day + max(1, duration_days)}` を追加でき、通常セーブ (`world.gd:8218, 8317`, `save_manager.gd:22, 706-717`) にも保存・検証が実装済みだが、**現状ゲーム内からの呼び出し箇所は0件（未使用API）**。
+  - 期限切れ要素の掃除が日次更新ではなく参照関数 `_collect_dyn_layers(key)` (`world.gd:7897-7914`) 内の副作用で行われている。
+  - また `ui/game_hud.gd:1854, 1931`（MAP移動準備）や `ui/move_window.gd:374` は `world._route_hazard(u, v)` を直接参照するため、**世界の真の危険度（一時変動込み）が未観測でも即時UIに表示される**。
+- 天候と7日予報 (`_weather_forecast` `world.gd:2403-2541`):
+  - 全世界単一系列（地域差なし）のマルコフ遷移で7日分 (`day`〜`day+6`) の `state` (晴/曇/雨/嵐) と `severity` (0..10) を先読み生成しセーブする。
+  - 各要素に `known: bool` があり `reveal_weather_forecast(days_ahead)` (`world.gd:2490`) も用意されているが、① `ui/` からの天候・予報表示呼び出しが0件（UI未接続）、② `_weather_shift_one_day()` (`world.gd:2449-2455`) で翌日へシフトした際に新しい先頭要素（当日）の `known` を `true` に更新していない（`get_weather_forecast(..., true)` を使うと2日目以降の当日が除外される）という2点の注意点がある。
+- その他の旧ランダム供給:
+  - `enable_auto_supply` (`_apply_supply_events` `world.gd:5598`、既定 `false`): `supply_rules` (`world.gd:437-450`) の商品IDが旧2桁形式 (`"PR03"` 等) のままで現行 `products.csv` (`"PR003"` 等の3桁形式) と不一致のため再利用不可。
+  - `enable_emergency_supply` (`_tick_emergency_supply` `world.gd:5728`、既定 `false`): Legacy 専用の欠品救済在庫生成。
+
+(4) ゲームモード別のイベント関連経路差・無効化条件一覧
+- **通常本編 (`scenes/world.tscn`)**: Legacy 経済 (`step_one_turn` → `step_one_day` → `finalize_day`)。`world.tscn` 設定により `use_event_dice=false`, `enable_travel_events=false`（手動ON時のみ稼働）。車列整備消耗/遅延・天候内部更新・噂UI・週報・旧月次契約は稼働。`enable_fairs=false`, `enable_stalls=false`。
+- **D-1〜D-2 / MR-0〜MR-3a headless 試験 (`select_economy_profile("economy_v1", ...)`)**: `load_data()` 非実行（4種イベント/危険度CSV未ロード）。日送りは `step_market_trial_day` / `step_land_trial_day` 専用で `step_one_day` / `finalize_day` を通らない。MR系 (`_is_purpose_stock_trial()`) では `use_event_dice` / `enable_travel_events` / `enable_player_decay` が `true` だと起動・日送り自体を拒否 (`world.gd:894-896, 981-985`)。
+- **D-3a / D-3b-1 sandbox (`scenes/d3a_sandbox.tscn`)**: `select_d3a_sandbox` (`world.gd:791-810`) が `enable_travel_events=false`, `use_event_dice=false` を強制。日送りは `d3a_step_day()` (`world.gd:6819-6854`) でイベント・天候・車列消耗・生鮮劣化を通らない。護衛・噂・定期市・KeyItemは明示拒否。
+- **MR-4 / MR-4a / MR-5a / MR-5b-1 sandbox (`scenes/mr4_sandbox.tscn`)**: `select_mr4_sandbox` (`world.gd:777-788`) + `scripts/mr4_trade.gd` が専用日送り・1区間移動・用途別取引を制御し、既存ランダムイベント・天候・車列消耗・護衛・噂・定期市はすべて無効または未接続。
+
+========================================================================
+U2: 移動・UI・日次処理・乱数・保存境界の監査（C-01, C-02, C-03）
+========================================================================
+
+1. 移動・日送り・到着・契約/ストーリー割込みの呼び出し順と状態識別（C-01）
+
+(1) 通常本編（CityModeUI / MapModeUI）での出発〜移動中〜到着の実呼び出し順
+- ① MAP遷移と移動準備:
+  - 都市画面 `CityModeUI` の `MoveBtn` (`ui/game_hud.gd:4514` `_on_city_move` → `_on_map_btn`) または旧 `MenuPanel._on_move` (`ui/menu_panel.gd:626` → `GameHUD._open_move_window`) から `_open_map_popup(true)` → `_open_map_mode()` (`ui/game_hud.gd:1399-1455`) を呼び出す。
+  - `_open_map_mode()` は契約等サブウィンドウを閉じ、`world.pause()` で自動時間進行を止め、`MapLayer` を `MapModeUI/.../MapHost` 配下へ再配置し、`MapLayer.begin_pick_for_player()` (`scripts/map_layer.gd:286`) を開始する。
+  - 都市クリックまたは右一覧選択で `MapScreenState.CITY_FOCUS` → 「この都市への移動準備」押下で `MapScreenState.TRAVEL_PREP` (`_build_map_travel_prep_panel` `ui/game_hud.gd:1808-2065`) に遷移し、`world.compute_path(cur_city, cid, mode)`（`"fastest"` または `"safest"`）で経路・所要日数・区間別通行税・基礎旅費・真の危険度 `_route_hazard(u, v)` を算出表示する。
+  - 「護衛を選んで出発」押下で `_open_escort_selection_dialog(...)` (`ui/game_hud.gd:2067-2188`) を開き、当該都市・当日の護衛オファー `world.get_city_escort_offers(cur_city)` (`world.gd:6711`) を最大3名まで選択する。
+- ② 出発確定と決済順序（注意すべき2段階決済）:
+  - `GameHUD._depart_with_escort_selection()` (`ui/game_hud.gd:2289-2348`) が以下の順で呼ぶ:
+    1. `world.player_move_via(cid, use_path, escort_level)` (`world.gd:7203-7285`): 全区間分の `travel_cost + toll + escort_cost(level由来=現状0)` を `Finance` で出発時に一括決済し、`player["enroute"] = true`, `player["dest"] = cid`, `player["arrival_day"] = day + days_total`, `player["arrival_day_base"] = arrival_day`, `player["escort_level"] = clampi(escort_level, 0, 3)` を設定する。
+    2. `world.apply_escort_offer_selection(selected_offers)` (`world.gd:6755-6785`): 個別護衛の `base_fee` 合計を `pay_escort()` で後から決済し `player["escort_offers"]` を保存する。
+    ※ **注意**: 事前残高検査はあるものの、`player_move_via` で `enroute = true` に遷移した後に `apply_escort_offer_selection` を呼ぶ非原子的な2段階呼び出しになっている。
+    3. `_close_map_mode()` で都市画面へ戻し、`GameHUD.start_auto_travel()` (`ui/game_hud.gd:3486-3530`) を開始する。
+- ③ 自動移動ループと1日ごとの進行 (`_auto_travel_timer`, 1.0秒周期):
+  - `start_auto_travel()` は `world.pause()` で `world._timer` を止め、`Dialog` (`scenes/world.tscn:120`, `ui/Dialog.gd`) の `debug_skip_delay = true` にして `"移動中・・・"` を表示し、`_auto_travel_timer` を起動する。
+  - 各 tick `_on_auto_travel_tick()` (`ui/game_hud.gd:3532-3574`) は `_auto_travel_waiting_for_event` / `_is_rolling` / `_any_supply_dialog_visible()` がすべて偽のとき `world.step_one_day()` を呼ぶ。
+  - ※ 旧 `MoveWindow` (`ui/move_window.gd:446-455`) にも直接 `player_move_via` / `player_move_to` を呼ぶコードが残存しているが、現行HUDでは `_open_move_window()` が `_open_map_popup(true)` に差し替えられており通常導線からは開かれない（仮に旧 `MoveWindow` 経由で出発すると `start_auto_travel()` が呼ばれず手動日送り待ちになる）。
+- ④ `step_one_day()` → ダイス抽選 → `finalize_day()` の実行順と非同期ハザード:
+  - 時間進行の入口は ①自動タイマー `_on_day_tick` (`world.gd:1597` → `step_one_turn`)、②手動ターン送り `MenuPanel._on_step_turn` (`ui/menu_panel.gd:544` → `step_one_turn`、`turn` が `turns_per_day` 到達時に `step_one_day`)、③1日待機 `GameHUD._on_wait_one_day_pressed` (`ui/game_hud.gd:3142`) / 指定日待機 `_on_auto_wait_tick` (`ui/game_hud.gd:3370`) / 整備 `MenuPanel._on_maint` (`ui/menu_panel.gd:539`) / 自動移動 `_on_auto_travel_tick` (`ui/game_hud.gd:3564`) の直接 `step_one_day()`。
+  - `step_one_day()` (`world.gd:1616-1638`):
+    1. `turn = 0`, `_day_in_progress = true`, `_trace.begin_day()`, **`day += 1`（ここで日付整数が確定）**
+    2. `_effects_tick_down()`（一時補正残り日数減算）
+    3. `_tick_weather_daily()`（天候シフト・当日天候確定）
+    4. `(day - 1) % 7 == 0` のとき朝一番で `_emit_weekly_report()`（週報生成・通知）
+    5. **分岐A (`use_event_dice == true` 時)**: `finalize_day()` を呼ばずに `day_advanced.emit(day)` を発火して関数を return する。`GameHUD._on_day()` (`ui/game_hud.gd:553-563`) が `_is_rolling = true` にし、`await _trigger_event_rolls()`（`DiceOverlay` 演出 + `resolve_travel_with_roll` または `resolve_daily_with_roll`）完了後に `world.finalize_day()` を呼ぶ。
+       - **既存非同期リスク1（二重 `day_advanced` 発火）**: `finalize_day()` 末尾 (`world.gd:1891`) でも再度 `day_advanced.emit(day)` が発火するため、`use_event_dice == true` 時は同一日に `day_advanced` が2回飛ぶ（2回目発火時点では `GameHUD._on_day` L561 の直後でまだ `_is_rolling == true` のため無限再帰を偶然免れている）。
+       - **既存非同期リスク2（呼び出し元の先行続行）**: `step_one_day()` 自体は `await` 完了前に同期 return するため、`_on_auto_travel_tick()` L3566-3573 や `_on_wait_one_day_pressed()` L3143 は `finalize_day()`（到着処理・市場計算）未完了のまま実行される。
+    6. **分岐B (`use_event_dice == false` 時＝現行 `world.tscn` 既定)**: `_roll_daily_event()` → `_roll_travel_event_for_player()` → `finalize_day()` を同期実行する。
+- ⑤ `finalize_day()` (`world.gd:1721-1896`) 内の順序と到着・契約・劣化タイミング:
+  1. 市場需要・生産・港湾輸入・河川物流・価格更新 (`update_prices`)・定期市/自動販売・購入注文 (`_orders.evaluate`)・倉庫 (`_warehouse.tick(true)`)・NPC滞在費・NPC商隊移動/到着
+  2. `_tick_player_convoy_condition_on_travel_day()` (`world.gd:1862`): `player.enroute == true` の間、整備度消耗と遅延抽選（到着日の朝〜昼分も `_player_arrive()` 直前に実行される）
+  3. **到着判定**: `if player.get("enroute", false) and int(player.get("arrival_day", 0)) <= day: _player_arrive()` (`world.gd:1863-1864`)
+  4. `_player_arrive()` (`world.gd:6793-6806`):
+     - `player["enroute"] = false`, `player["city"] = dest`, `player["last_arrival_day"] = day`, `player["arrival_day_base"] = 0`
+     - `escort_level = 0`, `escort_offers = []` クリア、到着都市の護衛キャッシュ再生成
+     - `_world_message("%sに到着した。")`（→ `supply_event("system", ...)` → 自動移動中は `_queue_auto_travel_message` へ積まれ `_auto_travel_timer` 停止）
+     - **`contracts_try_auto_deliver_at(city_id)` (`world.gd:9763-9825`)**: 到着都市宛てかつ `have >= qty` の受注中月次契約を即時自動納品（積荷減算・報酬加算・地方信用加算・完了メッセージを同じくキューへ追加）。なお期限切れ失敗判定 `_contracts_sweep_expired_and_penalize()` (`world.gd:1744, 9693`) は同日 `finalize_day()` 冒頭で既に走っているため、`deadline_day < day` の契約は到着前に失敗処理済み、`deadline_day == day` は当日納品セーフとなる。
+     - `player_arrived.emit(city_id)` → `world_updated.emit()`
+  5. `_apply_player_decay()` (`world.gd:1867`): プレイヤー生鮮ロットの経日・腐敗（移動中・到着日・滞在日すべてで毎日実行）
+  6. 価格理由スナップショット・公金支出・倉庫日末・`_trace.close_day()`・`_day_in_progress = false`・`day_advanced.emit(day)`
+- ⑥ 途中停止・再開と連続ルート:
+  - 自動移動中に `Dialog` 上でイベント/到着メッセージが出ると `_auto_travel_waiting_for_event = true` で `_auto_travel_timer` が一時停止し、プレイヤーがクリック/Enter（`talk` アクション）で `Dialog.finished` を発火させると `_on_dialog_finished_for_auto_travel()` (`ui/game_hud.gd:2788-2806`) が次メッセージ表示またはタイマー再開（到着済みなら `_finish_auto_travel_after_notifications()` で終了）を行う。
+  - 自動移動中にプレイヤーが手動で再生ボタンを押して `not world.is_paused()` になると `_on_auto_travel_tick()` (`ui/game_hud.gd:3553`) は自動移動モードだけを解除するが、`player.enroute` 自体は `true` のまま残り `world._timer` による通常日送りで到着まで進む。**目的地変更や途中キャンセル（引き返し）機能は存在しない**。
+  - 複数区間移動 (`use_path.size() >= 3`) は中間都市で一切停止せず `city = 出発地`, `dest = 最終目的地` の単一 `enroute` 区間として通しで日送りされる。
+- ⑦ ストーリー割込みとの関係:
+  - `Story` (`scripts/story.gd:41-73`) は `World._ready()` 後の deferred `_try_autostart()` でプロローグを開始し、`world.pause()` と全チュートリアルロック (`TUT_LOCK_*`) を掛け、`DialogPlayer.play("PROLOGUE_010"〜"040")` と `GameHUD.play_story_map_travel("RE0001", "RE0003")` (`ui/game_hud.gd:1475-1510` → `MapLayer.begin_story_travel` `scripts/map_layer.gd:166`) を実行する。
+  - この物語移動は地図上の馬車マーカー補間演出のみであり、**`world.day`・経済・移動抽選・`_player_arrive()` を一切通らず**、完了時に `world.place_player_for_story("RE0003")` (`world.gd:1950-1970`) で座標を直接配置する。現時点でプロローグ完了 (`PROLOGUE_DONE`) 後に発火するストーリー割込みは実装されていない。
+
+(2) 経済 sandbox モードでの移動・日次進行との差異
+- **D-3a / D-3b-1 (`scripts/d3a_sandbox.gd`, `world.gd:6808-6900`)**: 隣接1区間のみ `d3a_depart_to(dest_city)` で `enroute = true` にし、`d3a_step_day()` 1回ごとに `_market_trial` を1日進めて `arrival_day == day` で到着・`PlayerContracts` 検収・`D3aMarketIntel` 更新を行う。自動移動タイマーや `Dialog` 演出はない。
+- **MR-4 / MR-5 (`scripts/mr4_sandbox.gd`, `scripts/mr4_trade.gd:523-596`)**: 隣接1区間のみ `market.depart(move_quote)` で出発し、`market.advance()` 1回ごとに `core.prepare(day + 1, ...)` → `_adopt_market_day` → `_arrive(player)` → 基礎物流NPC納品 → `intel.completed_day` → 競合NPC朝行動 (`_morning`) → `intel.visit` → `player_arrived.emit` を同期実行する。
+
+(3) 都市滞在 / 移動中 / 到着日の識別点と将来接続点
+- 現行フィールドによる状態識別:
+  - **移動中**: `bool(player.get("enroute", false)) == true`（ただし `step_one_day()` 冒頭〜`finalize_day()` の `_player_arrive()` 実行前までは、**到着予定日当日の朝もまだ `enroute == true`** である点に要注意）。
+  - **到着日（到着処理後）**: `not bool(player.get("enroute", false)) and int(player.get("last_arrival_day", -999999)) == day`。
+  - **都市滞在日（非到着日）**: `not bool(player.get("enroute", false)) and int(player.get("last_arrival_day", -999999)) != day`。
+- 新設計（世界判定と個人判定の分離、移動中個人イベント抑制、出発時ルートダイス集積）に向けた技術上の留意点:
+  - 現行 `CityModeUI` の「1日待機」「指定日まで待機 (`_auto_wait_timer`, 最長7日)」は `get_stay_fee_for_current_city()` を `has_method` で呼ぶが、`World` 側に当該メソッドが未定義のため現状は滞在費 `0`（「滞在費: なし」）で `step_one_day()` を回している (`ui/game_hud.gd:3134, 3194, 4378`)。
+  - **重要（指定日待機のメッセージ上書き問題）**: `_on_auto_wait_tick()` (`ui/game_hud.gd:3332-3376`) は自動移動と異なりシステムメッセージ用キューを持たず、`Dialog.is_dialog_mode` もチェックしないまま `world.step_one_day()` 直後に `_update_wait_progress_text()` (`"待機中 x/y ・・・"`) で同じ `Dialog` を即座に上書きする。都市滞在中の日次個人イベントや選択UIを接続する際は、`_auto_wait_timer` にもイベント待機/一時停止フックが必要になる。
+
+2. UI構成・シーン・入力排他・選択肢対応状況（C-02）
+
+(1) 実UIファイル・シーンツリーと役割
+- メインシーン `scenes/world.tscn`:
+  - `World` (`Node2D`, `scripts/world.gd`)
+    - `MapLayer` (`Node2D`, `scripts/map_layer.gd`, 初期 `visible=false`、MAPモード時に `MapHost` へ一時 reparent)
+    - `旧DebugPanel` (`Control`, `ui/旧debug_panel.gd`, `visible=false`)
+    - `GameHUD` (`Control`, `ui/game_hud.gd`, `show_decay_dialog=false`, `show_supply_dialog=false`, `show_event_log_panel=false`, `show_weekly_report_dialog=false`)
+      - 実行時に `scenes/ui/city_mode_ui.tscn` (`CityModeUI`) と `scenes/ui/map_mode_ui.tscn` (`MapModeUI`) を子としてインスタンス化し、都市モードとMAPモードを切り替える。
+      - サブウィンドウ群（`TradeWindow` `ui/trade_window.gd`, `InventoryWindow` `ui/inventory_window.gd`, `SaveLoadWindow` `ui/save_load_window.gd`, `MenuPanel` `ui/menu_panel.gd` とその配下の `RumorWindow` / `TrustWindow` / `ContractsActiveWin` / `ContractsOffersWin`）は `Window` または `Control` として動的生成される。
+      - `DiceOverlay` (`ui/dice_overlay.gd`, `z_index = 1200`, 全画面 `Control`) は初回ダイスロール時に `GameHUD` 子として動的生成される (`ui/game_hud.gd:483-501`)。
+    - `Dialog` (`Panel`, `ui/Dialog.gd`, 実行時 `z_index = 999` + 兄弟オーバーレイ `InputBlocker` `ColorRect` `z_index = 998`)
+    - `DialogPlayer` (`Node`, `ui/dialog_player.gd`, `data/dialogs.csv` および `data/characters.csv` をロード)
+    - `Story` (`Node`, `scripts/story.gd`)
+- sandbox シーン:
+  - `scenes/d3a_sandbox.tscn` (`scripts/d3a_sandbox.gd`) および `scenes/mr4_sandbox.tscn` (`scripts/mr4_sandbox.gd`) は `GameHUD` / `Dialog` / `DiceOverlay` を一切持たず、独自の `CanvasLayer` パネルUIで直接取引・移動・日送りを行う。
+
+(2) 入力排他制御・表示API・選択肢UIの不在（重要ギャップ）
+- `Dialog` (`ui/Dialog.gd:1-382`):
+  - 公開APIは `start_dialog(dialog_id)` / `show_lines(lines: Array[String], speaker_name, speaker_portrait)` / `stop_dialog()` と完了シグナル `finished` のみ。
+  - 表示中は `InputBlocker` (`MOUSE_FILTER_STOP`, `z_index=998`) で背面のマウス操作を遮断し、`_input()` (`ui/Dialog.gd:199-236`) で `talk` アクション（左クリックまたは Enter: `project.godot:30-35`）を捕捉して文字送り・次ページ送りを行い、`get_viewport().set_input_as_handled()` で消費する。キーボードの矢印キーや `ui_accept`（Space等）によるボタン選択は `InputBlocker` の背面遮断対象外だが、`Dialog` 自体にボタン群は存在しない。
+- `DiceOverlay` (`ui/dice_overlay.gd:1-76`):
+  - 単一の d100 数値ラベル（`font_size=72`）を 0.12s フェードイン → 0.45s 保持 → 0.18s フェードアウトで中央表示し `roll_done(kind, value)` を返すのみ。`mouse_filter = MOUSE_FILTER_IGNORE` のため、入力排他は呼び出し側の `_is_rolling` フラグに依存している。**複数ダイスの高速連続ロール・ルート危険度やイベント枠への蓄積表示・スキップ/高速化制御は未実装**。
+- モーダルサブウィンドウ規約 (`ui/modal_subwindows.gd:1-17`):
+  - Godot 4 の `gui_embed_subwindows`（既定有効）環境で、`Window.exclusive = true`, `transient = true`, `unresizable = false` を標準としている。
+- **選択肢付きイベントUIの有無**:
+  - **`ui/` 配下に汎用的な「複数選択肢ボタン（条件付き活性/非活性・コスト/リスク表示）＋結果解決（1〜2ウィンドウ完結）」のイベントUIは存在しない**（既存の選択は `ConfirmationDialog` の OK/Cancel 2択、または `SaveLoadWindow` の `add_button` によるバックアップ読込ボタン、護衛雇用専用の `ItemList` モーダル `_escort_confirm_dlg` のみ）。
+  - したがって設計正本の「選択肢提示→結果表示の1〜2ウィンドウUI」および「出発時の高速ダイス蓄積UI」は、既存 `Dialog.gd` の改修ではなく**新規の独立イベントUIコンポーネント（Event Lab 単体でも起動・検証可能な構成）として新規作成するのが最も安全**である。
+
+3. 乱数管理・ID採番・セーブ/ロード境界の監査（C-03）
+
+(1) 乱数の所有・seed・消費順（リポジトリ全体の網羅調査）
+- **グローバルRNG（seed未記録・非分離）**:
+  - `World._ready()` (`world.gd:714`) が通常起動時に `randomize()` を1回呼び、seed値は保存されない。
+  - 現行の `begin_roll` (`world.gd:2595`), `_pick_travel_event_for_tier_layers` (`world.gd:8459-8479`), `_pick_daily_event_for_tier` (`world.gd:8419`), 旧イベント抽選 (`world.gd:3140, 3186, 3237, 3303`), 天候遷移 (`world.gd:2292-2392`), 車列整備遅延抽選 (`world.gd:2215`), 港湾輸入 (`world.gd:3887-3896`), 河川物流シャッフル (`world.gd:3968`), 噂生成・真偽判定 (`world.gd:2705-2768`), 委託屋台販売 (`world.gd:7686`), NPC隣接探索ノイズ (`world.gd:5830`) が**すべて同一のグローバルRNG (`randf()`, `randi()`, `randi_range()`, `Array.shuffle()`) を共有消費**している。
+  - そのため、UI操作（噂ウィンドウを開くだけで `generate_rumors` が `shuffle()`/`randf()` を消費する等）によって後続のイベント出目や天候が変わる非決定的な構造になっている。
+- **独立 `RandomNumberGenerator` インスタンス（2箇所のみ）**:
+  - 護衛オファー生成 `_generate_city_escort_offers` (`world.gd:6577, 6705`): `hash("%s|%s|%d" % [escort_offer_seed_salt, city_id, day])` を seed とする局所 `RandomNumberGenerator`（ただし `hash()` はプロセス固定だがセーブデータにRNG内部状態は持たない）。
+  - 旧月次契約生成 `_contracts_rng` (`world.gd:9426`): `hash("YYYY-MM|city_id")` を seed とする局所 `RandomNumberGenerator`。
+- **新経済系（D-1〜D-3b / MR-0〜MR-5）の決定論性**:
+  - `economy_market_trial.gd`, `economy_land_trial.gd`, `mr4_trade.gd`, `mr5a_profit.gd`, `mr5b_dispatch.gd`, `player_contract_system.gd` 等は**乱数呼び出しが0件（完全決定論）**である（`d3a_sandbox.gd:35` と `mr4_sandbox.gd:30` は冒頭で `seed(40401)` を設定し、`economy_land_trial.gd:30` の `seed_value` は署名記録のみ）。
+  - **設計上の重要帰結**: 新イベント基盤はグローバルRNGを一切使わず、世界seed / 個人seed（またはストリーム別 `RandomNumberGenerator.seed` + `state`）を完全分離して所有すれば、新経済の決定論性を一切汚染せずに再現性を保証できる。
+
+(2) 既存ID採番方式
+- 乱数UUIDは使われておらず、すべて単調増加整数カウンタまたは決定論的複合文字列である:
+  - 旧月次契約: `_contracts_next_id: int` (`world.gd:9404`, セーブ対象 `contracts.next_id`)
+  - 購入注文/ジョブ/倉庫/新契約: `_orders._book.next_id`, `_next_order_job_id`, `_warehouse.book.next_id`, `_player_contracts._next_id`（連番整数または `"PC%04d"` `scripts/player_contract_system.gd:142`）
+  - 護衛オファー: `"%s@%s@%d" % [escort_id, city_id, day]` (`world.gd:6668`)
+
+(3) セーブの正本・保存可能境界・厳格スキーマ検証と将来リスク
+- **セーブ正本**: `scripts/save_manager.gd` (`SaveManager`, `VERSION = 3`, スロット1〜2 `user://saves/slot_%d.json` + `.bak` アトミック置換、`number_bits` による全浮動小数点数の IEEE754 64bit バイナリ往復検証付き)。
+- **現行の保存・読込可能境界 (`World._save_boundary_safe` `world.gd:8037-8046`)**:
+  - 以下のいずれかに該当すると**セーブもロードも拒否**される:
+    1. `_is_market_trial() == true`（D-3a / MR-4 sandbox 等はセーブ非対応）
+    2. `_day_in_progress == true`（`step_one_day()` 開始〜`finalize_day()` 完了までの間＝ダイス演出中を含む）
+    3. **`player.get("enroute", false) == true`（移動中は一切セーブ/ロード不可）**
+    4. `debug_test_inventory_active == true`
+    5. `GameHUD.save_ui_busy()`（`_auto_travel_active`, `_auto_wait_active`, `_is_rolling`, `_story_map_travel_active`, `_auto_travel_message_queue` 非空）
+    6. `Story.save_busy()`, `Dialog.is_dialog_mode`, `DialogPlayer.save_busy()`
+  - 加えて `SaveManager.valid_state()` (`save_manager.gd:450-452`) でも **`if s.player.get("enroute", false): return fail("移動中のプレイヤーを再開できないセーブです")`** とハードコード検証されており、移動中状態のセーブデータは読込時に破損扱いとして弾かれる。
+- **スキーマ固定性（隔離実装上の重要制約）**:
+  - `SaveManager.GROUPS` (`save_manager.gd:14-26`) と `prepare()` (`save_manager.gd:127-247`) はトップレベルキーおよび `state` 内キーの型・構造を厳密にホワイトリスト検査している。`SaveManager` を編集せずに未知キーを本編セーブへ混ぜると検証エラーになる場合がある（`state` 直下の未検査キーは一部素通りするが `GROUPS` 登録キー以外は `apply` されない）。
+- **再抽選・二重適用リスクと将来の保存境界**:
+  - 現行は「都市滞在中の静止状態（会話・移動・日送り・ダイス中ではない時点）」でのみセーブ可能なため、**移動途中や選択肢表示中のセーブによる二重適用は現状の境界ガードで封じられている**。
+  - 一方、現行でも「都市滞在中にセーブ → 1日進めて日次イベント抽選 → ロードして同じ日を進め直す」と、グローバルRNG状態が未保存かつロード時に `randomize()` も呼ばれないため、**そのセッション中の現在RNG位置から別の出目で再抽選される（セーブ＆ロードによる結果厳選が可能）**。
+  - 新設計で ①再ロード厳選防止（乱数 `state` 保存）、②複数区間移動中の区間境界セーブやイベント選択待ち（`pending_event`）セーブを将来認めるかどうかは、EV-7（または本体接続工程）での `SaveManager` バージョン更新・境界設計事項となる。EV-1a〜EV-4 の隔離期間中は、イベント基盤単独の `serialize_state() / deserialize_state()` 辞書APIとして分離実装し、`SaveManager` には触れない構成が必須である。
+
+========================================================================
+U3: 経済・情報・契約への依存関係と隔離実装境界の監査（D-01, D-02）
+========================================================================
+
+1. 状態項目別の正本・読取/実変異経路・経済モード差と不変条件（D-01）
+
+(1) プレイヤー・都市・世界状態の正本とアクセス分類
+1. **所持金・公金・民間資金 (`cash` / `FinanceSystem`)**:
+   - 正本: `World.player["cash"]` (`float`)、都市公金 `World.cities[cid]["funds"]` / `"treasury"`、都市民間資金 `World.city_private[cid]`、各種エスクロー（`scripts/finance_system.gd:50-77` `Finance.snapshot`）。
+   - 読取: `float(world.player.get("cash", 0.0))`, `Finance.available(world, ref)` (`scripts/finance_system.gd:159`)。
+   - 実変異とモード差:
+     - Legacy (`finance_mode == "legacy"`): `_actor_boundary_payment` (`world.gd:1532`) が `"unmodeled"` 境界口座相手に減算。旧月次契約 (`world.gd:9786`) は `player["cash"] += reward_cash` を直接加算。
+     - Accounting / Finite (`finance_mode in ["accounting", "finite"]`, D-2 / D-3a / D-3b-1): `Finance.settle(world, legs, ...)` (`scripts/finance_system.gd:214`) による相手勘定付き複式決済。`finite` では支払側残高不足を原子的に拒否 (`strict = true`, L266-271)。
+     - **MR-4 / MR-5 (`scripts/mr4_trade.gd:103-124, 257-262`)**: `MR4Trade.valid_funds()` が毎操作前後に**閉鎖経済の資金総和保存則 `absf(total - (92900 + 200 * traders.size())) < 1e-6` を厳格検証**する。無から現金を増減させると即座に台帳異常で停止するため、イベントでの金銭支払・報酬・罰金・支援金は必ず実在相手勘定（`city_private[cid]`, `city_public[cid]` 等）との `Finance.leg` 移転として経済側APIで処理する必要がある。
+2. **積荷・積載容量・ロット来歴 (`cargo`, `cap`, `cargo_lots`, provenance)**:
+   - 正本: `World.player["cargo"]` (`{pid: int}`), `player["cap"]` (`int`, 初期30), 生鮮ロット `World.cargo_lots` (`{pid: [{qty, age}]}` `world.gd:598`)。
+   - 読取: `player["cargo"]`, `_cargo_used(player)` (`world.gd:6081`), `MR4Trade.used("YOU")` (`scripts/mr4_trade.gd:132`)。
+   - 実変異とモード差（直接書き換え厳禁の根拠）:
+     - Legacy: `player["cargo"]` 直接更新 + 生鮮のみ `_lots_add` / `_lots_take` (`world.gd:3212`)。
+     - **D-3b-1 (`scripts/player_contract_system.gd:13, 205-256`)**: `_origins[pid][source_city]` が**全品目で `sum(_origins[pid]) == player.cargo[pid]` の恒等式 (`_origins_match`) を強制**しており、`player.cargo` だけを直接増減すると以降の売買・契約検収が全面拒否される。
+     - **MR-4 / MR-5 (`scripts/mr4_trade.gd:10, 207, 221-252`)**: `MR4Trade.lots[pid]` が購入元・単価・日付の FIFO ロット配列を保持し、売却時に `lots` 消費が一致しないと失敗する。さらに都市側在庫は `PurposeStock` (`scripts/purpose_stock.gd`) の用途別内訳合計と物理在庫 `world.stock[cid][pid].qty` の完全一致 (`purpose.valid`) を要求する。
+     - 帰結: イベントによる積荷損失・譲渡・調達・報酬品付与は `player.cargo` や `world.stock` を直接触らず、来歴台帳・容量上限・用途別在庫と整合する本体正規API経由でのみ確定させなければならない。
+3. **車列整備・強化 (`convoy_condition`, `convoy_upgrade`)**:
+   - 正本: `World.player["convoy_condition"]` (`0..100`), `player["convoy_upgrade"]` (`0..2`)。
+   - 読取: `get_convoy_condition()` (`world.gd:2092`), `get_convoy_upgrade_level()` (`world.gd:2096`)。
+   - 実変異: `repair_convoy(amount)` (`world.gd:2105`), `set_convoy_upgrade_level(level)` (`world.gd:2100`), `pay_maintenance(cost)` (`world.gd:1540`), 移動日消耗 `_tick_player_convoy_condition_on_travel_day()` (`world.gd:2187`)。D-3a / MR-4 sandbox では未接続（`pay_maintenance` は `false` を返す）。
+4. **日数・移動スケジュール (`day`, `turn`, `enroute`, `dest`, `arrival_day`, `last_arrival_day`)**:
+   - 正本: `World.day` (`int`, 開始120), `World.turn`, `World.player` 各キー。
+   - 注意点: 現行 `player` は複数区間移動時の「通過経路配列」「現在走行中の区間 `route_id`」を保持しておらず、`days_delta` も `arrival_day_base` 基準の上書きで複数遅延が競合する (`world.gd:3200-3204`)。区間単位の移動イベント進行および遅延・足止め加算には、現在区間と残日数の正規管理APIが必要になる。
+5. **護衛 (`escort_level`, `escort_offers`)**:
+   - 正本: マスター `data/escort_templates.csv` (`world.gd:3396`)、都市日次候補 `World.escort_offers_by_city`、雇用中 `player["escort_level"]` (`0..3`), `player["escort_offers"]` (`Array[Dictionary]`)。
+   - 読取: `get_current_city_escort_offers()`, `get_player_escort_offers()` (`world.gd:6732, 6788`)。
+   - 実変異: `apply_escort_offer_selection()` (`world.gd:6755`), `_player_arrive()` リセット (`world.gd:6797`)。`trait_type` / `trait_value` / 個別 `bandit_reduce` は既存マスターに定義済みだが実処理未接続のため、EV-2 の護衛分岐入力コンテキストとして活用候補になる（D-3a / MR-4 sandbox では未接続）。
+6. **街道危険度・道路閉鎖 (`route_hazard_layers`, `route_hazard_deltas`, `revised_roads`)**:
+   - 正本: 静的 `World.route_hazard_layers` (`data/route_hazards.csv`)、期限付き変動 `World.route_hazard_deltas` (`world.gd:7897-7974`, 通常セーブ対応済み・現在呼出0件)。
+   - MR経済側の既存フック: `EconomyMarketTrial.prepare(..., revised_roads)` (`scripts/economy_market_trial.gd:249, 395`) → `RegionalPriceRoutes.configure(..., closed_ids)` (`scripts/regional_price_routes.gd:23, 64-75`) に、`route_id` 単位の道路閉鎖リストを受け取り地域基準価格と到達性を再構築する機構が既に実装されている（現状 `MR4Trade.advance` L560 は `null` 渡し、かつ `_is_market_trial()` では `route_hazards.csv` 未ロード）。
+7. **信用・都市解禁・貴重品 (`rep_*`, `unlocked_city_ids`, `key_items`)**:
+   - 正本: `World.rep_global`, `World.rep_by_province` (`0.0..100.0`), `World.rep_by_city`（未使用）, `World.unlocked_city_ids`, `World.player["key_items"]` (`data/key_items.csv`)。
+   - 読取/実変異: `get_province_reputation` / `change_province_reputation` (`world.gd:4124-4146`), `is_city_unlocked` / `unlock_city` (`world.gd:2825-2854`), `has_key_item` / `give_key_item` / `remove_key_item` (`world.gd:9986-10420`)。MR-4 では通行税軽減 `key_items` のみ参照され `rep_by_province` は未接続。
+8. **契約・注文 (`_contracts_*` / `PlayerContractSystem` / `PurposeOrders`)**:
+   - 現行コードには ①Legacy月次配送契約 (`world.gd:9395-9830`, `MenuPanel` 接続)、②D-3b-1 調達契約 (`scripts/player_contract_system.gd`, エスクロー・購入注文予約付き、`d3a_sandbox` 接続)、③MR-3〜5 用途別公開注文帳 (`scripts/purpose_orders.gd`, `mr4_sandbox` 接続) の3系統が並存している。イベント発の特別依頼・調達募集は特定実装へ直結せず「契約/依頼生成要求」として抽象化しておく必要がある。
+9. **情報・知識境界 (`weekly_reports` / `D3aMarketIntel` / `MR4Intel`)**:
+   - Legacy の `apply_rumor` (`world.gd:2763`) は情報取得時に世界価格倍率 `_effects_active` や在庫を直接書き換える旧仕様であり、設計正本 §1（「価格・在庫・資金を直接書き換えて商機を保証しない」「世界の真値とプレイヤーの知識を分離する」）と相反するため流用不可。
+   - 新経済の `D3aMarketIntel` (`scripts/d3a_market_intel.gd`) / `MR4Intel` (`scripts/mr4_intel.gd`) は `local`（滞在都市当日）/ `visit`（過去訪問）/ `weekly`（7日周期遅延スナップショット、MRは14日で期限切れ）の厳格な観測境界を持つ。ただし現状は市場注文/価格のみ対象のため、街道危険度・天候・世界イベントの観測情報スロットは後続の接続設計対象となる。
+10. **生産・家計需要・設備・行政需要（世界イベント・公共事業・工房変動の接続先）**:
+    - 新経済正本である `EconomyMaster` (`scripts/economy_master.gd`), `ProductionSystem` (`scripts/production_system.gd:41-67, 93-113`), `HouseholdDemandSystem` (`scripts/household_demand_system.gd:22-31, 82-126`), `EconomyMarketTrial` (`scripts/economy_market_trial.gd:52-238`) は、初期化時に `data/economy_v1/*.csv` から設備配置・基礎産出・家計需要ベースライン・名目フロー `_nominal` をコンパイルし、状態復元時に **`catalog_fingerprint` (SHA-256) の完全一致を要求**する。
+    - 現時点では道路閉鎖 `revised_roads` を除き、「作柄/漁獲の産出倍率」「流行による一時家計需要変動」「工房の一時休業/能力変更/増減」「公共事業による臨時 `public` 需要・予算執行」を日次で外部注入するランタイムAPIは新経済側に未実装である。したがって EV-4 では実経済を触らず世界イベントの状態遷移と「経済変動要求（外乱リクエスト）」の出力までを隔離実装し、EV-6 で経済班の受入APIと接続する工程分割が技術的に必須である。
+
+(2) 本体接続要求（Effect / Query Interface）の意味整理（※正式API名はEV-1a以降で責任者確定）
+- **読取入力（Event Context Snapshot）**:
+  - 日付/季節（`day`, 年内日 `day % 360`）、プレイヤー状態（滞在/移動中/到着日、都市/区間 `route_id`、所持金、空き容量、品目別積荷数、車列整備度/強化段階、雇用護衛一覧と特性、地方/都市信用、所持KeyItem、イベント履歴/フラグ）、区間/都市環境（基礎+実効危険度4レイヤー、当日天候、開催中または既知の世界イベントタグ）。
+- **個人/移動イベントの効果要求（Effect Requests）**:
+  - 金銭移転要求（金額、支払/受取の別、相手勘定種別、不足時の拒否可否）、積荷増減要求（品目またはカテゴリ条件、数量/比率、来歴・容量検査込み）、日程変更要求（遅延/短縮日数、対象区間）、車列整備度増減要求、護衛状態変更要求、信用変更要求（対象地方/都市、増減値）、情報付与要求（対象都市/街道/世界イベント、観測日・精度）、特別依頼提示要求、イベントフラグ更新要求。
+- **世界イベントの効果要求（World Modifier Requests）**:
+  - 原因イベント安定ID、対象単位（都市ID / 街道 `route_id` / 地域 `province` / 商品 `pid` / 工房種別）、効果種別（カレンダー開催、需要変動、基礎産出変動、工房稼働制限、街道危険度レイヤー加減算、道路閉鎖、税/通行料制度変更）、開始日・終了予定日（または進行段階）、強度パラメータ、一時/恒久区分、公開情報発生有無。
+- **応答とタイミング**:
+  - 要求に対して本体側は「事前実行可否判定（選択肢の活性/非活性用）」と「原子的適用結果（成功/拒否理由、実際に増減した確定値）」を返し、イベント側は確定値を受け取って結果文を表示する。
+
+2. 隔離実装境界・候補配置・競合調査・独立試験範囲（D-02）
+
+(1) 共有設定・名前空間・スキャン・import 副次生成の監査
+- **`project.godot` (`project.godot:1-36`)**:
+  - `[autoload]` は未定義（Autoload 0件）。
+  - `[input]` は `talk`（左クリック / Enter）のみ。
+  - `run/main_scene` は `"res://scenes/world.tscn"`。独立試験シーン（例 `res://scenes/event_lab/event_lab.tscn`）や headless テストスクリプトは CLI 引数で直接指定して実行できるため、**EV-1a〜EV-5 の期間中 `project.godot` の編集は一切不要**である。
+- **既存グローバル `class_name` 全17件（衝突禁止リスト）**:
+  - `scripts/`: `World`, `MapLayer`, `Story`, `CsvLoader`, `EconomyMaster`, `ProductionSystem`, `HouseholdDemandSystem`
+  - `ui/`: `InvWindow`, `DialogPlayer`, `DebugInventoryWindow`, `MenuPanel`, `RankTable`, `MoveWindow`, `Dialog`, `DiceOverlay`, `DebugPanel`, `SaveLoadWindow`
+  - ※ 新経済スクリプト群（`SaveManager`, `FinanceSystem`, `EconomyMarketTrial`, `MR4Trade` 等）と同様に `preload("res://scripts/events/...")` 方式を基本とするか、`Event*` 接頭辞に限定すれば既存クラスとの衝突はない。
+- **既存データID接頭辞（衝突回避の参考）**:
+  - 都市 `RE0001`〜`RE0024`、路線 `RT01`〜`RT32`、商品 `PR001`〜`PR038`、護衛 `ESC001`〜、貴重品 `KEY_` 等、会話 `PROLOGUE_` / `tuto_`、旧カレンダー `EV001`〜`EV003`、新調達契約 `PC0001`〜、NPC `NPC01`〜。新イベント安定IDは旧 `EV001` との混同を避ける命名規則（例: カテゴリ付き安定ID）を EV-1a 仕様で定めると安全である。
+- **動的ディレクトリスキャン (`DirAccess`)**:
+  - `scripts/`・`ui/` 内の `DirAccess` 利用はすべて `user://`（セーブ・EXP出力・レポート出力）に対するものであり、`res://` 配下を自動スキャンしてロードする処理は存在しない。新規ディレクトリ追加による既存本編への副作用はない。
+- **候補ディレクトリの現存確認**:
+  - `scripts/events/`、`data/events/`、`scenes/event_lab/`（および必要に応じた `ui/events/`）はいずれも現在**未存在**であり、既存パスとの衝突はない。既存 `data/events_travel.csv`, `data/events_daily.csv`, `data/calendar_events.csv`, `data/route_hazards.csv` を無変更のまま温存して並行開発できる。
+- **Godot 4.3 の CSV import 副次生成リスクと対策（重要）**:
+  - 監査の結果、旧 `data/events_travel.csv.import` 等は `importer="csv_translation"` になっており、Godot エディタや `--import` が走ると列ヘッダーごとに `*.translation` を生成・更新して追跡済みファイルを汚す原因になっている。一方、新経済 `data/economy_v1/*.csv.import` は **`[remap]\nimporter="keep"`** をコミットすることで `.translation` 副次生成を抑止している。
+  - また既存 `CsvLoader` (`scripts/csv_loader.gd`) は単純 `split(",")` のみで、複数選択肢・条件式・複数効果要求を持つ階層データや半角カンマ入り文字列を扱えない。
+  - そのため EV-1a で新イベントデータ形式を決める際は、① **JSON（`.json`）を採用する**（階層表現が自然かつ Godot が `.import` / `.translation` を一切生成しない）、または ② **CSV を採用する場合は専用パーサを用意し `data/economy_v1/` と同じく `importer="keep"` の `.csv.import` を対で管理する**（`others/tests/` 配下に裸の `.csv` を置かない）のいずれかに統一するのが望ましい。
+
+(2) 独立 fixture / Event Lab で検証可能な範囲と本体接続が必要な範囲
+- **独立 fixture / Event Lab のみで完結検証できる要素（EV-1a〜EV-5）**:
+  - イベント定義データのロード・スキーマ検証・不正データ/欠損/重複IDの検出と安全拒否
+  - 分離された専用 `RandomNumberGenerator`（世界seed / 個人seed）による再現性、同一seedでの完全一致、状態シリアライズ/復元後の乱数継続性と二重適用防止
+  - 成立条件評価（都市/区間/季節/信用/護衛/車列/所持金/積荷/世界イベントタグ/クールダウン履歴等のモック状態に対するフィルタリング）
+  - 移動イベントの区間日数に応じた複数 d100 ロール生成、可変BAD幅・危険度レイヤー・護衛抑止の集積計算、1区間最大1件の内部抽選、高速ダイス蓄積UI演出
+  - 状況説明→選択肢（条件による活性/非活性・不足理由表示）→結果分岐→効果要求ペイロード出力までの 1〜2 ウィンドウUIフローと入力排他
+  - 効果適用アダプタのモック（成功および残高不足・容量超過等の拒否応答を受けた際のUI表示と状態確定）
+  - 世界イベント（カレンダー型・発生/進行/収束ライフサイクル・同時進行上限・重複制御・日次進行と効果要求リスト生成）の長期 headless シミュレーション
+- **共有ファイル編集・本体接続なしでは確認不能な要素（EV-6〜EV-7 まで保留）**:
+  - `World` (`scripts/world.gd`) / `MR4Trade` (`scripts/mr4_trade.gd`) の実日送り・出発・到着・契約自動納品・ストーリー割込みとの実結合順序
+  - `FinanceSystem` / `MR4Trade.valid_funds()` / `PurposeStock` / `PlayerContractSystem._origins` と連動した実資金・実在庫・実積荷の原子的決済と長期経済安定性（外乱後の価格形成・余剰在庫吸収・NPC商隊の反応）
+  - `GameHUD` (`ui/game_hud.gd`) の `CityModeUI` / `MapModeUI` / `_auto_travel_timer` / `_auto_wait_timer` 上での実画面遷移とポーズ排他
+  - `SaveManager` (`scripts/save_manager.gd`) スロットセーブ/ロードへの組込みと既存セーブ互換性
+  - `D3aMarketIntel` / `MR4Intel` / 週報 / MAP危険度表示における「世界の真値とプレイヤー観測知識」の実UI統合
+
+(3) EV-1a / EV-1b 最小実装に向けた技術前提の整理
+- **EV-1a（共通イベント実行基盤・headless検証可能）の技術前提**:
+  1. 本体クラス（`World`, `GameHUD`, `SaveManager`, 経済クラス群）を `preload` / 参照せず、純粋な辞書/データ構造のスナップショット入力 (`EventContext`) と効果要求出力 (`EffectRequest` / `EffectResult`)、およびモック適用器 (`MockEffectAdapter`) で動作する疎結合構成とすること。
+  2. グローバル `randf()` / `randi()` を一切呼ばず、インスタンス所有の `RandomNumberGenerator`（`seed` と `state` を辞書保存・復元可能）のみを使うこと。ID採番には乱数を使わず安定ID＋単調カウンタを使うこと。
+  3. データ形式（JSON または `importer="keep"` 付き CSV）と最小スキーマ（イベントID、系統カテゴリ、成立条件、選択肢定義、結果分岐、効果要求型、再発制御キー）を責任者仕様で確定すること。
+- **EV-1b（独立試験シーン Event Lab）の技術前提**:
+  1. `scenes/event_lab/` 配下の独立 `.tscn` として構築し、`project.godot` の `main_scene` や Autoload を変更せずに `godot --path . res://scenes/event_lab/...` で単体起動できること（Linux Xvfb 環境では `--rendering-driver opengl3` で描画・スクリーンショット確認可能、実表示最終確認は Windows）。
+  2. 任意の `EventContext` fixture 編集、seed固定/変更、特定イベントIDの強制発火、連続試行ログ、出力された効果要求と状態遷移（抽選前→選択待ち→効果確定→完了）の可視化を備えること。
+
+========================================================================
+U4: 設計正本との照合・指摘分類・検証結果総括・提出記録（E-02, E-03, E-04）
+========================================================================
+
+1. 設計正本に対する分類照合一覧（E-02）
+区分定義:
+- `既存流用`: 既存データ/関数を無変更で参照または入力素材として利用可能（値や仕様の再設計を妨げないもの）
+- `新規隔離`: 既存本体を編集せず、`scripts/events/`・`data/events/`・`scenes/event_lab/` 等で独立新規実装すべき要素
+- `本体接続待ち`: 共有ファイル（`world.gd`, `game_hud.gd`, `save_manager.gd`, 経済スクリプト群）側のAPI整備・統合承認（EV-6以降）が必要な要素
+- `不明・未確定`: ゲーム仕様・数値・運用判断が未確定であり、責任者側の正式仕様策定を待つ要素
+
+(1) 移動イベント（設計正本 §2）
+- 街道基礎4レイヤー (`bandit/terrain/weather/water`): `既存流用` — `data/route_hazards.csv` (30路線) の路線構造・レイヤー概念を参照可能（ただし `_is_market_trial()` でのロード有無と最終係数は後続接続時確認）。
+- 護衛候補・ロール・特性タグの素材: `既存流用` / `新規隔離` — `data/escort_templates.csv` の構造（`role`, `rank`, `trait_type`, `bandit_reduce`）はfixture入力モデルとして参照可能。抑止・遭遇分岐・被害軽減ロジック自体は現行未接続のため `新規隔離` で実装。
+- 区間出発時の複数 d100 高速ロール・集積・1区間最大1件抽選: `新規隔離` — 現行は「移動中毎朝1回 d100 即時解決」かつ単発 `DiceOverlay` のみのため、ダイス集積器・内部重み抽選器・高速ダイス蓄積UIをすべて新規隔離実装。
+- 出目列の保持・発生日非開示・移動演出中の遭遇発火: `新規隔離`（状態管理・Event Lab演出）＋ `本体接続待ち`（本編 `_auto_travel_timer` / 複数区間進行管理との結合）。
+- 複数区間移動 (`A→B→C`) の区間別進行と遅延累積: `本体接続待ち` — 現行 `player_move_via` (`world.gd:7203`) は中間都市に止まらず `_route_key(A, C)` 欠落および `arrival_day_base` 上書き問題を抱えるため、EV-6 で区間進行状態との接続設計が必要。
+- 出目閾値・重み・上限・`?`枠採否・途中帰還可否・護衛係数・報酬/損害値: `不明・未確定`（設計正本【保留】事項。旧 `events_travel.csv` の値を無断転用しない）。
+
+(2) 日次個人イベント（設計正本 §3）
+- 都市滞在中の抽選器・カテゴリ別レイヤー（商業/人物交流/商隊/文化/治安）・再発クールダウン管理: `新規隔離` — 現行 `events_daily.csv` は全世界価格倍率/税率テーブル（3列欠落）であり個人イベント機構が存在しないため、完全に新規隔離実装。
+- 世界イベント状態（祭り・工事・定期市等）に応じた候補解禁・重み変化: `新規隔離`（EventContext 経由で世界イベントタグを受け取る条件評価器として隔離実装可能）。
+- 移動中の個人イベント抑制・未抽選分の非蓄積・本編待機タイマーとの連携: `本体接続待ち` — 都市滞在/移動中/到着日の本編フックおよび `_on_auto_wait_tick` (`ui/game_hud.gd:3370`) のメッセージ上書き防止フックが EV-6 で必要。
+- 発生頻度・上限・到着日の厳密な境界・レイヤー正式分類・ストーリー優先順: `不明・未確定`（設計正本【保留】事項）。
+
+(3) 世界イベント・公共事業・産業構造変動（設計正本 §4, §5）
+- カレンダー型（祭り・定期市・祝祭）の周期進行・世界イベントライフサイクル（予兆→発生→進行→収束→事後）管理: `新規隔離` — 既存 `calendar_events.csv` (3行、`enable_fairs=false`、通算日完全一致、屋台速度のみ) はそのまま使えないため、年次周期・状態遷移・外乱要求出力を EV-4 で新規隔離実装（既存 `calendar_events.csv` との重複開催防止は EV-6 統合時に整理）。
+- 街道危険度の期限付き変動・道路閉鎖: `既存流用`（`route_hazard_deltas` 構造 `world.gd:7965` および MR `revised_roads` `economy_market_trial.gd:249` が先行存在）＋ `本体接続待ち`（世界イベント外乱要求からの正式接続）。
+- 流行（一時家計需要変動）・豊作/不作/豊漁/不漁（基礎産出変動）・工房故障/休業・行政税制変更の実経済反映: `本体接続待ち` — 新経済 `ProductionSystem` / `HouseholdDemandSystem` がコンパイル時 `catalog_fingerprint` 固定のため、経済班によるランタイム外乱受入API追加後に EV-6 で接続。旧 `_effects_active` (`price_mult`/`tax_offset`) は流用禁止。
+- 公共事業（維持/復旧/拡張・予算と資材実需）および工房増減（経済主体判断との連動）: `本体接続待ち` / `不明・未確定` — 経済班との共同設計・承認後（EV-6以降）。
+- 各世界イベントの強度・期間・頻度・波及・重複合成則・長期安定閾値: `不明・未確定`（経済外乱試験後に確定）。
+
+(4) 共通イベント基盤・UI・乱数・保存・情報境界（設計正本 §6, §8）
+- イベントデータスキーマ・条件評価・抽選・状態機械・効果要求出力・Event Lab シーン: `新規隔離` — `scripts/events/`, `data/events/`, `scenes/event_lab/`（未存在・無衝突）に `project.godot` 無変更で構築可能。
+- 選択肢提示→結果表示（1〜2ウィンドウ完結）UI: `新規隔離` — 既存 `Dialog.gd` は直線テキスト送りのみのため、新規イベントウィンドウ/パネルとして独立作成。
+- 専用乱数ストリーム（世界seed / 個人seed 分離、`seed` + `state` 保存、非乱数ID採番）: `新規隔離` — 新経済の決定論性を一切汚染しない独立 `RandomNumberGenerator` 管理。
+- 原子的効果決済（`FinanceSystem` / MR資金保存則 / 積荷来歴 `_origins` & `lots` / `PurposeStock`）: `本体接続待ち`（EV-1a〜5 はモックアダプタで成功/拒否を検証）。
+- 真値とプレイヤー観測知識の分離（危険度・天候・遠隔地世界イベントの伝播）: `本体接続待ち` / `不明・未確定` — `D3aMarketIntel` / `MR4Intel` の設計思想と整合する情報知識台帳への拡張設計が必要（旧 `apply_rumor` は流用不可）。
+- 本編セーブ統合（`SaveManager` スキーマ追加・移動中/選択待ち保存境界の扱い）: `本体接続待ち` / `不明・未確定`（先行基盤では独立辞書 `serialize/deserialize` のみ実装）。
+
+2. 監査指摘事項の重要度別一覧と責任者判断事項（E-02）
+
+【重要度: 阻害】（対象工程の着手時または本体接続前に仕様確定・解消が必須）
+- **[I-01] 新イベントデータ形式とGodot CSV import副次生成への対処**
+  - 影響工程: `EV-1a`（着手前確定必須）
+  - 根拠: `scripts/csv_loader.gd:4-58`（単純 `split(",")` のみで階層選択肢・複数効果・半角カンマ非対応）、`data/events_travel.csv.import:1-16`（`importer="csv_translation"` による `.translation` 生成）、`data/economy_v1/base_outputs.csv.import:1-4`（`importer="keep"` による抑止）。
+  - 責任者に求める判断: EV-1a のイベント定義および fixture データ形式として、JSON（`.json`、import副次生成ゼロ・階層表現可）を採用するか、`importer="keep"` 付き CSV（＋専用パーサ）を採用するか。
+- **[I-02] 新経済の資金保存則・積荷来歴・用途別在庫に対する直接変異の不整合**
+  - 影響工程: `EV-6`（本体経済接続時。EV-1a〜EV-5 は効果要求出力＋モックで隔離進行可）
+  - 根拠: `scripts/mr4_trade.gd:103-124` (`valid_funds` 閉鎖資金保存則)、`scripts/player_contract_system.gd:205-213` (`_origins_match` 来歴恒等式)、`scripts/mr4_trade.gd:227-252` (`lots` FIFO・`PurposeStock.valid`)、`scripts/world.gd:2676, 3210, 9786`（Legacy直接変異）。
+  - 責任者に求める判断: イベント金銭効果の相手勘定規則（都市民間 `city_private` / 都市公金 `city_public` 等）および積荷増減時の来歴ロット・用途別在庫の扱いを含む正規効果適用API仕様の策定（EV-6前）。
+- **[I-03] 新経済エンジンにおけるランタイム外乱（需要・産出・工房稼働）受入APIの未実装**
+  - 影響工程: `EV-6`（世界イベント・公共事業の経済接続時。EV-4 は状態管理と外乱要求出力まで隔離実装可）
+  - 根拠: `scripts/production_system.gd:41-67, 93-113`、`scripts/household_demand_system.gd:22-31, 82-126`、`scripts/economy_market_trial.gd:52-260`（コンパイル固定＋`catalog_fingerprint` 検証。道路閉鎖 `revised_roads` のみ実装済み）。
+  - 責任者に求める判断: 経済班側でいつ・どの粒度（日次倍率テーブル注入等）で生産/家計/公共需要の外乱受入APIを設けるか、および EV-4 が出力すべき外乱要求データ構造の承認。
+- **[I-04] 本編の複数区間移動キー欠落・遅延上書き・指定日待機メッセージ上書き・非同期日送り分断**
+  - 影響工程: `EV-6`（本編移動・都市待機へのUI/日次接続時。EV-2/EV-3 の Event Lab 隔離実装は先行可）
+  - 根拠: `scripts/world.gd:7203-7285` (`player_move_via` の非隣接 `_route_key` 参照による危険度 `0.0` 化)、`scripts/world.gd:3200-3204, 2222` (`arrival_day_base` 上書き競合)、`ui/game_hud.gd:3332-3376` (`_on_auto_wait_tick` による `Dialog` 即時上書き)、`scripts/world.gd:1630-1633, 1891` (`use_event_dice` 時の非同期 return と二重 `day_advanced`)。
+  - 責任者に求める判断: 本編接続時に複数区間移動を「1区間ごとの出発・到着（または区間境界遷移）」へ改めるか経路配列を保持するか、および日次進行中のイベント割込み待機フローの正規順序確定。
+
+【重要度: 要確認】（該当工程の仕様策定時に責任者判断を仰ぐ設計確認事項）
+- **[I-05] イベント安定ID体系・共通効果要求スキーマ・再発履歴キー**
+  - 影響工程: `EV-1a`
+  - 根拠: 既存 `data/calendar_events.csv` が `EV001`〜`EV003` を使用中。`ui/` に汎用選択肢イベントUIなし (`ui/Dialog.gd`, `ui/dice_overlay.gd`)。
+  - 責任者に求める判断: 新イベントIDの命名規則、EV-1a でサポートする最小条件演算子と効果要求種別リストの指定。
+- **[I-06] 既存の車列整備遅延抽選および未接続の護衛個別特性との役割分担**
+  - 影響工程: `EV-2`, `EV-6`
+  - 根拠: `scripts/world.gd:2187-2224` (`_tick_player_convoy_condition_on_travel_day` が常時独立稼働)、`scripts/world.gd:7933`・`ui/game_hud.gd:2207` (`escort_templates.csv` の `trait_type` / 個別 `bandit_reduce` が表示専用で実計算未接続)。
+  - 責任者に求める判断: 車列劣化による遅延を新移動イベント（1区間最大1件）へ一本化するか経常処理として残すか、および護衛個別特性を EV-2 の入力条件・軽減係数に採用するか。
+- **[I-07] 到着日の判定境界とイベント依頼の接続先契約システム**
+  - 影響工程: `EV-3`, `EV-6`
+  - 根拠: `scripts/world.gd:1616, 1863, 6793`（到着日朝は `enroute == true`、昼 `_player_arrive()` で `last_arrival_day = day`）、および3世代の契約実装（Legacy `_contracts_*` / D-3b `PlayerContractSystem` / MR `PurposeOrders`）の並存。
+  - 責任者に求める判断: 到着日当日は個人イベント抽選なし（翌滞在朝から抽選）で確定するか、およびイベント発の依頼オファーを将来どの契約基盤へ接続するか。
+- **[I-08] 既存 `calendar_events.csv` の扱いと危険度・天候・世界イベントの情報知識境界**
+  - 影響工程: `EV-4`, `EV-6`
+  - 根拠: `scripts/world.gd:7581, 7645` (`enable_fairs = false`、通算日一致のみで `EV001` 到達不能)、`ui/game_hud.gd:1854`（未観測でも真の `_route_hazard` を表示）、`scripts/world.gd:2449`（天候 `known` 更新漏れ）、`scripts/d3a_market_intel.gd` / `scripts/mr4_intel.gd`（市場のみ観測管理）。
+  - 責任者に求める判断: カレンダー行事を新世界イベントデータで年次周期 (`day % 360`) として再定義するか、および危険度一時変動・遠隔世界イベントをプレイヤーへ開示する情報経路（現地・週報・有料情報等）の仕様。
+- **[I-09] 保存可能時点（移動中・選択待ちセーブの可否）と乱数 `state` 保存方針**
+  - 影響工程: `EV-1a`（隔離状態シリアライズ設計）, `EV-6` / `EV-7`（`SaveManager` 統合）
+  - 根拠: `scripts/world.gd:8037-8046`、`scripts/save_manager.gd:14-26, 450-452`（移動中・日送り中・会話中のセーブ/ロード厳格禁止、ホワイトリストスキーマ検査）。
+  - 責任者に求める判断: 本編統合後も「都市滞在静止時のみセーブ可（＋乱数 `state`・世界イベント持続状態の保存でリロード厳選防止）」とするか、区間途中・選択待ちセーブまで拡張するか（隔離基盤では選択待ちを含む全状態を辞書出力可能にしておけば両方に対応可能）。
+- **[I-10] 本編統合時の対象ランタイム経路（Legacy `world.tscn` vs MR統合後本編）**
+  - 影響工程: `EV-6`
+  - 根拠: `scripts/world.gd:708, 1020-1058, 3430`（`_is_market_trial()` 時は `load_data()` 非実行で `route_hazards.csv`・`escort_templates.csv` 未ロード、MRは専用 `MR4Trade` 進行）。
+  - 責任者に求める判断: EV-6 の接続先を MR 本編統合後の経路とするか、段階的に接続するかの統合順序（責任者管理事項）。
+
+【重要度: 参考】（既存ベースライン記録・環境制約・温存対象）
+- **[I-11] 実行環境・表示ドライバ・別セッション再開未実測の制約**
+  - 影響工程: `EV-1b`〜`EV-7`
+  - 根拠: ENV-0 (`PR #79`) および本監査 U0。Linux 大文字小文字差による `res://ui/back/Worldmap.png` 読込エラー（実体は `WorldMap.png`）、Linux Xvfb GUI での `--rendering-driver opengl3` 必須、Windows 実機未検証、別セッションでの Godot 再導入実測未実施 (`A-02`)。
+  - 対応: 次回新規セッション開始時に Godot 再導入手順を実測記録し、UI最終確認は Windows 側レビューと併用する。
+- **[I-12] 先行開発中に無変更で温存すべき既存の旧仕様・未使用コード**
+  - 影響工程: `EV-1a`〜`EV-5`（削除・編集禁止）
+  - 根拠: `events_travel.csv` の `kind="kind"` (16行)、`events_daily.csv` の列欠落、`hazard_layer_weights["politics"]`、`daily_event_prob` / `_pick_travel_event_outcome` デッドコード、`supply_rules` の旧2桁商品ID、`CityModeUI` の未定義 `get_stay_fee_for_current_city` 参照。
+  - 対応: 設計正本 §1「現行機能を先行開発のために削除しない」に従い、EV-6 統合仕様で整理が指示されるまで一切変更しない。
+
+3. 検証票ID別の最終判定一覧（E-03）
+対象基準 main SHA: `d9c0424c6daa3e00dd532f13886eb46565f46e9d`
+監査対象コード SHA（開始時 PR #80 HEAD）: `4f35b2cfe63becbab346d7ccfe3bc38db72f31b2`
+
+- `A-01` (必須/U0) 参照・Git境界: **OK** — 基準SHA・開始時PR #80 HEAD・最新 `origin/main` (`9fc031b`, PR #79マージのみ・競合なし)・並行open PR (`#77`, `#51`)・実ファイル配置を確認し、許可2文書以外無変更を維持。
+- `A-02` (必須/U0) 再開性: **未実施** — リモートブランチ `origin/docs/ev0-event-design-20261214` の取得・HEAD SHA 照合は確認済みだが、ENV-0 から同一会話セッション（同一VM）を継続したため、別セッション新規VMでの Godot 4.3 再導入・作業再開実測は未実施。
+- `B-01` (必須/U1) 既存マスター/ロード: **OK** — `events_travel.csv`, `events_daily.csv`, `calendar_events.csv`, `route_hazards.csv` の実ヘッダー・件数・ロード条件・`CsvLoader` 制約・欠落/未使用列・実効果をコード根拠付きで確認。
+- `B-02` (必須/U1) 抽選・レイヤー: **OK** — `scenes/world.tscn` での既定OFF状態、TravelDiceV2 / DailyDice と旧抽選の並存、可変BAD計算、護衛個別特性未接続、複数区間 `_route_key` 欠落、`_effects_active` / `route_hazard_deltas` / `_weather_forecast`、ゲームモード別無効化条件を確認。
+- `C-01` (必須/U2) 移動・日次: **OK** — 出発準備〜2段階護衛決済〜`_auto_travel_timer`〜`step_one_day`/`finalize_day` 非同期分岐〜到着/旧契約自動納品、ストーリー移動の完全分離、D-3a/MR-4差、滞在/移動中/到着日の識別点と `_auto_wait_timer` メッセージ上書き問題を確認。
+- `C-02` (必須/U2) UI: **OK** — `world.tscn`, `CityModeUI`, `MapModeUI`, `Dialog`, `DialogPlayer`, `DiceOverlay`, `ModalSubwindows` の実構成・入力排他を確認し、複数選択肢イベントUIおよび高速複数ダイス蓄積UIが未存在であることを確認。
+- `C-03` (必須/U2) 保存・乱数: **OK** — グローバルRNG共有消費と新経済系の完全決定論性（RNG呼出0件）、単調カウンタ/複合文字列ID、`SaveManager` v3 の移動中/進行中セーブ禁止境界と厳格スキーマ検査を確認。
+- `D-01` (必須/U3) 経済等の正本/依存: **OK** — 所持金/`FinanceSystem`/MR資金保存則、積荷/来歴台帳/`PurposeStock`、車列、日数、護衛、危険度/`revised_roads`、信用/KeyItem、3世代契約、情報観測境界、`ProductionSystem`/`HouseholdDemandSystem` のコンパイル固定性と接続要求の意味を整理（正式APIは未確定のまま保持）。
+- `D-02` (必須/U3) 隔離境界: **OK** — `project.godot`（Autoload 0件・InputMap）、既存 `class_name` 全17件、`DirAccess` 非スキャン、候補パス（`scripts/events/`, `data/events/`, `scenes/event_lab/`）未衝突、Godot CSV import 副次生成と `importer="keep"` / JSON 対策、fixture完結範囲と EV-1a/1b 技術前提を確認。
+- `E-01` (任意/U0〜3) 既存起動/局所動作: **OK**（Linux headless 短時間起動: `timeout 15s /home/antigravity/.local/bin/godot --headless --path . --quit-after 30` → `EXIT_CODE=0`、副次差分なし。Windows 実画面確認は **未実施**）。
+- `E-02` (必須/U4) 設計照合: **OK** — 設計正本の全系統・共通基盤・経済/情報/保存境界について `既存流用`/`新規隔離`/`本体接続待ち`/`不明・未確定` の照合と `阻害`/`要確認`/`参考` の分類を完了し、未確定数値やゲーム仕様の独断決定を行っていないことを確認。
+- `E-03` (必須/U4) 成果物・差分境界: **OK** — 本書 `gom_ev0_event_audit_summary.txt`（新規）および `gom_ev0_event_audit_work_progress.txt`（更新）の2件のみを変更。
+- `E-04` (必須/U4) Git提出・リモート照合: **OK** — 指定ブランチ `docs/ev0-event-design-20261214`（既存 PR #80）への push・ローカルHEAD/リモートSHA一致・`main` 未変更/未マージを確認（最終コミットSHAは `gom_ev0_event_audit_work_progress.txt` および PR #80 提出報告に記録）。
+- 対象外項目: **対象外** — T2〜T4 長期経済試験（コード・データ変更なしのため実行禁止）、新イベントの実装・動作試験（EV-1a以降の対象）。
+
+4. PR差分境界の区別・共有索引への追記提案・次回再開点（E-03, E-04）
+- **基準 `main` (`d9c0424`) からの PR #80 全差分（計8ファイル）**:
+  - 責任者側による事前コミット (`94a9126`, `4f35b2c`) 由来の6ファイル:
+    - `M others/README.md`
+    - `M others/specs/README.md`
+    - `A others/specs/gom_ev0_event_audit_spec_2026-12-14.txt`
+    - `A others/specs/gom_event_development_design_2026-12-14.txt`
+    - `M others/tests/README.md`
+    - `A others/tests/gom_ev0_event_audit_test_2026-12-14.txt`
+  - 担当者監査作業（`4f35b2c..HEAD` 増分）で新規作成・更新した許可2ファイルのみ:
+    - `A others/tests/gom_ev0_event_audit_summary.txt`（新規作成）
+    - `M others/tests/gom_ev0_event_audit_work_progress.txt`（責任者作成の初期状態から U0〜U4 進捗を更新）
+- **共有索引への追記提案（今回は編集禁止のため責任者側集約用メモ）**:
+  - `others/tests/README.md` に EV-0 監査結果報告書 `others/tests/gom_ev0_event_audit_summary.txt` への参照を追記する場合は、責任者側の統合時に反映をお願いしたい。
+- **完了後ステータスと次回再開点**:
+  - EV-0 の全調査・文書化作業はこれにて完了。仕様書に従い、続けて EV-1a の実装には着手せずここで停止する。
+  - 次工程は責任者側での本監査レビュー、上記 `[I-01]`・`[I-05]` 等を含む **EV-1a「共通イベント実行基盤（最小隔離実装）」の正式仕様書・検証票・作業ブランチ指定** を待って開始する。

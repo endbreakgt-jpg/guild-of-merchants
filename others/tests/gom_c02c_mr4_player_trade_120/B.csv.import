@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://ck8ciuda53ojx"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr4_player_trade_120/B.buy.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.buy.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.household.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.input.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.operation.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.output.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.purchased.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.sell.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.sell.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.sold.translation"]
+
+source_file="res://others/tests/gom_c02c_mr4_player_trade_120/B.csv"
+dest_files=["res://others/tests/gom_c02c_mr4_player_trade_120/B.buy.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.buy.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.household.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.input.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.operation.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.output.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.purchased.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.sell.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.sell.translation", "res://others/tests/gom_c02c_mr4_player_trade_120/B.sold.translation"]
+
+[params]
+
+compress=true
+delimiter=0

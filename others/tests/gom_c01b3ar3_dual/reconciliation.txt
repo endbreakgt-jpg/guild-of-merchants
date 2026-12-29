@@ -1,0 +1,43 @@
+{
+  "purchase": {
+    "account_error": "1.02E-11",
+    "world_error": "3.88E-11",
+    "product_error": "9.96E-12",
+    "seconds": 6.039,
+    "trace_bytes": 111305602,
+    "market_error": "1E-12",
+    "buffer_error": "4E-13",
+    "backlog_error": "1E-14",
+    "analysis_seconds": 19.957
+  },
+  "dual": {
+    "account_error": "1.04E-11",
+    "world_error": "3.504E-11",
+    "product_error": "1.037E-11",
+    "seconds": 6.253,
+    "trace_bytes": 112436522,
+    "market_error": "1.01E-12",
+    "buffer_error": "4E-13",
+    "backlog_error": "1E-14",
+    "analysis_seconds": 20.201
+  },
+  "account": {
+    "account_error": "1.002E-11",
+    "world_error": "3.127E-11",
+    "product_error": "9.05E-12",
+    "seconds": 2.716,
+    "trace_bytes": 37632583,
+    "market_error": "9.6E-13",
+    "buffer_error": "1E-13",
+    "backlog_error": "1E-14",
+    "analysis_seconds": 7.563
+  },
+  "reduced120": {
+    "account_error": "1E-11",
+    "world_error": "3.504E-11",
+    "product_error": "8.29E-12",
+    "seconds": 1.881,
+    "trace_bytes": 23211833,
+    "analysis_seconds": 3.149
+  }
+}

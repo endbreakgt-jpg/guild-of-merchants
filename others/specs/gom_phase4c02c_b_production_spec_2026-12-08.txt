@@ -1,0 +1,77 @@
+Guild of Merchants / Phase 4-C-02c-1 B 基礎生産・加工生産 共通基盤 実装仕様
+2026-12-08 / 設計承認済み・実装前
+基準 main 210fdb1da26ddf32a555d83c8ee3dd2c1564af93（PR47マージ後）
+参照: others/はじめに.txt、引継.txt、憲法、specs/gom_phase4c02c_implementation_plan_2026-12-07.txt、
+gom_phase4c02c_master_canonical_2026-12-07.txt、gom_phase4c02c_master_integration_2026-12-07.txt、
+gom_phase4c02c_a_master_spec_2026-12-08.txt、gom_phase4c02c_base_production_draft_2026-12-07.txt、
+gom_phase4c02c_processing_draft_2026-12-07.txt、gom_phase4c02c_adjustment_draft_2026-12-07.txt、
+gom_phase4c02c_adjustment_city_product_2026-12-07.txt、tests/economy_test_policy.txt、tests/gom_c02c_a_master_summary.txt。
+検証票: others/tests/gom_phase4c02c_b_production_test_2026-12-08.txt。
+
+【1. 範囲】
+AのEconomyMaster（economy_v1/schema1）を使う独立したProductionSystem（scripts/production_system.gd、RefCounted）を新設。
+定格計算、共同出力、補助/維持、複数レシピ、原料競合、日次在庫収支、状態保存/復元用APIを実装。
+新規独立試験用の在庫のみ使用し、Worldへの接続・本番経済の稼働はD。現行World.finalize_day、_tick_industries、_city_industry_demand、_planning_industry_demand、_logistics_projection、DemandSystem.workshop_capacity/industry_totalsは変更しない。
+現行はPass A基礎バッチ→A2輸入→B工房順次投入→B2水運→C生活消費→輸出→価格/注文/NPC等。新Bはこの順序に今は差し込まない。Dで輸入/予約/在庫保護/市場/バッチ/物流接続を仕様化。
+初期は明示的なAPI実行のみ。旧36品、旧prod_per_day、旧ランク/工房level補正、価格、既定モード、既存trace、NPC、注文、資金、シーン、セーブ3/master5/trace21、dev.18を維持。Bの独立state schema1はゲームセーブではない。
+生産を売上・貨幣生成としない。工房の給与・所有者・採算・金融決済は後続。腐敗/災害/季節/需要抑制/産業成長/永久損傷/廃業、公共/倉庫の維持は対象外。
+データ表の変更なし。Aの13CSVを読み、定格値はPR44第二次モデルを維持。自立・維持係数はBの明示した暫定policy（production_v1）に集約、D/Hで比較再評価。個別商品/都市の特例は追加しない。
+
+【2. 定格・予測】
+カタログのactive配置84基礎+75加工を対象。安定ID city_id:type_id、レシピ type_id:recipe_no（配置と組み合わせ一意）、要求 type_id:product_id:kind。held/dormantは定義のみ、正配分0のレシピは実投入/実生産0。F/馬は生産/通常在庫対象外。
+定格倍率 M=scale*suitability*technology。基礎出力=qty_per_B*M。B_GRAINはgrain_outputsの配置別出力を使用、合計2.5* M。共同出力は同一稼働率を全出力へ乗算。副産物を独立産業として再生成しない。
+加工レシピ定格出力=base_output*M*share_pct/100。定格原料要求=定格出力*qty_per_output。配分は固定、余った能力を他レシピに移さない。
+要求資材は正本と同じくscaleを乗算（適性/技術は出力側のみ）。補助日平均=qty_per_B*scale/period_days、維持日平均も同式、維持の実要求は周期日に別算出。
+get_nominal_projection等で都市商品別の基礎/加工定格出力、加工定格入力、補助・維持日平均を独立集計、実在庫や設備で縮小しない。全2232組はテスト出力で0補完し照合。稼働処理の入力に2232明細を使わない。
+商品の用途フラグを生産条件にしない。生産量・資材量はfloat取引単位、整数輸送とは分離。商品異種間で数量保存を要求せず、各商品入出力収支を検算。
+
+【3. 暫定policy】
+補助要求のある基礎配置だけ自立率aを適用。カテゴリ別 AGRICULTURE .80 / LIVESTOCK .70 / FORESTRY .80 / HUNTING .90 / FISHERY .80 / MINING .60 / QUARRYING .70 / SALT .60。
+現行マスターの補助対象はB_SHEEP、B_DAIRY、B_CATTLE、B_SALT。補助なしはf=1・補助由来係数1。加工は必須原料で制約し自立率なし。将来加工にsupplementが追加された場合は今回のpolicyでは明示拒否（黙殺しない）。
+設備維持の最低能力m_min=.50、初期状態1.0。維持不足は最大50%まで能力低下、必須原料不足では加工0になり得る。維持なしは1。これは永続損傷ではない。
+設備の充足率は各維持要求の現在周期の累積実投入/当該周期必要量。複数要求は最小値、m=.50+.50*min(充足率)。初回期限前は全て充足済み扱い（初期設備は良好、在庫から架空投入しない）。
+係数は名前付きpolicyとし、分散したマジックナンバーにしない。今回の固定試験値は変更可能な将来候補で、経済バランス最終承認ではない。
+
+【4. 日次状態・順序】
+独立インスタンスがcatalog snapshot、初期/現在在庫、最終処理日、維持要求別の周期状態を所有。configure時にAの正常カタログをdeep copyして固定し、後からAを再ロードしても影響しない。
+初期 start_day は最初に処理する日、last_day=start_day-1。step_day(day, incoming={}) はday=last_day+1のみ。incomingは試験用の明示的な外部入荷で、0/空可。実際の輸入/物流を模擬済みとはしない。全入荷を収支に計上。
+各日: (0)開始在庫+明示入荷 (1)維持資材配分/消費・設備係数更新 (2)補助資材配分/消費 (3)基礎共同出力を一括追加 (4)加工原料配分 (5)実投入控除・加工出力一括追加 (6)収支検算/状態コミット。
+維持/補助は日初+入荷からのみ使用、基礎で当日生産した飼料を同日の補助には使わない。加工は当日基礎出力を利用可、当日加工出力は同日の加工/維持/補助には利用不可（翌日以降）。
+都市間の在庫融通なし。予約済み/所有者別在庫の実処理はD。Bの入力は全て利用可能な試験在庫とする。欠落商品は0、未知都市/商品/F/馬、不正数値/負値は拒否（0のF/馬も入力対象外）。0の行を生成しなくてよい。
+全段階を一時領域で計算し、成功時のみ在庫と状態を同時置換。日付重複/飛び/不正入荷/非有限中間値/負在庫/不正復元等で原状態を維持。失敗理由を返す。失敗した日に正しい入力で再実行可。
+全資材配分は都市×商品ごと、同一段階内の希望を集計して配分。claim_i=各要求量、allocation_i=claim_i*min(1, available/sum(claim))（総希望0は配分0）。
+安定キー順で集計/処理してCSV行順に依存しない。維持→補助→加工の段階優先は意図的。生活や予約の優先はまだ未定。
+多原料の組合せでは他の不足原料により余った割当を実消費しない。段階中に再配分しない一回比例方式とし、未使用は在庫に残し次段階/翌日に利用可能。最大生産を保証しない。未使用量を計測しHで再評価。
+
+【5. 維持資材・設備】
+各配置の各maintenance行を独立管理、period_days=P、周期必要量Q=qty_per_B*scale。初回期限=start_day+P-1、以降P日間隔。現行30日周期は全配置同位相（Bの検証用。Dで周期分散を検討）。
+期限日に前周期の未充足残を期限切れとして記録し、新周期のQを発行、fulfilled=0へ更新。以前の残を新周期へ加算しない（滞留は最大1周期）。期限前は要求なし/初期充足1。
+期限日以降毎日残Q-fulfilledを希望として配分。実投入=割当（個々の維持資材は独立に使用可能）、市場在庫から1回のみ控除しfulfilledへ加算。未達は次日再要求、満たせば当該周期の残は0。新期限が来るまで追加消費しない。
+当日の維持実投入後にmを更新し当日生産へ反映。追加の修理費・劣化ペナルティなし。初回期限前1、期限日に全不足なら.5、半分充足なら.75、次日残を納入すれば1に復帰。複数要求で一つが0なら.5。
+状態: next_due_day、cycle_started（初回前false）、cycle_required、cycle_fulfilled（初回前0）、last_day。cycle_requiredはQ、filled<=Q。初期の良好設備は消費済み現物を意味しない。
+実要求/残/期限切れ/実消費/充足/設備係数を区別。維持日平均を毎日控除する方式と併用しない。30日定格の数量は30日単位で確認。
+
+【6. 補助資材・基礎生産】
+日平均定格要求D_i=qty_per_B*scale/period_days。当日の実行希望H_i=D_i*m（設備不足時は補助需要も縮小）。補助全配置で比例配分。
+f=min_i(allocation_i/H_i)を0..1、H_i>0のみ対象、要求なしなら1。実消費=H_i*f、未使用割当は在庫に残す。補助は日次のみ、未充足を翌日へ繰り越さない。
+基礎実稼働率=m*(a+(1-a)*f)、補助要求なしはm。各共同出力の定格×同じ率を加算。設備mと補助係数の二重乗算禁止。
+例: 規模Bの酪農、m=1、飼料希望.15、塩.01、両方半分充足ならf=.5、a=.7、稼働.85。実投入.075/.005、生乳.5525、牛原皮.0255、生肉.051、動物性油脂.017。補助なし時の生乳.455。設備m=.5かつ補助なしなら.2275。生産量の下限保証はしない。
+基礎生産の商業供給に管理外の自家飼料/種子等を別の現物として追加/消費しない。
+
+【7. 加工生産】
+当日加工可能出力H_r=nominal_output_r*m。各レシピの原料希望H_r*ratio、都市商品ごと比例配分。
+原料係数が正の全入力について f_r=min(allocation_i/claim_i)、0希望のレシピは出力0。実出力=H_r*f_r、実入力=実出力*ratio。全入力を確保できた分だけ消費、他原料が0の場合はどの原料も消費しない。
+全レシピの実入力を同一段階開始在庫からまとめて控除し、実出力を一括加算。加工レシピのCSV記載順や産業IDで優先しない。共同利用の原料の取り合いに日ごとのランダム優先を設けない。
+例: 工房A/Bが同一原料2/3を希望し、在庫2.5なら1/1.5を割当。Aが別原料不足で出力0ならAの原料1は消費せず残す。Bは1.5の割当の範囲で生産（同日再配分なし）。
+例: 基礎小麦は当日製粉可能だが、加工された穀粉は当日製パン不可。工房が相互の製品を要求する場合も加工段階の開始在庫だけを使用。
+現行レシピの必須原料（木炭等）を補助/維持として無断追加しない。定格入力/設備制約後希望/原料割当/実投入/未達/実出力を記録。未達は希望-実投入、定格との差も別に保持。
+
+【8. API・状態・検算】
+推奨契約（実装差は明記）configure(master:EconomyMaster,start_day:int,initial_stock:Dictionary)->Dictionary、get_nominal_projection()->Dictionary、step_day(day:int,incoming:Dictionary={})->Dictionary、snapshot()->Dictionary、restore(master:EconomyMaster,state:Dictionary)->Dictionary、get_stock()->Dictionary。
+在庫は city_id→product_id→float。stateは独立schema1、profile ID/schema、policy ID/係数版、カタログ内容の決定的fingerprint（安定ソート、同内容は同値）、start_day/last_day、在庫、全維持状態。定義をセーブへ複製しない。
+復元は指定カタログ/同一policyとの照合、型/有限値/ID/必要状態件数/周期整合（start_dayとlast_dayから次期限・初回前の状態を検算）/範囲/未知キーを検証し原子的に置換。未知schemaや異なるカタログは拒否。JSON往復を検証（整数値の復元時に型確認、非整数を切捨てない）。
+snapshot/結果/getterはdeep copy。独立インスタンス間に共有可変状態なし。再configureは明示的な新試験開始として扱い、失敗時は旧状態保持。
+結果: day、都市・商品別opening/incoming/base_output/processing_output/supplement_used/maintenance_used/processing_input/closing、配置/recipe/要求ごとの定格/実希望/割当/実績/不足/稼働/周期/期限切れ等。集計を得られるAPIと日次明細を分離し巨大履歴を保持しない。
+closing=opening+incoming+base_output+processing_output-supplement_used-maintenance_used-processing_input。各都市商品と世界で検算、非有限/負値を拒否。浮動小数の残差許容1e-6、丸めによる負の微小値（1e-9以下）だけ0へ補正し補正量を記録。輸送/資金/予約は一切変えない。
+計測明細の生成有無が結果に影響しない。乱数不使用。必要なら詳細OFFのAPIを設けるが、状態/集計/収支を維持。Godot4.3、スペース、C式三項なし。
+Aのコードや13CSVは原則非変更、必要な不具合対応は理由/差分を明記。Bではゲームのsave/loadを変更しない。Dで新profileの稼働状態/市場/バッチ/注文/予測を接続する。

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://ceonndvapur7o"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.days.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.day.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.delivered.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.last90.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.loaded.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.empty.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.low.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.loaded.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.actual.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.logistics.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.zero.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.travel.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.travel.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.stay.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.ordinary.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.remote.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.overlapping.translation"]
+
+source_file="res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.csv"
+dest_files=["res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.days.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.day.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.delivered.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.last90.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.loaded.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.empty.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.low.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.loaded.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.actual.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.logistics.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.zero.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.travel.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.travel.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.stay.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.ordinary.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.remote.translation", "res://others/tests/gom_c02b2c_carrier_efficiency/prior_checkpoints.overlapping.translation"]
+
+[params]
+
+compress=true
+delimiter=0

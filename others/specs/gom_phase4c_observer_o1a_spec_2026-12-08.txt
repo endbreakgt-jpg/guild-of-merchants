@@ -1,0 +1,26 @@
+Guild of Merchants / 横断工程 O-1a 可変価格の観測拡張 仕様書
+2026-12-08 / 基準main 153b1b9171b1853f119c7760a102ad4f4fc52e31（PR53/54/55マージ済み）
+参照: はじめに.txt、引継.txt、gom_phase4c_economy_observer_design_2026-12-08.txt、
+gom_phase4c_economy_review_crosscut_plan_2026-12-08.txt、gom_phase4c_observer_o0_spec_2026-12-08.txt、
+gom_phase4c02c_d2a_price_spec_2026-12-08.txt、tests/gom_c02c_d2a_price_summary.txt、
+tests/gom_c02c_d2a_price_run.gd / price_check.py、tools/economy_observer/README.md / contract.md / contract.py / importer.py / viewer.py。
+検証票 gom_phase4c_observer_o1a_test_2026-12-08.txt。
+O-1を価格対応（O-1a）と、D-2b確定出力に依存する物流対応（O-1b）に分割。既存O-0に追加、D-2bと独立並行可。
+
+【1. 範囲】
+既存Python標準ライブラリ/SQLite/localhost/ブラウザを維持。D-2a local_v1/local_sensitive_v1の実記録full/off JSONLと120/360日aggregate（既存4表+prices）を正しく閲覧。D-1 fixed full/off/aggregate・既存DB/API/起動手順を維持。ゲームコード、稼働CSV、D-1/2a runner/checker、経済状態、既定・save変更禁止。観測ツールのみ。D-2bの動的市場/注文/NPC/金融はO-1b。新価格形式でも閉鎖試験/資金固定/物流未接続を明示。複数run同時比較はO-1b以降候補、今回は既存同一run二時点比較とDB切替を保持。通常プレイヤー情報とは別。
+
+【2. 変換・形式】
+D-2a header observation_schema=1, profile=economy_v1, seed,start_day,price_policy,price_parameters,initial(schema2),nominal,detail,restore,products,cities,routes,ports,warehouses。D-1 headerとは構造/initial.schemaで厳密区別、未知形式拒否。D-2a daily day,phase="after_core_commit",digest,funds、fullのみ prices/flows/industry/service/household/max_residual、footer final/rng/elapsed_usec。price_parametersにはpolicy/k/classes/alpha/履歴長/上下限/EMA/spread係数。実ソースの列/型/全82分類と照合し、出力の事実を保持。登録738市場（固定集合）、全日prices/flowsの一致、price_state.rows履歴との照合、価格/在庫/日付/有限/非負/EMA/spread範囲/ID/キー/初期終値/政策指紋を検査。未知・壊れたJSON・不一致は原本と既存DBを保持し拒否。認識可能な末尾切断のみ既存allow-partial。価格の独立式検算は既存D-2a checkerを使い、ビューアの変換成功を独立検算合格としない。監査報告のsource hash・由来を照合できた場合だけ表示。
+日次価格行は opening_mid,mid,local_target,bid,ask (G/商品単位), target,qty (商品単位), ema,shortage,spread (比率)、実フィールドはprice_run/market_price_system/checkerで確定。price_classはheader定義。期首midと期末midを別保存、初期price=base、初期EMAはcheckpoint、初期のbid/askは実policyのspread/quoteで明示的に導出可（初期に日次price変動/当日消費を作らない）。終端checkpointは最新mid/EMA/履歴とfull末日を照合。offは初期/期末の在庫/価格・EMA、checkpointの最後60点の実保存済mid履歴を取得できる。offの途中日bid/ask/EMA/qty/flow/価格計算用qtyは未取得、補間しない。最後60点の履歴を表示する場合は「checkpoint履歴のmidのみ」と出典を表示し、日次全詳細扱いにしない（初期/期末以外の履歴表示は任意、未対応明記）。未登録参考baseと実相場を区別。D-1は固定価格を確定表示。
+aggregate: D-2a checkerの同一label/periodのmarkets/groups/substitutions/equipment/prices.csv、pricesはcity/product/class/target_units/end_mid_ratio/end_stock等の実列をcheckerから確定。各期末比率/変動/空日数/飽和日数/価格統計をそのまま表示、期末比率×baseの値は導出と明示。表に無いbid/ask/EMA/日次は推測しない。対応headerと設定/基準SHA・登録集合・期間を照合、pricesがない場合はD-1固定と決めつけず入力種別を明示要求。異なるrunの表混在・未知列は拒否/確認不能区別。元のCSV形式維持。
+SQLiteは新列/価格tableを追加、schema2候補（DB契約版とsource observation_schemaは別）。既存schema1 DBは読み取り互換adapterで表示し無断更新しない。再変換方式を用意。metadata: 価格政策/係数/source_kind/時点/項目取得可否、原本SHA/行番号、既存manifest維持。stream/transaction/temp DB/明示replace、read-only API/SQL parameter/許可パス、127.0.0.1限定、CDNなし。日次の価格列が増えるため全rawをブラウザに渡さない。D-1とD-2aデータを同じrunへ混ぜない。数値の導出・単位・出典を明記。
+
+【3. 表示】
+既存MAP・都市/商品・生活群/設備・再生/日付・時系列/二時点を保持。価格レイヤで選択商品のmid/基準価格倍率を都市間比較、固定凡例・未登録/欠損区別。商品/都市表に基準、日初mid、日終mid、bid、ask、spread、在庫、T、local_target、EMA、価格class、日次変動率を取得範囲で表示。G/個と比率を区別。実取引可能性/実利益ではない。時系列でmidとbase、取得済みbid/ask/local_target、在庫とT（別軸または別グラフ）、日初/終を明示。二時点比較に価格・比率を追加。局所目標下限飽和と実mid下限を区別。欠損区間を線で結ばない。
+C生活需要: 同一群/階層の基準希望u0・価格調整希望u・index、通常/代替/未充足・延期を表示。u0→uの変化と不足を混同せず、当日消費が日初midによると明示。異なる群の充足単位を無条件合算しない。価格と在庫の関連から消費変化を追跡するが相関だけで原因断定しない。価格差の例（D-2a summaryのDay479 PR083 RE0010/RE0024）を実データで確認。利益保証・実現利益/輸送費はD-2cまで表示しない。通常UIと同じ情報ではないことを表示。
+O-1b準備: source adapterの分離、source schemaとDB schemaの独立、day/phaseと価格用qty/最終qtyの概念を分離できる設計。D-2bの未確定出力/動的市場を先行実装しない。
+
+【4. 完了】
+D-2aの実full local/sensitiveとoff・120/360集計、D-1実データと旧DB回帰、全日全価格列/時点/生活明細をrawと照合。既存独立checker結果との照合を別に記録。ブラウザでMAP/価格/時系列/二時点/欠損/群表示、Linux/Windows実施範囲、性能/DB bytes/RSS/HTTP応答、原本不変・セキュリティ・既存回帰。実装成果: tools/economy_observer 内コード/README/contract/自動テスト、others/tests/gom_observer_o1a_summary.txt。実装リソース節約のため既存実raw再利用可、なければ既存runnerで再生成。T2/T3経済本体再走行は変更なしのため不要（実データ生成を除く）。
+並行作業の競合予防: O-1aの文書と実装は固有ファイル、tools/economy_observer/README.mdにリンクを追加。others/引継.txt・others/README.md・specs/README.md・tests/README.mdはD-2b側が担当、O-1a側では編集しない。両PRマージ後に設計担当が索引/引継を統合更新する。未マージのO-1aをmain実装済みと記載しない。mainマージはユーザー。

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://c2us2d8hp26m7"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3ar3_dual/orders_comparison.finance.translation", "res://others/tests/gom_c01b3ar3_dual/orders_comparison.days.translation", "res://others/tests/gom_c01b3ar3_dual/orders_comparison.unique.translation", "res://others/tests/gom_c01b3ar3_dual/orders_comparison.issued.translation", "res://others/tests/gom_c01b3ar3_dual/orders_comparison.sell.translation", "res://others/tests/gom_c01b3ar3_dual/orders_comparison.buy.translation", "res://others/tests/gom_c01b3ar3_dual/orders_comparison.updated.translation", "res://others/tests/gom_c01b3ar3_dual/orders_comparison.shrunk.translation", "res://others/tests/gom_c01b3ar3_dual/orders_comparison.CANCELLED.translation"]
+
+source_file="res://others/tests/gom_c01b3ar3_dual/orders_comparison.csv"
+dest_files=["res://others/tests/gom_c01b3ar3_dual/orders_comparison.finance.translation", "res://others/tests/gom_c01b3ar3_dual/orders_comparison.days.translation", "res://others/tests/gom_c01b3ar3_dual/orders_comparison.unique.translation", "res://others/tests/gom_c01b3ar3_dual/orders_comparison.issued.translation", "res://others/tests/gom_c01b3ar3_dual/orders_comparison.sell.translation", "res://others/tests/gom_c01b3ar3_dual/orders_comparison.buy.translation", "res://others/tests/gom_c01b3ar3_dual/orders_comparison.updated.translation", "res://others/tests/gom_c01b3ar3_dual/orders_comparison.shrunk.translation", "res://others/tests/gom_c01b3ar3_dual/orders_comparison.CANCELLED.translation"]
+
+[params]
+
+compress=true
+delimiter=0

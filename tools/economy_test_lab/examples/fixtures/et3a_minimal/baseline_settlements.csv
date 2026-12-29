@@ -1,0 +1,3 @@
+settlement_id,day,action,escrow_id,shipment_id,delivery_id,payer,payee,amount
+STL120_1,120,deposit,ESC1,SH1,,B,A,6
+STL121_1,121,settle,ESC1,SH1,DL1,B,A,6

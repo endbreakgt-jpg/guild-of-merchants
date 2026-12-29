@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://tj4r3roeof5c"
+
+[deps]
+
+files=["res://others/tests/gom_c02c_mr5bba_scale_120/products.src.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/products.dst.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/products.pid.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/products.purpose.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/products.units.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/products.goods.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/products.capacity.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/products.received.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/products.mode.translation"]
+
+source_file="res://others/tests/gom_c02c_mr5bba_scale_120/products.csv"
+dest_files=["res://others/tests/gom_c02c_mr5bba_scale_120/products.src.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/products.dst.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/products.pid.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/products.purpose.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/products.units.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/products.goods.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/products.capacity.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/products.received.translation", "res://others/tests/gom_c02c_mr5bba_scale_120/products.mode.translation"]
+
+[params]
+
+compress=true
+delimiter=0

@@ -1,0 +1,109 @@
+Guild of Merchants / MR-0 市場再構築準備・共通境界 検証結果
+2026-12-09 / PR #66 / docs/phase4c02c-mr0-market-foundation-20261209
+基準main 8211cfc6635f14f662dd0cd0c15e279b0760d838
+実装 a136049ca0b04eb93455b75dcd2458b3bf128fbb（以降は文書のみ）
+進捗: gom_c02c_mr0_market_foundation_work_progress.txt
+再現: gom_c02c_mr0_market_foundation_reproduce.md
+監査・契約: ../specs/gom_c02c_mr0_boundary_audit.txt
+
+【判定】
+U1〜U4および必須T1（A-01〜05）・代表T2（B-01〜04）完了。
+MR-0で実装した稼働変更は、economy_v1の起動前設定における market_reconstruction_mode の検証6行。
+未指定と文字列offの設定・checkpointを統一し、未実装値・未知値・型不正を設定確定前に拒否。
+legacy・sandbox引数・既定値、在庫/価格/生産/消費/注文/金融/契約、保存版、経済マスター・観測schemaは従来どおり。
+U1/U3の台帳はMR-1以降の用途別正本・見積/確定・決済・情報境界を規定する文書。
+T3/T4（C-01）は対象外。Windowsの実画面は未実施。
+
+【環境・比較方法】
+Godot 4.3.stable.official.77dcf97d8 / Debian 13 Linux x86_64 / Python 3.12.16。
+XDG_DATA_HOMEを全実行で個別一時ディレクトリへ分離。既存Godotインポート成果を再利用。
+経済runは完了footerまたはcompleteと終了マーカーを照合し、原本全行を既存checkerで検算。
+実行時間はプロセス全体、RSSはピーク。生JSON/JSONLと個別ログはGitHubへの登録対象外。
+T1/T2で使ったruntimeの候補差分は同一。条件別の対象SHAは作業進捗と下記に記録。
+D-3a sandboxのログschema 1、D-3b-1ログschema 1（scope=d3b1）。
+120日sandboxの試験checkpointはland schema 3 / core schema 2。A-04 reorderはland 4 / core 2。
+T2のseedは全て40401。B-01はDay120→240、B-02/03はDay119→239、B-04はDay119→149。
+
+【T1 / A-01〜A-05】
+A-01 OK / legacy、bare economy_v1、sandboxのoff/procurement起動。
+  legacy既定シーンは24都市/36商品/30経路。変更前後ログは同一。
+  Linuxで既存の大文字小文字差 Worldmap.png と終了時ObjectDB/リソース警告。
+  D-3a start_casesでfloorとreorder、契約procurement_v1は専用起動とA-05実掲示。
+  プロセス時間 1.92/1.67/1.72秒。
+A-02 OK / 明示offと未指定の設定、Day119/121 checkpoint、Day120〜121 core報告が完全一致。
+  on、observe_v1、未知値、空文字、OFF、null、bool、整数、配列、辞書、StringNameを拒否。
+  不変: 既存設定、day/turn、在庫/価格、actor、資金、拒否直後の次RNG。
+  レガシーでの追加options、未知profile、子付き、入木後を拒否。未知キーの旧エラー維持。
+  次RNG 197902706で一致、明示off側で未指定側のDay119を復元。4.22秒/RSS 419396 KiB。
+A-03 OK / 19経路の静的監査と共通境界契約を照合。
+  coreからland、player到着/AUTO、週報・掲示・通知までの境界を記録。
+  用途別台帳や新価格/取引/観測の実装は後続。
+A-04 OK / D-2c order_process の旧完了日checkpointを再利用し、候補書出しと完全一致。
+  Day128 SHA256 7dc610c8bc679d992baf1701d7bb6c8f5061f2141ce8219f5f31a8dedf5995cb
+  Day129〜135の全digestが旧原本・候補write/resumeで一致、次RNG 197902706。
+  Day135 digest 36d122a668ed997f9bb7d19e22574f70cecaf20a695f7b5d8929f298c6bb45a7
+  write/resume 15.31/13.11秒、RSS 350524/372908 KiB。
+  legacy ver.2実saveは e9e087e3f400b0de34e0e201fef4bb14e4ff94e7 で作成済みのものを再利用。
+  ver.2 SHA256 25ada99200bc98ee655e366c7d01f2b6c53e48d31fdf1743fce67c10c89f4f33
+  ver.3移行digest c49362bf3ebbcb08092a6dda053ffa225ee08a2c228e799a2aface8112b8672c、一致。
+A-05 OK / 既存D-3a売買およびD-3b-1募集・受諾・納品fixture。
+  整数・在庫/資金/容量・古い見積、新規市場、確保・注文割当/ETA不明、来歴、失効・取消・信用、失敗原子性。
+  4本 5.93/1.67/5.49/2.79秒、最大RSS 488260 KiB。
+  UI詳細分岐は変更範囲外。実際の売買と移動はB-02〜04でも比較。
+
+【T2 / B-01 legacy 既定120日】
+条件: default off off none / 需要B・deferred_v1 / finance=legacy / external=legacy / order・warehouse・計測off。
+旧原本: PR #63、27404ed0a09c06af95ec9b5d2737716af6c3a22e、SHA256 086e49968713feb07ac2892f0269dd5f7500606fbf28734be65e937aa53cb79d。
+基準mainまではsandbox契約/表示の変更のみ、legacyのWorld・SaveManager・マスター・runner経路は同一。
+実行条件・master revision 5・通常save ver.3を比較。既存checkerの除外はelapsed_usec、step_usec、save_action。
+候補 6edaa36176d1c81862472cf1451ef0a8c89aab96、開始・日次121行・終了・次RNG 1430250789一致。
+Day240状態digest 709e681b6d40b022c58df24cd8d4df6a55fd6bd2928db341ec016b4bb4fcaf34。
+候補原本 SHA256 04a7b9b800f50ff66f4a5e7abb1435f3ca38936706cc78ae86085aa922565a00。
+候補 60493 B / 23.88秒 / RSS 234020 KiB。
+
+【T2 / sandbox共通設定と比較範囲】
+Day119・Durton（RE0001）・500G・容量40・総資金94700G。standard/phased_v1、local_v1、mixed_relay_v1、
+paid_v1、floor_v1、policy_default、finite。外部・腐敗・イベントoff。sandboxの通常日次と出発・到着で比較。
+試験master SHA256 b26a70f7e630cad0a51a0d228f692aaf2046d44be29c1384b16ca671fb732713。
+地理 SHA256 a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55。
+checkpoint/digestで在庫・価格・B/C内部状態・予測・注文・NPC・倉庫・貨物・確保資金を比較。
+sandboxの日次rawでプレイヤーの現金・貨物・資金・物量・位置/目的地/到着、期末の未売原価も比較。
+既存checker許容差1e-6の独立検算と、原本比較の完全一致は別々に判定。
+
+【T2 / B-02 通常売買・移動120日、契約off】
+比較: floor_v1 120 play core quiet。既存PR #63の契約off原本を使用。
+基準原本 834ce28b6054d36583358f90cba3a8157650e977、基準SHA256 69a750d18d2d4b68a4ee87900f483bc83ec9ac83365a6a83018e2c350fc18d7b。
+基準mainまでの稼働差分は調達契約の経路とsandboxの契約案内のみ。契約offは該当経路を使わない。
+候補 483ccf80fb852edf7b23fbd32cb3833e4d8a8c5d、候補SHA256 8e5cbe148ef5d69c37d83feb6410394658197ba56d68538fc1d1bc8936707c4c。
+OK。120日の日次状態・操作・物量フロー/NPC納品・期末・次RNG 197902706一致。
+Day239 digest c91e67016a368dc6e1ea9a830cce29caf47a3ca1d1697bafbf4b6fc2614f0605。
+買31・売45・移動108、期末現金115.685623 G。全日・全商品、最大物量残差 9.95e-13。
+候補 6032662 B / 111.81秒 / RSS 430880 KiB。明示offとの等価はA-02で独立検証。
+
+【T2 / B-03 観測off・閲覧120日】
+比較: B-02候補core quiet 対 floor_v1 120 play off browse。MAP閲覧・ターン待機を含む。
+候補 7fdcf62889d269bf9e8605b580e108693a45dda5、原本SHA256 6334f5c1db6eca0361009404e731fc7685030e8da64da0fb6b3503b52a552c26。
+OK。初期、操作、日次core/landとプレイヤー、期末（B-02と同digest）、次RNG 197902706一致。
+off原本の金銭・貨物・レシート独立検算OK。offで未取得のフロー内訳とNPC納品明細はB-02のcore原本にある。
+候補 3329269 B / 61.82秒 / RSS 430876 KiB。
+
+【T2 / B-04 調達契約有効の30日】
+候補: floor_v1 30 mixed core quiet、procurement_v1。基準: 追加レビュー後のfloor_v1 30 mixed off browse。
+基準 5e883a630c5bb7ce2d8c4ee9165391ebae5591b9 から基準mainまで実行コード/データに差分なし。
+基準SHA256 16e069d19743206032a41198fe9842e3af9f2918a3fd903b55ca77bf37e222e0。
+候補 57302f832c9b341b3c712e13d4c9705e99b01ae1、SHA256 5f542c8af94479cf9ddcbfb9461c2f2dc6449deac12bd33429e1908d3169b4aa。
+既存checkerと追加の全日次比較で、状態、行動、契約、レシート、資金、貨物、来歴、信用、期末および次RNG 197902706一致。
+flowsは観測設定が異なるため行一致比較から除外し、候補coreで全日・全商品の物量を独立検算。
+最大物量残差 8.53e-13。募集1285、受諾4、納品4、通常買付10、売却6、移動21。
+同じ都市で掲示・納品する募集、受諾、納品は0。期末保有契約0、Pilton信用4。
+期末現金285.552096 G、未売原価221.035785 G。通常売買・契約を含む対象戦略の照合値。
+Day149状態digest 2d316e659af2be345f070e15b178791fa523300f0684ed066e9d9e50dea7c2ee。
+Day149契約digest 44d16145958951ce8fc89e1556f8692c6e1ef38c078ec9450ada85dbce44142a。
+候補 4752836 B / 30.06秒 / RSS 445688 KiB。
+
+【残課題・実行範囲】
+- T3/T4は対象外。360日・720〜1440日、全seed・全経済方式、新市場の利益・価格評価は各後続仕様で選定。
+- Windows実画面は未実施。旧DEV分岐、屋台、水運、外部、腐敗の個別試遊は今回の対象経路監査まで。
+- MR-1の詳細設計はMR-0のレビュー後。用途分類、配分粒度・優先順位、初期割当、日次配分と故障時を明文化する。
+- 用途別注文、地域相場、通常売買の再接続、NPC・契約の統合、商業情報はMR-2〜6の個別工程。
+- D-3b-2等の委託輸送/腐敗/通常保存は計画どおり後続。mainマージはユーザー。

@@ -1,0 +1,111 @@
+{
+  "schema": "et3b-infra-v1",
+  "data_class": "fixture",
+  "case_id": "et3b_minimal_i6_8d",
+  "raw_format": "5d-jsonl-v1",
+  "comparison_kind": "short_regression_8d",
+  "input_dir": "fixtures/et3b_minimal",
+  "check_scopes": [
+    "c01",
+    "c02",
+    "c03"
+  ],
+  "roles": {
+    "baseline": {
+      "run_id": "fix_i6_base",
+      "baseline_code_sha": "1111111111111111111111111111111111111111",
+      "target_code_sha": "1111111111111111111111111111111111111111",
+      "observer_code_sha": "2222222222222222222222222222222222222222",
+      "godot_version": "4.3.stable.official.77dcf97d8",
+      "godot_binary_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "seed": 40401,
+      "initial_day": 119,
+      "updates": 8,
+      "settings": {
+        "mode": "I6",
+        "factor": 1,
+        "preserve": true,
+        "threshold": 7,
+        "capacity_unit": "16ticks",
+        "instrumentation": {
+          "enabled": true,
+          "detail": true
+        }
+      },
+      "master_fingerprint": "54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2",
+      "geo_fingerprint": "a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55",
+      "exit_code": 0,
+      "pass_day": 127,
+      "error_count": 0,
+      "final_digest": "c0f41bdccc41029f9d93faf60a2ff6e482917c6d941c6c9b3c604a7ae3dc1e1a",
+      "final_rng": 197902706,
+      "artifacts": {
+        "raw_jsonl": {
+          "path": "baseline.jsonl",
+          "size_bytes": 10077,
+          "sha256": "848878e46a47e37aa0caf2ee876b65935b20c3c267df029013526adfffb4c47f"
+        },
+        "run_log": {
+          "path": "baseline.log",
+          "size_bytes": 88,
+          "sha256": "a681d1e417d6184ab39d3f78492ee21cb965a938237429b2ea1211c16d06b4c2"
+        },
+        "legacy_audit": {
+          "path": "baseline_legacy.json",
+          "size_bytes": 464,
+          "sha256": "692848dda2b9c147a71c8dc2b545850d1d51cca9118c89cfc268656ec1e13db8",
+          "target_raw_sha256": "848878e46a47e37aa0caf2ee876b65935b20c3c267df029013526adfffb4c47f",
+          "auditor_version": "5d-legacy-fixture-v1"
+        }
+      }
+    },
+    "candidate": {
+      "run_id": "fix_i6_cand",
+      "baseline_code_sha": "1111111111111111111111111111111111111111",
+      "target_code_sha": "1111111111111111111111111111111111111111",
+      "observer_code_sha": "2222222222222222222222222222222222222222",
+      "godot_version": "4.3.stable.official.77dcf97d8",
+      "godot_binary_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "seed": 40401,
+      "initial_day": 119,
+      "updates": 8,
+      "settings": {
+        "mode": "I6",
+        "factor": 1,
+        "preserve": true,
+        "threshold": 7,
+        "capacity_unit": "16ticks",
+        "instrumentation": {
+          "enabled": true,
+          "detail": true
+        }
+      },
+      "master_fingerprint": "54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2",
+      "geo_fingerprint": "a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55",
+      "exit_code": 0,
+      "pass_day": 127,
+      "error_count": 0,
+      "final_digest": "c0f41bdccc41029f9d93faf60a2ff6e482917c6d941c6c9b3c604a7ae3dc1e1a",
+      "final_rng": 197902706,
+      "artifacts": {
+        "raw_jsonl": {
+          "path": "candidate.jsonl",
+          "size_bytes": 10077,
+          "sha256": "d66154bd6d19868a45969aed7f0401544036b6e2ea8d2469fe0a52c34b1c5399"
+        },
+        "run_log": {
+          "path": "candidate.log",
+          "size_bytes": 88,
+          "sha256": "a681d1e417d6184ab39d3f78492ee21cb965a938237429b2ea1211c16d06b4c2"
+        },
+        "legacy_audit": {
+          "path": "candidate_legacy.json",
+          "size_bytes": 464,
+          "sha256": "2dea2d6720cbef1d433f01b69194b9a0c28a323178a5d6f50ec4f60acb4f078b",
+          "target_raw_sha256": "d66154bd6d19868a45969aed7f0401544036b6e2ea8d2469fe0a52c34b1c5399",
+          "auditor_version": "5d-legacy-fixture-v1"
+        }
+      }
+    }
+  }
+}

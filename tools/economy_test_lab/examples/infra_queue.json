@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "profile": "infra_queue_5d_v1",
+  "purpose": "explore",
+  "source_sha": "7f06935e68c31c13466115318bce682b4ea9f788",
+  "input_dir": "others/tests",
+  "seed": 40401,
+  "initial_day": 119,
+  "updates": 60,
+  "baseline": "I2",
+  "candidates": ["I3", "I4", "I5"],
+  "windows": [[120, 179]],
+  "checks": ["daily", "reference"],
+  "max_runs": 0,
+  "max_updates": 0,
+  "metrics": [
+    "sent",
+    "arrived",
+    "end_pending",
+    "fill",
+    "us_p50",
+    "us_p95",
+    "us_max",
+    "logistics_us_p50",
+    "logistics_us_p95",
+    "logistics_us_max"
+  ],
+  "example_limit": 3
+}

@@ -1,0 +1,32 @@
+Guild of Merchants / C-02c-1 D-2b / O-1 経済側観測データ契約
+2026-12-08 / source_kind=land_trial / observation_schema=2 / UTF-8 JSONL
+出力元 gom_c02c_d2b_land_run.gd。旧D-1とD-2aの観測形式、legacy trace21は独立。
+記録は再現・診断用。保存復元には完了日試験checkpointのexact JSON APIを用いる。
+
+【行境界】
+1. header。source_kind、observation_schema、settings（開始日、seed、備蓄、分散、価格/陸運/旅費政策）、execution（nominal/floor、内部の既存modeと設定値）、level、run_kind、days、initial（初期schema3状態）、nominal（24×93の定格）、products、cities、routes、ports、warehouses、price_parameters、units。
+2. 日次行。day、phase=after_land_commit、digest（schema3確定状態をソート付き精密JSONでSHA256）、core_digest（同形式の内部core状態）。core_digestは日末の市場と資金を含む。観測のみ対照ではD-2aの経済状態と比較可能。
+3. 末尾行。final（完了状態）、rng（次のグローバル乱数のプローブ）、elapsed_usec（ログ出力込みの時間）。異常時は正常末尾行を生成せず、実行ログに理由を出す。JSONLに途中日を正式行として追記しない。
+
+【詳細レベル】
+offの日次行は ok、day、phase、funds、digest、core_digest。coreは下記の状態と成立/失敗の観測を追加する。detailは候補拒否の標本（最大128件/日）も追加する。rejectsの原因別件数はcore/detailとも全件を数える。レベル切替は状態・順序・乱数を変更しない。
+金額はG、価格はG/取引単位、在庫・消費・貨物は商品取引単位、capは容量、容量日はcap×航程日数、時間はゲーム内日。期日は整数Day。nullやキー欠落は未登録/未取得/対象外の区別に用いる。実測のゼロは数値0。
+
+【coreとmarket_final】
+- coreは日終価格決定直後、輸送・決済前。D-2aのflows、industry、household、service、prices、max_residualを保持。B→C→サービス→価格。pricesのqtyは価格計算に使ったcore終数量。
+- householdはD-2a runnerと同じcompact。classesは都市:群:階層、基準充足、価格調整充足、価格index、通常/代替/未充足、延期11列、延期通常/代替充足の順。延期列はD-1 runnerのDEFERRED参照。lotsは都市、群、階層、段階、代替元、代替先、充足、消費数量。desired/repaymentは商品数量行列。
+- market_final[cid][pid]は最終qty/target/mid/bid/ask/registered_day。動的市場は成功した最初の入荷日に登録。初回の合意価格はbase、登録後のbid/askはEMAに基づく。未登録市場はmarket_finalと価格履歴に出ず、forecastには潜在候補として存在する。輸送中に既存中値を再計算しない。
+
+【予測、注文、貨物】
+- forecast[cid][pid]は通常流通82品×24都市。日終価格を使い輸送前に一度計算。h（2/5日）、P（期間需要）、S（期間定格供給）、N/net_requirement、T、replenishment_target（R）、source_protection_target（K）、acceptance_target（A）。household_daily_average、industry_max_input、supplement_daily、business_daily、public_dailyは日平均。repayment、maintenanceはh期間の量。stockとregisteredは計算時点。incoming_confirmed、incoming_provisional、incoming_total、additional_need、exportable_surplus、buy_floor、sell_floorを記録する。数値のJSON表示は整数の直下にあるFloat64を整数へ丸める場合がある。発注判断は記録済みのbuy_floor/sell_floorを参照する。
+- ordersはOrderSystemのorders/next_id/last_day。OPENはcity/product/sideで一意。行はorder_id、desired_qty、open_qty、allocated_today、各理由、basis、reference_priceと参考成立数量。確定業務はactorまたは倉庫のjobに存在する。現物の搬出済み貨物を市場で再控除しない。
+- actorsは日末のNPC配列。id、role、city、dest、enroute、arrival_day、cap、cargo、cash、carrier_job、未売開始日・自己貨物仕入価格など。carrier_jobは単品直送、混載/中継、空荷。movement_idのない直送はactorとdeparture_dayで区別。job_idは受注後の所有・決済照合に用いる。委託はsource_cityの民間口座が引渡しまで所有、actor/倉庫は保管者。自己売買貨物はactor所有。
+- warehouseはnext_idとentries。reservationは保管枠と保管料前払を表し、現物はactor側。relayは実在庫で現物は倉庫側。双方を重ねて合算しない。searchとwaitsは完了日の探索/待機state。
+- arrivals_beforeは注文計算時、arrivalsは輸送後。kind=confirmedは物理貨物を保持する委託、provisionalは移動中の自己貨物。dstは最終目的地。etaがnullの中継では到着日が未確定。earliest_etaは最早候補であり確約ではない。回送意図は入荷に含めない。
+
+【資金・イベント】
+- fundsは名義付き日末残高、funds_before_landは輸送前残高。キーはtype/id/pocket。city_private、city_public、player、npc、escrowを保持。escrowのpocketはgoods/reward/storage。直送のescrow idはactor@departure、混載/中継はjob:<job_id>、倉庫はwarehouse:<id>。
+- eventsはday/phase=land/sequence/type付きの順序配列。settlement.legsの各行は［支払口座配列、受取口座配列、G、理由］。口座配列は［type,id,pocket］。同一イベントのlegsを一括適用する。fundsを期首とlegsから独立再計算できる。
+- carrier_depart/arriveはactorとmovement。各jobにsource/destination/product/quantity/capacity_used/注文ID/確保商品代/報酬、移動にdeparture/arrival/days、適用時recirculation_travel（quoted、paid、private_paid、public_paid）。免除はquoted-paid。市場流入はmarket_inflow、初回はmarket_register。利益型はprofit_depart/sale/arriveで費用・仕入・税と現物を記録する。
+- order_issue/update/shrink/cancelはorder、order_allocateはjobとbuy/sellのID・割当整数。warehouse_*はstorage_id、city、product、qty、該当job。carrier_wait、search_block、relay_wait、recoveryで原因・行動を記録。candidate_rejectはstage、actor、src、reasonの標本。rejectsは全件集計。
+- 観測ビューア側の変換、仮想プレイヤーの利益、注文方式の比較は後続工程。

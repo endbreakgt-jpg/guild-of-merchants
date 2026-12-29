@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dvnv4dsn3l3w5"
+
+[deps]
+
+files=["res://others/tests/gom_c01be53_external_balance_city.seed.translation", "res://others/tests/gom_c01be53_external_balance_city.profile.translation", "res://others/tests/gom_c01be53_external_balance_city.mode.translation", "res://others/tests/gom_c01be53_external_balance_city.days.translation", "res://others/tests/gom_c01be53_external_balance_city.city.translation", "res://others/tests/gom_c01be53_external_balance_city.province.translation", "res://others/tests/gom_c01be53_external_balance_city.funds.translation", "res://others/tests/gom_c01be53_external_balance_city.treasury.translation", "res://others/tests/gom_c01be53_external_balance_city.position.translation", "res://others/tests/gom_c01be53_external_balance_city.private.translation", "res://others/tests/gom_c01be53_external_balance_city.public.translation", "res://others/tests/gom_c01be53_external_balance_city.public.translation", "res://others/tests/gom_c01be53_external_balance_city.buyable.translation", "res://others/tests/gom_c01be53_external_balance_city.import.translation", "res://others/tests/gom_c01be53_external_balance_city.export.translation"]
+
+source_file="res://others/tests/gom_c01be53_external_balance_city.csv"
+dest_files=["res://others/tests/gom_c01be53_external_balance_city.seed.translation", "res://others/tests/gom_c01be53_external_balance_city.profile.translation", "res://others/tests/gom_c01be53_external_balance_city.mode.translation", "res://others/tests/gom_c01be53_external_balance_city.days.translation", "res://others/tests/gom_c01be53_external_balance_city.city.translation", "res://others/tests/gom_c01be53_external_balance_city.province.translation", "res://others/tests/gom_c01be53_external_balance_city.funds.translation", "res://others/tests/gom_c01be53_external_balance_city.treasury.translation", "res://others/tests/gom_c01be53_external_balance_city.position.translation", "res://others/tests/gom_c01be53_external_balance_city.private.translation", "res://others/tests/gom_c01be53_external_balance_city.public.translation", "res://others/tests/gom_c01be53_external_balance_city.public.translation", "res://others/tests/gom_c01be53_external_balance_city.buyable.translation", "res://others/tests/gom_c01be53_external_balance_city.import.translation", "res://others/tests/gom_c01be53_external_balance_city.export.translation"]
+
+[params]
+
+compress=true
+delimiter=0

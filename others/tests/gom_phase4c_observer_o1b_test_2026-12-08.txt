@@ -1,0 +1,38 @@
+Guild of Merchants / O-1b 物流・注文・NPC観測 検証手順
+2026-12-08 / 基準main 53895c518a3e2ca36bb3495a0d97a593fc5a02c7
+正本: others/specs/gom_phase4c_observer_o1b_spec_2026-12-08.txt
+参照: economy_test_policy.txt、gom_phase4c_observer_o1a_test_2026-12-08.txt、D-2b/D-2c観測契約。
+作業単位U1〜U6、各終了時にwork_progress更新・コミット。Python3.12、OS/SQLite/ブラウザ/Godot4.3（生成時）、
+実行元SHA・hash・設定・観測level・コマンド・処理時間/bytes/RSSを記録。OK/NG/未実施/対象外を区別。
+
+A-01 U1: schema2 land coreとschema3 land core（非floor checkpoint4、floor checkpoint3）実ログをimport。
+既存rawが無ければ30日以上を代表、既存120/360利用可。初期、全日、期末、market_final/pricing_qty、mid/bid/ask/phase、
+動的登録・未登録、生活/設備、全口座、forecast P/S/N/R/K/Aと整数buy_qty/lot/ETA/ROPを原本全行照合。
+schema3 summary実runは市場/入荷/利益型限定位置/世界群/counts/reasonsのみ。offは初期期末と日次口座のみ。
+観測level未取得を0埋めしない。短期・可変日数、正規footer、source/マスター/地理/設定、監査hashの一致/不一致。
+A-02 U1: 未知schema、欠落/不正日/重複ID、壊れた中間行、負/非有限/型不正、存在しない参照、footer不一致/後続行、
+途中切断のallow-partial、最終正常日、DB作成途中の失敗、rawとDB同一path、replace明示。旧DB/原本hash不変。
+D-1/D-2a既存schema1/2の読取・従来import/aggregate API/価格/都市/生活/工房/二時点の回帰。
+A-03 U2: localhost GET、Host/未知run/day/ID/重複query、POST、任意path/SQL、DBすり替え、外部通信なし。
+MAP24都市30道路6港・座標/画像hash、zoom/pan、選択日/前後/slider/再生/停止/速度。
+実ログのNPC日末状態、経路途中/到着/停留/空荷/待機、重複マーカー選択、自己売買と物流。
+進捗は実脚の日付に一致、連続同一脚のみ見た目補間。summary/off/旧DBの全NPC未取得表示。
+A-04 U3: 全記録日の注文ID/OPEN/希望/配分/取消/確定job/貨物数量/容量/確保金、warehouse reservation/relay、
+confirmed/provisional/eta null/earliest_eta、出発脚と最終納品の区別。イベント順序とsettlement legs/口座の照合。
+中継・混載・空荷・自己売買・新市場・不成立/資金不足等、自然発生しなければfixture。
+経路当日/期間cap・cap日・空荷脚・実払Gは原イベントから別集計で照合。標本/全件、原因未取得、原本行。
+生活/設備不足から商品/注文/輸送/資金へ一例をクリック追跡（原因確定でない箇所は明記）。
+A-05 U4: floor/reorder_lot等2方式の120日summary比較（既存再利用、必要なら一方core）。
+同一経過日/期間の在庫・価格・同群階層・納品数/容量日/運賃等を原本・既存集計と照合。
+異なる期間・設定/level/seed、指紋/地理不一致、同run_id、欠損の比較拒否/理由、非同期表示切替。
+商機の対応raw hash/期間/分析器版、既存opportunityの全国/Pilton、出発/到着、完売/未売、遅延/200G条件、
+記録外は未観測、仮想候補合算利益なし。対応しない分析入力拒否、未取得表示。
+A-06 U5: README Linux/Windows手順、batで既存DB起動/停止、Python無し・DB無し・port使用中・スペース/日本語path、
+実際のURL、別カレントディレクトリ、再起動3回、原本不変、生成と閲覧を分離、Windows未実施なら理由明記。
+新規30日core生成→import→起動は実行可能な環境で確認、既存raw利用はGodot不要。
+A-07 U6: 原本全行独立照合・既存監査報告の対応、最大残差（監査結果ある場合）、代表core/detail/summary/off/旧DB、
+変換秒/RSS/DB bytes、MAP日付/表/series/比較HTTP応答、ページング、ブラウザ実操作/欠損/非干渉。
+全raw一括読込・無制限APIなし。既存本体/runner/checker/masterのdiff無し。観測再生は経済/セーブ/RNGを変更しない。
+T2/T3本体全再走行・720日以上・通常ゲーム/O-2は対象外。独立経済試験の新規実行は必要な代表再現に限る。
+巨大raw/DB/個人saveは非登録。既存結果の由来、未確認・未実施を明示。
+完了: summaryに実測のsource/実行コードSHA・結果・制約・再現・Windows起動方法・レビュー事項、進捗完了/索引更新。

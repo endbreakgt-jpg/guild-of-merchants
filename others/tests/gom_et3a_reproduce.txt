@@ -1,0 +1,49 @@
+ET-3a Economy Test Lab 全日比較・独立検算 再現手順（2026-12-23）
+実装SHA: a9c41dee05f1d04e6d34d0cc050d8413742eadae（R1修正後）
+基準main: 6cd0d8b88efad9cabf52111ca08c78de302c403c / PR: #110
+環境: Linux Ubuntu 24.04 x86_64 / Python 3.12.16（標準ライブラリのみ）
+※ Godot起動 0（版確認含む）・新規経済更新 0・模擬(fixture)データのみ。
+
+1. 全自動試験（ET-1既存21件＋ET-2既存13件＋ET-3a新規10件＝計44件）
+python3 -B -m unittest discover -s tools/economy_test_lab/tests -v
+期待値: `Ran 44 tests` / `OK` / 終了値 `0`
+
+2. ET-3a 専用試験のみ実行
+python3 -B -m unittest tools/economy_test_lab/tests/test_et3a.py -v
+期待値: `Ran 10 tests` / `OK` / 終了値 `0`
+
+3. 同梱最小例による公開CLI実行および別出力先での再分析一致確認
+OUT_A="/tmp/et3a_repro/日本語 空白 A"
+OUT_B="/tmp/et3a_repro/日本語 空白 B"
+rm -rf /tmp/et3a_repro
+
+python3 -B -m tools.economy_test_lab audit \
+  --plan tools/economy_test_lab/examples/et3a_audit_minimal.json \
+  --out "$OUT_A" \
+  --json
+
+python3 -B -m tools.economy_test_lab audit \
+  --plan tools/economy_test_lab/examples/et3a_audit_minimal.json \
+  --out "$OUT_B" \
+  --json
+
+diff -u "$OUT_A/checks.json" "$OUT_B/checks.json"
+wc -l "$OUT_A/summary.txt"
+
+期待値:
+- 両実行とも終了値 `0`、`stdout` が単一の厳密JSONオブジェクト
+- `godot_runs: 0`, `godot_version_probes: 0`, `new_updates: 0`, `real_case_certified: false`
+- `check_counts`: `{"total": 23, "OK": 23, "NG": 0, "未実施": 0, "対象外": 0}`
+- `diff -u "$OUT_A/checks.json" "$OUT_B/checks.json"` が差分ゼロ（終了値 `0`）
+- `summary.txt` が 80 行以内（実測 39 行）、出力物4点（`plan.json`, `checks.json`, `summary.txt`, `manifest.json`）に絶対パス非露出
+- 同じ `$OUT_A` への再実行は既存結果の上書き禁止により終了値 `2`
+- 検証後は一時ディレクトリ `/tmp/et3a_repro` を削除（Git非登録）
+
+4. 境界・衛生確認
+git diff --check
+git status -s
+期待値: 警告・未追跡の生成物なし。`tools/economy_test_lab/examples/fixtures/et3a_minimal/` に変更なし。
+
+5. ET-3b（#106実原本接続）引渡し条件
+- #106 担当は原本削除前に対象SHA・起動設定・実行終了記録・原本JSONL/ログSHA-256・既存監査結果と原本の対応を保全すること（原本はGit非登録）。
+- ET-3b で #106 形式確定後に専用変換アダプタを追加し、同一原本を既存監査と本ツール双方へ渡して判定・初差・集計を照合する。原本不在時は未実施とし、無断再生成や期待値自動変更を行わない。

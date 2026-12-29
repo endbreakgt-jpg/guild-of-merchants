@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bikpps3bbasat"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2a_carrier_diagnosis/short_load.wall.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/short_load.cpu.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/short_load.cpu.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/short_load.rss.translation"]
+
+source_file="res://others/tests/gom_c02b2a_carrier_diagnosis/short_load.csv"
+dest_files=["res://others/tests/gom_c02b2a_carrier_diagnosis/short_load.wall.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/short_load.cpu.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/short_load.cpu.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/short_load.rss.translation"]
+
+[params]
+
+compress=true
+delimiter=0

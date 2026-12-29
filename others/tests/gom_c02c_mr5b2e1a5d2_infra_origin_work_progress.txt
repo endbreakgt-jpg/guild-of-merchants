@@ -1,0 +1,37 @@
+MR-5b-2e-1a-5d-2　進捗　2026-12-26
+基準main 7f06935e68c31c13466115318bce682b4ea9f788
+作業 docs/phase4c02c-mr5b2e1a5d2-infra-origin-20261222（開始head 3e7a279e93dc155e0f3f97a4cc174adaed720ee8）
+仕様 others/specs/gom_phase4c02c_mr5b2e1a5d2_infra_origin_spec_2026-12-22.txt
+検証 others/tests/gom_phase4c02c_mr5b2e1a5d2_infra_origin_test_2026-12-22.txt
+参照ET-3b: PR #111 固定SHA 87ab1da42f4e3ac5ca82e01559393a8fa0bf68d8（読取専用・#106取込・変更なし）
+
+U0 完了（環境・原本・境界・ET-3b契約確認）
+U1 完了（産地別16刻み輸送能力 I6/I7/I8・R1修正・T1 13/13 PASS、3e7a279 合格）
+U2 完了（非干渉120更新・短期回帰・計測差8更新）
+- gom_c02c_mr5b2e1a5d2_infra_origin_run.gd / _light.gd / _run.sh を整備（既存5d_run.gd無改変）
+- 120更新 T2（old101 vs new101）: `T2 PASS`（全日共通状態・digest・rng=197902706完全一致、ERROR 0）
+- 短期回帰 s2〜s5（8更新）: 既存5d replay + ledger + #104 daily.csv 先頭8日完全一致
+- i6計測ON/OFF・detail OFF（8更新）: 全日非時刻/非detail列・rng完全一致。日次非消費RNGは取得不能のため未実施
+- 先頭区間一致: I6[0..8] == i6_s[0..8] 完全一致
+
+U3 完了（I5 1回復元・I6/I7自然走行・I8条件判定）
+- I5（原本不在のため#104固定条件60更新1回復元）: PASS 179、#104確定値（284/203/81/69/1949/75/219.41G）と完全一致
+- I6（60更新1回）: PASS 179（出荷238/最終211/未着27/待機14/遅延136/商機72/NPC+386.30G/実体化134）
+- I7（60更新1回）: PASS 179（出荷432/最終396/未着36/待機15/遅延94/商機81/NPC+366.97G/実体化157）
+- I8 条件判定: arr増(211>203)真 / opp減(72<75)真 / NPC現金増減(386.30<219.41)偽 → 未実施（対象外）
+
+U4 完了（独立監査・集計CSV・ET-3b照合・提出文書）
+- gom_c02c_mr5b2e1a5d2_infra_origin_audit.py で I5/I6/I7 全件の独立監査（94,700G/現物/予約/預託/origin_ticks 5列/繰越/封鎖凍結/不変src/7日以上同一キー追越0）確定 PASS
+- 13集計CSV出力および再生成 sha256sum 完全一致（DETERMINISTIC_REGEN_PASS）。全30街道・遠隔固定6組(#104実値 6/6)確認
+- ET-3b（87ab1da 読取専用別ツリー）で i6_s vs i6_quiet・I6 60d・I7 60d を照合。capacity_ledger（6,182/7,249件）と c03:windows（12/12）等OK。c02:reservations のみ非背景直送予約（PR059等）の extra で NG（#111側前提差として報告、ET-3b無改変）。
+- summary / checks / reproduce 登録完了。巨大原本は Git 外 /tmp/gom_5d2_runs/ で保全中。
+
+R2 完了（レビュー指摘3件修正・既存原本再監査・Godot起動0）
+- R2-1: 産地別全候補順位・二巡配分再現（未採択候補・丸め同点・共有注文残/資金・7日温存・中継後残）を audit.py へ追加。`--self-test`（順位入替 index 0 検出）PASS。I5/I6/I7 とも 60/60日一致（各1日のみ1e-12丸め同点）。
+- R2-2: 出発記録（`npc.trip/edge` + 当日フィルタ済 `events` `accept/depart/pickup/empty_depart`）ベースで運送/商人×実荷/空荷を算出。I5含む3条件×30辺×4期間＝360行（ゼロ含む）および `road_compare.csv`（RT07/10/15 対 他27辺）を出力。
+- R2-3: I5/I6/I7 の `RE0014→RE0016` 木炭（IRON採択/出荷/着荷）、実距離 `origin_flows.csv`、`purpose_split.csv`（infra二重計上修正＋保存則assert済）、`wait_dist.csv`、`seller_collect.csv` を追加。`summary.txt` の「NPC利益」→「NPC現金増減」訂正、I5実行コードSHA（`3e7a279`）と設定基準（`#104`）を分離明記。
+- 全28CSV再生成 `sha256sum -c r2_repeat.sha` 全件OK。旧 `d764def` CSV退避・hash は `/tmp/gom_5d2_runs/old_d764def_outputs/` に保持。
+
+停止点（R2再レビュー待ち・PR #111 U3〜U4へ引継）
+- 本PR #106 は Draft 維持（`main` 未マージ）。巨大原本 `/tmp/gom_5d2_runs/` は保全継続。
+- 正式採否・5d-3/5e/5f・T3/T4・main統合は責任者判断待ち。

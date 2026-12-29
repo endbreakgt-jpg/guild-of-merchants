@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://c0wopgo7lsblc"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.account.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.opening.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.ending.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.lowest.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.minimum.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.zero.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.zero.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.zero.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.zero.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.zero.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.income.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.expense.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.expense.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.expense.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.external.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.account.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.opening.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.ending.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.lowest.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.minimum.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.zero.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.zero.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.zero.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.zero.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.zero.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.income.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.expense.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.expense.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.expense.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_accounts.external.translation"]
+
+[params]
+
+compress=true
+delimiter=0

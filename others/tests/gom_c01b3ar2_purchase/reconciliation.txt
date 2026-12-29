@@ -1,0 +1,32 @@
+{
+  "p": {
+    "account_error": "1.02E-11",
+    "world_error": "3.88E-11",
+    "product_error": "9.96E-12",
+    "seconds": 5.584,
+    "trace_bytes": 111130910,
+    "market_error": "1E-12",
+    "buffer_error": "4E-13",
+    "backlog_error": "1E-14",
+    "analysis_seconds": 17.129
+  },
+  "o": {
+    "account_error": "1.02E-11",
+    "world_error": "4.020E-11",
+    "product_error": "9.99E-12",
+    "seconds": 9.517,
+    "trace_bytes": 111842415,
+    "market_error": "1E-12",
+    "buffer_error": "4E-13",
+    "backlog_error": "1E-14",
+    "analysis_seconds": 21.493
+  },
+  "a": {
+    "account_error": "1.002E-11",
+    "world_error": "3.043E-11",
+    "product_error": "9.05E-12",
+    "seconds": 0.986,
+    "trace_bytes": 23141337,
+    "analysis_seconds": 1.803
+  }
+}

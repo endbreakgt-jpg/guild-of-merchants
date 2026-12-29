@@ -1,0 +1,26 @@
+Guild of Merchants / EV-1a 共通イベント実行基盤 検証票
+2026-12-14 / Godot 4.3 / 隔離fixture専用
+仕様: ../specs/gom_ev1a_event_core_spec_2026-12-14.txt
+実行: godot --headless --path . --script res://scripts/events/tests/ev1a_test.gd
+実行環境に応じてGodot絶対パス、timeoutを使用。試験失敗時は非0終了、成功時0。終了コードのみでなくID別の実値・期待値・ログを照合。独立テストは全件短時間・seed固定で再現可能にする。強制発生や試験ウェイトは本番値ではない。
+各試験の結果をsummaryへOK/NG/未実施/対象外、根拠、コードSHA、実行環境・コマンドと記録。データの異常fixtureは一時領域又は独立試験ディレクトリで作成、既存稼働データは変更しない。
+
+A-01 U0 基準/境界: 指定PR/head・main・並行PR・Godot 4.3確認。新規環境なら再構築とリモート再開、同一なら別セッション実測未実施。許可外編集禁止。
+A-02 U1 import: 新CSV keepを確認、クリーンに近い状態で実importし新規translationなし、既存差分を個別確認。timeout/scan abortedは正常完了としない。実import完了不能の場合制約を明記しレビュー判断。
+B-01 U1 正常カタログ: JSON複数event、複数CSV、同id複数seq、非順序行の昇順取得。日本語・話者・portrait、label単行、半角カンマ/引用符、LF/CRLF/BOM、空speaker/portrait、文面保持。入出力の変更で内部データが変わらない。
+B-02 U1 JSON異常: 欠落/未知キー、version、型不正、boolを数値、負/非整数/上限外weight、重複event/choice/outcome、空分岐、intro欠落、未知効果/不正引数/条件/カテゴリ、外部パス・重複dialog_filesを拒否。旧正常カタログを破壊しない。
+B-03 U1 CSV異常: ヘッダー不正、列数、重複id+seq、複数ファイル同id、空文、不正seq/引用、セル改行、DEV、参照id欠落（非適格枝含む）、label複数行/話者ありを拒否。未知portraitの描画は対象外。
+C-01 U2 条件: eq/ne/gt/ge/lt/le/contains/not_contains、AND/OR（空含む）、ネスト、欠落フィールドで否定もfalse。未知field・型不正を拒否。護衛条件・祭りtagによる候補/選択/結果の絞り込み。
+C-02 U2 抽選: 候補0/1/複数、NONE weight0/正、weight0、結果候補0による除外、総weight範囲、force_id成功/不適格拒否（weight0可）、候補ID順入替同結果。NONEもtrigger消費、同trigger再送拒否。単一候補/force/空集合はRNG消費なし（結果抽選は別）。
+C-03 U2 乱数再現: 同じseed・入力列で抽選/結果/状態/次RNG一致。travelとpersonalの抽選互いに独立、既存グローバルRNGに影響しないことを固定seed対照と実装監査で確認。ID採番・状態取得・invalid操作でRNG不変。固定seedで10000回程度の独立抽選（重みNONE:1, A:2, B:3等）を行い期待比率との差が各±3ポイント以内。分布は試験例、正式発生率ではない。
+C-04 U2 再発: scope単位cooldown境界（例 day10/3→day12不可、13可）、別scope、0日、同一trigger重複、日付逆行、無効context/進行中beginで状態不変。
+D-01 U3 正常進行: intro→choice→effect→result→completed、選択なしintroあり、自動報告（introなし）、NONE。CSV文章/選択label/結果文を取得。結果前の表示viewに未確定結果を含めない。護衛分岐等の候補確認。
+D-02 U3 効果: 7種の引数/配列順を保持、一括要求ID安定、複数効果/空効果、成功receiptでのみ成功文、拒否時は適用なしと失敗理由。mock適用1回/同一再送同receipt/同ID異内容拒否。
+D-03 U3 異常状態: 無効choice、選択前/後の不正操作、intro/結果の重複確認、別phaseのreceipt、別ID/内容/部分効果/型不正、拒否後の再抽選防止。無効操作前後の状態/RNG/履歴/適用回数一致。
+E-01 U4 保存: JSON往復でidle/intro_pending/choice_pending/effect_pending/result_pending/completedの復元、次の抽選/結果/履歴/trigger/ID一致。64bit seed/state（2^53を超える値含む）精度維持。新実行器・mockへ復元し、同一入力で連続実行と比較。
+E-02 U4 境界: effect_pendingでmock適用済みreceipt未通知→対の保存/復元→再送、同一receipt・適用回数不変。result_pending/完了後の重複適用拒否。拒否receipt保存復元も確認。
+E-03 U4 不正復元: schema違い、カタログ相違、欠落/型/不正RNG文字列・範囲、phase不整合、重複trigger/履歴、request/receipt不一致等を拒否。失敗前後の稼働状態/RNG/台帳不変、入力/出力のコピー確認。
+F-01 U5 総合: 全ID局所自動試験を実行、失敗時終了非0を確認。新規スクリプトの構文/警告/ロード確認。既存ゲーム短時間headless起動（例 --quit-after 30）、既知baseline警告と区別し実ログ/終了コードを残す。
+F-02 U5 非接続: 本体/経済/既存会話/シーン/project.godot/既存保存/グローバル設定変更なし。通常ゲームから新基盤参照なし。副次生成なし（既存の無関係差分を含めない）。新規スクリプトの依存・乱数呼出を監査。既存経済T2〜T4、Windows画面、新イベント本編動作、GUIは対象外。
+F-03 U5 提出: READMEにスキーマ/CSV編集例/API/状態・エラー・再現方法、summary/reproduce/進捗を更新。許可範囲のみcommit/push、リモートHEAD照合、既存PR更新、main未マージ。残課題・次EV-1bへの接続情報を明記。
+合格条件: B〜E/Fの必須機能が成立し、担当範囲逸脱なし、未実施をOK扱いしない。A-01の別セッション実測と既知環境制約/A-02のimport制約は明示し責任者判断。仕様にない経済処理やUI制作を追加して合格としない。

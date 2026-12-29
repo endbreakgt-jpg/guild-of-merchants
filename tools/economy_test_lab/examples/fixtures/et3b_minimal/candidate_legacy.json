@@ -1,0 +1,22 @@
+{
+  "auditor_version": "5d-legacy-fixture-v1",
+  "target_raw_sha256": "d66154bd6d19868a45969aed7f0401544036b6e2ea8d2469fe0a52c34b1c5399",
+  "verdict": "OK",
+  "summary_only": true,
+  "totals": {
+    "shipped": 2,
+    "final_arrived": 2,
+    "end_pending": 0,
+    "end_waiting": 0,
+    "total_cash": 2998.5
+  },
+  "windows": [
+    {
+      "window": "120-127",
+      "shipped": 2,
+      "final_arrived": 2,
+      "end_pending": 0,
+      "end_waiting": 0
+    }
+  ]
+}

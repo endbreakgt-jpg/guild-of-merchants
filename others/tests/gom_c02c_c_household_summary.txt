@@ -1,0 +1,96 @@
+Guild of Merchants / Phase 4-C-02c-1 C 人口・生活需要・代替消費 共通基盤
+2026-12-08 / PR #49 / Godot 4.3 T1・T2・T3 検証結果
+基準main ec5fb0cee357a6a4ccaef703103f2da05fb9044b
+適用元の仕様head 0655da6b83911c58e1036c6dff1195588436dcbc
+実装・再現ツール 543157b0d5fad0181aab529d09ffaf6b3d3ed74a
+
+【実装・API】
+- scripts/household_demand_system.gd の HouseholdDemandSystem は configure(master,household_dir,start_day) で定義を固定する。標準ディレクトリ res://data/economy_v1/household/。household_catalog.gd が5CSVとmetadataを検証。EconomyMaster.ProfileReaderの型付きCSV/メタデータ処理を共用するため、共通読込の入口だけ抽出した。Aの定義・スキーマ・受理条件は維持。
+- get_nominal_projection() は都市→商品→基準数量の疎辞書。get_price_projection() は同階層の基準/価格調整シェア・商品数量・総充足・価格指数も返す。価格欠落時は基準価格を使用。get_substitution_info(group_id,city_id="",tier="") は品目、換算、品質、地域配分、階層、上限、品目別eligible_targetsを返す。候補の参照と実績は別。
+- step_day() は利用可能在庫・価格を受け、通常→欠品代替→旧延期の通常・代替の順に計算。代替は元不足lotの上限内で各ラウンドを同時比例配分し、他候補へ残枠を再提案する。substitutionsには source/target、都市、群、階層、現在/延期、充足、取引数量を出力する。
+- step_day の flows/world は商品数量、classesは群と階層の充足単位。入力・診断参照は独立、日次履歴は保持しない。snapshot()/restore()は日付・判別情報・疎な延期台帳。延期キーは都市:群:階層。独立schema1/economy_v1/household_v1 revision1と決定的カタログ指紋を照合する。商品在庫は呼出側がclosing_stockで受け取る。
+- 現行World・DemandSystem・ProductionSystem・旧CSV・Aの13CSV・セーブ・シーンに動作差分なし。dev.18/save3/master5/trace21。Dで在庫・注文・価格・生産との取引境界を設計する。
+
+【T1】
+A-01 OK。生成物5CSV+metadataと独立照合、23群・55候補・3地域override・9依存式・23policy・高級7品。Aの13CSVと69件の隔離ケース、旧ver2 fixtureも再確認。Linux検証用PCKに5CSVとmetadataを収録し、別プロジェクトからA/Cの読込と24都市の参照を確認。新CSVの翻訳生成0。
+A-02 OK。全2232明細の第二次household列との最大絶対差は約1.000000000001e-6個/日、A0からの独立計算との最大差4.72e-16個/日。人口46.8、基準評価額715.7389765863G/日、王都主食4.56充足/日、照明45/55、3地域override。未登録在庫でも基準希望は存在し、Fの青銅器/象牙細工は希望・消費0。
+A-03 OK。必需総量・群別係数、上下限・単品高騰、通常/高級tierのshare、欠落価格fallback、ゼロ配分。衣料価格上昇で現在量と延期返済希望が縮小しても基準値のcapは維持。価格抑制分は延期に加算しない。
+A-04 OK。全品十分・半量・在庫なし、通常優先・三階層比例、都市分離、小数取引数量、非生活品の残存、入力在庫と取得結果の独立を確認。
+A-05 OK。小麦→パン1.5、ライ麦1、大麦0.8の換算、蝋燭→ランプ油、乳製品60%・肉魚80%・器50%。3階層の競合でライ麦を先に使い切った後にパンへ再提案。通常→高級不可、高級→通常・同品質高級間は可。Guide全23群55品の換算・価格・容量・標準配分・品質・代替上限を独立照合した。
+A-06 OK。衣料U=1で0.8→0.292、旧残減衰、返済への代替、上限超過失効、現在不足と返済不足の分離。代替で充足した分は延期しない。家具90日と保持0群を実データ全日検算。初回state・負在庫・未知F/馬の入力を拒否。
+A-07 OK。29隔離fixtureでメタデータ・欠損・CSV型/列/ID、参照・重複・配分/換算・品質・地域override・policyを確認。追加DG24とBOM/CRLFの有効カタログを受理。
+A-08 OK。不正stock/price/日付・世界残高のoverflow・異指紋・範囲外復元で状態保持。訂正後の同日実行、入力挿入とCSV順反転の一致、JSON往復、呼出元の再読込から独立。状態にstockなし。
+A-09 OK。独立checkerで商品数量と世界残差、全群×階層の価格調整・通常充足・代替方向と上限・延期残を照合。UIおよびWindows実画面は未実施。
+
+【T2】
+B-01 OK。旧main対新offの既定・代表finiteでDay120〜240の121時点、次randi()が一致。既定1430250789、代表finite 1046784844。
+B-02 OK。Day120/150/180にCの通常・不足・価格・拒否・復元、A/Bの独立処理も同時に実施。旧36品と価格、全状態と次の乱数が一致。
+B-03 OK。代表finiteのfull/reduced/offと旧save3の同一プロセス再開（Day180、off/observe）が連続走行と一致。旧ver2の最小fixtureはA-01。計測6走行の収支検算は世界資金3.909e-11G、口座1.0e-11G、物量8.48e-12個の最大残差。finite口座最小0G。計測なし3走行は監査済み走行の状態・乱数と比較。
+- PR48の設定を使用。Day120/seed40401、需要B、旧既定と代表finite（民間rank×1,000、external/balanced_v1、公共・還流extended、demand_v1 H5、mixed_v1/basic_v1/relay_v2/overlap_v1/wait_v1、S0）。保存時刻・game_versionのみハッシュ除外。旧経済の日次状態・注文・貨物・倉庫・探索・待機を含む。別プロセス再開の乱数保証は対象外。
+- ランナー内実測は約30〜48秒/本。trace 21,116,275〜37,669,977 byte/本。新旧に既知Worldmap.png大小文字エラーと終了リソース警告あり。SCRIPT ERRORなし。
+
+【T3】
+C-01 OK。Day120〜479、0在庫から基準希望相当を日次入荷。全日通常充足、代替・不足・延期0（1e-9許容）。前日残と入荷を呼出側で管理した。
+C-02 OK。小麦/生魚/蝋燭/麻織物を0入荷、各元希望の75%相当充足をパン/燻製魚/ランプ油/毛織物へ振替。家具は基準の50%。王都の酒類は高級ワインだけを入荷。隔離policy（代替上限0）も比較。120/360日時点の偏り条件の延期残は144群階層、現時点不足363群階層。360日で品質上方制限に該当する候補は延べ3240組（通常消費後に在庫がある場合）。
+C-03 OK。Day300から現在基準希望と返済上限相当を明示入荷。偏り供給区間の180日は偏り条件と一致。45日後の独立state JSON往復で連続走行と1e-9以内。Day180〜209に全都市の麻織物価格2倍・家具価格半額とする別走行も監査。回復区間は基準価格。
+- 代替上限0との比較で、同じ偏り供給における360日累計の主食未充足は2,111.13→527.7825充足。衣料の期末延期は13.152799→6.017188充足。供給を戻した連続・復元・価格試験では360日時点の延期残と現在不足が0（1e-9基準）。各比較は同じ群の単位で評価した。
+- 360日×6走行の在庫・世界商品数量・延期収支・各lotを全日監査。最大残差1.097e-12以下。Godot約83〜91秒/本、独立検算約17〜20秒/本、JSONL約137〜159 MB/本。ピークRSS未取得。
+- T3は無資金の試験入荷であり、仕入れ・生活経済全体やD/Hの持続性は対象外。T4・Windows実画面は未実施。
+
+【再現】
+Debian 13 x86_64、Godot 4.3.stable.official.77dcf97d8、Node 24.22.3、Python 3.12.16。
+Godot Linux公式ZIP SHA-256 7de56444b130b10af84d19c7e0cf63cf9e9937ee4ba94364c3b7dd114253ca21。ピークRSS未取得。
+新旧隔離ツリー、各走行別XDG_DATA_HOMEを使用。GodotのimportはPR48と同様、既知の過去計測CSV import障害時は既存Godot 4.3キャッシュを隔離ツリーで利用する。
+
+  G=/absolute/path/Godot_v4.3-stable_linux.x86_64
+  O=$(mktemp -d)
+  BASE=ec5fb0cee357a6a4ccaef703103f2da05fb9044b
+  git worktree add --detach "$O/base" "$BASE"
+  for P in . "$O/base"; do
+    XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path "$P" --editor --import
+  done
+  S=others/tests
+  node "$S/gom_c02c_a_master_generate.mjs" --check
+  python "$S/gom_c02c_c_household_generate.py" --check
+  python "$S/gom_c02c_a_master_check.py" --fixtures "$O/a-fixtures"
+  python "$S/gom_c02c_c_household_fixtures.py" "$O/c-fixtures"
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script "res://$S/gom_c02c_a_master_cases.gd" -- "$O/a-fixtures/fixtures.json" "$O/a-snapshot.json" > "$O/a-cases.log" 2>&1
+  grep -q 'Master cases complete' "$O/a-cases.log" && ! grep -q 'SCRIPT ERROR' "$O/a-cases.log"
+  python "$S/gom_c02c_a_master_check.py" --snapshot "$O/a-snapshot.json"
+  XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script "res://$S/gom_c02c_c_household_cases.gd" -- "$O/c-fixtures" > "$O/c-cases.log" 2>&1
+  grep -q 'Household T1 cases complete' "$O/c-cases.log" && ! grep -q 'SCRIPT ERROR' "$O/c-cases.log"
+
+  run() {
+    tree=$1
+    runner=$2
+    label=$3
+    shift 3
+    XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path "$tree" --script "res://$S/$runner.gd" -- "$@" "$O/$label.json" "$BASE" "$O/a-fixtures/A05-bad-schema" > "$O/$label.log" 2>&1
+  }
+  run "$O/base" gom_c02c_a_master_regression base-default default reduced off none
+  run "$O/base" gom_c02c_a_master_regression base-finite finite full off write
+  C=gom_c02c_c_household_regression
+  run . "$C" new-default default reduced off none
+  run . "$C" new-finite finite full off none
+  for trace in full reduced off; do
+    run . "$C" "observe-$trace" finite "$trace" observe none
+  done
+  for observe in off observe; do
+    cp "$O/base-finite.json.save" "$O/resume-$observe.json.save"
+    run . "$C" "resume-$observe" finite off "$observe" resume
+  done
+  python "$S/gom_c02c_c_household_check.py" --regression "$O"
+
+  python "$S/gom_c02c_c_household_check.py" --schedule "$O/supply.json"
+  for label in supplied skew recovery recovery-restored no-substitution priced; do
+    mode=continuous
+    profile=res://data/economy_v1/household
+    if [ "$label" = recovery-restored ]; then mode=restore; fi
+    if [ "$label" = no-substitution ]; then profile="$O/c-fixtures/no-substitute"; fi
+    XDG_DATA_HOME=$(mktemp -d) "$G" --headless --path . --script "res://$S/gom_c02c_c_household_run.gd" -- "${label%-restored}" "$mode" "$O/supply.json" "$O/$label.jsonl"
+  done
+  python "$S/gom_c02c_c_household_check.py" --verify "$O"
+
+aggregate/ に120日と360日の都市・群・階層、都市・商品（2232行）、代替元/先の集約を出力。残在庫・延期残は期末、他の量は累計。品質拒否は通常消費後に残在庫と代替元不足枠があり、品質条件だけで外れた候補の延べ数。異なる群の充足は足して物量と解釈しない。
+
+PCK検証はA/Cのdata/economy_v1と3スクリプトを隔離した最小Godotプロジェクトで実施。Linux一時プリセットのexport_filter="all_resources"、include_filter="data/economy_v1/metadata.json,data/economy_v1/household/metadata.json"、exclude_filter=""、--export-packを使用。別の空プロジェクトから絶対パスで gom_c02c_c_household_pack.gd を --script 指定し、-- の後にPCKを渡す。実ゲームのプリセットやWindows実行ファイルは対象外。

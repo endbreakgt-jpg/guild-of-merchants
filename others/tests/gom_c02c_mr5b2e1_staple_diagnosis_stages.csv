@@ -1,0 +1,11 @@
+scope,reason,count
+direct,capacity,170
+direct,loss,6
+direct,reward,5
+direct,unknown_or_empty,47
+relay,loss,944
+relay,reposition_late,15
+relay,reposition_route,1658
+relay,terms,1678
+relay,unknown_or_empty,402
+relay,warehouse,366

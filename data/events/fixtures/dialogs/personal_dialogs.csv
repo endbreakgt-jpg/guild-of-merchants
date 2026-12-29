@@ -1,0 +1,4 @@
+id,seq,speaker,text,portrait
+evt_per_fest_intro,10,宿の主人,"「今日は祭りの日だ、通りが賑やかだよ」",
+evt_per_fest_lbl_listen,10,,一杯おごって噂を聞く,
+evt_per_fest_res_tip,10,宿の主人,明日の市場で香辛料が動くという話を聞いた。,

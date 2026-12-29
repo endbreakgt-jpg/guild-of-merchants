@@ -1,0 +1,15 @@
+scenario,finance,detail,days,seed,game_loop_ms,trace_bytes,aggregate_s,wall_s,cpu_s,peak_rss_kib,account_error,world_error,product_error
+base-legacy,legacy,off,120,40401,29981,0,未取得,未取得,未取得,未取得,,,
+base-accounting,accounting,off,120,40401,28618,0,未取得,未取得,未取得,未取得,,,
+warnings-only,accounting,off,120,40401,28448,0,未取得,37.244,37.196,198516,,,
+final-legacy,legacy,off,120,40401,50771,0,未取得,64.965,64.916,200540,,,
+final-accounting120,accounting,off,120,40401,30675,0,未取得,39.881,39.839,200076,,,
+final-off,finite,off,120,40401,43807,0,未取得,57.049,57.002,200100,,,
+final-reduced,finite,reduced,120,40401,65015,21019113,2.25,75.428,75.258,206372,1E-11,3.504E-11,8.29E-12
+final-finite120,finite,full,120,40401,66188,26848290,未取得,76.166,75.931,206260,,,
+final-accounting,accounting,full,360,40401,151867,77115483,6.878,178.993,178.481,212824,1.002E-11,3.410E-11,1.056E-11
+final-finite,finite,full,360,40401,156300,77903926,6.411,181.22,180.76,213204,1E-11,3.504E-11,1.016E-11
+finite-no-spending,finite,reduced,120,40401,44706,20260748,1.128,未取得,未取得,未取得,1E-11,4.060E-11,9.52E-12
+finite-seed2,finite,reduced,360,40402,122927,60372048,5.279,146.825,146.869,213132,1E-11,3.504E-11,1.016E-11
+finite-720,finite,reduced,720,40401,254003,119096792,11.726,300.493,300.732,212528,9.5E-11,1.6410E-10,1.018E-11
+stress-zero,finite,reduced,120,40401,38382,20700164,1.111,未取得,未取得,未取得,1E-12,5.37E-12,8.92E-12

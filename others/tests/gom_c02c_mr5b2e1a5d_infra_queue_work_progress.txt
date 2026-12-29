@@ -1,0 +1,49 @@
+MR-5b-2e-1a-5d 作業進捗　2026-12-22
+基準main c0bd30c0272ef9951164b93bda13fb7aff6b9703
+仕様 others/specs/gom_phase4c02c_mr5b2e1a5d_infra_queue_spec_2026-12-22.txt
+検証 others/tests/gom_phase4c02c_mr5b2e1a5d_infra_queue_test_2026-12-22.txt
+以下は設計登録時の開始状態。最新状況と結果は末尾参照。
+U0 計画　#102 R1原本と製鉄用途の出荷断面確認
+U1 計画　試験モード、観測、局所試験
+U2 計画　同値、回帰、I2基準照合
+U3 計画　I3/I4、I5実施判断
+U4 計画　条件付きI5、再現、総括
+各単位の対象SHA、実績、未達、再開点を更新。
+
+U0 4fb28e55e7c30dd78ddaa3d9caaf13d2cb2a3031。基準c0bd30cから設計3文書のみ、690d4b4とscripts/data同一。#102 R1の4.3公式版I2（154160303 bytes、c2b47b3593cac23f173b2492cd74ab67cf5d584eedf3921c362c524eba86572b）実在・照合。旧FAIL不使用。
+schema1、master 54073151a0c8e7370d060a405ea25db6dc1115ea89e16abfbd5e52f426dc8eb2、geo a5d48411797cbb954e765ad8d50e1a61421dee33d68eb68caa5b17c0c9c44e55。RE0016/industry:RE0016:IRON/PR053/buyは朝58日、前行book出荷判断57日。前行の注文・保護・口座、当日再進入から再構成し採択照合予定。旧120日をc0bd30c隔離コピーで開始。次U1。
+
+U1 1ba822eからQueueRuleと日内温存集合、試験専用runner初期launch.queueを追加。Godot 4.3.stable.official.77dcf97d8 5d_unit PASS。6/7日、逆向き共通辺、他辺、再開、次地点、価格・予算・保護・同都市別用途2巡等。初回fixtureの型推論と翌日残2を次順位も温存する期待値を修正済。次U2で故障・回帰・原本検算。
+
+U2a 対象933ebae0baa9bb1ffbdd8de5d181534dd1af81a8。旧I2原本再走なし。4.3 headless省略/明示全4方式8更新、5a_transport故障・不正/重複起動拒否、5c_r1整数ID、検算4負例PASS。I2全日監査PASS、135出荷92着、43未着（35待ち、8移動）、最古55・累計待ち最大44、RT07/15/10待ち13/8/7、追越23組8進入、製鉄出荷0。126日丸め同点は出荷順を併用（詳細checks）。旧新120更新、I3/I4を別XDGで並行中。T2は継続記録予定。短期のlabel bytes sha256 digest rng：
+omit 20311689 d0d87f4ca73f315daeb1c07e27a27dae7384b14c1d5c793806c7e2ee3e4d7a89 770ba3e74dedbd5b19678ab07ce234c88010bbe25eb5524d2144116b7cff4a09 197902706
+s2 20311762 d274309eee1b6795a52346952eb2c4f68e81981a405b27b1e69221421b1be0e4 770ba3e74dedbd5b19678ab07ce234c88010bbe25eb5524d2144116b7cff4a09 197902706
+s3 20361015 c0e9b4736bfe81eb931c91350d5f0db4291ac21a782564423c6d590367f90ac3 f9534e22b11a4a5afd8940af82e3a91b6bc2b4f6a25e7542fbac8e5107179739 197902706
+s4 20311745 406449bb81550155afa834cc68af13addb669dad6c82cbf3735606447b1b8a4f 770ba3e74dedbd5b19678ab07ce234c88010bbe25eb5524d2144116b7cff4a09 197902706
+s5 20361023 bc7cea10e57df0632c70a2b69df456a563811d1873f576847e9f504b4217f7af f9534e22b11a4a5afd8940af82e3a91b6bc2b4f6a25e7542fbac8e5107179739 197902706
+
+U3 I3 本体・runner 933ebae、監査a58ba9f。Godot4.3公式、seed40401、Day119→179、終了0、ERRORなし、実時間299.956秒。全行監査PASS。label bytes sha256 digest rngと集計：
+I3 155858994 20b180313962d2d6dedfa77221cd93f9117a6deba23736d62b0a140d9ad707e1 9a9c3189c15417f522d94210e415acd9292dde96a9bf2b9092a6fe284f3bffc4 197902706
+PASS I3 {'sent': 277, 'arrived': 204, 'delayed': 1859, 'pairs_passed': 70, 'pass_entries': 10, 'late_pairs': 48, 'held_edges': 0, 'morning': 58, 'bid': 57, 'iron_sent': 2}
+最終着204に増加する一方で延期1859個日。次I4監査。
+
+U3 I4 本体・runner 933ebae、監査a58ba9f。Godot4.3公式、seed40401、Day119→179、終了0、ERRORなし、実時間294.374秒。全行監査PASS。label bytes sha256 digest rngと集計：
+I4 154184643 f63ce904679437e55b80e388b6aef3c027eaa12c88dd4198be333c0ddb9d901e 47344cd089e84ba78a97cfe26e0c6d10feb8232d8ba902316609167ddd85000c 197902706
+PASS I4 {'sent': 139, 'arrived': 95, 'delayed': 1078, 'pairs_passed': 4, 'pass_entries': 4, 'late_pairs': 0, 'held_edges': 129, 'morning': 58, 'bid': 57, 'iron_sent': 0}
+U3判定：I2/I3/I4監査一致。I3最終着204>92かつI3末累計20日以上待ち35個（最大46日）。I4温存129辺日、閾値以降追越15→0組、実進入5→0件。条件成立につきI5実施。T2継続中。
+
+U2b 旧c0bd30c省略561.994秒、新933ebae明示legacy577.186秒。各120更新完了・終了0・Day239・次乱数197902706、共通列一致、両原本独立監査PASS。
+追加I4温存中の故障注入、計測OFF/軽量の8更新同値PASS。短期の実時間（秒）omit 32.881、s2 33.677、s3 33.512、s4 28.499、s5 33.992、quiet 35.230、light 22.403。旧新T2、quiet/lightのbytes・hash：
+equal old101.jsonl new101.jsonl 120
+old101.jsonl 307754327 253a2d3bb67410c1bf6d7695b660b16a3172d096b62d7e9464453d3f5f3a8542 58beef3c561a8079b2dc3901f9aa7bed466cfb9a3229ec8b936f9a5350d029de
+new101.jsonl 307754388 943ebc428dc77a4df09e345eaf18ee27db271b563761770f8dd04422961d17e2 58beef3c561a8079b2dc3901f9aa7bed466cfb9a3229ec8b936f9a5350d029de
+quiet 20311500 40c18a738f11d2c81d6de3090dc72f2e646d48ed365bcf9c2a10af1120486d81
+light 1027191 22660ac02037b3b3d2c0cc3a87ae397fc073f354a217d5d1bb058d09938281b7
+
+U4 I5 本体・runner 933ebae、監査a58ba9f。Godot4.3公式、seed40401、Day119→179、終了0、ERRORなし、実時間280.611秒。全行監査PASS。label bytes sha256 digest rngと集計：
+I5 156157675 2deb004303e8169e811ff1ce984048cd7cd04e28a32ea38b9e0990c86ffd1e4a 13156f306ff051fddf0bcb7e31318ad60a2d6359e4b1d24038a00a2ff8377bf9 197902706
+PASS I5 {'sent': 284, 'arrived': 203, 'delayed': 1949, 'pairs_passed': 5, 'pass_entries': 3, 'late_pairs': 0, 'held_edges': 128, 'morning': 58, 'bid': 57, 'iron_sent': 2}
+284出荷203着、期末未着81。閾値以降追越0。次U4再生成と総括。
+
+U4 総括　c14e7e2基準。全方式の先頭8更新・全日監査、T2、集計再生成38件一致。I5温存128辺日、7日以上追越0、未着81、未決済561.33G。
+比較総括と再現手順登録。U0～U4完了。丸め時の順位復元制約はchecks参照。正式採用保留、レビュー待ち、mainへ統合しない。

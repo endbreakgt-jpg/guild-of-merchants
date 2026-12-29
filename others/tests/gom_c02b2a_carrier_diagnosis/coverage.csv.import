@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dmciifgl2rnun"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.start.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.end.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.npc.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.city.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.samples.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.remote.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.near.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.any.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.exact.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.exact.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.actual.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.occupied.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.adjacent.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.local.translation"]
+
+source_file="res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.csv"
+dest_files=["res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.start.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.end.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.npc.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.city.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.samples.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.remote.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.near.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.any.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.exact.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.exact.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.actual.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.occupied.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.adjacent.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/coverage.local.translation"]
+
+[params]
+
+compress=true
+delimiter=0

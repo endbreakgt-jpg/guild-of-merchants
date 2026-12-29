@@ -1,0 +1,8 @@
+first,second,days,hashes,next_rng,result
+old120,new120,120,121,1046784844,equal
+A120off,A120on,120,121,1046784844,equal
+B360,B360f,360,361,3775117007,equal
+B360,B720,360,361,,equal
+D360,D720,360,361,,equal
+B720,B1440,720,721,,equal
+PR32/full,S0360,360,,3775117007,same closing hashes

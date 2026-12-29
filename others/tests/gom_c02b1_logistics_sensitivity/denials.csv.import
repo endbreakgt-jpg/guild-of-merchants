@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://b8jslgiw8dpca"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/denials.scope.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/denials.id.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/denials.reason.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/denials.events.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/denials.requested.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/denials.not.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/denials.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/denials.scope.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/denials.id.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/denials.reason.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/denials.events.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/denials.requested.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/denials.not.translation"]
+
+[params]
+
+compress=true
+delimiter=0

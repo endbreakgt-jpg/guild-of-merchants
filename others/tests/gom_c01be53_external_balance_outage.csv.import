@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://c6n7rnk5tbgkt"
+
+[deps]
+
+files=["res://others/tests/gom_c01be53_external_balance_outage.day.translation", "res://others/tests/gom_c01be53_external_balance_outage.day.translation", "res://others/tests/gom_c01be53_external_balance_outage.sea.translation", "res://others/tests/gom_c01be53_external_balance_outage.sea.translation", "res://others/tests/gom_c01be53_external_balance_outage.land.translation", "res://others/tests/gom_c01be53_external_balance_outage.land.translation", "res://others/tests/gom_c01be53_external_balance_outage.sea.translation", "res://others/tests/gom_c01be53_external_balance_outage.sea.translation", "res://others/tests/gom_c01be53_external_balance_outage.land.translation", "res://others/tests/gom_c01be53_external_balance_outage.land.translation", "res://others/tests/gom_c01be53_external_balance_outage.domestic.translation"]
+
+source_file="res://others/tests/gom_c01be53_external_balance_outage.csv"
+dest_files=["res://others/tests/gom_c01be53_external_balance_outage.day.translation", "res://others/tests/gom_c01be53_external_balance_outage.day.translation", "res://others/tests/gom_c01be53_external_balance_outage.sea.translation", "res://others/tests/gom_c01be53_external_balance_outage.sea.translation", "res://others/tests/gom_c01be53_external_balance_outage.land.translation", "res://others/tests/gom_c01be53_external_balance_outage.land.translation", "res://others/tests/gom_c01be53_external_balance_outage.sea.translation", "res://others/tests/gom_c01be53_external_balance_outage.sea.translation", "res://others/tests/gom_c01be53_external_balance_outage.land.translation", "res://others/tests/gom_c01be53_external_balance_outage.land.translation", "res://others/tests/gom_c01be53_external_balance_outage.domestic.translation"]
+
+[params]
+
+compress=true
+delimiter=0

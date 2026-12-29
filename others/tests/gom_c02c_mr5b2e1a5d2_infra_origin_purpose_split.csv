@@ -1,0 +1,13 @@
+mode,lo,hi,bg_sent_commercial,bg_sent_commercial_household,bg_sent_commercial_public,bg_sent_infra,bg_arr_commercial,bg_arr_commercial_household,bg_arr_commercial_public,bg_arr_infra,direct_arr_commercial,direct_arr_commercial_household,direct_arr_commercial_public,direct_arr_infra,relay_arr_commercial,relay_arr_commercial_household,relay_arr_commercial_public,relay_arr_infra,merchant_arr_commercial,merchant_arr_commercial_household,merchant_arr_commercial_public,merchant_arr_infra
+I5,120,139,76,74,2,20,44,43,1,12,45,45,0,37,0,0,0,0,9,9,0,4
+I5,140,159,62,62,0,29,50,50,0,19,49,49,0,31,1,1,0,9,19,19,0,25
+I5,160,179,62,62,0,35,50,50,0,28,40,40,0,73,6,6,0,1,18,18,0,9
+I5,120,179,200,198,2,84,144,143,1,59,134,134,0,141,7,7,0,10,46,46,0,38
+I6,120,139,56,54,2,24,35,34,1,16,47,47,0,37,0,0,0,0,7,7,0,5
+I6,140,159,56,56,0,25,58,57,1,26,63,63,0,26,0,0,0,15,22,22,0,27
+I6,160,179,56,56,0,21,58,58,0,18,42,42,0,49,0,0,0,1,29,29,0,7
+I6,120,179,168,166,2,70,151,149,2,60,152,152,0,112,0,0,0,16,58,58,0,39
+I7,120,139,104,102,2,44,76,75,1,33,43,43,0,35,0,0,0,0,6,6,0,6
+I7,140,159,100,100,0,42,99,98,1,44,50,50,0,37,1,1,0,11,20,20,0,24
+I7,160,179,104,104,0,38,106,106,0,38,46,46,0,66,0,0,0,3,30,30,0,9
+I7,120,179,308,306,2,124,281,279,2,115,139,139,0,138,1,1,0,14,56,56,0,39

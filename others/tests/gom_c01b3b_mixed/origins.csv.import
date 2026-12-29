@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bfg2bb4g1dtjn"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3b_mixed/origins.finance.translation", "res://others/tests/gom_c01b3b_mixed/origins.days.translation", "res://others/tests/gom_c01b3b_mixed/origins.origin.translation", "res://others/tests/gom_c01b3b_mixed/origins.accepted.translation", "res://others/tests/gom_c01b3b_mixed/origins.accepted.translation", "res://others/tests/gom_c01b3b_mixed/origins.first.translation", "res://others/tests/gom_c01b3b_mixed/origins.first.translation", "res://others/tests/gom_c01b3b_mixed/origins.all.translation", "res://others/tests/gom_c01b3b_mixed/origins.delivered.translation", "res://others/tests/gom_c01b3b_mixed/origins.delivered.translation", "res://others/tests/gom_c01b3b_mixed/origins.travel.translation", "res://others/tests/gom_c01b3b_mixed/origins.pending.translation", "res://others/tests/gom_c01b3b_mixed/origins.pending.translation"]
+
+source_file="res://others/tests/gom_c01b3b_mixed/origins.csv"
+dest_files=["res://others/tests/gom_c01b3b_mixed/origins.finance.translation", "res://others/tests/gom_c01b3b_mixed/origins.days.translation", "res://others/tests/gom_c01b3b_mixed/origins.origin.translation", "res://others/tests/gom_c01b3b_mixed/origins.accepted.translation", "res://others/tests/gom_c01b3b_mixed/origins.accepted.translation", "res://others/tests/gom_c01b3b_mixed/origins.first.translation", "res://others/tests/gom_c01b3b_mixed/origins.first.translation", "res://others/tests/gom_c01b3b_mixed/origins.all.translation", "res://others/tests/gom_c01b3b_mixed/origins.delivered.translation", "res://others/tests/gom_c01b3b_mixed/origins.delivered.translation", "res://others/tests/gom_c01b3b_mixed/origins.travel.translation", "res://others/tests/gom_c01b3b_mixed/origins.pending.translation", "res://others/tests/gom_c01b3b_mixed/origins.pending.translation"]
+
+[params]
+
+compress=true
+delimiter=0

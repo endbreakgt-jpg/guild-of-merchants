@@ -1,0 +1,5 @@
+mode,day,ship_day,edge,large,small,wait,ticks,threshold
+I4,132,131,RT12,24,49,2,32,0
+I4,136,135,RT12,24,74,6,32,0
+I4,143,142,RT13,10,125,2,32,0
+I4,145,144,RT12,102,125,4,32,0

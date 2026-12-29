@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bnkfpj3ets47n"
+
+[deps]
+
+files=["res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation"]
+
+source_file="res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.csv"
+dest_files=["res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation", "res://others/tests/gom_c02b1_logistics_sensitivity/city_receipts.city.translation"]
+
+[params]
+
+compress=true
+delimiter=0

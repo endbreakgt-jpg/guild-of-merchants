@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://uxc8uu88ocf0"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3c1_warehouse/cities.deposit.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.quantity.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.unpaid.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.daily.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.decay.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.income.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.refunded.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.closed.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.handoff.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.unpaid.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.capacity.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.max.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.used.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.mean.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.withdraw.translation"]
+
+source_file="res://others/tests/gom_c01b3c1_warehouse/cities.csv"
+dest_files=["res://others/tests/gom_c01b3c1_warehouse/cities.deposit.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.quantity.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.unpaid.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.daily.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.decay.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.income.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.refunded.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.closed.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.handoff.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.unpaid.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.capacity.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.max.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.used.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.mean.translation", "res://others/tests/gom_c01b3c1_warehouse/cities.withdraw.translation"]
+
+[params]
+
+compress=true
+delimiter=0

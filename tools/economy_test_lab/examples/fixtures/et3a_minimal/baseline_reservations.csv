@@ -1,0 +1,3 @@
+event_id,day,action,reservation_id,kind,owner,product,qty,shipment_id,delivery_id
+REV120_1,120,reserve,RES1,buyer_order,B,P1,3,SH1,
+REV121_1,121,release,RES1,buyer_order,B,P1,3,SH1,DL1

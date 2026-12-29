@@ -1,0 +1,50 @@
+5e 進捗 2026-12-27　PR #114 Draft
+作業ブランチ docs/phase4c02c-mr5b2e1a5e-infra-goods-20261227
+基準 main 3862cd91ce48369067bbbf59900754360a3a0241 / 開始head b6ea49c808696e3c881a0110cf178d24a980cd39
+仕様 others/specs/gom_phase4c02c_mr5b2e1a5e_infra_goods_spec_2026-12-27.txt
+検証 others/tests/gom_phase4c02c_mr5b2e1a5e_infra_goods_test_2026-12-27.txt
+
+U0 完了（再利用判定・Lab適用範囲確認）
+- `#113 B`（`/tmp/gom_5d3_runs/B/B.jsonl`, 実走SHA `ca82648`, R1監査 `f87351b`）および `T2 old101`（`/tmp/gom_5d2_runs/t2_120/old101.jsonl`, SHA `7f06935`）の残存・SHA-256一致・ERROR=0を確認、再利用可（`ca82648..3862cd9` の `scripts/`/`data/` 差分空）。`#106 I7` は到着払いのためE8代用不可。
+- `ET-3b c01` は T2 120u・E18 8u 計測差比較に利用可。`ET-2 s4`, `ET-3a`, `ET-3b c02`（到着払い前提）は転用不可。
+- `/usr/bin/time` 未導入のため `peak_rss_kb` は `null`（記録済）、日次非消費RNGは Godot 4.3 制約により `未実施`。
+
+U1 完了（実装・局所T1検証・新規経済走行0・更新0）
+- 実装: `data/economy_v1/mr/infra_goods_18.csv`（SHA-256 `f5c877f0d32aaf670cefd294c5fed5c30a728b1b39ee1c0f1a5a1f97078ae1d9`）、`scripts/mr5b_infra_config.gd`, `scripts/mr4_sandbox.gd`, `scripts/mr4_trade.gd`。`mr5b_infra*.gd`（queue/infra）・`infra_goods.csv`・Lab本体は無変更。
+- T1結果（全件 ERROR/Assertion/SCRIPT ERROR 0）:
+  - スタイル検査 PASS（タブ0・三項0）
+  - `5e_unit`（フラグ14拒否、CSV13異常、追加10品 E8除外/E18出荷、対象外一般品5品除外、競合・別産地・PR073最大サイズ・封鎖凍結/再開・7日温存・多辺中継・出荷時決済）PASS
+  - 起動拒否10例 PASS
+  - 実シーン12日故障注入 `E8`（`extra_seen=0`）・`E18`（`extra_seen=6`）PASS
+  - 独立Python検算 `--self-test`（正常+6故障+`python -O`拒否）・`E8_t1`・`E18_t1` PASS
+  - 既存 `5d-3`/`5d-2` 回帰4件（`5d3_unit`, `5d3_fault dispatch`, `5d2_unit`, `5d2_fault i7`）PASS
+- 詳細・再現手順: `gom_c02c_mr5b2e1a5e_infra_goods_u1_checks.txt` / `_reproduce.txt`。
+
+U2 完了（独立検算強化・T2 120u・E18 計測差/light 8u）
+- 承認予算: 案1 新規4走・196更新 / 実績: 新規4走・196更新（超過0・異常停止0）。
+- `gom_c02c_mr5b2e1a5e_infra_goods_check.py`: `origin_ticks`/`blocked_edges` 必須台帳厳格検査（欠落/null/出荷キー欠落拒否）・`5d-3 R1` 60日連続性検査を追加。`--self-test` PASS（14異常検出）、`#113 B` 事前60日監査 PASS。
+- `T2 new_omitted`（1/4, 120u）: `old101` と全122行一致（`digest=58beef3c...`, `rng=197902706`, `err=0`）。`ET-3b c01`: `OK:9, NG:0, 未実施:1(c01:daily_rng), 対象外:2, first_diff:null`。
+- `E18_quiet`（3/4, 8u）・`E18_light`（4/4, 8u）: `5e PARITY PASS prefix=8 E18[0..8] == E18_quiet == E18_light (rng=197902706)`。
+
+U3 完了（E8 `#113 B` 再利用 vs E18 60u・独立監査・再現性・推奨）
+- `E18`（2/4, 60u, `b2fa829`）: `pass_day=179`, `err=0`, `wall_ms=480094`, `157,282,668 B`。双方58勘定・物理在庫・`receipts`・`origin_ticks`・`94,700.0G`・対象集合 すべて PASS。全7出力ファイル `repeat.sha` SHA-256 完全一致。
+- 主結果: 出荷 `432→519 (+20.1%)`、旧8品 `432→330 (-102 / -23.6%)`、追加10品 `0→189`（`PR008:56, PR083:45, PR006:43` で76.2%）。`RE0010` 3辺等で直接枠圧迫（`75→19`）。全体 `fill_pct` `67.99%→69.82% (+1.82pt)`、`coal_only_days` `29→6`、一方5都市悪化（最大 `-10.46pt`）、`positive_opp_days` `81→65`、`npc_cash_change` `+366.97G→+316.93G`、`wall_ms` `+1.3%`、`log_us` p50 `+14.2%`、`candidates` p50 `+63.1%`。
+- 推奨: 対象絞り込み または 8品維持＋枠配分検討（全18品一括採用は非推奨）。
+- 詳細: `gom_c02c_mr5b2e1a5e_infra_goods_summary.txt` / `_reproduce.txt`。
+
+R1 完了（最終レビュー R1 指摘3件再検算・追加Godot起動0・新規経済更新0）
+- 対象SHA: `dfd0d2aab44b18a583008472fed1e29030bf3103`（`scripts/`・`data/`・Lab本体無変更）
+- R1-1: 旧 `direct_contention_days` を `contention_candidate_days`（`74`）へ改称し、E18 フルリプレイから `confirmed_same_day_direct_days=74`・`size4_preempt_prefilter_days=36`・`e10_active_no_old8_cap_loss_days=557`・`old8_cap_blocked_no_e10_today_days=923` へ厳密分離（`*_contention.csv`）。
+- R1-2: `RE0016:IRON:1` を再検算（`*_iron_constraint.csv` 追加）し、前回の `TIN` 由来記述を撤回・訂正。`IRON` 実生産は `6.50 → 5.17 (-20.5%)`、無制約 `20→16日`、鉄鉱石単独 `9→30日`、両方 `2→8日`、木炭単独 `29→6日`（民間 `PR052` 中継 `5→0`・直接 `2→1` の消失による鉄鉱石制約化が主因、木炭到着も `5→4` 減）。`TIN` との直接因果は未立証（推測扱い）と明記。
+- R1-3: `5d-2` 準拠の候補順位・二巡配分・中継含む消費枠（E8 `35,536+65,296t`, E18 `40,992+82,592t`）・既実体化キー単調性（E8 `157`, E18 `218`）・`added`/`overflow`/封鎖時凍結の独立検算を実装・E8/E18 全60日 PASS。`--self-test` PASS（20故障＋封鎖凍結/同日競合/二巡配分）。全8出力ファイル `r1_repeat.sha` SHA-256 完全一致。
+- 実データ上の未実施明記: 実データ封鎖時凍結（自然走行中0日、回帰試験で確認済）、`c01:daily_rng`（Godot 4.3 制約）、`peak_rss_kb`（`/usr/bin/time` 未導入）。
+
+R2 完了（最終再レビュー R2 指摘2件修正・追加Godot起動0・新規経済更新0）
+- 対象SHA: `111c57dd12e3eb7b89076235c728004d4b9fc127`（`scripts/`・`data/`・Lab本体無変更）
+- R2-1: `classify_prefilter_preemption()` を追加し、1個あたり必要枠（`e10_req`, `old8_req`）・当日残高（`post_bal`）から厳密分類。`RT22|RE0022 Day122`（`PR008:80t` 対 `PR001:128t`, `post_bal=84`）を `size4_preempt_prefilter_days`（`36→35`）から **`other_smaller_preempt_prefilter_days=1`** へ分離（`e10_active_old8_prefilter_other_days=0`、排他計 `74+35+1+0+557=667`）。当日事前除外と翌日以降の因果を区別するため単一ステップ反実仮想列 `carryover_nextday_old8_blocked_days=36` を別列化（`RT22|RE0022 Day122→123` では `PR001` 自体は未到達、`PR003/PR022/PR042:80t` が翌日枠不足）。複数個出荷の単価記録（`e10_ship_unit_reqs`）含む回帰試験を追加。
+- R2-2: `_strict_nonneg_int()` を追加し、`verify_origin_ticks_ledger()` および `audit_goods_trace(..., check_ticks=True)` の `prev`/`added`/`overflow`/`used`/`closing` を整数変換前に厳密検証。非整数・文字列・bool・負数・非有限値（`NaN`/`Inf`/`-Inf`）・`None`・精度超過float（`1e20`）を拒否し、正常な整数相当の有限数値は `int` 正規化して既存原本形式（E8 `36,245`/E18 `49,240` 全件 `int`）と整合。60件の R2-2 数値型故障回帰試験を追加。
+- `--self-test`: PASS（20基本故障＋60件 R2-2 故障＋R2-1 分類/複数個単価）。既存原本再監査 PASS（E8/E18 全60日）。全8出力ファイル `r2_repeat.sha` SHA-256 完全一致。
+
+停止点（最終再レビュー待ち）
+- 原本保全（Git外）: `/tmp/gom_5d2_runs/`（1.3G）・`/tmp/gom_5d3_runs/`（464M）・`/tmp/gom_5e_runs/`（465M）。
+- 保留: 正式採用・既定値切替・5f・T3/T4・mainマージ。PR #114 Draft 維持。

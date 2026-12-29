@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://lxjomfum0cc0"
+
+[deps]
+
+files=["res://data/external_markets.name.translation", "res://data/external_markets.border.translation", "res://data/external_markets.enabled.translation", "res://data/external_markets.note.translation"]
+
+source_file="res://data/external_markets.csv"
+dest_files=["res://data/external_markets.name.translation", "res://data/external_markets.border.translation", "res://data/external_markets.enabled.translation", "res://data/external_markets.note.translation"]
+
+[params]
+
+compress=true
+delimiter=0

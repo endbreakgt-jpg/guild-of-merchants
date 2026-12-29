@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://nvjtuv7ih7iv"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2b_carrier_search/world_timeseries.bucket.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.first.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.last.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.boundary.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.boundary.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.external.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.external.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.opening.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.ending.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.lowest.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.private.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.escrow.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.storage.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.private.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.change.translation"]
+
+source_file="res://others/tests/gom_c02b2b_carrier_search/world_timeseries.csv"
+dest_files=["res://others/tests/gom_c02b2b_carrier_search/world_timeseries.bucket.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.first.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.last.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.boundary.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.boundary.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.external.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.external.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.opening.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.ending.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.lowest.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.private.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.escrow.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.storage.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.private.translation", "res://others/tests/gom_c02b2b_carrier_search/world_timeseries.change.translation"]
+
+[params]
+
+compress=true
+delimiter=0

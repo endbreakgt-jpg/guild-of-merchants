@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://bsu28lcpyv7kp"
+
+[deps]
+
+files=["res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.day.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.npc.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.city.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.blocked.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.destination.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.units.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.score.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.empty.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.chosen.translation"]
+
+source_file="res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.csv"
+dest_files=["res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.day.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.npc.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.city.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.blocked.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.destination.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.units.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.score.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.empty.translation", "res://others/tests/gom_c02b2a_carrier_diagnosis/occupied.chosen.translation"]
+
+[params]
+
+compress=true
+delimiter=0

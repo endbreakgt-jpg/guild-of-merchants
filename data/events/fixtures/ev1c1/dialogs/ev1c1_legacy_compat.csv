@@ -1,0 +1,5 @@
+id,seq,speaker,text,portrait
+evt_c1_leg_lbl,10,,旧5列側の話に耳を傾ける,
+evt_c1_leg_intro,10,案内人,（同一カタログ内の旧5列CSV行：通常の単一立ち絵で表示されます）,res://ui/portraits/guide.png
+evt_c1_leg_intro,20,,（旧5列CSVの2行目：portrait空欄で立ち絵が消去されます）,
+evt_c1_leg_res,10,案内人,旧5列CSVのイベントも9列カタログ内で共存して完了しました。,res://ui/portraits/guide.png

@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://dsw3cni011fwc"
+
+[deps]
+
+files=["res://others/tests/gom_c01b3ar2_purchase/orders_product.finance.translation", "res://others/tests/gom_c01b3ar2_purchase/orders_product.days.translation", "res://others/tests/gom_c01b3ar2_purchase/orders_product.product.translation", "res://others/tests/gom_c01b3ar2_purchase/orders_product.sell.translation", "res://others/tests/gom_c01b3ar2_purchase/orders_product.sell.translation", "res://others/tests/gom_c01b3ar2_purchase/orders_product.sell.translation", "res://others/tests/gom_c01b3ar2_purchase/orders_product.buy.translation", "res://others/tests/gom_c01b3ar2_purchase/orders_product.buy.translation", "res://others/tests/gom_c01b3ar2_purchase/orders_product.buy.translation"]
+
+source_file="res://others/tests/gom_c01b3ar2_purchase/orders_product.csv"
+dest_files=["res://others/tests/gom_c01b3ar2_purchase/orders_product.finance.translation", "res://others/tests/gom_c01b3ar2_purchase/orders_product.days.translation", "res://others/tests/gom_c01b3ar2_purchase/orders_product.product.translation", "res://others/tests/gom_c01b3ar2_purchase/orders_product.sell.translation", "res://others/tests/gom_c01b3ar2_purchase/orders_product.sell.translation", "res://others/tests/gom_c01b3ar2_purchase/orders_product.sell.translation", "res://others/tests/gom_c01b3ar2_purchase/orders_product.buy.translation", "res://others/tests/gom_c01b3ar2_purchase/orders_product.buy.translation", "res://others/tests/gom_c01b3ar2_purchase/orders_product.buy.translation"]
+
+[params]
+
+compress=true
+delimiter=0

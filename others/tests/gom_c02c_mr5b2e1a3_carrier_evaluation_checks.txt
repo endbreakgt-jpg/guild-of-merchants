@@ -1,0 +1,26 @@
+R0 走行元2d58547、監査badfc88、Godot4.3、Day119→179 60更新、seed40401
+R0.jsonl OK {'complete': True, 'day': 179, 'rng': 197902706} events {'accept': 2, 'deposit': 2, 'pickup': 2, 'arrive': 3, 'depart': 3, 'deliver': 2} median/max us 4963823.0 8221321
+PASS 152591025 3f162e2d579ca7a497a7b6596dbcfad70727ff13d6d05bb901ca37c1dc62d9eb
+real	0m6.834s
+autonomy PASS 179
+R2 走行元2d58547、監査badfc88、Godot4.3、Day119→179 60更新、seed40401
+R2.jsonl OK {'complete': True, 'day': 179, 'rng': 197902706} events {'accept': 4, 'arrive': 3, 'depart': 3, 'deposit': 3, 'pickup': 3, 'deliver': 3, 'empty_arrive': 1} median/max us 4795420.5 8004873
+PASS 152750566 b520abf79b1bf7d8daa27cf5308c7c398a32331137230ac7bb9242ce1250965d
+real	0m10.193s
+autonomy PASS 179
+R1 走行元2d58547、監査badfc88、Godot4.3、Day119→179 60更新、seed40401
+R1.jsonl OK {'complete': True, 'day': 179, 'rng': 197902706} events {'accept': 3, 'arrive': 8, 'empty_arrive': 1, 'depart': 8, 'deposit': 3, 'pickup': 3, 'deliver': 3} median/max us 5200873.5 10018384
+PASS 153050676 0cfbe0d60ac3e216981f15e70fdd7f8cc2b33f6f81f6cda56a88d50ee599881b
+real	0m6.458s
+autonomy PASS 179
+R3 走行元2d58547、監査badfc88、Godot4.3、Day119→179 60更新、seed40401
+R3.jsonl OK {'complete': True, 'day': 179, 'rng': 197902706} events {'accept': 6, 'deposit': 6, 'pickup': 6, 'deliver': 6, 'empty_arrive': 7, 'empty_depart': 5, 'rent': 5, 'arrive': 8, 'depart': 8} median/max us 4975131.5 7555580
+PASS 154125998 48d46bca02033c20c072a3fbabde786adee68597e6a1d5a115f9f05ff1215e10
+real	0m6.115s
+autonomy PASS 179
+
+U0 OK　#95原本なし、日次列不足でR0のみ1回復元。#95 baseline.pyの全1440キー、820充足、496/104/17/3、不足620量・最安品費用を突合。cases希望/不足と固定104照合。#94 balanceの純生産6品合計を4区間で照合。#96 T2は同一ゲームコードに限定して再利用。旧生原本との全JSON一致は未確認。
+U1 OK　test.py、希望ゼロ、境界50%、8日連続の窓分割、加重、同日着発/期末、商機途切れ、打切り分母、欠落・重複・過量拒否。初回reportで商機と不足のlongest重複エラー、列を分離し同じ原本で再集計。全importは異常終了、分離headless各ログERRORなし。Windows画面・T3/T4未実施。
+U2～U4 OK　4本ともexit0、初期＋60行＋footer、#96短期非時間列、R2/R3配置47候補、人数・商圏・訪問・資金・seed・モード・指紋一致。#96 check/transport経由で各日94,700G、58残高、確保金、物量・予約、倉庫、貨物、ETA、受注採算照合。許容差は既存eq絶対差1e-7未満。各360担当日、1440都市日、4分類件数・未充足差の恒等式一致。追加のゲーム内観測なし。走行時間R0～3各327.434/354.939/324.744/321.541秒。peak RSS未取得。
+U4 集計67a1d10＋生産559f1fb。各原本からextractを2回実行し一致。期間・日次・商品別と通算の加算可能列を検算、9表を再作成しcmp一致。ゲートはa679e4c。生ログは非登録。
+4条件のCSV作成はreport 0.312秒＋production 9.999秒、再作成0.269秒＋8.907秒。各走行の実行スクリプトは同一版。独立する条件の完了順はR0、R2、R1、R3で、R1/R2を同時走行し完了順に保存。U1集計開発中に独立した走行を開始、処理の変更なし。

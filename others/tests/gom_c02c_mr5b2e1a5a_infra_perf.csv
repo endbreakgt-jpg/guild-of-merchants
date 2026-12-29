@@ -1,0 +1,4 @@
+mode,updates,us_p50,us_p95,us_max,logistics_us_p50,logistics_us_p95,logistics_us_max,sent,arrived,seller,fare,delayed,resumed,peak_pending,peak_open_contracts,peak_waiting,peak_max_wait,peak_max_age,peak_candidates,peak_rebuilds
+legacy,8,5044703.5,8754801,8754801,353.5,484928,484928,5,5,119.3892373507628,0,0,0,2,2,0,0,1,17,
+adjacent8,8,5518424.0,6772184,6772184,327.0,480529,480529,3,3,22,0,0,0,1,1,0,0,1,8,
+infra8,8,3811479.5,4613506,4613506,288133.0,605471,605471,21,8,67,5.027602559193029,9,10,15,15,9,2,4,136,1

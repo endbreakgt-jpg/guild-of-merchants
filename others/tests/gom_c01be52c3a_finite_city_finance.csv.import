@@ -1,0 +1,17 @@
+[remap]
+
+importer="csv_translation"
+type="Translation"
+uid="uid://drafg5uxqnihy"
+
+[deps]
+
+files=["res://others/tests/gom_c01be52c3a_finite_city_finance.profile.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.days.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.finance.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.seed.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.city.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.initial.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.minimum.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.final.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.diagnostic.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.days.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.first.translation"]
+
+source_file="res://others/tests/gom_c01be52c3a_finite_city_finance.csv"
+dest_files=["res://others/tests/gom_c01be52c3a_finite_city_finance.profile.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.days.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.finance.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.seed.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.city.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.initial.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.minimum.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.final.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.diagnostic.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.days.translation", "res://others/tests/gom_c01be52c3a_finite_city_finance.first.translation"]
+
+[params]
+
+compress=true
+delimiter=0

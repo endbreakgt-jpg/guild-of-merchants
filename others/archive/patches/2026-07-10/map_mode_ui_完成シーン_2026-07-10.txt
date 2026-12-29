@@ -1,0 +1,170 @@
+[gd_scene format=3]
+
+[node name="MapModeUI" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+mouse_filter = 1
+
+[node name="RootMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="RootVBox" type="VBoxContainer" parent="RootMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="MapHeader" type="PanelContainer" parent="RootMargin/RootVBox"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+
+[node name="HeaderMargin" type="MarginContainer" parent="RootMargin/RootVBox/MapHeader"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 6
+
+[node name="HeaderRow" type="HBoxContainer" parent="RootMargin/RootVBox/MapHeader/HeaderMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="BackBtn" type="Button" parent="RootMargin/RootVBox/MapHeader/HeaderMargin/HeaderRow"]
+custom_minimum_size = Vector2(88, 32)
+layout_mode = 2
+text = "戻る"
+
+[node name="TitleLabel" type="Label" parent="RootMargin/RootVBox/MapHeader/HeaderMargin/HeaderRow"]
+layout_mode = 2
+text = "世界地図"
+
+[node name="Spacer" type="Control" parent="RootMargin/RootVBox/MapHeader/HeaderMargin/HeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+mouse_filter = 2
+
+[node name="StateLabel" type="Label" parent="RootMargin/RootVBox/MapHeader/HeaderMargin/HeaderRow"]
+custom_minimum_size = Vector2(160, 0)
+layout_mode = 2
+text = "地図閲覧"
+horizontal_alignment = 2
+
+[node name="CloseBtn" type="Button" parent="RootMargin/RootVBox/MapHeader/HeaderMargin/HeaderRow"]
+custom_minimum_size = Vector2(88, 32)
+layout_mode = 2
+text = "都市へ戻る"
+
+[node name="MainArea" type="HBoxContainer" parent="RootMargin/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="LeftPanel" type="PanelContainer" parent="RootMargin/RootVBox/MainArea"]
+custom_minimum_size = Vector2(360, 0)
+layout_mode = 2
+
+[node name="LeftMargin" type="MarginContainer" parent="RootMargin/RootVBox/MainArea/LeftPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 12
+
+[node name="LeftVBox" type="VBoxContainer" parent="RootMargin/RootVBox/MainArea/LeftPanel/LeftMargin"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="StateTitle" type="Label" parent="RootMargin/RootVBox/MainArea/LeftPanel/LeftMargin/LeftVBox"]
+layout_mode = 2
+text = "地図"
+
+[node name="StateScroll" type="ScrollContainer" parent="RootMargin/RootVBox/MainArea/LeftPanel/LeftMargin/LeftVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="StateBody" type="VBoxContainer" parent="RootMargin/RootVBox/MainArea/LeftPanel/LeftMargin/LeftVBox/StateScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="MapColumn" type="VBoxContainer" parent="RootMargin/RootVBox/MainArea"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="MapFrame" type="PanelContainer" parent="RootMargin/RootVBox/MainArea/MapColumn"]
+custom_minimum_size = Vector2(600, 360)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="MapHost" type="Control" parent="RootMargin/RootVBox/MainArea/MapColumn/MapFrame"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+clip_contents = true
+mouse_filter = 1
+
+[node name="RightPanel" type="PanelContainer" parent="RootMargin/RootVBox/MainArea"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+
+[node name="RightMargin" type="MarginContainer" parent="RootMargin/RootVBox/MainArea/RightPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10
+
+[node name="RightVBox" type="VBoxContainer" parent="RootMargin/RootVBox/MainArea/RightPanel/RightMargin"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 6
+
+[node name="CityListTitle" type="Label" parent="RootMargin/RootVBox/MainArea/RightPanel/RightMargin/RightVBox"]
+layout_mode = 2
+text = "都市一覧"
+
+[node name="CityListScroll" type="ScrollContainer" parent="RootMargin/RootVBox/MainArea/RightPanel/RightMargin/RightVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="CityListBody" type="VBoxContainer" parent="RootMargin/RootVBox/MainArea/RightPanel/RightMargin/RightVBox/CityListScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
+
+[node name="FooterPanel" type="PanelContainer" parent="RootMargin/RootVBox"]
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+
+[node name="FooterMargin" type="MarginContainer" parent="RootMargin/RootVBox/FooterPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 6
+
+[node name="HintLabel" type="Label" parent="RootMargin/RootVBox/FooterPanel/FooterMargin"]
+layout_mode = 2
+text = "都市を選択してください。ホイールで拡大・縮小できます。"
+text_overrun_behavior = 3

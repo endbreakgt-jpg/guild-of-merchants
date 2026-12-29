@@ -1,0 +1,14 @@
+order_mode,finance_mode,days,jobs,movements
+mixed_v1,finite,120,1,107
+mixed_v1,finite,120,2,17
+mixed_v1,finite,120,3,7
+mixed_v1,finite,120,4,2
+mixed_v1,finite,360,1,400
+mixed_v1,finite,360,2,90
+mixed_v1,finite,360,3,36
+mixed_v1,finite,360,4,9
+mixed_v1,finite,360,5,3
+mixed_v1,accounting,120,1,103
+mixed_v1,accounting,120,2,20
+mixed_v1,accounting,120,3,7
+mixed_v1,accounting,120,4,1

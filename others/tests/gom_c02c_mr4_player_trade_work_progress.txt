@@ -1,0 +1,27 @@
+MR-4 通常売買・移動・早期試遊 / 2026-12-13
+基準 66ef355c51f2326dc0b63e65781659a6726f2add
+ブランチ docs/phase4c02c-mr4-player-trade-20261213
+仕様 others/specs/gom_phase4c02c_mr4_player_trade_spec_2026-12-13.txt
+検証 others/tests/gom_phase4c02c_mr4_player_trade_test_2026-12-13.txt
+設計承認済。起票時点は文書のみ。PR番号/headはPR参照。
+【起票時の予定。実績は下記U0以降を参照】
+U0 設計側の主要関数確認済、全入口監査未着手。U1原子的売買、U2同日再評価・性能、U3日次・移動、U4 UI・情報、U5試験・試遊: 未着手。
+T1 A01〜05、B00、T2 B01〜03: 未実施。T3/T4・NPC・契約・通常保存・品質・Windows実機対象外。
+次: U0→U1、Godot4.3局所fixture先行。各作業単位/条件の完了SHA、実測、原本hash、再現、残課題、次の再開点をコミット。既存原本を再利用。レビュー・ユーザーマージ後MR5。
+U0 f7d8c87 境界監査・MR3a full/off/B01/B02原本SHA照合OK。次U1。
+U1 Godot4.3 2.47秒225312KiB。専用起動、旧checkpoint/通常保存拒否、数量異常、仕入候補と実状態不変OK。決済はU2の再評価成立まで拒否。
+U2 6cb46ee基盤に日初L/W凍結、MR3a投影と残上限制御を接続。4.88秒225364KiB。単一/全24都市で注文・提示・外販・候補一致、故障/再実行拒否、残と資金OK。次U3。
+U3 Godot4.3 5.73秒255740KiB。30路双方向3積載、特権重複0.9、stale/二重出発拒否、到着・資金確認。日次監査は任意。次U4。
+U4 専用scene、D3a MAP/売買操作継承、用途別表示・7日遅延週報。Godot headless 6.29秒442972KiB、選択/容量/移動準備/戻る/訪問・初報未着OK。期限は観測14日で失効。次U5。
+U5 A01 4b0a698 MR3a互換probe旧ログ同一7.29秒207896KiB、D3a起動2.02秒443824KiB OK。legacy既存Worldmap大小文字と終了警告は基準とdiffなし。schema6全状態はB00で検算。
+A02 4b0a698 + supply A02 14.61秒442972KiB 未登録PR015成功時のみ登録、履歴1日・同市卸・公共gross不足拒否/税還付・UI売却OK。A03初回は生活用穀粉5→5、産業優先を別検証。
+A03 supply A03 30.72秒442976KiB。実8日局所/全都市一致、パン10→7、小麦12→9、製パン用穀粉16→14、パン7→5、翌日製粉0→0.98。故障時停止OK。
+A04 e8e4d0d/4b0a698 cases確認。両方向180通り・出発1回課金・移動中拒否・同日再出発見積・特権OK。
+A05 4b0a698 cases＋supplyでMAP/数量/用途卸/訪問とDay127週報7日差OK。Windows未実施。
+B00 digest比較用probeと検算コード。MR4保存は引き続き禁止。
+B00 fa575d42 Day119〜127 digest/RNG197902706両原本一致 各日24都市2160仮想日。full19.89秒328240KiB/日平均2.019秒、off14.27秒264868KiB/1.398秒。各862B SHA256 35ba8548ef405e63fb5944bbbf5e03855696053878caa53f732e9fc992a52649 / c59614d275f0bfd1c186697fc2084d492e9a35be932c4046c023785060973c93。A/B runner構文OK。次B01。
+B01 72615cdc D3a floor_v1 120 play core quiet、MR3a原本902feea7と初期・日次core/land・期末・次乱数197902706一致。verify OK。110.72秒444428KiB 6032662B bdc3d42361a5c597c0c57bf33ec5a8286b3ed2efcb917f53186313bd94c62885。
+A01追補 MR4 ownerのみ旧情報料・維持費・噂・護衛・重要品付与等を遮断。cases再検6.43秒443044KiB OK。旧モード分岐不変。次B02。
+B02 A d32bcbd7011fc07ab295a9bbf03ffbdebce7f02f Day119→239 seed40401 全行検算OK、次RNG197902706。252.06秒308732KiB、検算0.82秒。35180288B SHA256 1813dc4fdb129031bee8a6faf2c79bf825bf3719a8015d5b9ad94bc2a86b0e4a。現金742.885382G残貨0。次B03。
+B03 B d3173252bc23dacdcc1bae836507120604f75ea9 Day119→239 seed40401 全行検算OK、次RNG197902706。249.75秒308476KiB、検算0.77秒。35160702B SHA256 1ab20194975abbd0dc2dfda6d8cbee6a68bcc65dde606ff41d859ac1ba480686。現金720.803486G残貨0。次U5集計・引継。
+U5 MR3a B02再利用・A/B事後集計OK。起動・再現・結果・引継・索引更新。実行後は検算・文書類のみ。レビュー・ユーザーマージ待ち、次MR5。
