@@ -1,0 +1,26 @@
+2026-12-29 紙・錫器の交易価値追加診断　U0〜U3完了（Draftレビュー待ち）。
+作業ブランチ docs/phase4c02c-paper-pewter-20261229
+開始SHA b1b20f29524bb17ae769377d72b7155fbf91d796
+参照 #121 R1 9e91f948c27458783f82460563c8acd43b02542a（別作業ツリー読取専用）
+仕様 others/specs/gom_phase4c02c_paper_pewter_spec_2026-12-29.txt
+検証票 others/tests/gom_phase4c02c_paper_pewter_test_2026-12-29.txt
+
+【完了単位】
+- U0 原本照合: 完了（SHA256SUMS 全6件OK、seed=40401、final_rng=197902706、Lab適合確認済み）
+- U1 診断実装と局所試験: 完了（--self-test PASS、python3 -O 拒否 PASS）
+- U2 赤字便・分岐・感度・原料連鎖検算: 完了（#121 R1 全8組アンカー完全一致、scenarios=56行・rep_trips=28行・chain=12行）
+- U3 再現性・報告: 完了（2回実行26s/23s 全3 CSV SHA-256完全一致、ALL_CSV_REPRO_IDENTICAL=OK）
+
+【制約順守】
+- Godot版確認・起動・新規経済更新: すべて0。
+- 本体・マスター・Lab・既存監査・仕様/検証票未変更。
+
+【再開点】
+- PR #122 を Draft 維持でレビュー依頼済み。main マージは制作責任者判断待ち。
+
+【レビューR1対応（完了）】
+- 対象SHA: 74cf2f524e619f86b40fcba04b2ebabbbf4bd30f
+- R1-1: has_path と feasible を分離し、資金不足等で取引不成立でも経路存在を正しく計上。
+- R1-2: 仮想分岐数量の民間/公的財布の合算を廃止して個別検証へ修正し、不足セルフテスト一式を追加。
+- 検証: --self-test PASS、python3 -O 拒否 PASS、#121 R1 全8組アンカー一致、全3 CSV 2回実行一致かつ 74cf2f5 とバイト同一。
+- Godot起動・版確認・経済更新 0。Draft維持・main未マージ。

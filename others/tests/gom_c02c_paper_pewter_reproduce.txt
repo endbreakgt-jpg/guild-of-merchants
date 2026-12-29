@@ -1,0 +1,61 @@
+======================================================================
+PR #122 紙・錫器の交易価値追加診断　再現手順・成果物指紋
+2026-12-29 / ブランチ: docs/phase4c02c-paper-pewter-20261229
+======================================================================
+
+1. 前提・環境
+----------------------------------------------------------------------
+- 作業ツリー: /tmp/gom_pr122_work（開始SHA: b1b20f29524bb17ae769377d72b7155fbf91d796）
+- #121 R1 固定参照（読取専用・別ツリー）:
+  /tmp/gom_pr121_work/others/tests（SHA: 9e91f948c27458783f82460563c8acd43b02542a）
+- 使用原本（Git外・読取専用）: /tmp/gom_5f2_handoff/extracted/
+  - F1/F1.jsonl: 157,227,500 B / 7fa08d7f231b0ec0d374236ffd423d8e10904fd3c21ca57d807896b30f056897
+  - F1/F1.log:         1,169 B / b2f7fd7860c6fef91bbbb86f8577e2c47bb4c8c9b3d08291222d14321acb3539
+  - F2/F2.jsonl: 160,825,964 B / 1ca6c4bfa33015b144a38b712ae110c3961ff2c1e709b91162b5f7f68b0dc5d0
+  - F2/F2.log:         1,169 B / 669ab5229268ab67dcf7c1c79dd6eb47f40dcb5a12fae3c789268f1bfaca7ee2
+- Godot 起動・版確認・経済更新: 0回（Python 3 標準ライブラリのみ）
+
+2. 実行コマンド
+----------------------------------------------------------------------
+# U1 自己診断 & -O 拒否確認
+python3 -B others/tests/gom_c02c_paper_pewter_check.py --self-test --ref121 /tmp/gom_pr121_work/others/tests
+# -> PR122 PAPER-PEWTER CHECK SELF-TEST PASS (ticket-ex-3.5/0/+3.5/be15, loss-only-preserved, cash-infeas, wallet-reject, both-vs-bid-scale, size-tax, chain-24/6/0/27)
+
+python3 -O others/tests/gom_c02c_paper_pewter_check.py --self-test --ref121 /tmp/gom_pr121_work/others/tests
+# -> exit code 1（拒否確認済み）
+
+# U2 全集計（1回目 / 2回目）
+python3 -B others/tests/gom_c02c_paper_pewter_check.py \
+  --run /tmp/gom_5f2_handoff/extracted others/tests \
+  --ref121 /tmp/gom_pr121_work/others/tests
+# -> RUN1_SECONDS=26, exit 0
+
+python3 -B others/tests/gom_c02c_paper_pewter_check.py \
+  --run /tmp/gom_5f2_handoff/extracted /tmp/gom_pr122_repro2 \
+  --ref121 /tmp/gom_pr121_work/others/tests
+# -> RUN2_SECONDS=23, exit 0
+
+3. 生成CSVの2回実行 SHA-256 一致確認（ALL_CSV_REPRO_IDENTICAL=OK）
+----------------------------------------------------------------------
+- gom_c02c_paper_pewter_chain.csv
+   1,027 B / 6bb3eedd257ff9656d7b07467090006495f0ac035f090ac5c8bd4e41e077411d (12行)
+- gom_c02c_paper_pewter_rep_trips.csv
+   9,365 B / b95b5c2a6b941e7d4580d14d1a643eeb2c9d61e3cb46d5f76b0402fa762bb0b5 (28行)
+- gom_c02c_paper_pewter_scenarios.csv
+   7,900 B / 977f37595b3e57fb927ffdbaa5794a78996a54fabb2fa489e255acbfbc009f64 (56行)
+
+4. #121 R1 照合アンカー
+----------------------------------------------------------------------
+- F1/F2 pilton_7 PR065/PR021: (0, 0, 0, 0, 0) 完全一致
+- F1/F2 all_24 PR065: (168, 42, 0, 0, 0) 完全一致
+- F1/F2 all_24 PR021: (60, 60, 0, 0, 0) 完全一致
+- 連鎖原料差額: 書籍 24/15/6/0G, 錫器 27/42G（完全一致）
+- AI使用量: 実行環境から直接取得不能のため未取得。
+
+5. レビューR1再実行結果（対象SHA: 74cf2f524e619f86b40fcba04b2ebabbbf4bd30f）
+----------------------------------------------------------------------
+- --self-test:
+  PR122 PAPER-PEWTER CHECK SELF-TEST PASS (ticket-ex, loss-only, R1-1-has_path, q_max!=q_best, shared-wallet, cap/closed/empty-ret, wallet-sep-uncon, arr-partial/vanish/oor, both-vs-bid-scale, size-tax, chain-24/6/0/27)
+- python3 -O 拒否: exit code 1（確認済み）
+- RUN1_SECONDS=31 / RUN2_SECONDS=21
+- 全3 CSV SHA-256: 74cf2f5 と完全同一（IDENTICAL_TO_74cf2f5 / ALL_CSV_REPRO_IDENTICAL=OK）
