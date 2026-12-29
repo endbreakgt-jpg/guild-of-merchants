@@ -1,0 +1,6 @@
+2026-12-29 交易価値の診断　設計承認済み。U0～U3未着手。
+作業ブランチ docs/phase4c02c-trade-value-20261229
+仕様 others/specs/gom_phase4c02c_trade_value_spec_2026-12-29.txt
+検証票 others/tests/gom_phase4c02c_trade_value_test_2026-12-29.txt
+担当 Antigravity。#119保全原本の照合から開始。500G・容量40・契約併用30日純益200Gは仮置き。初期資金の再設定、長期資金還流、公共工事は保留。
+Godot起動0・追加更新0。本体・マスター・Lab・既存診断を変更しない。進捗は開始SHA、照合、完了単位、未達、再開点を更新する。
