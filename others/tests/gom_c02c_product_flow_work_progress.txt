@@ -1,0 +1,6 @@
+2026-12-29 全商品生産・流通診断　設計承認・検証票準備済み。U0～U3未着手。
+ブランチ docs/phase4c02c-product-flow-20261229
+仕様 others/specs/gom_phase4c02c_product_flow_spec_2026-12-29.txt
+検証票 others/tests/gom_phase4c02c_product_flow_test_2026-12-29.txt
+Antigravityは#117受領済み原本の照合から開始。対象は商品マスター93品。新規走行なし、既定値変更なし。
+進捗更新時は開始SHA、入力照合、完了単位、未達、再開点を記録。マージは責任者。
