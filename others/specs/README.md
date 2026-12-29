@@ -1,19 +1,23 @@
 # 設計・仕様資料（specs）
 
+**経済設計の入口**　[経済基本設計書 v1.0](../specs/gom_economy_basic_design.txt) ｜ [旧版6件と移行先](../archive/economy/2026-12-29/README.md)
+
+市場・在庫は第3〜4節、価格は第5節、物流・NPC・資金は第6〜8節、収益・保留事項は第9〜11節。以下の工程別記録は各作成時点のものです。
+
 作成当時の仕様判断と設計方針を保存するディレクトリです。
 **コードの実装状況はGitHubの対象ブランチと `../引継.txt` を優先**してください。
 番号は従来の資料名と対応します。内容の削除・実装済み扱いはしていません。
 
 01 全体仕様・縦スライス
 02 契約・商館・NPC
-03 取引・市場・委託・定期市
+03 取引・市場・委託・定期市（旧版）
 04 評判・信用・商人ランク
 05 移動・ルート選択・コスト配分
 06 会話UI・モーダル入力
 07 イベントダイス
 08 港都市・港湾物流
 09 ギルド／商館倉庫
-10 経済プラスα（実装計画）
+10 経済プラスα（旧計画）
 11 MAP画面設計
 
 各仕様の最新版を明示する場合は、ファイルを上書きする前に関連コード・引継との差分を確認してください。
@@ -89,7 +93,7 @@
 
 - [C-02c-1d-6 第二次経済モデル・定量調整](gom_phase4c02c_adjustment_draft_2026-12-07.txt)／[都市商品別2232明細](gom_phase4c02c_adjustment_city_product_2026-12-07.txt)：第一次案への差分、全配置・レシピ、需給/物流再計算。次工程1eの暫定基準（未実装）。
 
-- [C-02c-1e 外部市場・交易経路](gom_phase4c02c_external_market_draft_2026-12-07.txt)／[段階実装移行計画](gom_phase4c02c_implementation_plan_2026-12-07.txt)：市場/物理経路・140日参考交易・物流再試算。1a～1eで設計を区切り、A0正本統合→A～H実装/試験後に財布/所得設計（未実装）。
+- [C-02c-1e 外部市場・交易経路](gom_phase4c02c_external_market_draft_2026-12-07.txt)／[段階実装移行計画](../archive/economy/2026-12-29/specs/gom_phase4c02c_implementation_plan_2026-12-07.txt)：市場/物理経路・140日参考交易・物流再試算。1a～1eで設計を区切り、A0正本統合→A～H実装/試験後に財布/所得設計（未実装）。
 
 - [C-02c-1 A0 統合設定正本](gom_phase4c02c_master_canonical_2026-12-07.txt)／[列定義・照合・保留・A計画](gom_phase4c02c_master_integration_2026-12-07.txt)：最新27表、2232明細再現、生成/検算ツール others/tests/gom_c02c_a0_master_check.mjs。設計用、稼働データ未変更。次はA仕様・検証票。
 
@@ -99,7 +103,7 @@
 
 - [C-02c-1 C 人口・生活需要・代替消費](gom_phase4c02c_c_household_spec_2026-12-08.txt)：設計承認済み、実装前。[検証票](../tests/gom_phase4c02c_c_household_test_2026-12-08.txt)。[商人向け代替攻略情報原案](gom_household_substitution_guide_2026-12-08.txt)：全23群55品、充足換算、代替上限・方向・具体例（将来UI/手引き向け、暫定値）。
 
-- [C-02c-1 D 統合設計](gom_phase4c02c_d_integration_plan_2026-12-08.txt)：D-1～D-3の境界、旧経済互換、Pilton地区内完結のチュートリアル方針。[D-1 市場・生産・生活消費統合仕様](gom_phase4c02c_d1_market_spec_2026-12-08.txt)／[検証票](../tests/gom_phase4c02c_d1_market_test_2026-12-08.txt)（設計承認済み、実装前）。
+- [C-02c-1 D 統合設計](../archive/economy/2026-12-29/specs/gom_phase4c02c_d_integration_plan_2026-12-08.txt)：D-1～D-3の境界、旧経済互換、Pilton地区内完結のチュートリアル方針。[D-1 市場・生産・生活消費統合仕様](gom_phase4c02c_d1_market_spec_2026-12-08.txt)／[検証票](../tests/gom_phase4c02c_d1_market_test_2026-12-08.txt)（設計承認済み、実装前）。
 
 - [C-02c-1 D-2～G 先行設計・実装待ち台帳](gom_phase4c02c_d2g_forward_design_2026-12-08.txt)／[D-2 価格・需給予測・整数注文 詳細設計原案](gom_phase4c02c_d2_demand_order_design_2026-12-08.txt)：PR50マージ後基準、暫定案・静的比較・保留台帳。実装承認/検証前。
 
@@ -130,7 +134,7 @@
 - [O-1b 物流・注文・NPC観測 仕様書](gom_phase4c_observer_o1b_spec_2026-12-08.txt)／[結果・再現](../tests/gom_observer_o1b_summary.txt)。PR #60で実装。
 - [D-3a 通常売買・移動・ゲーム画面 仕様書](gom_phase4c02c_d3a_game_spec_2026-12-08.txt)／[検証票](../tests/gom_phase4c02c_d3a_game_test_2026-12-08.txt)／[検証結果](../tests/gom_c02c_d3a_game_summary.txt)。PR #61。
 - [D-3b-1 契約共通基盤・商品調達 仕様書](gom_phase4c02c_d3b1_contract_foundation_spec_2026-12-09.txt)／[検証票](../tests/gom_phase4c02c_d3b1_contract_foundation_test_2026-12-09.txt)／[検証結果](../tests/gom_c02c_d3b1_contract_summary.txt)。PR #63。
-- [MR市場再構築の工程計画](gom_phase4c02c_mr_market_reconstruction_plan_2026-12-09.txt)／[MR-0仕様](gom_phase4c02c_mr0_market_foundation_spec_2026-12-09.txt)／[経路監査・共通境界契約](gom_c02c_mr0_boundary_audit.txt)。PR #66。
+- [MR市場再構築の工程計画](../archive/economy/2026-12-29/specs/gom_phase4c02c_mr_market_reconstruction_plan_2026-12-09.txt)／[MR-0仕様](gom_phase4c02c_mr0_market_foundation_spec_2026-12-09.txt)／[経路監査・共通境界契約](gom_c02c_mr0_boundary_audit.txt)。PR #66。
 - [MR-1 在庫・用途別配分 仕様](gom_phase4c02c_mr1_purpose_stock_spec_2026-12-10.txt)／[結果](../tests/gom_c02c_mr1_purpose_stock_summary.txt)。PR #67。
 - [MR-2 需要・注文管理 仕様](gom_phase4c02c_mr2_purpose_orders_spec_2026-12-10.txt)／[検証票](../tests/gom_phase4c02c_mr2_purpose_orders_test_2026-12-10.txt)／[結果](../tests/gom_c02c_mr2_purpose_orders_summary.txt)。PR #68。
 - [MR-3 地域相場・価格形成 仕様](gom_phase4c02c_mr3_regional_price_spec_2026-12-11.txt)／[結果](../tests/gom_c02c_mr3_regional_price_summary.txt)／[実行時定格の照合](../tests/gom_c02c_mr3_nominal_summary.txt)。PR #69。
