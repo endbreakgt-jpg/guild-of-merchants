@@ -1,37 +1,33 @@
 ======================================================================
-市場再設計 M1　交易価値の静的試算　結果要約（U0〜U3 / レビューR1対応）
+市場再設計 M1　交易価値の静的試算　結果要約（U0〜U3 / レビューR1・R2対応）
 2026-12-30 / ブランチ: docs/market-trade-probe-20261230
-対象レビュー元SHA: a8842be096395ac69c858e54d54b69cea2a92bf6
+対象R2レビュー元SHA: b095830420fc48e10949ba476a8322215641d293
 ======================================================================
 
 1. 冒頭結論（実測と仮定/上限試算を分離）
 ----------------------------------------------------------------------
-- 【R1修正の要点】
-  - R1-1: 適正在庫Tと現物在庫Sからの整数受入量を max(0, floor(T - S + EPS)) に
-    統一し、calc_normal_buyback() 内にも購入後上限超過（S + k + 1 > T + EPS）の
-    拒否ガードを追加した。小数在庫・境界値・複数個購入の回帰試験を追加済み。
-  - R1-2: S1_reg_only（地域価格変更単独比較）で、既存買い注文の緊急度割増
-    （urg_mult = old_bid / R_old）を維持し、S1_bid = R_new * urg_mult で算出する
-    よう修正した。R_old が欠損または比率が [1.0, 1.10] 外の復元不能時は NA
-    （s1_urgency_unreconstructible）として拒否する。S1（注文緊急度維持）と
-    S2/S3（通常買取曲線・買い注文なしでも買取）の意味の違いを明示する。
-  - R1-3: 民生需要（h）の L 倍率 300% 一律適用を見直し、既存マスター
-    data/economy_v1/household/demand_groups.csv を確認した。
-      * PR006 塩     -> DG06 塩（dependency=season）
-      * PR021 錫器   -> DG17 器類（dependency=home）
-      * PR065 紙     -> DG19 紙（dependency=lux）
-      * PR057 鉄製工具 -> 民生外（b のみ）
-    明確な 300% 必須品分類がマスター上に見当たらないため、h_mult = 1.8 / 2.5 / 3.0
-    （180% / 250% / 300%）の感度比較（gom_market_trade_probe_l_sensitivity.csv）
-    を実施した。公的（p）・事業/保守（b）の倍率 2.0（200%）は本試算の仮定である。
-  - R1-4: 検証票C/Eおよび仕様書U2/U3の不足部分を補完した。
-      * 到着日再評価（out_of_range / vanished / partial / price_drop / full_ok）を
-        eval_arrival_stage() で実装し rep_staged.csv に記録。
-      * 即納枠と通常枠の受入枠・財布共有・重複防止を calc_combined_instant_and_normal()
-        の実経路で検証。
-      * 全候補から日益最大（best_ppd）を最良純益（best_profit）とは独立に評価し
-        summary_all.csv に記録。
-      * 予約/確定入荷（row.bg/contracts）未反映による T 受入枠の過大評価リスクを明記。
+- 【R2修正の要点】
+  - R2-1: compute_old_regional_table() の候補順序を scripts/regional_price.gd
+    の _cheaper と完全一致させた（snappedf(price, EPS=1e-10), days, origin, dest）。
+    同額・輸送日数差および EPS 内丸め同額・輸送日数差の人工回帰試験を追加。
+    また eval_arrival_stage() の S1 到着時について、買い注文が存在し R/R_old が
+    欠測の場合は vanished（注文消滅）と区別し s1_urgency_unreconstructible（NA）を
+    返すよう修正した。
+  - R2-2: 全4商品の S2/S3（F1/F2 計16条件）について、各日の片道利益最大便を
+    到着日（dep_day + travel_days）に再評価し、full_ok / partial / vanished /
+    price_drop / out_of_range と、出発時黒字日数・到着時黒字日数・未売却積荷原価
+    を gom_market_trade_probe_arrival_summary.csv に集計した。
+    実データ（非介入原本）上には v1.1 即納枠/通常枠の分離記録が存在しないため、
+    実データ上での重複控除検証は未実施（人工経路のみで検証）。
+    検証票E の未対応故障試験（日欠落/重複/短縮、負残高、qty_over_cap、
+    運賃二重控除検査、S0到着注文消滅と未売却原価）を補完した。
+
+- 【R1 -> R2 修正前後差分（b095830 -> R2）】
+  - sensitivity_check / rep_staged / summary_all / regional_prices /
+    l_sensitivity の5CSVはすべて SHA-256 完全一致（数値変化なし）。
+  - observability.csv は instant_delivery_slot_separation を
+    ASSUMPTION -> NOT_OBSERVED（実データ重複控除検証は未実施）へ更新。
+  - arrival_summary.csv（16行）を新規出力。
 
 - 【F2 全24都市 60日比較（S0旧板 -> S1地域価格単独 -> S2通常買取 -> S3新産地価格込み ※S2/S3は予算未反映上限）】
   - PR065 紙    : dOW+ 0 -> 0 -> 0 -> 0 | 最良 -20.69G -> -20.69G -> -1.35G (1d) -> -2.19G (1d)
@@ -39,69 +35,49 @@
   - PR006 塩    : dOW+ 20 -> 20 -> 57 -> 57 | 最良 +7.73G -> +7.73G -> +26.10G -> +25.95G (q=10, dRT+=0)
   - PR057 工具  : dOW+ 0 -> 0 -> 0(成立60, -0.28G) -> 36(dRT+=2, best +2.51G)
 
-2. R1修正前後差分（a8842be -> R1 / summary_all.csv）
+2. R2-2 全4商品 S2/S3 到着時再評価（gom_market_trade_probe_arrival_summary.csv）
 ----------------------------------------------------------------------
-- 【days_feasible / days_ow_pos / days_rt_pos / best_profit】
-  - F1/F2 の S0_old・S2_reg_curve・S3_full_v11:
-    全4商品で days_feasible・days_ow_pos・days_rt_pos・best_profit とも差分 0。
-  - F1 PR065 S1_reg_only:
-    best_profit -24.6437 -> -20.1255（best_qty 1 -> 2）。dFeas=42, dOW+=0, dRT+=0 は不変。
-  - F2 PR065 S1_reg_only:
-    best_profit -24.9251 -> -20.6884（best_qty 1 -> 2）。dFeas=42, dOW+=0, dRT+=0 は不変。
-  - F1/F2 PR021 S1_reg_only:
-    best_profit -19.1276 -> -11.1425。dFeas=60, dOW+=0, dRT+=0 は不変。
-  - F1/F2 PR006 S1_reg_only:
-    days_ow_pos 17 -> 20、best_profit 2.6621 -> 7.726
-    （best_day 121 -> 124、best_od RE0018->RE0021 -> RE0018->RE0005）。
-  - F1/F2 PR057 S1_reg_only:
-    差分なし（days_feasible=0）。
-- 【独立 best_ppd 評価による差分（全候補探索）】
-  - F1 PR006 S2_reg_curve: best_ppd 1.508 -> 1.8836 (@179 RE0018->RE0021 q=10)
-  - F2 PR006 S2_reg_curve: best_ppd 1.3735 -> 1.5642 (@179 RE0018->RE0021 q=10)
-  - F1/F2 PR006 S3_full_v11: best_ppd 1.3657 -> 1.4748 (@179 RE0018->RE0021 q=10)
-  - F1 PR065 S0/S1: best_ppd -1.8296 -> -1.5987 (@171 RE0003->RE0015 q=1)
-  - F2 PR065 S0/S1: best_ppd -1.8808 -> -1.6174 (@175 RE0003->RE0015 q=1)
-  - F1 PR065 S3_full_v11: best_ppd -2.0305 -> -1.7731 (@171 RE0003->RE0018 q=2)
-  - F2 PR065 S3_full_v11: best_ppd -2.1859 -> -1.7886 (@175 RE0003->RE0018 q=2)
+- 【F1】
+  - PR065 紙   S2/S3: 出発成立42(黒字0) | 到着評価41(黒字0) full=41 part=0 van=0 drop=0 oor=1 | 未売却0個(0.0G)
+  - PR021 錫器 S2/S3: 出発成立60(黒字0) | 到着評価59(黒字0) full=59 part=0 van=0 drop=0 oor=1 | 未売却0個(0.0G)
+  - PR006 塩   S2/S3: 出発成立60(黒字55) | 到着評価41(黒字32) full=22 part=0 van=0 drop=19 oor=19 | medCD=+5.1081G | 未売却0個(0.0G)
+  - PR057 工具 S2   : 出発成立60(黒字0) | 到着評価59(黒字0) full=59 part=0 van=0 drop=0 oor=1 | 未売却0個(0.0G)
+  - PR057 工具 S3   : 出発成立60(黒字22) | 到着評価59(黒字21) full=59 part=0 van=0 drop=0 oor=1 | 未売却0個(0.0G)
+- 【F2】
+  - PR065 紙   S2/S3: 出発成立42(黒字0) | 到着評価41(黒字0) full=41 part=0 van=0 drop=0 oor=1 | 未売却0個(0.0G)
+  - PR021 錫器 S2/S3: 出発成立60(黒字0) | 到着評価59(黒字0) full=59 part=0 van=0 drop=0 oor=1 | 未売却0個(0.0G)
+  - PR006 塩   S2/S3: 出発成立60(黒字57) | 到着評価41(黒字34) full=22 part=0 van=0 drop=19 oor=19 | medCD=+5.2439G | 未売却0個(0.0G)
+  - PR057 工具 S2   : 出発成立60(黒字0) | 到着評価59(黒字0) full=59 part=0 van=0 drop=0 oor=1 | 未売却0個(0.0G)
+  - PR057 工具 S3   : 出発成立60(黒字36) | 到着評価59(黒字35) full=59 part=0 van=0 drop=0 oor=1 | medCD=+0.3756G | 未売却0個(0.0G)
+※ 全16条件で通常買取の受入枠内に収まり未売却積荷は0個(0.0G)。ただし PR006 塩は
+   到着日在庫増加による価格低下(price_drop)が19日、期間外(out_of_range)が19日発生し、
+   到着時黒字確認日数は F1: 55->32日 / F2: 57->34日 となった。
+   なお本評価は非介入原本の事後在庫を用いた静的試算であり、予約/確定入荷・月初予算は未反映。
 
-3. 代表便の段階比較・到着再評価（U1: #122 F2代表便、同日・同発着・同数量固定）
+3. R1 修正前後差分（a8842be -> b095830、参考維持）
 ----------------------------------------------------------------------
-- PR065 紙（F2 d175 RE0003->RE0024 q=2, R_old=24.00, R=24.00, T_priv=6）:
-  - S0_old       : bid=26.4000 / 純益 -20.6884G (往復 -45.5884G) | 到着 d186 out_of_range
-  - S1_reg_only  : bid=26.4000 / 純益 -20.6884G (往復 -45.5884G) | 到着 d186 out_of_range
-  - S2_reg_curve : bid=23.4000 / 純益 -26.5156G (往復 -51.4156G) | 到着 d186 out_of_range
-  - S3_full_v11  : bid=23.4000 / 純益 -28.1897G (往復 -53.0897G) | 到着 d186 out_of_range
-  ※ S1 は旧注文の緊急度割増 1.10 を維持したため S0 と 0.0000G で完全一致。
-  ※ S2/S3 は通常買取曲線（買い注文なしでも買取可・割増なし・在庫減価あり）を適用するため低下。
-- PR021 錫器（F2 d124 RE0003->RE0024 q=1, R_old=82.2196, R=82.2196, T_priv=2）:
-  - S0_old       : bid=90.4415 / 純益 -11.1425G (往復 -36.0425G) | 到着 d135 full_ok (unsold=0.0)
-  - S1_reg_only  : bid=90.4415 / 純益 -11.1425G (往復 -36.0425G) | 到着 d135 full_ok (unsold=0.0)
-  - S2_reg_curve : bid=82.2196 / 純益 -19.1276G (往復 -44.0276G) | 到着 d135 full_ok (unsold=0.0)
-  - S3_full_v11  : bid=82.2196 / 純益 -20.3333G (往復 -45.2333G) | 到着 d135 full_ok (unsold=0.0)
-- （F1対照も同様: PR065 d171+11=d182 out_of_range, PR021 d124+11=d135 full_ok）
+- S0_old / S2_reg_curve / S3_full_v11: F1/F2 全4品で days_feasible・days_ow_pos・days_rt_pos・best_profit 差分0。
+- S1_reg_only（緊急度割増維持の修正）:
+  - F1 PR065: best_profit -24.6437 -> -20.1255 (best_qty 1 -> 2)
+  - F2 PR065: best_profit -24.9251 -> -20.6884 (best_qty 1 -> 2)
+  - F1/F2 PR021: best_profit -19.1276 -> -11.1425
+  - F1/F2 PR006: days_ow_pos 17 -> 20, best_profit 2.6621 -> 7.726
+- 独立 best_ppd: F1 PR006 S2 1.508 -> 1.8836、F2 PR006 S2 1.3735 -> 1.5642 等を反映。
 
 4. 民生 L 倍率感度比較（R1-3: F2 h_mult = 1.8 / 2.5 / 3.0）
 ----------------------------------------------------------------------
-- 全4品とも h_mult = 1.8 / 2.5 / 3.0 の3条件で dFeas / dOW+ / dRT+ / best_profit /
-  best_ppd が完全に一致した（gom_market_trade_probe_l_sensitivity.csv 全36行）。
-- 理由（実測確認）:
-  - PR065 (需要都市22), PR021 (23), PR006 (19) はいずれも min_cov = 1.0 かつ
-    全都市で R_old == R であり、1.8倍の時点で全調達提示が L 以下で充足している。
-  - PR057 (需要都市23, 民生外) のみ RE0007 で shortfall（cov=0.9762, R_old=76.3668 ->
-    R=77.6438, L=130.0）が発生するが、民生需要を含まないため h_mult 非依存。
+- 全4品とも 1.8 / 2.5 / 3.0 で完全一致（gom_market_trade_probe_l_sensitivity.csv 全36行）。
+- PR065/PR021/PR006 は全需要都市で min_cov=1.0 かつ R_old==R、PR057 は非民生（RE0007 のみ cov=0.9762）。
 - 公的(p)・事業/保守(b)の倍率 2.0（200%）は本試算の仮定として維持。
 
-5. 観測可能性・過大評価リスク・未実施項目
+5. 観測可能性・実施範囲・未実施項目
 ----------------------------------------------------------------------
-- 観測済み: header.initial.launch.nominal (s,h,i,b,p), row.stock, row.funds.{private,public}
-- 一部確認/仮定:
-  - 予約・確定入荷（row.bg/contracts）を S に未控除のため、T - S の受入枠および
-    S2/S3 の黒字日数・最良利益は過大評価側になり得る。
-  - 民生 L 倍率分類（demand_groups.csv に明確な 300% 定義なし。180/250/300% 比較済み）。
-  - 即納枠と通常枠の非重複（人工データ実経路 calc_combined_instant_and_normal で検証）。
+- 実施済み（実データ）: 全4商品×S0..S3の出発時評価、S2/S3の到着時再評価、L倍率感度比較、旧R復元照合。
+- 実施済み（人工試験）: Test B/C/D(8/8)/E（日欠落/重複/短縮、負残高、財布欠測、qty_over_cap、
+  運賃二重控除検査、分納残、到着日注文消失、S1到着R_old欠測NA）、R1-1..R1-4、R2-1 _cheaper。
 - 未観測・未実施（原本から復元不能）:
+  - 実データ上での即納枠・通常枠の重複控除検証（未実施: 非介入原本に分離記録なし）。
   - v1.1 §8.1 月初編成の用途別予算（S2/S3 は民間財布上限のみの上限試算）。
+  - 予約・確定入荷（row.bg/contracts）を控除した動的受入枠・長期NPC反応試験。
   - 産地月次輸出・休止履歴（当日 surplus と nominal s-d の静的月数で代用）。
-  - 予約・確定入荷を反映した動的受入枠・長期NPC反応試験（別工程で実施要）。
-- 本M1は非介入原本の静的試算であり、本編適用・長期採算・正式採否は判定しない。
 - 新規Godot版確認・起動・経済更新: 0回。AI使用量は環境から直接取得不能のため未取得。

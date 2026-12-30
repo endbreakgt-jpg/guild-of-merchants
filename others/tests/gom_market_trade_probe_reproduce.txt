@@ -1,7 +1,7 @@
 ======================================================================
-市場再設計 M1　交易価値の静的試算　再現手順・成果物指紋（R1対応）
+市場再設計 M1　交易価値の静的試算　再現手順・成果物指紋（R2対応）
 2026-12-30 / ブランチ: docs/market-trade-probe-20261230
-対象レビュー元SHA: a8842be096395ac69c858e54d54b69cea2a92bf6
+対象R2レビュー元SHA: b095830420fc48e10949ba476a8322215641d293
 ======================================================================
 
 1. 前提・環境
@@ -19,9 +19,9 @@
 
 2. 実行コマンド
 ----------------------------------------------------------------------
-# 自己診断（Test B / C / D 8/8 / E / R1-1 / R1-2 / R1-4） & -O 拒否確認
+# 自己診断（Test B / C / D 8/8 / E完全版 / R1-1..R1-4 / R2-1） & -O 拒否確認
 python3 -B others/tests/gom_market_trade_probe_check.py --self-test
-# -> PR124 M1 PROBE R1 SELF-TEST PASS (Test-B, Test-C, Test-D-8/8, Test-E, R1-1-frac/boundary/overflow, R1-2-S1-urg/NA, R1-4-inst+norm/arrival/ppd)
+# -> PR124 M1 PROBE R2 SELF-TEST PASS (Test-B/C/D-8/8/E-complete, R1-1..R1-4, R2-1-cheaper/snapped/S1-arr-NA)
 
 python3 -O others/tests/gom_market_trade_probe_check.py --self-test
 # -> exit code 1（OPT_O_REJECTED_OK）
@@ -29,18 +29,20 @@ python3 -O others/tests/gom_market_trade_probe_check.py --self-test
 # 全集計（1回目 / 2回目）
 python3 -B others/tests/gom_market_trade_probe_check.py \
   --run /tmp/gom_5f2_handoff/extracted others/tests
-# -> real 0m23.959s, exit 0
+# -> real 0m18.807s, exit 0
 
 python3 -B others/tests/gom_market_trade_probe_check.py \
-  --run /tmp/gom_5f2_handoff/extracted /tmp/gom_pr124_r1_repro2
-# -> real 0m19.845s, exit 0
+  --run /tmp/gom_5f2_handoff/extracted /tmp/gom_pr124_r2_repro2
+# -> real 0m17.555s, exit 0
 
 3. 生成CSVの2回実行 SHA-256 一致確認（ALL_CSV_REPRO_IDENTICAL=OK）
 ----------------------------------------------------------------------
+- gom_market_trade_probe_arrival_summary.csv
+   1,300 B / 47bdb5ebdf2f98eb5f3945444c68d81123c486aa57b9e8b80801de7d92de5cef (16行)
 - gom_market_trade_probe_l_sensitivity.csv
    5,098 B / cb6c5eb5076f69ad4d3c71ff3a7249e7736abc5d4a340d5e191c1b7f714aefdb (36行)
 - gom_market_trade_probe_observability.csv
-   1,173 B / 02fb59e2d602cd3a09ba4b04f1d8b52ac38e1536da865e765fe5d6faca4d0341 (8行)
+   1,237 B / 787bcb8f01feb3c24409d13c0b3771030a3f410c62586064e4ce29bc0fb47a18 (8行)
 - gom_market_trade_probe_regional_prices.csv
    8,206 B / c49ba2cb2cd5292b014e71f3bad9191aae605185b022b27de20f4b5a13417e64 (96行)
 - gom_market_trade_probe_rep_staged.csv

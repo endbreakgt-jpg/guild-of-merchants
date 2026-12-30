@@ -1,24 +1,22 @@
 M1 2026-12-30　docs/market-trade-probe-20261230
-U0〜U3 および レビューR1対応完了（Draftレビュー待ち）。
+U0〜U3 および レビューR1・R2対応完了（Draftレビュー待ち）。
 開始SHA 328eea7fb6625940de9a9a7313215b0d8f7886e0
 R1対象SHA a8842be096395ac69c858e54d54b69cea2a92bf6
+R2対象SHA b095830420fc48e10949ba476a8322215641d293
 
 【完了単位】
-- U0 原本照合: 完了（/tmp/gom_5f2_handoff/extracted/ SHA256SUMS 全6件OK、seed=40401、final_rng=197902706、#122 F2代表便アンカー確認済み）
-- U1 段階比較・自己診断: 完了（--self-test PASS [Test B/C/D 8/8/E]、python3 -O 拒否 PASS、rep_staged=16行）
-- U2 全日60日診断: 完了（F1/F2×4品×4段階=32行、regional_prices=96行、observability=8行）
-- U3 再現性・報告: 完了（2回実行 28s/26s 全5新規CSV SHA-256 完全一致）
-- R1-1 整数受入量・上限超過ガード: 完了（max(0, floor(T-S+EPS))、calc_normal_buyback 内超過拒否、小数在庫/境界値/複数個購入回帰試験追加）
-- R1-2 S1 緊急度割増維持・NA拒否: 完了（old_bid/R_old 維持、[1.0, 1.10] 外/R_old 欠損は s1_urgency_unreconstructible 拒否）
-- R1-3 民生 L 倍率感度比較: 完了（demand_groups.csv 確認、F2 h_mult=1.8/2.5/3.0 比較 gom_market_trade_probe_l_sensitivity.csv 36行、全品一致かつ理由確認済み）
-- R1-4 検証票C/E・U2/U3補完: 完了（到着再評価 out_of_range/vanished/partial/price_drop/full_ok、即納+通常非重複実経路、独立 best_ppd 評価、過大評価リスク明記）
-- R1 再現性確認: 完了（2回実行 24.0s/19.8s、全6生成CSV SHA-256 完全一致、ALL_CSV_REPRO_IDENTICAL=OK）
+- U0〜U3: 完了
+- R1-1〜R1-4: 完了（SHA b095830420fc48e10949ba476a8322215641d293）
+- R2-1 旧地域価格復元・S1到着NA分離: 完了（_snapped / allocate_old_regional_candidates により regional_price.gd::_cheaper と順序一致、同額日数差・EPS丸め試験追加、S1到着R_old欠測を s1_urgency_unreconstructible(NA) として vanished と分離）
+- R2-2 到着時評価・検証残件: 完了（全4品×S2/S3×F1/F2の到着時再評価 gom_market_trade_probe_arrival_summary.csv 16行、出発/到着黒字日数分離、未売却原価別記、実データ即納/通常重複控除を未実施明記、検証票E故障試験補完）
+- R2 再現性確認: 完了（2回実行 18.8s/17.6s、全7生成CSV SHA-256 完全一致、ALL_CSV_REPRO_IDENTICAL=OK）
 
 【制約順守】
 - Godot版確認・起動・新規経済更新: すべて0。
 - sensitivity.csv・本体・マスター・Lab・既存監査・上位設計書・仕様/検証票は未変更。
 
 【未観測・未実施・保留】
+- 実データ上での即納枠/通常枠重複控除検証（未実施: 非介入原本に分離記録なし）。
 - v1.1 §8.1 月初編成の用途別予算は非介入原本に未収録のため、S2/S3 は財布上限のみの上限試算。
 - 予約・確定入荷（row.bg/contracts）未反映による過大評価範囲は別工程で確認要。
 - PR #124 は Draft 維持。main統合・本編適用は制作責任者判断待ち。

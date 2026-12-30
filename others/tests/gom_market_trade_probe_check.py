@@ -85,10 +85,24 @@ def load_ref121():
     return mod
 
 
-def calc_std_procure_offer(net, origin: str, dest: str, base_price: float, size: float, closed: frozenset[str]) -> float | None:
-    """Exact procure price from scripts/regional_price_routes.gd using standard load 22.5."""
+def _snapped(val: float, step: float = EPS) -> float:
+    """Match GDScript snappedf(val, EPSILON) rounding to nearest multiple of step."""
+    if step <= 0.0:
+        return val
+    return math.floor(val / step + 0.5) * step if val >= 0.0 else math.ceil(val / step - 0.5) * step
+
+
+def validate_day_sequence(days: list[int], expected_start: int = 120, expected_end: int = 179) -> None:
+    """Test E: reject missing, duplicate, or out-of-range snapshot days."""
+    _check(len(days) == len(set(days)), f"duplicate days detected: {len(days)} vs {len(set(days))}")
+    expected = list(range(expected_start, expected_end + 1))
+    _check(sorted(days) == expected, f"day sequence mismatch: got {min(days) if days else None}..{max(days) if days else None} (n={len(days)})")
+
+
+def calc_std_procure_offer_detail(net, origin: str, dest: str, base_price: float, size: float, closed: frozenset[str]) -> tuple[float, int] | None:
+    """Exact procure (price, days) from scripts/regional_price_routes.gd using standard load 22.5."""
     if origin == dest:
-        return base_price
+        return base_price, 0
     if size > STD_USED + EPS:
         return None
     # Match regional_price_routes.gd _paths(used=22.5, service=0.5): minimize (raw_total + days*0.5, days, tie)
@@ -123,7 +137,12 @@ def calc_std_procure_offer(net, origin: str, dest: str, base_price: float, size:
     freight = path_raw * ratio
     handling = STD_SERVICE_PER_DAY * path_days * ratio + STD_SERVICE_PER_PRODUCT * base_price
     rate = net.sale_tax(dest)
-    return (base_price + freight + handling) / (1.0 - rate)
+    return (base_price + freight + handling) / (1.0 - rate), path_days
+
+
+def calc_std_procure_offer(net, origin: str, dest: str, base_price: float, size: float, closed: frozenset[str]) -> float | None:
+    res = calc_std_procure_offer_detail(net, origin, dest, base_price, size, closed)
+    return None if res is None else res[0]
 
 
 def calc_target_stock_v11(monthly_consumption: float) -> int:
@@ -291,40 +310,57 @@ def calc_regional_price_allocation_v11(
     return out
 
 
-def compute_old_regional_table(net, products: dict, nominal: dict, pid: str) -> dict[str, float]:
-    """Exact scripts/regional_price.gd reference price (weighted avg of allocated offers, fallback B)."""
-    bp = products[pid]["base_price"]
-    sz = products[pid]["size"]
-    rem_sup = {}
-    rem_need = {}
-    for c in sorted(net.cities):
-        nr = nominal[c][pid]
-        s = float(nr["s"])
-        d = sum(float(nr[k]) for k in ("h", "i", "b", "p"))
-        rem_sup[c] = max(0.0, s - d)
-        rem_need[c] = max(0.0, d - s)
-    cands = []
-    for dest, n in rem_need.items():
-        if n <= EPS:
-            continue
-        for orig, s in rem_sup.items():
-            if s <= EPS or orig == dest:
-                continue
-            off = calc_std_procure_offer(net, orig, dest, bp, float(sz), frozenset())
-            if off is not None:
-                cands.append((off, orig, dest))
-    cands.sort(key=lambda x: (x[0], x[1], x[2]))
+def allocate_old_regional_candidates(
+    base_price: float,
+    city_needs: dict[str, float],
+    city_supplies: dict[str, float],
+    candidates: list[tuple[float, int, str, str]],
+) -> dict[str, float]:
+    """Allocate old regional price candidates using exact scripts/regional_price.gd::_cheaper order.
+
+    Sort key: (snappedf(offer.price, EPS), offer.days, origin, dest).
+    """
+    rem_sup = {c: max(0.0, float(v)) for c, v in city_supplies.items()}
+    rem_need = {c: max(0.0, float(v)) for c, v in city_needs.items()}
+    ordered = sorted(candidates, key=lambda x: (_snapped(x[0], EPS), int(x[1]), x[2], x[3]))
     aq: dict[str, float] = defaultdict(float)
     av: dict[str, float] = defaultdict(float)
-    for off, orig, dest in cands:
-        q = min(rem_sup[orig], rem_need[dest])
+    for off, _days, orig, dest in ordered:
+        q = min(rem_sup.get(orig, 0.0), rem_need.get(dest, 0.0))
         if q <= EPS:
             continue
         rem_sup[orig] -= q
         rem_need[dest] -= q
         aq[dest] += q
         av[dest] += q * off
-    return {c: (av[c] / aq[c] if aq[c] > EPS else bp) for c in net.cities}
+    all_cities = set(city_needs) | set(city_supplies)
+    return {c: (av[c] / aq[c] if aq[c] > EPS else base_price) for c in all_cities}
+
+
+def compute_old_regional_table(net, products: dict, nominal: dict, pid: str) -> dict[str, float]:
+    """Exact scripts/regional_price.gd reference price (weighted avg of allocated offers, fallback B)."""
+    bp = products[pid]["base_price"]
+    sz = products[pid]["size"]
+    city_sup = {}
+    city_need = {}
+    for c in sorted(net.cities):
+        nr = nominal[c][pid]
+        s = float(nr["s"])
+        d = sum(float(nr[k]) for k in ("h", "i", "b", "p"))
+        city_sup[c] = max(0.0, s - d)
+        city_need[c] = max(0.0, d - s)
+    cands: list[tuple[float, int, str, str]] = []
+    for dest, n in city_need.items():
+        if n <= EPS:
+            continue
+        for orig, s in city_sup.items():
+            if s <= EPS or orig == dest:
+                continue
+            detail = calc_std_procure_offer_detail(net, orig, dest, bp, float(sz), frozenset())
+            if detail is not None:
+                off, days = detail
+                cands.append((off, days, orig, dest))
+    return allocate_old_regional_candidates(bp, city_need, city_sup, cands)
 
 
 def compute_v11_regional_table(
@@ -562,8 +598,10 @@ def eval_arrival_stage(
     pid: str,
     stage: str,
     max_day: int = 179,
+    *,
+    preparsed: dict[int, tuple] | None = None,
 ) -> dict:
-    """Re-evaluate sale at actual arrival day (dep_day + travel_days), distinguishing partial/vanished/price_drop/out_of_range."""
+    """Re-evaluate sale at actual arrival day (dep_day + travel_days), distinguishing partial/vanished/price_drop/out_of_range/NA."""
     arr_day = dep_day + int(dep_best["days"])
     qty = int(dep_best["qty"])
     ask = float(dep_best["ask"])
@@ -576,8 +614,12 @@ def eval_arrival_stage(
             "arr_net_rev": "NA", "arr_cash_diff": "NA", "arr_unsold_cost": "NA",
         }
     snap = snaps[arr_day]
-    _sells, buys = ref.parse_book(snap, products)
-    wallets = ref.get_wallets(snap, dest)
+    if preparsed is not None and arr_day in preparsed:
+        _sells, buys, _closed, pw_map = preparsed[arr_day]
+        wallets = pw_map[dest]
+    else:
+        _sells, buys = ref.parse_book(snap, products)
+        wallets = ref.get_wallets(snap, dest)
     tax_rate = net.sale_tax(dest)
     bl = buys.get((dest, pid)) or []
     dest_st = (snap.get("stock") or {}).get(dest, {}).get(pid)
@@ -591,10 +633,15 @@ def eval_arrival_stage(
         else:
             filled, _gross, _stax, net_rev, _ = ref.eval_sale_revenue(bl, qty, tax_rate, wallets)
     elif stage == "S1_reg_only":
-        R_old = old_reg_tbl.get(dest) if old_reg_tbl is not None else None
-        if not bl or R is None or R_old is None or R_old <= EPS:
+        if not bl:
             filled, _gross, _stax, net_rev = 0, 0.0, 0.0, 0.0
         else:
+            R_old = old_reg_tbl.get(dest) if old_reg_tbl is not None else None
+            if R is None or R_old is None or R_old <= EPS:
+                return {
+                    "arr_day": arr_day, "arr_status": "s1_urgency_unreconstructible", "arr_filled_qty": "NA",
+                    "arr_net_rev": "NA", "arr_cash_diff": "NA", "arr_unsold_cost": "NA",
+                }
             bl_s1 = []
             for b in bl:
                 urg_mult = b["price"] / R_old
@@ -800,7 +847,94 @@ def run_self_test(ref) -> None:
     _check(_ev_ppd["feasible"] and "best_ppd" in _ev_ppd and _ev_ppd["best_ppd"]["ppd"] > 0.0,
            f"R1-4 best_ppd missing: {_ev_ppd}")
 
-    print("PR124 M1 PROBE R1 SELF-TEST PASS (Test-B, Test-C, Test-D-8/8, Test-E, R1-1-frac/boundary/overflow, R1-2-S1-urg/NA, R1-4-inst+norm/arrival/ppd)")
+    # R2-1: allocate_old_regional_candidates exact _cheaper order (snapped price, days, origin, dest)
+    # Equal price 25.0, different travel days: dest D1 (days=5, sorts earlier!) vs D2 (days=2, MUST win!)
+    _r21_res = allocate_old_regional_candidates(
+        20.0,
+        {"D1": 5.0, "D2": 5.0},
+        {"S1": 5.0},
+        [(25.0, 5, "S1", "D1"), (25.0, 2, "S1", "D2")],
+    )
+    _check(abs(_r21_res["D2"] - 25.0) < EPS and abs(_r21_res["D1"] - 20.0) < EPS,
+           f"R2-1 _cheaper days tie-break failed: {_r21_res}")
+    # Snapped price within EPSILON (1e-10): 25.0 + 1e-11 vs 25.0 -> equal after snappedf, days=2 MUST win!
+    _r21_snap = allocate_old_regional_candidates(
+        20.0,
+        {"D1": 5.0, "D2": 5.0},
+        {"S1": 5.0},
+        [(25.0, 5, "S1", "D1"), (25.0 + 1e-11, 2, "S1", "D2")],
+    )
+    _check(abs(_r21_snap["D2"] - (25.0 + 1e-11)) < 1e-12 and abs(_r21_snap["D1"] - 20.0) < EPS,
+           f"R2-1 _cheaper snapped EPS tie-break failed: {_r21_snap}")
+
+    # R2-1: S1 arrival with missing R_old & existing buy order -> NA (s1_urgency_unreconstructible), NOT vanished!
+    _arr_s1_na = eval_arrival_stage(
+        ref, _DummyNet(), _dprods, {"B": {"R": 30.0, "T_priv": 4}}, None,
+        {122: {
+            "stock": {"B": {"PX": [0.0, 0.0, 0.0, 0.0]}},
+            "funds": {"private": {"B": 1000.0}, "public": {"B": 0.0}},
+            "book": {"B/household/PX/buy": [0, 2, 22.0]},
+        }},
+        120,
+        {"days": 2, "qty": 1, "ask": 20.0, "buy_total": 20.0, "travel_cost": 5.0, "net_rev": 25.0},
+        "B", "PX", "S1_reg_only", max_day=179,
+    )
+    _check(_arr_s1_na["arr_status"] == "s1_urgency_unreconstructible" and _arr_s1_na["arr_filled_qty"] == "NA",
+           f"R2-1 S1 arrival missing R_old must be NA, not vanished: {_arr_s1_na}")
+    _arr_s1_van = eval_arrival_stage(
+        ref, _DummyNet(), _dprods, {"B": {"R": 30.0, "T_priv": 4}}, None,
+        {122: {
+            "stock": {"B": {"PX": [0.0, 0.0, 0.0, 0.0]}},
+            "funds": {"private": {"B": 1000.0}, "public": {"B": 0.0}},
+            "book": {},
+        }},
+        120,
+        {"days": 2, "qty": 1, "ask": 20.0, "buy_total": 20.0, "travel_cost": 5.0, "net_rev": 25.0},
+        "B", "PX", "S1_reg_only", max_day=179,
+    )
+    _check(_arr_s1_van["arr_status"] == "vanished" and _arr_s1_van["arr_filled_qty"] == 0,
+           f"R2-1 S1 arrival empty book must be vanished: {_arr_s1_van}")
+
+    # Test E missing fault tests: day missing/duplicate, negative wallet, qty_over_cap, single freight deduction, S0 vanished
+    validate_day_sequence(list(range(120, 180)), 120, 179)
+    for _bad_days, _msg in [
+        ([d for d in range(120, 180) if d != 150], "missing day"),
+        (list(range(120, 180)) + [150], "duplicate day"),
+        (list(range(120, 175)), "shortened range"),
+    ]:
+        try:
+            validate_day_sequence(_bad_days, 120, 179)
+        except AssertionError:
+            pass
+        else:
+            raise AssertionError(f"Test E should reject {_msg}")
+    try:
+        calc_normal_buyback(40.0, 20, 0, 1, -1.0, 0.0)
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError("Test E: negative wallet should raise")
+    _ev_over = eval_stage_trip(
+        ref, _DummyNet(), _dprods, _dreg, _dsnap, "A", "B", "PX", "S2_reg_curve",
+        qty_override=999, parsed_sells=_dsells, parsed_buys={},
+        wallets_override={"private": 1000.0, "public": 0.0}, closed_override=frozenset(),
+    )
+    _check((not _ev_over["feasible"]) and _ev_over["reason"] == "qty_over_cap",
+           f"Test E qty_over_cap failed: {_ev_over}")
+    _b_fr = _ev_ppd["best"]
+    _check(abs(_b_fr["net_profit"] - (_b_fr["net_rev"] - _b_fr["buy_total"] - _b_fr["travel_cost"])) < EPS,
+           f"Test E freight double deduction detected: {_b_fr}")
+    _arr_s0_van = eval_arrival_stage(
+        ref, _DummyNet(), _dprods, {"B": {"R": 30.0, "T_priv": 4}}, {"B": 20.0},
+        {122: {"stock": {"B": {"PX": [0.0, 0.0, 0.0, 0.0]}}, "funds": {"private": {"B": 1000.0}, "public": {"B": 0.0}}, "book": {}}},
+        120,
+        {"days": 2, "qty": 2, "ask": 20.0, "buy_total": 40.0, "travel_cost": 5.0, "net_rev": 50.0},
+        "B", "PX", "S0_old", max_day=179,
+    )
+    _check(_arr_s0_van["arr_status"] == "vanished" and abs(float(_arr_s0_van["arr_unsold_cost"]) - 40.0) < EPS,
+           f"Test E S0 arrival vanished cost failed: {_arr_s0_van}")
+
+    print("PR124 M1 PROBE R2 SELF-TEST PASS (Test-B/C/D-8/8/E-complete, R1-1..R1-4, R2-1-cheaper/snapped/S1-arr-NA)")
 
 
 def _scan_stage_60d(
@@ -815,7 +949,9 @@ def _scan_stage_60d(
     st: str,
     label: str,
     extra_cols: dict | None = None,
-) -> dict:
+    *,
+    collect_arrival: bool = False,
+) -> tuple[dict, dict | None]:
     d_feas = 0
     d_ow_pos = 0
     d_rt_pos = 0
@@ -824,6 +960,12 @@ def _scan_stage_60d(
     best_ppd_val = None
     best_ppd_info = None
     daily_bests = []
+    arr_counts: Counter = Counter()
+    arr_days_pos = 0
+    arr_cash_diffs = []
+    arr_unsold_qty_sum = 0
+    arr_unsold_cost_sum = 0.0
+    arr_unsold_cost_max = 0.0
     for day in range(120, 180):
         snap = snaps[day]
         p_sells, p_buys, p_closed, p_wallets = preparsed[day]
@@ -865,6 +1007,24 @@ def _scan_stage_60d(
             if best_prof is None or day_best["net_profit"] > best_prof + EPS:
                 best_prof = day_best["net_profit"]
                 best_info = day_best
+            if collect_arrival:
+                arr = eval_arrival_stage(
+                    ref, net, products, rtbl, old_rtbl, snaps,
+                    day, day_best, day_best["dest"], pid, st, max_day=179, preparsed=preparsed,
+                )
+                ast = arr["arr_status"]
+                arr_counts[ast] += 1
+                if ast in ("full_ok", "partial", "vanished", "price_drop"):
+                    cd = float(arr["arr_cash_diff"])
+                    arr_cash_diffs.append(cd)
+                    if cd > EPS:
+                        arr_days_pos += 1
+                    uq = int(day_best["qty"]) - int(arr["arr_filled_qty"])
+                    uc = float(arr["arr_unsold_cost"])
+                    arr_unsold_qty_sum += uq
+                    arr_unsold_cost_sum += uc
+                    if uc > arr_unsold_cost_max:
+                        arr_unsold_cost_max = uc
         if day_rt:
             d_rt_pos += 1
     row = {
@@ -884,7 +1044,26 @@ def _scan_stage_60d(
     }
     if extra_cols:
         row = {**extra_cols, **row}
-    return row
+    arr_agg = None
+    if collect_arrival:
+        arr_eval = sum(arr_counts[k] for k in ("full_ok", "partial", "vanished", "price_drop"))
+        arr_agg = {
+            "label": label, "pid": pid, "name": products[pid]["name"], "stage": st,
+            "dep_days_feasible": d_feas,
+            "dep_days_ow_pos": d_ow_pos,
+            "arr_days_eval": arr_eval,
+            "arr_days_pos": arr_days_pos,
+            "arr_full_ok": arr_counts["full_ok"],
+            "arr_partial": arr_counts["partial"],
+            "arr_vanished": arr_counts["vanished"],
+            "arr_price_drop": arr_counts["price_drop"],
+            "arr_out_of_range": arr_counts["out_of_range"],
+            "arr_cash_diff_median": _r4(statistics.median(arr_cash_diffs)) if arr_cash_diffs else "NA",
+            "arr_unsold_qty_sum": arr_unsold_qty_sum,
+            "arr_unsold_cost_sum": _r4(arr_unsold_cost_sum),
+            "arr_unsold_cost_max": _r4(arr_unsold_cost_max),
+        }
+    return row, arr_agg
 
 
 def main() -> int:
@@ -902,6 +1081,7 @@ def main() -> int:
         d_rows = verify_sensitivity_csv_test_d()
 
         all_summary = []
+        arr_summary = []
         rep_staged = []
         reg_rows = []
         l_sens_rows = []
@@ -916,6 +1096,7 @@ def main() -> int:
                 header = json.loads(next(f))
             nominal = (header["initial"].get("launch") or {}).get("nominal") or {}
             snaps, _meta = ref.load_snapshots(u0[label]["jsonl"], label)
+            validate_day_sequence([d for d in sorted(snaps) if d >= 120], 120, 179)
             preparsed = {}
             for day in range(120, 180):
                 snap = snaps[day]
@@ -955,7 +1136,7 @@ def main() -> int:
                         b = ev["best"]
                         arr = eval_arrival_stage(
                             ref, net, products, reg_tables[pid], old_reg_tables[pid],
-                            snaps, day, b, bc, pid, st, max_day=179,
+                            snaps, day, b, bc, pid, st, max_day=179, preparsed=preparsed,
                         )
                         rep_staged.append({
                             "label": label, "pid": pid, "name": products[pid]["name"],
@@ -984,12 +1165,17 @@ def main() -> int:
                         })
 
             # U2: Full 60-day scan across all 24 cities for all 4 focus goods x 4 stages
+            # R2-2: Collect arrival re-evaluation for S2/S3 across all 4 focus goods
             for pid in FOCUS_PIDS:
                 for st in stages:
-                    all_summary.append(_scan_stage_60d(
+                    s_row, a_row = _scan_stage_60d(
                         ref, net, products, reg_tables[pid], old_reg_tables[pid],
                         snaps, preparsed, pid, st, label,
-                    ))
+                        collect_arrival=(st in ("S2_reg_curve", "S3_full_v11")),
+                    )
+                    all_summary.append(s_row)
+                    if a_row is not None:
+                        arr_summary.append(a_row)
 
             # R1-3: Household L multiplier sensitivity (180% / 250% / 300%) on F2
             if label == "F2":
@@ -997,11 +1183,12 @@ def main() -> int:
                     for pid in FOCUS_PIDS:
                         rtbl_h = compute_v11_regional_table(net, products, nominal, pid, h_mult=h_mult)
                         for st in ("S1_reg_only", "S2_reg_curve", "S3_full_v11"):
-                            l_sens_rows.append(_scan_stage_60d(
+                            l_row, _ = _scan_stage_60d(
                                 ref, net, products, rtbl_h, old_reg_tables[pid],
                                 snaps, preparsed, pid, st, label,
                                 extra_cols={"h_mult": h_mult},
-                            ))
+                            )
+                            l_sens_rows.append(l_row)
 
         obs_rows = [
             {"item": "nominal_purpose_demand (s,h,i,b,p)", "status": "OBSERVED", "source": "header.initial.launch.nominal", "note": "全24都市・全93品で存在"},
@@ -1009,7 +1196,7 @@ def main() -> int:
             {"item": "city_wallet_private_public", "status": "OBSERVED", "source": "row.funds.{private,public}", "note": "民間・公的の共通財布残高"},
             {"item": "monthly_purpose_budgets", "status": "NOT_OBSERVED", "source": "NA", "note": "v1.1 §8.1月初編成予算は非介入原本に未収録。S2/S3は財布上限のみの上限試算"},
             {"item": "confirmed_arrivals_for_T_cap", "status": "PARTIAL", "source": "row.bg/contracts", "note": "本M1では当日在庫physをSに使用、予約/確定入荷は未反映（過大評価可能性あり）"},
-            {"item": "instant_delivery_slot_separation", "status": "ASSUMPTION", "source": "design §4/§5.2", "note": "即納枠と通常枠は同一受入枠を共有し重複消費しない（calc_combined_instant_and_normalで検証）"},
+            {"item": "instant_delivery_slot_separation", "status": "NOT_OBSERVED", "source": "design §4/§5.2", "note": "既存非介入原本にはv1.1即納枠/通常枠の分離記録なし。実データ重複控除検証は未実施（人工経路calc_combined_instant_and_normalでのみ検証）"},
             {"item": "origin_monthly_export_history", "status": "NOT_OBSERVED", "source": "NA", "note": "当日surplusとnominal(s-d)で在庫月数を静的算出（休止履歴なし）"},
             {"item": "household_L_mult_classification", "status": "PARTIAL", "source": "data/economy_v1/household/demand_groups.csv", "note": "PR006=season, PR021=home, PR065=lux, PR057=非民生。180/250/300%感度比較を実施"},
         ]
@@ -1017,6 +1204,7 @@ def main() -> int:
         _save_csv(out_dir / "gom_market_trade_probe_sensitivity_check.csv", d_rows)
         _save_csv(out_dir / "gom_market_trade_probe_rep_staged.csv", rep_staged)
         _save_csv(out_dir / "gom_market_trade_probe_summary_all.csv", all_summary)
+        _save_csv(out_dir / "gom_market_trade_probe_arrival_summary.csv", arr_summary)
         _save_csv(out_dir / "gom_market_trade_probe_regional_prices.csv", reg_rows)
         _save_csv(out_dir / "gom_market_trade_probe_observability.csv", obs_rows)
         _save_csv(out_dir / "gom_market_trade_probe_l_sensitivity.csv", l_sens_rows)
@@ -1025,6 +1213,7 @@ def main() -> int:
                 "sensitivity_check": len(d_rows),
                 "rep_staged": len(rep_staged),
                 "summary_all": len(all_summary),
+                "arrival_summary": len(arr_summary),
                 "regional_prices": len(reg_rows),
                 "observability": len(obs_rows),
                 "l_sensitivity": len(l_sens_rows),
