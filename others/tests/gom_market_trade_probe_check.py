@@ -1,0 +1,686 @@
+"""PR #124 Market Redesign M1: Static Trade Value Probe (U0-U3).
+
+Pure Python 3 standard library. Read-only over reused #117/#119/#121/#122 F1 & F2 originals.
+Reuses #121 R1 MR-4 route/cost/wallet helpers read-only.
+Does NOT invoke Godot, modify game code, masters, Lab, existing audits, or sensitivity.csv.
+
+Usage (from repository root; python -O is rejected):
+  python3 -B others/tests/gom_market_trade_probe_check.py --self-test
+  python3 -B others/tests/gom_market_trade_probe_check.py --run <handoff_extracted_dir> <out_dir>
+"""
+
+from __future__ import annotations
+
+import csv
+import hashlib
+import heapq
+import importlib.util
+import json
+import math
+import statistics
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+if not __debug__:
+    raise RuntimeError("Assertions required: do not run with python -O")
+
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+TESTS_DIR = Path(__file__).resolve().parent
+REF121_PATH = TESTS_DIR / "gom_c02c_trade_value_check.py"
+SENS_CSV_PATH = TESTS_DIR / "gom_market_trade_probe_sensitivity.csv"
+REP122_CSV_PATH = TESTS_DIR / "gom_c02c_paper_pewter_rep_trips.csv"
+
+FOCUS_PIDS = ("PR065", "PR021", "PR006", "PR057")
+EPS = 1e-10
+
+# Standard procure constants from scripts/regional_price_routes.gd
+STD_CAPACITY = 30.0
+STD_LOAD_FACTOR = 0.75
+STD_USED = STD_CAPACITY * STD_LOAD_FACTOR  # 22.5
+STD_SERVICE_PER_DAY = 0.5
+STD_SERVICE_PER_PRODUCT = 0.02
+
+# Provisional v1.1 §5.1 marginal procurement cap multipliers by purpose
+# Note: household=3.0 (necessity default); PR021/PR065 sensitivity vs 1.8 is documented explicitly.
+PURPOSE_L_MULT = {
+    "h": 3.0,  # household
+    "i": 2.5,  # industry input
+    "b": 2.0,  # business / maintenance
+    "p": 2.0,  # public / admin
+}
+
+
+def _check(cond: bool, msg: str) -> None:
+    if not cond:
+        raise AssertionError(msg)
+
+
+def _r4(v: float | int | str | None) -> float | int | str:
+    if v is None:
+        return "NA"
+    if isinstance(v, (str, int)):
+        return v
+    if isinstance(v, bool):
+        return int(v)
+    if not math.isfinite(v):
+        return "NA"
+    return round(float(v), 4)
+
+
+def _save_csv(path: Path, rows: list[dict]) -> None:
+    fieldnames = list(dict.fromkeys(k for row in rows for k in row))
+    with path.open("w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n", restval="NA")
+        w.writeheader()
+        w.writerows(rows)
+
+
+def load_ref121():
+    _check(REF121_PATH.is_file(), f"missing #121 R1 script in repo: {REF121_PATH}")
+    spec = importlib.util.spec_from_file_location("ref121_m1", REF121_PATH)
+    mod = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def calc_std_procure_offer(net, origin: str, dest: str, base_price: float, size: float, closed: frozenset[str]) -> float | None:
+    """Exact procure price from scripts/regional_price_routes.gd using standard load 22.5."""
+    if origin == dest:
+        return base_price
+    if size > STD_USED + EPS:
+        return None
+    # Match regional_price_routes.gd _paths(used=22.5, service=0.5): minimize (raw_total + days*0.5, days, tie)
+    pq = [(0.0, 0, "", origin, 0.0)]
+    best: dict[str, tuple[float, int, str]] = {origin: (0.0, 0, "")}
+    path_raw = None
+    path_days = 0
+    while pq:
+        cost, days, tie, u, raw_tot = heapq.heappop(pq)
+        if (cost, days, tie) != best.get(u):
+            continue
+        if u == dest:
+            path_raw = raw_tot
+            path_days = days
+            break
+        for e in net.adj[u]:
+            if e["route_id"] in closed:
+                continue
+            v = e["dest"]
+            ec = net.edge_cost(e, STD_USED, 1.0)
+            nd = days + ec["days"]
+            nraw = raw_tot + ec["total"]
+            ncost = nraw + nd * STD_SERVICE_PER_DAY
+            ntie = tie + "/" + e["route_id"] + "/" + v
+            prev = best.get(v)
+            if prev is None or (ncost + EPS < prev[0]) or (abs(ncost - prev[0]) <= EPS and nd < prev[1]) or (abs(ncost - prev[0]) <= EPS and nd == prev[1] and ntie < prev[2]):
+                best[v] = (ncost, nd, ntie)
+                heapq.heappush(pq, (ncost, nd, ntie, v, nraw))
+    if path_raw is None:
+        return None
+    ratio = size / STD_USED
+    freight = path_raw * ratio
+    handling = STD_SERVICE_PER_DAY * path_days * ratio + STD_SERVICE_PER_PRODUCT * base_price
+    rate = net.sale_tax(dest)
+    return (base_price + freight + handling) / (1.0 - rate)
+
+
+def calc_target_stock_v11(monthly_consumption: float) -> int:
+    """Design v1.1 §3: T = ceil(monthly_consumption) * 2."""
+    _check(math.isfinite(monthly_consumption) and monthly_consumption >= -EPS, f"invalid monthly consumption: {monthly_consumption}")
+    mc = max(0.0, monthly_consumption)
+    if mc <= EPS:
+        return 0
+    return int(math.ceil(mc - EPS)) * 2
+
+
+def calc_origin_price_ratio(months_of_supply: float) -> float:
+    """Design v1.1 §5.3 piecewise linear origin ask/B ratio."""
+    if months_of_supply <= 0.5:
+        return 1.00
+    if months_of_supply <= 1.0:
+        return 1.00 - 0.10 * ((months_of_supply - 0.5) / 0.5)
+    if months_of_supply <= 1.5:
+        return 0.90 - 0.10 * ((months_of_supply - 1.0) / 0.5)
+    if months_of_supply <= 2.0:
+        return 0.80 - 0.10 * ((months_of_supply - 1.5) / 0.5)
+    return 0.70
+
+
+def calc_origin_price_v11(base_price: float, s_daily: float, d_daily: float, surplus_stock: float) -> float | None:
+    m_exp = 30.0 * (s_daily - d_daily)
+    if m_exp <= EPS or surplus_stock <= EPS:
+        return None
+    mos = surplus_stock / m_exp
+    return base_price * calc_origin_price_ratio(mos)
+
+
+def calc_normal_buyback(
+    R: float,
+    T: int,
+    S: float,
+    qty: int,
+    wallet_rem: float,
+    sale_tax_rate: float,
+) -> tuple[int, float, float, float, list[float]]:
+    """Design v1.1 §5.2 normal buyback curve: unit k gets R * (1 - 0.30 * (S + k) / T), stopping at T or wallet_rem.
+
+    Returns (filled_qty, gross, tax, net_rev, unit_prices).
+    """
+    _check(math.isfinite(wallet_rem) and wallet_rem >= -EPS, f"invalid wallet_rem: {wallet_rem}")
+    _check(T >= 0, f"negative T: {T}")
+    if T == 0 or R <= 0.0 or qty <= 0:
+        return 0, 0.0, 0.0, 0.0, []
+    w = max(0.0, wallet_rem)
+    gross = 0.0
+    prices: list[float] = []
+    for k in range(int(qty)):
+        idx_s = S + k
+        if idx_s >= T - EPS:
+            break
+        fill_ratio = max(0.0, min(1.0, idx_s / T))
+        p_u = R * (1.0 - 0.30 * fill_ratio)
+        if p_u > w + EPS:
+            break
+        w -= p_u
+        gross += p_u
+        prices.append(p_u)
+    tax = gross * sale_tax_rate
+    return len(prices), gross, tax, gross - tax, prices
+
+
+def calc_instant_fill(R: float, urgency: float, slot_cap: int, normal_cap: int, wallet_rem: float) -> tuple[int, float, float]:
+    """Design v1.1 §5.2 instant delivery price R * (1 + 0.10 * urgency), bounded by slot/wallet."""
+    _check(slot_cap >= 0 and normal_cap >= 0 and wallet_rem >= -EPS, "invalid instant args")
+    unit_p = R * (1.0 + 0.10 * urgency)
+    if unit_p <= EPS:
+        return 0, 0.0, 0.0
+    q = min(slot_cap, int(math.floor((wallet_rem + EPS) / unit_p)))
+    return q, unit_p, q * unit_p
+
+
+def calc_regional_price_allocation_v11(
+    base_price: float,
+    city_needs: dict[str, float],
+    city_supplies: dict[str, float],
+    city_L: dict[str, float],
+    offer_matrix: dict[tuple[str, str], float | None],
+) -> dict[str, dict]:
+    """Core v1.1 §5.1 competitive allocation with pre-filter offer <= L and shortfall valued at L.
+
+    Routes with offer > L are excluded BEFORE allocation so they never steal supply from other cities.
+    """
+    rem_sup = {c: max(0.0, float(v)) for c, v in city_supplies.items()}
+    rem_need = {c: max(0.0, float(v)) for c, v in city_needs.items()}
+    alloc_val: dict[str, float] = defaultdict(float)
+    alloc_qty: dict[str, float] = defaultdict(float)
+
+    cands = []
+    for dest, n in rem_need.items():
+        if n <= EPS:
+            continue
+        L = city_L[dest]
+        for orig, s in rem_sup.items():
+            if s <= EPS or orig == dest:
+                continue
+            off = offer_matrix.get((orig, dest))
+            if off is None or off > L + EPS:
+                continue
+            cands.append((off, orig, dest))
+    cands.sort(key=lambda x: (x[0], x[1], x[2]))
+
+    for off, orig, dest in cands:
+        q = min(rem_sup[orig], rem_need[dest])
+        if q <= EPS:
+            continue
+        rem_sup[orig] -= q
+        rem_need[dest] -= q
+        alloc_qty[dest] += q
+        alloc_val[dest] += q * off
+
+    out = {}
+    for c in sorted(set(city_needs) | set(city_supplies)):
+        N = max(0.0, float(city_needs.get(c, 0.0)))
+        L = city_L.get(c, base_price)
+        if N <= EPS:
+            out[c] = {"N": 0.0, "L": L, "allocated": 0.0, "coverage": None, "R": base_price if city_supplies.get(c, 0.0) > EPS else None, "reason": "local_or_inactive"}
+        else:
+            aq = alloc_qty[c]
+            unmet = max(0.0, N - aq)
+            R = (alloc_val[c] + unmet * L) / N
+            out[c] = {"N": N, "L": L, "allocated": aq, "coverage": aq / N, "R": R, "reason": "allocated" if aq > EPS else "shortfall_only"}
+    return out
+
+
+def compute_v11_regional_table(net, products: dict, nominal: dict, pid: str, l_mult_override: float | None = None) -> dict[str, dict]:
+    bp = products[pid]["base_price"]
+    sz = products[pid]["size"]
+    city_needs = {}
+    city_supplies = {}
+    city_L = {}
+    for c in sorted(net.cities):
+        nr = nominal[c][pid]
+        s = float(nr["s"])
+        d_parts = {k: float(nr[k]) for k in ("h", "i", "b", "p")}
+        d = sum(d_parts.values())
+        city_supplies[c] = max(0.0, s - d)
+        city_needs[c] = max(0.0, d - s)
+        if l_mult_override is not None:
+            city_L[c] = bp * l_mult_override
+        elif d > EPS:
+            w_mult = sum(d_parts[k] * PURPOSE_L_MULT[k] for k in d_parts) / d
+            city_L[c] = bp * w_mult
+        else:
+            city_L[c] = bp
+    offer_matrix = {}
+    for orig in city_supplies:
+        if city_supplies[orig] <= EPS:
+            continue
+        for dest in city_needs:
+            if city_needs[dest] <= EPS or orig == dest:
+                continue
+            offer_matrix[(orig, dest)] = calc_std_procure_offer(net, orig, dest, bp, float(sz), frozenset())
+    res = calc_regional_price_allocation_v11(bp, city_needs, city_supplies, city_L, offer_matrix)
+    for c in res:
+        nr = nominal[c][pid]
+        res[c]["s_daily"] = float(nr["s"])
+        res[c]["d_daily"] = sum(float(nr[k]) for k in ("h", "i", "b", "p"))
+        res[c]["T_priv"] = calc_target_stock_v11(30.0 * (float(nr["h"]) + float(nr["i"]) + float(nr["b"])))
+        res[c]["T_pub"] = calc_target_stock_v11(30.0 * float(nr["p"]))
+    return res
+
+
+def verify_sensitivity_csv_test_d() -> list[dict]:
+    """Reproduce all 8 rows of existing gom_market_trade_probe_sensitivity.csv (Test D)."""
+    with REP122_CSV_PATH.open(encoding="utf-8") as f:
+        reps = {(r["label"], r["scope"], r["scenario"], r["pid"]): r for r in csv.DictReader(f)}
+    with SENS_CSV_PATH.open(encoding="utf-8") as f:
+        expected = list(csv.DictReader(f))
+    _check(len(expected) == 8, f"expected 8 rows in sensitivity.csv, got {len(expected)}")
+    base_map = {"PR065": 24.0, "PR021": 75.0}
+    out = []
+    for er in expected:
+        pid = er["pid"]
+        rr = reps[("F2", "all_24", "base", pid)]
+        buy_t = float(rr["buy_total"])
+        trv_t = float(rr["travel_cost_total"])
+        rt_e = float(rr["rt_empty_cost"])
+        stax_r = float(rr["sale_tax_rate"])
+        qty = int(er["qty"])
+        T = int(er["T_assumed"])
+        S = int(er["stock_assumed"])
+        ratio = float(er["regional_over_base"])
+        R = base_map[pid] * ratio
+        m = 1.0 - 0.3 * (S + (qty - 1) / 2.0) / T
+        avg_bid = R * m
+        net_ow = avg_bid * qty * (1.0 - stax_r) - buy_t - trv_t
+        net_rt = net_ow - rt_e
+        be_R = (buy_t + trv_t) / (qty * m * (1.0 - stax_r))
+        # Verify exact match to 4 decimals
+        diffs = {
+            "avg_bid": abs(round(avg_bid, 4) - float(er["avg_bid"])),
+            "net_one_way": abs(round(net_ow, 4) - float(er["net_one_way"])),
+            "net_roundtrip": abs(round(net_rt, 4) - float(er["net_roundtrip"])),
+            "breakeven_regional": abs(round(be_R, 4) - float(er["breakeven_regional"])),
+        }
+        _check(all(v <= 1e-4 for v in diffs.values()), f"Test D mismatch on {er}: {diffs}")
+        out.append({
+            "pid": pid, "day": er["day"], "qty": qty, "T_assumed": T, "stock_assumed": S,
+            "regional_over_base": ratio,
+            "calc_avg_bid": _r4(avg_bid), "exp_avg_bid": er["avg_bid"],
+            "calc_net_ow": _r4(net_ow), "exp_net_ow": er["net_one_way"],
+            "calc_net_rt": _r4(net_rt), "exp_net_rt": er["net_roundtrip"],
+            "calc_be_R": _r4(be_R), "exp_be_R": er["breakeven_regional"],
+            "max_abs_diff": _r4(max(diffs.values())),
+        })
+    return out
+
+
+def eval_stage_trip(
+    ref,
+    net,
+    products: dict,
+    reg_tbl: dict[str, dict],
+    snap: dict,
+    src: str,
+    dest: str,
+    pid: str,
+    stage: str,
+    qty_override: int | None = None,
+    *,
+    parsed_sells: dict | None = None,
+    parsed_buys: dict | None = None,
+    wallets_override: dict[str, float] | None = None,
+    closed_override: frozenset[str] | None = None,
+) -> dict:
+    """Evaluate a single (src, dest, pid, stage) trip with exact S0..S3 semantics."""
+    if parsed_sells is None or parsed_buys is None:
+        sells, buys = ref.parse_book(snap, products)
+    else:
+        sells, buys = parsed_sells, parsed_buys
+    wallets = wallets_override if wallets_override is not None else ref.get_wallets(snap, dest)
+    closed = closed_override if closed_override is not None else frozenset(snap.get("blocked_edges") or [])
+    sz = products[pid]["size"]
+    tax_rate = net.sale_tax(dest)
+    si = sells.get((src, pid))
+    bl = buys.get((dest, pid)) or []
+    src_st = (snap.get("stock") or {}).get(src, {}).get(pid)
+    dest_st = (snap.get("stock") or {}).get(dest, {}).get(pid)
+    surplus_src = max(0.0, float(src_st[0]) - float(src_st[2])) if src_st else 0.0
+    dest_phys = float(dest_st[3]) if dest_st else 0.0
+
+    # Determine ask & sell_cap
+    if stage in ("S0_old", "S1_reg_only", "S2_reg_curve"):
+        if not si:
+            return {"feasible": False, "reason": "no_sell_book"}
+        ask = si["price"]
+        sell_cap = si["qty"]
+    else:  # S3_full_v11
+        ask_v11 = calc_origin_price_v11(products[pid]["base_price"], reg_tbl[src]["s_daily"], reg_tbl[src]["d_daily"], surplus_src)
+        if ask_v11 is None:
+            return {"feasible": False, "reason": "no_origin_surplus"}
+        ask = ask_v11
+        sell_cap = int(math.floor(surplus_src + 1e-9))
+        if sell_cap <= 0:
+            return {"feasible": False, "reason": "no_origin_surplus"}
+
+    # Determine destination pricing parameters
+    R = reg_tbl[dest]["R"]
+    T_priv = reg_tbl[dest]["T_priv"]
+    T_pub = reg_tbl[dest]["T_pub"]
+    # For normal buyback upper-bound試算, use private T (budget-unapplied upper bound; public not mixed!)
+    # Exception: for S0/S1 keep exact book buy orders.
+    if stage in ("S0_old", "S1_reg_only"):
+        if not bl:
+            return {"feasible": False, "reason": "no_buy_book"}
+        buy_cap = sum(b["qty"] for b in bl)
+    else:
+        if R is None or T_priv <= 0:
+            return {"feasible": False, "reason": "no_normal_buy_T0"}
+        buy_cap = max(0, T_priv - int(math.floor(dest_phys + 1e-9)))
+        if buy_cap <= 0:
+            return {"feasible": False, "reason": "T_full"}
+
+    max_cap = ref.CARGO_CAP // sz
+    upper = min(max_cap, sell_cap, buy_cap)
+    if upper <= 0:
+        return {"feasible": False, "reason": "no_qty"}
+
+    q_list = [qty_override] if qty_override is not None else list(range(1, upper + 1))
+    empty_ret = net.shortest_path(dest, src, 0.0, closed)
+    best = None
+    fail_reason = "unknown"
+    for q in q_list:
+        if q > upper:
+            fail_reason = "qty_over_cap"
+            continue
+        p = net.shortest_path(src, dest, float(q * sz), closed)
+        if p is None:
+            fail_reason = "no_path"
+            continue
+        buy_t = q * ask
+        if buy_t + p["total"] > ref.INIT_CASH + 1e-9:
+            fail_reason = "cash_lt_buy_plus_travel"
+            continue
+        if stage == "S0_old":
+            filled, gross, stax, net_rev, _ = ref.eval_sale_revenue(bl, q, tax_rate, wallets)
+        elif stage == "S1_reg_only":
+            if R is None:
+                fail_reason = "no_R"
+                continue
+            bl_r = [{**b, "price": R} for b in bl]
+            filled, gross, stax, net_rev, _ = ref.eval_sale_revenue(bl_r, q, tax_rate, wallets)
+        else:  # S2_reg_curve or S3_full_v11
+            filled, gross, stax, net_rev, _ = calc_normal_buyback(R, T_priv, dest_phys, q, wallets["private"], tax_rate)
+        if filled < q:
+            fail_reason = "wallet_insufficient"
+            continue
+        prof = net_rev - buy_t - p["total"]
+        rt_e = empty_ret["total"] if empty_ret is not None else math.inf
+        rec = {
+            "qty": q, "days": p["days"], "ask": ask, "avg_bid": gross / q,
+            "buy_total": buy_t, "travel_cost": p["total"], "sale_tax": stax,
+            "net_rev": net_rev, "net_profit": prof, "ppd": prof / p["days"],
+            "rt_empty_cost": rt_e, "rt_profit": prof - rt_e if math.isfinite(rt_e) else math.nan,
+        }
+        if best is None or prof > best["net_profit"] + 1e-9:
+            best = rec
+
+    if best is None:
+        return {"feasible": False, "reason": fail_reason}
+    return {"feasible": True, "best": best}
+
+
+def run_self_test(ref) -> None:
+    _check(__debug__, "Assertions required")
+
+    # Test B: B=20, N=10, L=60 (route=70 excluded & doesn't steal supply; route=60 allowed; h=6,i=4 -> L=56)
+    res_b1 = calc_regional_price_allocation_v11(
+        20.0, {"D1": 10.0}, {"S1": 3.0, "S2": 7.0}, {"D1": 60.0},
+        {("S1", "D1"): 25.0, ("S2", "D1"): 40.0},
+    )
+    _check(abs(res_b1["D1"]["R"] - 35.5) < 1e-9, f"Test B 35.5 failed: {res_b1['D1']}")
+    res_b2 = calc_regional_price_allocation_v11(
+        20.0, {"D1": 10.0}, {"S1": 3.0}, {"D1": 60.0},
+        {("S1", "D1"): 25.0},
+    )
+    _check(abs(res_b2["D1"]["R"] - 49.5) < 1e-9, f"Test B 49.5 failed: {res_b2['D1']}")
+    res_b3 = calc_regional_price_allocation_v11(
+        20.0, {"D1": 10.0}, {"S1": 3.0}, {"D1": 60.0},
+        {("S1", "D1"): 70.0},  # > L=60 -> excluded!
+    )
+    _check(abs(res_b3["D1"]["R"] - 60.0) < 1e-9 and res_b3["D1"]["allocated"] == 0.0, f"Test B >L exclusion failed: {res_b3['D1']}")
+    # Supply at 70 to D1 must NOT steal supply from D2 (offer 50 <= 60)
+    res_b4 = calc_regional_price_allocation_v11(
+        20.0, {"D1": 10.0, "D2": 3.0}, {"S1": 3.0}, {"D1": 60.0, "D2": 60.0},
+        {("S1", "D1"): 70.0, ("S1", "D2"): 50.0},
+    )
+    _check(abs(res_b4["D2"]["allocated"] - 3.0) < 1e-9 and res_b4["D1"]["allocated"] == 0.0, "Test B >L stole supply!")
+    res_b5 = calc_regional_price_allocation_v11(
+        20.0, {"D1": 10.0}, {"S1": 10.0}, {"D1": 60.0},
+        {("S1", "D1"): 60.0},  # == L=60 -> allowed!
+    )
+    _check(abs(res_b5["D1"]["allocated"] - 10.0) < 1e-9, "Test B ==L should be allowed")
+    L_mix = 20.0 * (6 * PURPOSE_L_MULT["h"] + 4 * PURPOSE_L_MULT["i"]) / 10.0
+    _check(abs(L_mix - 56.0) < 1e-9, f"Test B mixed L != 56: {L_mix}")
+
+    # Test C: T=ceil(monthly)*2, buyback curve R=40, T=20, S=0, q=20 -> 686G (last 28.6G), next unbuyable
+    _check(calc_target_stock_v11(10 * 0.1) == 2, "Test C 10x0.1 workshops T != 2")
+    _check(calc_target_stock_v11(0.0) == 0, "Test C zero demand T != 0")
+    f0, g0, _t0, _n0, p0 = calc_normal_buyback(40.0, 0, 0, 1, 1000.0, 0.0)
+    _check(f0 == 0 and g0 == 0.0, "Test C T=0 unbuyable failed")
+    f20, g20, _t20, _n20, p20 = calc_normal_buyback(40.0, 20, 0, 25, 10000.0, 0.0)
+    _check(f20 == 20 and abs(g20 - 686.0) < 1e-9 and abs(p20[-1] - 28.6) < 1e-9,
+           f"Test C buyback 686/28.6 failed: f={f20}, g={g20}, last={p20[-1]}")
+    iq, ip, _ig = calc_instant_fill(30.0, 1.0, 3, 2, 70.0)
+    _check(iq == 2 and abs(ip - 33.0) < 1e-9, f"Test C instant R=30,urg=1,b=70 failed: {iq}, {ip}")
+    # Origin price curve anchors
+    _check(abs(calc_origin_price_ratio(0.5) - 1.0) < 1e-9, "origin 0.5")
+    _check(abs(calc_origin_price_ratio(1.0) - 0.9) < 1e-9, "origin 1.0")
+    _check(abs(calc_origin_price_ratio(1.5) - 0.8) < 1e-9, "origin 1.5")
+    _check(abs(calc_origin_price_ratio(2.0) - 0.7) < 1e-9, "origin 2.0")
+
+    # Test D: exact 8/8 reproduction of existing sensitivity.csv
+    d_rows = verify_sensitivity_csv_test_d()
+    _check(len(d_rows) == 8, "Test D failed")
+
+    # Test E: missing wallet rejection
+    try:
+        calc_normal_buyback(40.0, 20, 0, 1, math.nan, 0.0)
+    except AssertionError:
+        pass
+    else:
+        raise AssertionError("Test E: NaN wallet should raise")
+
+    print("PR124 M1 PROBE SELF-TEST PASS (Test-B-35.5/49.5/60/56, Test-C-T2/686/28.6/inst2/origin, Test-D-8/8, Test-E-wallet-reject)")
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    ref = load_ref121()
+    if args == ["--self-test"]:
+        run_self_test(ref)
+        return 0
+    if len(args) == 3 and args[0] == "--run":
+        handoff_dir = Path(args[1])
+        out_dir = Path(args[2])
+        out_dir.mkdir(parents=True, exist_ok=True)
+        products, net = ref.load_masters(REPO_ROOT)
+        u0 = ref.verify_u0(handoff_dir)
+        d_rows = verify_sensitivity_csv_test_d()
+
+        all_summary = []
+        rep_staged = []
+        reg_rows = []
+        stages = ("S0_old", "S1_reg_only", "S2_reg_curve", "S3_full_v11")
+
+        # Load #122 representative trips for staged comparison
+        with REP122_CSV_PATH.open(encoding="utf-8") as f:
+            rep122 = {(r["label"], r["scope"], r["scenario"], r["pid"]): r for r in csv.DictReader(f)}
+
+        for label in ("F1", "F2"):
+            with u0[label]["jsonl"].open(encoding="utf-8") as f:
+                header = json.loads(next(f))
+            nominal = (header["initial"].get("launch") or {}).get("nominal") or {}
+            snaps, _meta = ref.load_snapshots(u0[label]["jsonl"], label)
+
+            reg_tables = {pid: compute_v11_regional_table(net, products, nominal, pid) for pid in FOCUS_PIDS}
+            if label == "F2":
+                for pid in FOCUS_PIDS:
+                    for c, info in sorted(reg_tables[pid].items()):
+                        reg_rows.append({
+                            "pid": pid, "name": products[pid]["name"], "city": c,
+                            "s_daily": _r4(info["s_daily"]), "d_daily": _r4(info["d_daily"]),
+                            "N": _r4(info["N"]), "L": _r4(info["L"]),
+                            "allocated": _r4(info["allocated"]),
+                            "coverage": _r4(info["coverage"]) if info["coverage"] is not None else "NA",
+                            "R": _r4(info["R"]) if info["R"] is not None else "NA",
+                            "T_priv": info["T_priv"], "T_pub": info["T_pub"],
+                            "reason": info["reason"],
+                        })
+
+            # U1: Staged comparison on #122 representative trips (PR065, PR021)
+            for pid in ("PR065", "PR021"):
+                r122 = rep122[(label, "all_24", "base", pid)]
+                day = int(r122["day"])
+                sc, bc, qty = r122["src"], r122["dest"], int(r122["qty"])
+                for st in stages:
+                    ev = eval_stage_trip(ref, net, products, reg_tables[pid], snaps[day], sc, bc, pid, st, qty_override=qty)
+                    if ev["feasible"]:
+                        b = ev["best"]
+                        rep_staged.append({
+                            "label": label, "pid": pid, "name": products[pid]["name"],
+                            "day": day, "src": sc, "dest": bc, "qty": qty, "stage": st,
+                            "status": "feasible", "ask": _r4(b["ask"]), "avg_bid": _r4(b["avg_bid"]),
+                            "buy_total": _r4(b["buy_total"]), "travel_cost": _r4(b["travel_cost"]),
+                            "sale_tax": _r4(b["sale_tax"]), "net_profit": _r4(b["net_profit"]),
+                            "rt_profit": _r4(b["rt_profit"]), "R_dest": _r4(reg_tables[pid][bc]["R"]),
+                            "T_priv_dest": reg_tables[pid][bc]["T_priv"],
+                        })
+                    else:
+                        rep_staged.append({
+                            "label": label, "pid": pid, "name": products[pid]["name"],
+                            "day": day, "src": sc, "dest": bc, "qty": qty, "stage": st,
+                            "status": ev["reason"], "ask": "NA", "avg_bid": "NA",
+                            "buy_total": "NA", "travel_cost": "NA", "sale_tax": "NA",
+                            "net_profit": "NA", "rt_profit": "NA", "R_dest": _r4(reg_tables[pid][bc]["R"]),
+                            "T_priv_dest": reg_tables[pid][bc]["T_priv"],
+                        })
+
+            # U2: Full 60-day scan across all 24 cities for all 4 focus goods x 4 stages
+            for pid in FOCUS_PIDS:
+                rtbl = reg_tables[pid]
+                for st in stages:
+                    d_feas = 0
+                    d_ow_pos = 0
+                    d_rt_pos = 0
+                    best_prof = None
+                    best_ppd = None
+                    best_info = None
+                    daily_bests = []
+                    for day in range(120, 180):
+                        snap = snaps[day]
+                        p_sells, p_buys = ref.parse_book(snap, products)
+                        p_closed = frozenset(snap.get("blocked_edges") or [])
+                        p_wallets = {c: ref.get_wallets(snap, c) for c in net.cities}
+                        day_best = None
+                        day_rt = False
+                        for sc in sorted(net.cities):
+                            if st == "S3_full_v11":
+                                if rtbl[sc]["s_daily"] <= rtbl[sc]["d_daily"] + EPS:
+                                    continue
+                            elif (sc, pid) not in p_sells:
+                                continue
+                            for bc in sorted(net.cities):
+                                if bc == sc:
+                                    continue
+                                if st in ("S0_old", "S1_reg_only") and (bc, pid) not in p_buys:
+                                    continue
+                                ev = eval_stage_trip(
+                                    ref, net, products, rtbl, snap, sc, bc, pid, st,
+                                    parsed_sells=p_sells, parsed_buys=p_buys,
+                                    wallets_override=p_wallets[bc], closed_override=p_closed,
+                                )
+                                if not ev["feasible"]:
+                                    continue
+                                b = ev["best"]
+                                if day_best is None or b["net_profit"] > day_best["net_profit"] + 1e-9:
+                                    day_best = {**b, "day": day, "src": sc, "dest": bc}
+                                if math.isfinite(b["rt_profit"]) and b["rt_profit"] > 1e-9:
+                                    day_rt = True
+                        if day_best is not None:
+                            d_feas += 1
+                            daily_bests.append(day_best["net_profit"])
+                            if day_best["net_profit"] > 1e-9:
+                                d_ow_pos += 1
+                            if best_prof is None or day_best["net_profit"] > best_prof:
+                                best_prof = day_best["net_profit"]
+                                best_info = day_best
+                            if best_ppd is None or day_best["ppd"] > best_ppd:
+                                best_ppd = day_best["ppd"]
+                        if day_rt:
+                            d_rt_pos += 1
+                    all_summary.append({
+                        "label": label, "pid": pid, "name": products[pid]["name"], "stage": st,
+                        "days_feasible": d_feas, "days_ow_pos": d_ow_pos, "days_rt_pos": d_rt_pos,
+                        "median_daily_best": _r4(statistics.median(daily_bests)) if daily_bests else "NA",
+                        "best_profit": _r4(best_prof) if best_prof is not None else "NA",
+                        "best_ppd": _r4(best_ppd) if best_ppd is not None else "NA",
+                        "best_day": best_info["day"] if best_info else "NA",
+                        "best_od": f"{best_info['src']}->{best_info['dest']}" if best_info else "NA",
+                        "best_qty": best_info["qty"] if best_info else "NA",
+                        "note": "budget_unapplied_upper_bound" if st in ("S2_reg_curve", "S3_full_v11") else "exact_book",
+                    })
+
+        obs_rows = [
+            {"item": "nominal_purpose_demand (s,h,i,b,p)", "status": "OBSERVED", "source": "header.initial.launch.nominal", "note": "全24都市・全93品で存在"},
+            {"item": "city_stock_free_protected_phys", "status": "OBSERVED", "source": "row.stock", "note": "日末在庫（到着後）"},
+            {"item": "city_wallet_private_public", "status": "OBSERVED", "source": "row.funds.{private,public}", "note": "民間・公的の共通財布残高"},
+            {"item": "monthly_purpose_budgets", "status": "NOT_OBSERVED", "source": "NA", "note": "v1.1 §8.1月初編成予算は非介入原本に未収録。S2/S3は財布上限のみの上限試算"},
+            {"item": "confirmed_arrivals_for_T_cap", "status": "PARTIAL", "source": "row.bg/contracts", "note": "本M1では当日在庫physをSに使用、予約/確定入荷は別工程"},
+            {"item": "instant_delivery_slot_separation", "status": "ASSUMPTION", "source": "design §4/§5.2", "note": "即納枠と通常枠は同一需要を消費しない前提（別表・人工試験で検証）"},
+            {"item": "origin_monthly_export_history", "status": "NOT_OBSERVED", "source": "NA", "note": "当日surplusとnominal(s-d)で在庫月数を静的算出（休止履歴なし）"},
+        ]
+
+        _save_csv(out_dir / "gom_market_trade_probe_sensitivity_check.csv", d_rows)
+        _save_csv(out_dir / "gom_market_trade_probe_rep_staged.csv", rep_staged)
+        _save_csv(out_dir / "gom_market_trade_probe_summary_all.csv", all_summary)
+        _save_csv(out_dir / "gom_market_trade_probe_regional_prices.csv", reg_rows)
+        _save_csv(out_dir / "gom_market_trade_probe_observability.csv", obs_rows)
+        print(json.dumps({
+            "counts": {
+                "sensitivity_check": len(d_rows),
+                "rep_staged": len(rep_staged),
+                "summary_all": len(all_summary),
+                "regional_prices": len(reg_rows),
+                "observability": len(obs_rows),
+            }
+        }, ensure_ascii=False, indent=2))
+        return 0
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
