@@ -1,8 +1,9 @@
 item,status,source,note
 "nominal_purpose_demand (s,h,i,b,p)",OBSERVED,header.initial.launch.nominal,全24都市・全93品で存在
-city_stock_free_protected_phys,OBSERVED,row.stock,日末在庫（到着後）
+city_stock_free_protected_phys,OBSERVED,row.stock,日末在庫（到着後）。予約/確定入荷は未減算のためT受入枠は過大評価側
 city_wallet_private_public,OBSERVED,"row.funds.{private,public}",民間・公的の共通財布残高
 monthly_purpose_budgets,NOT_OBSERVED,NA,v1.1 §8.1月初編成予算は非介入原本に未収録。S2/S3は財布上限のみの上限試算
-confirmed_arrivals_for_T_cap,PARTIAL,row.bg/contracts,本M1では当日在庫physをSに使用、予約/確定入荷は別工程
-instant_delivery_slot_separation,ASSUMPTION,design §4/§5.2,即納枠と通常枠は同一需要を消費しない前提（別表・人工試験で検証）
+confirmed_arrivals_for_T_cap,PARTIAL,row.bg/contracts,本M1では当日在庫physをSに使用、予約/確定入荷は未反映（過大評価可能性あり）
+instant_delivery_slot_separation,ASSUMPTION,design §4/§5.2,即納枠と通常枠は同一受入枠を共有し重複消費しない（calc_combined_instant_and_normalで検証）
 origin_monthly_export_history,NOT_OBSERVED,NA,当日surplusとnominal(s-d)で在庫月数を静的算出（休止履歴なし）
+household_L_mult_classification,PARTIAL,data/economy_v1/household/demand_groups.csv,"PR006=season, PR021=home, PR065=lux, PR057=非民生。180/250/300%感度比較を実施"

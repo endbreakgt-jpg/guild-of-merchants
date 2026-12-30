@@ -1,6 +1,7 @@
 ======================================================================
-市場再設計 M1　交易価値の静的試算　再現手順・成果物指紋
+市場再設計 M1　交易価値の静的試算　再現手順・成果物指紋（R1対応）
 2026-12-30 / ブランチ: docs/market-trade-probe-20261230
+対象レビュー元SHA: a8842be096395ac69c858e54d54b69cea2a92bf6
 ======================================================================
 
 1. 前提・環境
@@ -11,38 +12,42 @@
   - F1/F1.log:         1,169 B / b2f7fd7860c6fef91bbbb86f8577e2c47bb4c8c9b3d08291222d14321acb3539
   - F2/F2.jsonl: 160,825,964 B / 1ca6c4bfa33015b144a38b712ae110c3961ff2c1e709b91162b5f7f68b0dc5d0
   - F2/F2.log:         1,169 B / 669ab5229268ab67dcf7c1c79dd6eb47f40dcb5a12fae3c789268f1bfaca7ee2
-- 既存比較基準（未変更）: others/tests/gom_market_trade_probe_sensitivity.csv
+- 既存比較基準（未変更）:
+  - others/tests/gom_market_trade_probe_sensitivity.csv
+    601 B / f77aeba28937b463259393dba7856fe4f1f0bc733fd2ed34fe5e26ee8ae42384
 - Godot 版確認・起動・経済更新: 0回（Python 3 標準ライブラリのみ）
 
 2. 実行コマンド
 ----------------------------------------------------------------------
-# 自己診断（Test B / C / D 8/8 / E） & -O 拒否確認
+# 自己診断（Test B / C / D 8/8 / E / R1-1 / R1-2 / R1-4） & -O 拒否確認
 python3 -B others/tests/gom_market_trade_probe_check.py --self-test
-# -> PR124 M1 PROBE SELF-TEST PASS (Test-B-35.5/49.5/60/56, Test-C-T2/686/28.6/inst2/origin, Test-D-8/8, Test-E-wallet-reject)
+# -> PR124 M1 PROBE R1 SELF-TEST PASS (Test-B, Test-C, Test-D-8/8, Test-E, R1-1-frac/boundary/overflow, R1-2-S1-urg/NA, R1-4-inst+norm/arrival/ppd)
 
 python3 -O others/tests/gom_market_trade_probe_check.py --self-test
-# -> exit code 1（拒否確認済み）
+# -> exit code 1（OPT_O_REJECTED_OK）
 
 # 全集計（1回目 / 2回目）
 python3 -B others/tests/gom_market_trade_probe_check.py \
   --run /tmp/gom_5f2_handoff/extracted others/tests
-# -> RUN1_SECONDS=28, exit 0
+# -> real 0m23.959s, exit 0
 
 python3 -B others/tests/gom_market_trade_probe_check.py \
-  --run /tmp/gom_5f2_handoff/extracted /tmp/gom_pr124_repro2
-# -> RUN2_SECONDS=26, exit 0
+  --run /tmp/gom_5f2_handoff/extracted /tmp/gom_pr124_r1_repro2
+# -> real 0m19.845s, exit 0
 
 3. 生成CSVの2回実行 SHA-256 一致確認（ALL_CSV_REPRO_IDENTICAL=OK）
 ----------------------------------------------------------------------
+- gom_market_trade_probe_l_sensitivity.csv
+   5,098 B / cb6c5eb5076f69ad4d3c71ff3a7249e7736abc5d4a340d5e191c1b7f714aefdb (36行)
 - gom_market_trade_probe_observability.csv
-     871 B / 4f347a6f8dfcca19783a14f1b6bc7d094786faf7577f380810e8e921a04dac6b (7行)
+   1,173 B / 02fb59e2d602cd3a09ba4b04f1d8b52ac38e1536da865e765fe5d6faca4d0341 (8行)
 - gom_market_trade_probe_regional_prices.csv
-   7,469 B / 3be19e10d2e93a9731fc8f1fd5ef1f247a652838d3b57ae12938f6a6f1d4a53d (96行)
+   8,206 B / c49ba2cb2cd5292b014e71f3bad9191aae605185b022b27de20f4b5a13417e64 (96行)
 - gom_market_trade_probe_rep_staged.csv
-   1,988 B / d4be1bd7905036c6ea52acd4138b586c2d5df9b5e26ab849d2114639c7a08736 (16行)
+   2,691 B / a58299cb74c6b82b7f6a876b138eef3547b7f79410402f383bdf129816b5e05a (16行)
 - gom_market_trade_probe_sensitivity_check.csv
      866 B / a7f2ed3dd353e74c160baddb181bfac837e185c7ce9b4ffbde20a3c2c835006b (8行)
 - gom_market_trade_probe_summary_all.csv
-   3,145 B / 5d6093bf2fd86cbeb0e328ae77bc6e8de6cde38570636f209aebd446ade1c7ae (32行)
+   4,330 B / ad8b07414666109fe76f97f3ed5911ec07d7bf080e06d03e0fa982b607ba7358 (32行)
 
 - AI使用量: 実行環境から直接取得不能のため未取得。
