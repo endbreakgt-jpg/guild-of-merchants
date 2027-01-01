@@ -1,42 +1,12 @@
-# Guild of Merchants
+# Guild of Merchants　M2 実装前監査用
 
-Godot 4.3で制作中の、PC向けファンタジー交易シミュレーションです。
-契約と信用を頼りに各地を巡り、物流と市場の変化を読み解いて交易路を切り開く体験を中心にしています。
+最初に [監査依頼と設計案](gom_m2_design_audit_2027-01-01.txt) をお読みください。末尾の第8節に回答の希望形式があります。
 
-## 現在の開発状態
+基準は main の PR #124 マージ時点（56f802974ae5f5a215ceadef78e34c0fbbe5e9cb）。設計案は将来の変更で、収録コードは比較元です。全40ファイルを元のパスのまま抜粋しました。対象とGit blob SHAは [一覧](MANIFEST.tsv) を参照してください。
 
-- メインシーン: `res://scenes/world.tscn`
-- 基準解像度: 1920x1080
-- MAP画面: MAP_BROWSE / MAP_CITY_FOCUS / MAP_TRAVEL_PREP の3状態を実装
-- 市場: 売買、価格変動、週報の地域平均価格比較
-- 今後の主要課題: プロローグ／TUT1、移動通知と入力制御の回帰確認
-- ルートの最短・最安・最安全比較UI、バランス調整、Themeなどは後続課題
+- 既存設計と観測値は others/specs と others/tests にあります。
+- scripts/world.gd は大きいため、水運は _tick_water_logistics、外部取引は _external_trade、試験分岐は _is_purpose_stock_trial を検索してください。
+- 所有済み貨物の決済は scripts/mr5b_dispatch.gd と finance_system.gd、部分受注は player_contract_system.gd、在庫と注文は purpose_stock.gd と purpose_orders.gd が入口です。
+- 経済試験の生産設定は data/economy_v1、旧航路は data/water_routes.csv、域外取引は data/external_trade/balanced_v1 にあります。
 
-## 実行
-
-Godot 4.3で`project.godot`を開き、メインシーンを実行します。
-
-Windowsでのヘッドレス構文確認例:
-
-```powershell
-& 'C:\Godot_v4.3-stable_win64.exe\Godot_v4.3-stable_win64.exe' --headless --path . --editor --quit
-```
-
-## 主な構成
-
-- `scripts/world.gd`: 世界状態、経済、日次処理、移動計算
-- `ui/game_hud.gd`: UI母艦、CITY/MAPの状態遷移
-- `scripts/map_layer.gd`: 地図描画、選択、経路、パン・ズーム
-- `scenes/ui/map_mode_ui.tscn`: 本番用MAPレイアウト
-- `data/`: 都市、商品、ルート、護衛などのCSV
-
-## 開発・資料
-
-- [経済観測 O-0 の起動・再現手順](tools/economy_observer/README.md)
-- [資料索引](others/README.md)
-- [開発運用（はじめに）](others/はじめに.txt)
-- [現行引継](others/引継.txt)
-- [ゲーム憲法](others/00_Guild_of_Merchants_憲法_v1.0_2026-03-16.txt)
-
-標準作業フロー: **計画承認 → 作業ブランチで仕様・実装 → PRレビュー・Godot実画面確認 → 明示承認後にmainへマージ**。
-過去の差分・ログは `others/archive/` に保存し、再適用しません。
+静的レビュー専用。依存関係の全量、素材、実行環境、原本ログは含みません。未収録の機能は確認不能として扱ってください。このブランチをmainへマージしないでください。履歴を除くにはこのブランチのZIP、または --depth 1 --single-branch で取得してください。

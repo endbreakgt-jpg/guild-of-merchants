@@ -1,9 +1,0 @@
-label,lo,hi,profitable_destination_product_days,days_with_opportunity,zero_days,longest_zero,longest_same_pair,duration_proxy
-F1,120,139,15,6,14,14,6,14
-F1,140,159,27,20,0,0,20,26
-F1,160,179,29,20,0,0,20,28
-F1,120,179,71,46,14,14,46,70
-F2,120,139,15,6,14,14,6,14
-F2,140,159,28,20,0,0,20,27
-F2,160,179,31,20,0,0,20,30
-F2,120,179,74,46,14,14,46,73

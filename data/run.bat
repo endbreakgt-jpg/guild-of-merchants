@@ -1,1 +1,0 @@
-powershell .\get_csv.ps1

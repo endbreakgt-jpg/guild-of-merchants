@@ -1,4 +1,0 @@
-【旧版の参照案内】旧D系の統合計画（2026-12-29 整理）
-経済の現行方針は others/specs/gom_economy_basic_design.txt 第3〜9節を参照。
-旧版の全文は others/archive/economy/2026-12-29/specs/gom_phase4c02c_d_integration_plan_2026-12-08.txt に移動。
-当時の判断を追うための案内。個別の機能・検証条件は担当工程の仕様書・検証票で確認する。
