@@ -4,46 +4,22 @@ URL https://github.com/endbreakgt-jpg/guild-of-merchants/pull/128
 ブランチ docs/m2-1-owned-freight-20270102
 基準 main 3f4721c7e9d2a2881235da1f411cd86d288bf46d
 開始 head d43fce038067a5c3b5f6b77ad0ea79d83ecc800b
+直前完了 U0 SHA 79c2065cc375c7d6780f1aafff055e886f5a2be2
 仕様 others/specs/gom_m2_1_owned_freight_spec_2027-01-02.txt
 検証 others/tests/gom_m2_1_owned_freight_test_2027-01-02.txt
-対象コードSHA 未実装（U0完了時点）
-
-【U0 完了内容】
-- 文書確認完了: AGENTS.md / others/はじめに.txt / others/引継.txt / others/並行作業ルール.txt / economy_test_policy.txt / M2-0仕様・検証票 / M2-1仕様・検証票 / Lab README / tools/godot/README.md。
-- 環境確認:
-  - 作業ツリー: /tmp/gom_pr128_work（HEAD=d43fce038067a5c3b5f6b77ad0ea79d83ecc800b、クリーン）
-  - Godot 4.3: bash tools/godot/resolve_godot43.sh -> /home/antigravity/.local/share/godot/4.3-stable/Godot_v4.3-stable_linux.x86_64
-  - バージョン: 4.3.stable.official.77dcf97d8
-  - OS: Linux x86_64 (2 vCPU, /空き 81G)
-- 並行PR確認: オープンPRは #128 のみ（他担当とのファイル競合なし）。
-- 変更許可範囲確認:
-  - 新規追加のみ: scripts/m2_owned_freight.gd、others/tests/gom_m2_1_owned_freight_*
-  - 既存ファイル（world.gd / finance_system.gd / mr4_trade.gd / mr5b_dispatch.gd / マスター / UI / Lab / project.godot / 仕様・検証票）は変更禁止。
-- マスター確認（読取のみ）:
-  - PR020 錫塊: base_price=48, carry_size=3
-  - PR036 鉄塊: base_price=42, carry_size=3
-  - RE0016 Node16 (rank=3), RE0017 Node17 (rank=3), RT16 RE0016-RE0017 (days=2, toll=0)
-- 既存検証資産・Economy Test Lab 確認:
-  - ET-1/2/3a/3b は #104 CSV / fixture / 5d-jsonl-v1 対象。M2-1 貨物台帳は未対応のため、T1 は専用 headless runner＋独立検算で実施。
-  - T2 既存経済回帰の保存済み原本確認:
-    - /tmp/gom_5f1_runs/t2_120/new_omitted.jsonl（SHA-256 57272da83940fcb3603930aba788604dd107796bd23a2535b77d46136f738b04）は 397965a（#116 5f-2）より前の版。
-    - 基準 3f4721c（#116 5f-2 統合後）と同等の T2 原本はローカルに不在。
-  - T2 予定実走（U4で実施、上限 3走・360更新以内）:
-    1. 基準 3f4721c 別作業ツリー / 計測ON（gom_c02c_mr5b2e1a5a_infra_run.sh, seed40401, Day119->239, 120u）
-    2. 実装版 / 計測ON（同設定, 120u）
-    3. 実装版 / --infra-light 計測OFF・detail OFF（120u）
-    計 3走・360更新（再試行なし前提）。
 
 【工程別状況】
-- U0 完了（環境・境界・マスター・Lab/T2予算確認）
-- U1 未着手（台帳・非変異照会・預入・募集）
-- U2 未着手（部分受注・預託・出発・納品）
-- U3 未着手（復元・異常系・独立検算・既存直送共存 B-01）
-- U4 未着手（T2回帰・summary/reproduce整理・PR報告）
+- U0 完了（79c2065）: 環境(Godot 4.3.stable.official.77dcf97d8)・境界・マスター・Lab/T2予算(上限3走360更新)確認。
+- U1 完了（本コミット）: scripts/m2_owned_freight.gd（configure / 非変異照会・見積り / deposit / 分割 / 募集グループ化 / べき等・版検査・不変条件）および gom_m2_1_owned_freight_run.gd 作成・実行。
+  - 結果: A-01 PASS / U1 PASS / 警告・SCRIPT ERROR 0 / 終了コード 0。
+- U2 未着手（accept / depart / deliver / 預託・差額精算・同便複数依頼・到着判定）
+- U3 未着手（export_snapshot / restore_snapshot / 破損拒否 / B-01既存直送共存 / B-03故障注入 / B-04独立検算）
+- U4 未着手（T2回帰 3走360更新・summary/reproduce整理・PR報告）
 
 【試験ID状況】
-- 未実施: A-01, B-01, B-01a, B-02, B-02a, B-02b, B-03, B-03a, B-04, T2
+- OK: A-01（U1時点局所）
+- 未実施: B-01, B-01a, B-02, B-02a, B-02b, B-03, B-03a, B-04, T2
 - 対象外: T3, T4, 本編UI, 日次へのM2接続
 
 【次の作業】
-- U1: scripts/m2_owned_freight.gd の台帳コア・初期化・非変異照会・見積り・預入・募集を実装し、局所検証後にコミット・push。
+- U2: scripts/m2_owned_freight.gd に accept / depart / deliver と納品運賃按分・不変条件検証を実装し、B-01a / B-02 / B-02a / B-02b を検証してコミット・push。
