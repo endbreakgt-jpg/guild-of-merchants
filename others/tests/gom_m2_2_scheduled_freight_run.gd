@@ -173,6 +173,11 @@ func _test_s02_outbound_to_land() -> void:
     _eq(ld.ok, "S02 land depart day 15 ok")
     ver = int(ld.version)
     steps.append(_snap_step(l, "ldep15", "depart", ld))
+    for day in [16, 17]:
+        var mr: Dictionary = l.advance_morning("s2-m-%d" % day, ver, day)
+        _eq(mr.ok, "S02 morning day=%d ok" % day)
+        ver = int(mr.version)
+        steps.append(_snap_step(l, "d%d" % day, "advance_morning", mr))
     var dl: Dictionary = l.deliver("s2-ldel", ver, 17, "X", acc.contract_id, "RE0016")
     _eq(dl.ok, "S02 land deliver day 17 ok")
     steps.append(_snap_step(l, "ldel17", "deliver", dl))
@@ -439,7 +444,12 @@ func _test_s05_deficit_rules() -> void:
     _eq(m10.ok and absf(lb.get_owner_cash("D") - (-0.24)) <= EPS and absf(lb.get_escrow_total() - 6.0) <= EPS, "S05B D=-0.24 escrow=6.0")
     var ld1: Dictionary = lb.depart("s5b-dep", int(m10.version), 10, "X", ac1.trip_id)
     _eq(ld1.ok, "S05B committed land contract departs during deficit")
-    var ldel: Dictionary = lb.deliver("s5b-del", int(ld1.version), 12, "X", ac1.contract_id, "RE0016")
+    var vb := int(ld1.version)
+    for day in [11, 12]:
+        var mr: Dictionary = lb.advance_morning("s5b-m-%d" % day, vb, day)
+        _eq(mr.ok, "S05B morning day=%d ok" % day)
+        vb = int(mr.version)
+    var ldel: Dictionary = lb.deliver("s5b-del", vb, 12, "X", ac1.contract_id, "RE0016")
     _eq(ldel.ok and absf(lb.get_carrier_cash("X") - 6.0) <= EPS and absf(lb.get_escrow_total()) <= EPS, "S05B committed land contract delivers during deficit")
     _verify_invariants(lb, "S05B")
 
@@ -628,6 +638,10 @@ func _run_s08_scenario(cp: int, use_bytes: bool) -> Dictionary:
     var ldep: Dictionary = l.depart("s8-ldep", ver, 15, "X", acc.trip_id)
     ver = int(ldep.version)
     results.append(ldep)
+    for day in [16, 17]:
+        var mr: Dictionary = l.advance_morning("s8-m-%d" % day, ver, day)
+        ver = int(mr.version)
+        results.append(mr)
     var ldel: Dictionary = l.deliver("s8-ldel", ver, 17, "X", acc.contract_id, "RE0016")
     ver = int(ldel.version)
     results.append(ldel)
@@ -755,6 +769,116 @@ func _test_s08_restore_and_corruptions() -> void:
     print("S08 PASS (6 checkpoints dict+bytes + ", bad_cases.size() + 1, " corruptions rejected)")
 
 
+func _test_r1_1_date_progression() -> void:
+    # From init_day=9, first_day=10: non-morning ops must NOT jump past unprocessed mornings.
+    var cfg := {
+        "day": D - 1,
+        "locations": ["RE0003", "RE0017", "RE0016"],
+        "routes": [{"from": "RE0017", "to": "RE0016", "days": 2}],
+        "sea": _sea_cfg_base(D),
+        "products": {"PR036": {"size": 3}},
+        "owners": {"A": 20.0},
+        "carriers": {"X": {"cash": 0.0, "capacity": 12, "external_load": 0}},
+        "lots": [
+            {"lot_id": "R1-SEA", "mode": "sea", "owner": "A", "pid": "PR036", "qty": 2, "cost_total": 84.0, "paid_freight": 0.0, "location": "RE0003", "origin": "RE0003", "sea_port": "RE0003", "sea_dest": "RE0017", "destination": "RE0016", "available_day": D - 1},
+            {"lot_id": "R1-LAND", "mode": "land", "owner": "A", "pid": "PR036", "qty": 2, "cost_total": 84.0, "paid_freight": 0.0, "location": "RE0017", "origin": "RE0017", "port": "RE0017", "destination": "RE0016", "available_day": D - 1},
+        ],
+    }
+    var l = Ledger.new()
+    _eq(l.configure(cfg).ok, "R1-1 configure ok")
+    var st0: Dictionary = l.get_state_view()
+
+    # Reject deposit_sea and land deposit jumping to day 10 or 11 before morning 10
+    for bad_day in [10, 11]:
+        var rs: Dictionary = l.deposit_sea("r1-s-%d" % bad_day, 0, bad_day, "A", "R1-SEA", 1)
+        _eq(not rs.ok and String(rs.get("reason", "")) == "unprocessed_morning_day", "R1-1 reject deposit_sea day=%d" % bad_day)
+        _eq(l.get_state_view() == st0, "R1-1 state preserved after deposit_sea day=%d" % bad_day)
+        var rl: Dictionary = l.deposit("r1-l-%d" % bad_day, 0, bad_day, "A", "R1-LAND", 2, bad_day)
+        _eq(not rl.ok and String(rl.get("reason", "")) == "unprocessed_morning_day", "R1-1 reject land deposit day=%d" % bad_day)
+        _eq(l.get_state_view() == st0, "R1-1 state preserved after land deposit day=%d" % bad_day)
+
+    # Pre-day (day 9) land deposit succeeds; accept/depart/deliver jumping ahead rejected
+    var dl: Dictionary = l.deposit("r1-l9", 0, 9, "A", "R1-LAND", 2, 9)
+    _eq(dl.ok, "R1-1 land deposit day 9 ok")
+    var ver := int(dl.version)
+    var st_dl: Dictionary = l.get_state_view()
+    var bad_acc: Dictionary = l.accept("r1-a10", ver, 10, "X", dl.post_id, 2)
+    _eq(not bad_acc.ok and String(bad_acc.get("reason", "")) == "unprocessed_morning_day" and l.get_state_view() == st_dl, "R1-1 reject accept day 10")
+    var acc: Dictionary = l.accept("r1-a9", ver, 9, "X", dl.post_id, 2)
+    _eq(acc.ok, "R1-1 accept day 9 ok")
+    ver = int(acc.version)
+    var st_ac: Dictionary = l.get_state_view()
+    var bad_dep: Dictionary = l.depart("r1-dp11", ver, 11, "X", acc.trip_id)
+    _eq(not bad_dep.ok and String(bad_dep.get("reason", "")) == "unprocessed_morning_day" and l.get_state_view() == st_ac, "R1-1 reject depart day 11")
+    var ldep: Dictionary = l.depart("r1-dp9", ver, 9, "X", acc.trip_id)
+    _eq(ldep.ok, "R1-1 depart day 9 ok")
+    ver = int(ldep.version)
+    var st_dp: Dictionary = l.get_state_view()
+    var bad_del: Dictionary = l.deliver("r1-dl11", ver, 11, "X", acc.contract_id, "RE0016")
+    _eq(not bad_del.ok and String(bad_del.get("reason", "")) == "unprocessed_morning_day" and l.get_state_view() == st_dp, "R1-1 reject deliver day 11")
+
+    # Pre-day (day 9) deposit_sea succeeds and idempotent replay works
+    var ds9: Dictionary = l.deposit_sea("r1-s9", ver, 9, "A", "R1-SEA", 1)
+    _eq(ds9.ok, "R1-1 deposit_sea day 9 ok")
+    ver = int(ds9.version)
+    var st_ds9: Dictionary = l.get_state_view()
+    var ds9_rep: Dictionary = l.deposit_sea("r1-s9", ver - 1, 9, "A", "R1-SEA", 1)
+    _eq(ds9_rep.ok and bool(ds9_rep.replayed) and l.get_state_view() == st_ds9, "R1-1 deposit_sea day 9 replay ok")
+
+    # Morning 10 proceeds cleanly (NOT deadlocked!)
+    var m10: Dictionary = l.advance_morning("r1-m10", ver, 10)
+    _eq(m10.ok and int(m10.departed[0].load_units) == 3, "R1-1 morning 10 ok and boards day 9 deposit")
+    ver = int(m10.version)
+    var st_m10: Dictionary = l.get_state_view()
+
+    # After morning 10: day 11 deposit_sea rejected, day 10 post-morning deposit_sea allowed
+    var bad_s11: Dictionary = l.deposit_sea("r1-s11-after10", ver, 11, "A", "R1-SEA", 1)
+    _eq(not bad_s11.ok and String(bad_s11.get("reason", "")) == "unprocessed_morning_day" and l.get_state_view() == st_m10, "R1-1 reject deposit_sea day 11 after morning 10")
+    var ds10: Dictionary = l.deposit_sea("r1-s10-after10", ver, 10, "A", "R1-SEA", 1)
+    _eq(ds10.ok, "R1-1 deposit_sea day 10 after morning 10 ok")
+    ver = int(ds10.version)
+
+    # Morning 11 proceeds, deliver(11) succeeds, replay of morning 10 works
+    var m11: Dictionary = l.advance_morning("r1-m11", ver, 11)
+    _eq(m11.ok, "R1-1 morning 11 ok")
+    ver = int(m11.version)
+    var del11: Dictionary = l.deliver("r1-dl11-ok", ver, 11, "X", acc.contract_id, "RE0016")
+    _eq(del11.ok, "R1-1 deliver day 11 ok after morning 11")
+    var m10_rep: Dictionary = l.advance_morning("r1-m10", int(m10.version) - 1, 10)
+    _eq(m10_rep.ok and bool(m10_rep.replayed), "R1-1 morning 10 replay ok")
+    _verify_invariants(l, "R1-1 final")
+
+    # Reject forged deadlocked snapshots (state.day ahead of last_morning_day, or history op ahead of morning)
+    var l_snap = Ledger.new()
+    _eq(l_snap.configure(cfg).ok, "R1-1 snap cfg ok")
+    var sp_base: Dictionary = l_snap.export_snapshot().snapshot
+    var live_snap: Dictionary = l_snap.get_state_view()
+
+    var sp_jump := sp_base.duplicate(true)
+    sp_jump["state"]["day"] = 11
+    var rj: Dictionary = l_snap.restore_snapshot(sp_jump, cfg)
+    _eq(not rj.ok and String(rj.get("reason", "")) == "sea_day_ahead_of_morning" and l_snap.get_state_view() == live_snap, "R1-1 reject snapshot day=11 last_morning=9")
+
+    var sp_jump10 := sp_base.duplicate(true)
+    sp_jump10["state"]["day"] = 10
+    var rj10: Dictionary = l_snap.restore_snapshot(sp_jump10, cfg)
+    _eq(not rj10.ok and String(rj10.get("reason", "")) == "sea_day_ahead_of_morning" and l_snap.get_state_view() == live_snap, "R1-1 reject snapshot day=10 last_morning=9")
+
+    # Same-day init (init_day=10, first_day=10): day 10 deposit allowed (does not board day 10), day 11 rejected
+    var cfg_d10 := cfg.duplicate(true)
+    cfg_d10["day"] = 10
+    cfg_d10["lots"][0]["available_day"] = 10
+    cfg_d10["lots"][1]["available_day"] = 10
+    var l10 = Ledger.new()
+    _eq(l10.configure(cfg_d10).ok, "R1-1 d10 cfg ok")
+    _eq(not l10.deposit_sea("r1-d10-bad", 0, 11, "A", "R1-SEA", 1).ok, "R1-1 d10 reject day 11 deposit")
+    var d10_ok: Dictionary = l10.deposit_sea("r1-d10-ok", 0, 10, "A", "R1-SEA", 1)
+    _eq(d10_ok.ok, "R1-1 d10 allow day 10 deposit")
+    var m10_d10: Dictionary = l10.advance_morning("r1-d10-m10", int(d10_ok.version), 10)
+    _eq(m10_d10.ok and int(m10_d10.departed[0].load_units) == 0, "R1-1 d10 morning 10 does not board day 10 deposit")
+    print("R1-1 PASS (sea/land day jump rejects + pre/post-morning + replay + snapshot rejects)")
+
+
 var _started := false
 
 
@@ -774,6 +898,7 @@ func _process(_delta: float) -> bool:
     _test_s06_merge_and_wait_days()
     _test_s07_atomicity()
     _test_s08_restore_and_corruptions()
+    _test_r1_1_date_progression()
 
     var f := FileAccess.open(trace_path, FileAccess.WRITE)
     _eq(f != null, "M2-2 trace open: " + trace_path)
@@ -782,9 +907,9 @@ func _process(_delta: float) -> bool:
         f.close()
     print("M2-2 TRACE EXPORTED -> ", trace_path)
     if _failures.is_empty():
-        print("M2-2 T1 RUNNER PASS (S01-S08)")
+        print("M2-2 T1+R1 RUNNER PASS (S01-S08+R1-1)")
         quit(0)
     else:
-        printerr("M2-2 T1 RUNNER FAIL count=", _failures.size())
+        printerr("M2-2 T1+R1 RUNNER FAIL count=", _failures.size())
         quit(1)
     return true

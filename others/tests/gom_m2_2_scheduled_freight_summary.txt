@@ -1,76 +1,94 @@
 ======================================================================
-M2-2　定期便・港荷役（Pilton〜港17）　検証結果要約（U0〜U4）
+M2-2　定期便・港荷役（Pilton〜港17）　検証結果要約（U0〜U4 / 初回レビューR1対応）
 2027-01-02 / PR #129（Draft維持） / ブランチ: docs/m2-2-scheduled-freight-20270102
-基準 main: de5970b40e4502881235da1f411cd86d288bf46d（PR #128 統合）
+基準 main: de5970b40e4502822964a089b32e6160420d49ca（PR #128 統合・R1-2訂正済み）
 開始 head: e1ebb76c0080eac04b95e3d1b0dc6dfe98408caa
+R1基準 head: bedf74795f4b07c71694d75cae76978522eea109
 ======================================================================
 
 1. 冒頭結論
 ----------------------------------------------------------------------
-- 【T1 定期便・港荷役・復元・独立検算】S01〜S09 全件 OK。
+- 【T1 定期便・港荷役・復元・独立検算・R1】S01〜S09＋R1-1 全件 OK。
   Godot 4.3 headless 終了コード 0、SCRIPT ERROR / ERROR / WARNING 0。
 - 【独立 Python 検算】
-  - gom_m2_2_scheduled_freight_check.py: --self-test（正常 + dup_qty / owner_swap /
-    double_charge / early_release / bad_negative_cash / over_capacity の6異常検出）PASS、
-    python3 -O 拒否（exit 1）、--audit 6シナリオ・105ステップ全保存則・積付・運賃・位相一致。
+  - gom_m2_2_scheduled_freight_check.py: --self-test（正常 + 6異常検出）PASS、
+    python3 -O 拒否（exit 1）、--audit 6シナリオ・107ステップ全保存則・積付・運賃・位相一致。
   - gom_m2_1_owned_freight_check.py（S09互換）: --self-test PASS、python3 -O 拒否（exit 1）、
     --audit 12ステップ一致（トレース SHA-256 は #128 R3 と完全同一）。
-- 【T2 既存経済回帰（新規実走 0起動・0更新／PR #128 R1結果の再利用）】
+- 【T2 既存経済回帰（新規実走 0起動・0更新／PR #128 R1結果の再利用承認済み）】
   - scripts/m2_owned_freight.gd と scripts/m2_scheduled_planner.gd への既存経済・
-    scenes/・project.godot・Autoload・既存走行入口からの参照は 0 件（rg 確認済み）。
+    scenes/・project.godot・Autoload・既存走行入口からの参照は 0 件。
   - 既存経済の実行経路・設定・データ・観測条件は不変のため、PR #128 R1 の T2 4比較
     MATCH（base_on / impl_on / impl_off / 5f1_old, rng=197902706）を再利用。
   - ※本再利用は既存経済への非干渉根拠のみであり、新規海運機能の動作保証には使用しない。
 - 【対象外】T3/T4、実NPC・RT16自動配車、本編日次接続、都市売買、本編セーブ、実画面UI。
 
-2. 構成・API（仕様第2節準拠）
+2. 初回レビュー R1 対応内容
+----------------------------------------------------------------------
+- R1-1（海運有効時の日付進行整合性）:
+  - 修正前再現（bedf747）: 初期日9・初便日10から advance_morning を経由せず11日指定で
+    deposit_sea / deposit を呼ぶと受理され（state_day=11, last_morning_day=9）、
+    その後の10日朝処理が date_reversal、11日朝処理が skipped_morning_day で進行不能化。
+    また、その破損snapshotも restore_snapshot() で受理された。
+  - 修正内容（scripts/m2_owned_freight.gd）:
+    1. _check_op_prelude() に allow_day_advance: bool = false を追加。海運有効時は
+       advance_morning() 以外の全操作（deposit_sea / deposit / accept / depart / deliver）で
+       day > state.day を拒否（unprocessed_morning_day）。冪等再送チェックを先行維持し、
+       初期前日受付（9日）・当日朝処理後受付（10日）・init_day==first_day 当日受付（10日）
+       を維持。海運無効時（M2-1）の既存仕様は無変更。
+    2. _verify_state() で海運有効時に cur_day == last_morning_day（ただし init_day >= first_day
+       かつ初回朝未実行時のみ cur_day == init_day == last_morning_day + 1）を検証
+       （sea_day_ahead_of_morning）。また非朝履歴イベントの ev_day > maxi(replay_m_day, norm.day)
+       を拒否（history_unprocessed_morning_day）。
+    3. 既存テスト S02 / S05B / S08 でも陸送 deliver 前の未処理朝（16/17日、11/12日）を
+       連続進行するよう修正し、R1-1 回帰試験を追加。
+  - 検証結果: deposit_sea/deposit/accept/depart/deliver の日飛越拒否・全状態保持、
+    初期前日/当日朝後/init==first_day 受付維持、deposit_sea/advance_morning 冪等再送維持、
+    進行不能を回避し10日/11日朝と deliver が正常進行、day=10/11 不正snapshot復元拒否を確認。
+
+- R1-2（基準main SHA 訂正）:
+  - 旧記載（誤記）: de5970b40e4502881235da1f411cd86d288bf46d（#128基準3f4721c末尾の混入）
+  - 正しい記載:     de5970b40e4502822964a089b32e6160420d49ca（git rev-parse origin/main で確認）
+  - summary / reproduce / work_progress の3文書を訂正済み。
+  - 実際の作業ブランチ・検証コード（e1ebb76 起点）は当初から de5970b40e4502822964a089b32e6160420d49ca
+    上に構築されており、実装・検証基準に相違なし。
+
+3. 構成・API（仕様第2節準拠）
 ----------------------------------------------------------------------
 - scripts/m2_scheduled_planner.gd（新規・RefCounted・純粋計算）:
   - 1航路限定（RE0003 <-> RE0017）、周期10日、航行4日、荷役1日、容量60、0.02G/サイズ・日。
   - validate_sea_config / get_morning_events / get_schedule_view / calc_sea_fee / plan_stowage。
-  - 現物・財布の複製を保持せず、台帳側で再検証後に確定。
 - scripts/m2_owned_freight.gd（拡張・既存陸送v1完全互換）:
-  - 陸送専用（configにseaなし）: SCHEMA="m2_owned_freight_v1", SCHEMA_VERSION=1 無変更。
-  - 海運有効（configにseaあり）: SCHEMA_VERSION=2（v1<->v2 の誤復元を拒否）。
-  - 新規API: deposit_sea / advance_morning / get_schedule_view / get_port_preview /
-    get_sea_wait_queue / get_land_wait_summary / get_sea_owner_cash / get_sea_sailings /
-    get_local_port_status。
-  - 既存陸送API・R2-1〜R2-4・R3-1 の全検査を維持。
+  - 陸送専用: SCHEMA="m2_owned_freight_v1", SCHEMA_VERSION=1 無変更。
+  - 海運有効: SCHEMA_VERSION=2（v1<->v2 の誤復元を拒否）。
 
-3. 試験ID別判定一覧
+4. 試験ID別判定一覧
 ----------------------------------------------------------------------
-- S01 OK : 空便 0/5/10/15/20日交互出航・4/9/14/19日入港・空荷無課金・非変異照会・
-           日付逆行/飛越/重複(別ID)拒否・同一ID冪等再送。Python検算 21step/5便/0.00G。
-- S02 OK : 往路鉄塊2個 -1日預入→0日積載6・0.48G→3日まで非公開→4日予告2(受注0)→
-           5日予告解消・募集2(待ち0日)→手動陸送契約5日発7日16着(報酬6G・原価84G・
-           既払運賃増6.48G・都市売却なし)。Python検算 10step/2便/0.48G。
-- S03 OK : 復路錫塊1個ずつ4日/5日受付→前者は5日発・9日荷役・10日Pilton利用可、
-           後者は15日発・20日引渡（各0.24G、陸送募集0件）。Python検算 23step/5便/0.48G。
-- S04 OK : 積付容量60・A15+B8→初便15+5(3.60+1.20G)・B残3無課金順位維持→次便B3+A17(60)。
-           別例55+[8,3,1]→8のみ残し59。単品60可(4.80G)、61/0/float/誤所有者/陸預入/
-           二重預入/非対応航路拒否。Python検算(S04A) 14step/3便/9.60G。
-- S05 OK : 0G→-0.72G、0.10G→-0.62G。赤字中も引渡・無償募集可、新規有償受注拒否。
-           次便で赤字荷主見送り(順位維持・無課金)・他荷主積載。事前預託済みの陸送契約は
-           赤字化後も出発・納品・報酬成立。初期負残高拒否。Python検算(S05A) 17step/3便/1.68G。
-- S06 OK : 17未受注残1+新着2→予告中は旧1のみ受注可、15日(25日)に合算3(旧待ち10日/新0日)、
-           1便見積7.5G、部分受注は旧分優先、異荷主不混在。Python検算 20step/4便/0.96G。
-- S07 OK : 預入/after_stowage/after_charge/after_handling_before_post/
-           after_post_before_commit/replan_fail 各故障注入で全状態一致、再試行1回成功、
-           同一再送べき等、ID競合/二重出航/旧版拒否。
-- S08 OK : 6時点（受付後/積残航行中/荷役中/引渡直後/部分受注後/赤字中）を直接Dictと
-           var_to_bytes/bytes_to_var双方で復元・完全一致(TYPE_INT維持)。
-           位相/過積載/孤児便/枝番号/荷主差替/経路/受付順/運賃/船主残高/根拠なき負残高/
-           早期完了/最終朝不一致/sea型破損/版不一致/当日締切違反/不正port_open/v2->v1
-           の計17破損を拒否・元状態保持。
-- S09 OK : #128 M2-1 T1全9ID+R2+R3・Python self-test・12step検算 無改変PASS。
-           ※B-01はmr5b_dispatch.escrow()検査限定（本編日次advance()接続未実施）。
-- T2  OK(再利用): PR #128 R1結果4比較MATCH（新規起動0・更新0）。海運動作保証外。
+- S01  OK : 空便 0/5/10/15/20日交互出航・4/9/14/19日入港・空荷無課金・非変異照会・
+            逆行/飛越/重複(別ID)拒否・冪等再送。Python検算 21step/5便/0.00G。
+- S02  OK : 往路鉄塊2個 -1日預入→3日まで非公開→4日予告2→5日募集2→16/17朝連続進行→
+            7日16着(報酬6G・原価84G・既払6.48G・自動売却なし)。Python検算 12step/2便/0.48G。
+- S03  OK : 復路錫塊1個ずつ4日/5日受付→5日発/10日Pilton利用可・15日発/20日引渡
+            （各0.24G、陸送募集0件）。Python検算 23step/5便/0.48G。
+- S04  OK : 積付容量60・A15+B8→15+5/B残3優先→B3+A17(60)、55+[8,3,1]→59、単品60可(4.80G)、
+            61/0/float/誤所有者/陸預入/二重預入/非対応航路拒否。Python検算(S04A) 14step/3便/9.60G。
+- S05  OK : 0G→-0.72G、0.10G→-0.62G、赤字中引渡・募集可/新規有償受注拒否、次便見送り順位維持・
+            他荷主積載、事前預託済み陸送契約(11/12朝連続進行)完了、初期負残高拒否。
+            Python検算(S05A) 17step/3便/1.68G。
+- S06  OK : 17未受注残1+新着2→予告中旧1のみ→合算3(旧待ち10日/新0日)・見積7.5G・
+            旧分優先・異荷主不混在。Python検算 20step/4便/0.96G。
+- S07  OK : 預入/積付後/引落後/荷役後/確定前故障注入で状態一致、再試行1回成功、
+            同一再送べき等、ID競合/二重出航/旧版拒否。
+- S08  OK : 6時点（16/17朝連続進行含む）dict+bytes往復・TYPE_INT維持・17破損拒否・v2->v1拒否。
+- R1-1 OK : deposit_sea/deposit/accept/depart/deliver の未処理朝飛越拒否・全状態保持、
+            前日/朝後/init==first_day 受付・冪等再送・10/11日進行・day=10/11不正snapshot拒否。
+- S09  OK : #128 M2-1 T1全9ID+R2+R3・Python self-test・12step検算 無改変PASS。
+            ※B-01はmr5b_dispatch.escrow()検査限定（本編日次advance()接続未実施）。
+- T2   OK(再利用): PR #128 R1結果4比較MATCH（新規起動0・更新0）。海運動作保証外。
 - T3/T4 対象外 : 各0走。
 
-4. 残課題・制約・次工程引継
+5. 残課題・制約
 ----------------------------------------------------------------------
-- M2-2 は独立台帳・固定試験のみ。実NPC配車・RT16接続・世界日次接続は M2-3、
-  都市売買・仕入・税・売却は M2-4 で実装・検証予定。
-- 保管料・容量上限・期限・赤字利息/期限/自動補填は未導入（仕様通り）。
-- Economy Test Lab は定期便トレース非対応のため偽装せず専用検算を実施。
+- M2-2 は独立台帳・固定試験のみ。実NPC・RT16自動配車・世界日次接続は M2-3、
+  都市売買・仕入・税・売却は M2-4 で実施予定。
 - Godot 版: 4.3.stable.official.77dcf97d8 / OS: Linux x86_64 / ピークRSS・AI使用量: 未取得。

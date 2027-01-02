@@ -1,24 +1,29 @@
 Guild of Merchants　M2-2 定期便・港荷役　作業進捗　2027-01-02
 ブランチ docs/m2-2-scheduled-freight-20270102
-基準 main de5970b40e4502881235da1f411cd86d288bf46d（#128統合）
+基準 main de5970b40e4502822964a089b32e6160420d49ca（#128統合・R1-2訂正済み）
 開始 head e1ebb76c0080eac04b95e3d1b0dc6dfe98408caa
+R1基準 head bedf74795f4b07c71694d75cae76978522eea109
 仕様 others/specs/gom_m2_2_scheduled_freight_spec_2027-01-02.txt（d2b1a0f）
 検証 others/tests/gom_m2_2_scheduled_freight_test_2027-01-02.txt（8794fc2）
 要約 others/tests/gom_m2_2_scheduled_freight_summary.txt
 再現 others/tests/gom_m2_2_scheduled_freight_reproduce.txt
 
-現在　U0〜U4 完了。制作責任者レビュー待ち（PR #129 Draft維持・main未マージ）。
+現在　U0〜U4 および初回レビュー R1 完了。制作責任者レビュー待ち（PR #129 Draft維持・main未マージ）。
 境界　scripts/m2_owned_freight.gd、scripts/m2_scheduled_planner.gd（新規）、others/tests/gom_m2_2_scheduled_freight_*。既存経済・旧試験の期待値は変更なし。
 
 【完了単位】
-☑ U0（c01a586）: 環境確認（Godot 4.3.stable.official.77dcf97d8）、既存参照0確認、Lab非対応確認、T2既存原本確認、API・保存版v1/v2方針記録。
-☑ U1（6206771）: scripts/m2_scheduled_planner.gd 新設（1航路RE0003<->RE0017、周期10/航行4/荷役1/容量60/0.02G、FIFO積付計画・非変異ダイヤ）。
-☑ U2（6206771 + arrival_day追記）: scripts/m2_owned_freight.gd 拡張（SCHEMA_VERSION=2、deposit_sea / advance_morning / 予告・待機・船主保留口座API、一時赤字許可と根拠検証、v1完全互換）。
-☑ U3（本コミット）: S01〜S08 ランナー + 独立Python検算 + S09 M2-1互換回帰。Godot 4.3 exit 0 / SCRIPT ERROR・ERROR・WARNING 0、Python self-test・-O拒否・6シナリオ105step検算 PASS、スタイル(タブ0・三項演算子0) PASS。
-☑ U4（本コミット）: T2再利用判定完了（既存経済からの参照0件、新規起動0・更新0、#128 R1結果再利用）、summary/reproduce/progress 更新。
+☑ U0（c01a586）: 環境確認・既存参照0・Lab非対応・T2原本確認・API/保存版v1/v2設計。
+☑ U1（6206771）: scripts/m2_scheduled_planner.gd 新設（RE0003<->RE0017、周期10/航行4/荷役1/容量60/0.02G）。
+☑ U2（6206771 + bedf747）: scripts/m2_owned_freight.gd 拡張（SCHEMA_VERSION=2、一時赤字許可と根拠検証、v1互換）。
+☑ U3〜U4（bedf747）: S01〜S09 ランナー・独立Python検算・T2再利用判定・結果資料作成。
+☑ R1（本コミット、追加経済実走0）:
+  - R1-1 修正前再現（bedf747）: 初期日9・初便日10から11日指定 deposit_sea / deposit が受理され、10日朝 date_reversal / 11日朝 skipped_morning_day で進行不能化、かつ同snapshotが復元受理されることを再現。
+  - R1-1 修正: _check_op_prelude() で海運有効時の非朝操作の day > state.day を拒否（unprocessed_morning_day）、_verify_state() で sea_day_ahead_of_morning と history_unprocessed_morning_day を拒否。冪等再送・初期前日受付・当日朝後受付・init==first_day 当日受付・M2-1陸送専用仕様を維持。S02/S05B/S08 に連続朝進行を追加し R1-1 回帰試験を実装。
+  - R1-2 訂正: summary / reproduce / work_progress の基準 main SHA を誤記 de5970b40e4502881235da1f411cd86d288bf46d から正値 de5970b40e4502822964a089b32e6160420d49ca に訂正（実際のブランチ起点・検証基準に相違なし）。
+  - 検証結果: M2-2 T1+R1 exit 0 / 警告・ERROR・SCRIPT ERROR 0、M2-1 S09 exit 0 / 警告・ERROR 0、両Python self-test / -O拒否 / --audit（6シナリオ107step・M2-1 12step）PASS、スタイル(タブ0・三項演算子0) PASS。
 
 【試験ID状況】
-- OK: S01, S02, S03, S04, S05, S06, S07, S08（6cp dict+bytes + 17破損拒否）, S09（#128全9ID+R2+R3, B-01はescrow検査限定）
+- OK: S01, S02, S03, S04, S05, S06, S07, S08（6cp dict+bytes + 17破損拒否）, R1-1, S09（#128全9ID+R2+R3, B-01はescrow検査限定）
 - OK（再利用）: T2（#128 R1 4比較MATCH、新規実走0。海運動作保証外）
 - 対象外: T3, T4, 実NPC・RT16自動配車, 本編日次接続, 都市売買, 本編セーブ, 実画面UI
 

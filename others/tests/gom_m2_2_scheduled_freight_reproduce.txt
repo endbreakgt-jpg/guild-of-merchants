@@ -1,13 +1,13 @@
 ======================================================================
-M2-2　定期便・港荷役（Pilton〜港17）　再現手順・証跡指紋
+M2-2　定期便・港荷役（Pilton〜港17）　再現手順・証跡指紋（R1反映版）
 2027-01-02 / PR #129（Draft維持） / ブランチ: docs/m2-2-scheduled-freight-20270102
 ======================================================================
 
 1. 環境・基準
 ----------------------------------------------------------------------
-- 基準 main SHA  : de5970b40e4502881235da1f411cd86d288bf46d（PR #128 統合）
+- 基準 main SHA  : de5970b40e4502822964a089b32e6160420d49ca（PR #128 統合・R1-2訂正済み）
 - 開始 head SHA  : e1ebb76c0080eac04b95e3d1b0dc6dfe98408caa
-- U1-U2実装 SHA  : 6206771a498531bce46c20f242bbf00c714aebf6（後続でarrivedにarrival_day追加）
+- R1基準 head    : bedf74795f4b07c71694d75cae76978522eea109
 - Godot 実行ファイル:
   /home/antigravity/.local/share/godot/4.3-stable/Godot_v4.3-stable_linux.x86_64
   バージョン: 4.3.stable.official.77dcf97d8
@@ -16,46 +16,45 @@ M2-2　定期便・港荷役（Pilton〜港17）　再現手順・証跡指紋
 - クラスキャッシュ: .godot/global_script_class_cache.cfg（Git非登録・#128 B-01用再利用）
 - Python: Python 3 標準ライブラリのみ（python3 -O 拒否確認済み）
 
-2. T1（S01〜S09）＋独立検算 再現コマンド
+2. T1（S01〜S09）＋R1＋独立検算 再現コマンド
 ----------------------------------------------------------------------
 G="$(bash tools/godot/resolve_godot43.sh --check)"
-mkdir -p /tmp/gom_pr129_xdg/{data,config,cache}
+mkdir -p /tmp/gom_pr129_xdg_r1/{data,config,cache}
 
-# M2-2 構文検査
-XDG_DATA_HOME=/tmp/gom_pr129_xdg/data XDG_CONFIG_HOME=/tmp/gom_pr129_xdg/config XDG_CACHE_HOME=/tmp/gom_pr129_xdg/cache \
-  "$G" --headless --path . --check-only -s res://scripts/m2_scheduled_planner.gd
-XDG_DATA_HOME=/tmp/gom_pr129_xdg/data XDG_CONFIG_HOME=/tmp/gom_pr129_xdg/config XDG_CACHE_HOME=/tmp/gom_pr129_xdg/cache \
-  "$G" --headless --path . --check-only -s res://scripts/m2_owned_freight.gd
-
-# M2-2 T1 実行（S01〜S08）
-XDG_DATA_HOME=/tmp/gom_pr129_xdg/data XDG_CONFIG_HOME=/tmp/gom_pr129_xdg/config XDG_CACHE_HOME=/tmp/gom_pr129_xdg/cache \
+# M2-2 T1+R1 実行（S01〜S08 + R1-1）
+XDG_DATA_HOME=/tmp/gom_pr129_xdg_r1/data XDG_CONFIG_HOME=/tmp/gom_pr129_xdg_r1/config XDG_CACHE_HOME=/tmp/gom_pr129_xdg_r1/cache \
   "$G" --headless --path . -s res://others/tests/gom_m2_2_scheduled_freight_run.gd \
-  -- /tmp/gom_pr129_xdg/m2_2_traces.json > /tmp/gom_pr129_xdg/m2_2_t1.log 2>&1
-# -> exit 0, SCRIPT ERROR / ERROR / WARNING 0, M2-2 T1 RUNNER PASS (S01-S08)
+  -- /tmp/gom_pr129_xdg_r1/m2_2_traces.json > /tmp/gom_pr129_xdg_r1/m2_2_t1_r1.log 2>&1
+# -> exit 0, SCRIPT ERROR / ERROR / WARNING 0, M2-2 T1+R1 RUNNER PASS (S01-S08+R1-1)
 
 # M2-2 独立 Python 検算
 python3 -B others/tests/gom_m2_2_scheduled_freight_check.py --self-test
 # -> PASS (good + dup_qty, owner_swap, double_charge, early_release, bad_negative_cash, over_capacity)
 python3 -O others/tests/gom_m2_2_scheduled_freight_check.py --self-test
 # -> exit 1 (Assertions required)
-python3 -B others/tests/gom_m2_2_scheduled_freight_check.py --audit /tmp/gom_pr129_xdg/m2_2_traces.json
-# -> 6 scenarios audited (S01, S02, S03, S04A, S05A, S06) PASS
+python3 -B others/tests/gom_m2_2_scheduled_freight_check.py --audit /tmp/gom_pr129_xdg_r1/m2_2_traces.json
+# -> 6 scenarios audited (S01:21, S02:12, S03:23, S04A:14, S05A:17, S06:20; 計107step) PASS
 
 # S09: M2-1 互換回帰（無改変）
-XDG_DATA_HOME=/tmp/gom_pr129_xdg/data XDG_CONFIG_HOME=/tmp/gom_pr129_xdg/config XDG_CACHE_HOME=/tmp/gom_pr129_xdg/cache \
+XDG_DATA_HOME=/tmp/gom_pr129_xdg_r1/data XDG_CONFIG_HOME=/tmp/gom_pr129_xdg_r1/config XDG_CACHE_HOME=/tmp/gom_pr129_xdg_r1/cache \
   "$G" --headless --path . -s res://others/tests/gom_m2_1_owned_freight_run.gd \
-  -- /tmp/gom_pr129_xdg/m2_1_b04_trace.json > /tmp/gom_pr129_xdg/s09_m2_1.log 2>&1
+  -- /tmp/gom_pr129_xdg_r1/m2_1_b04_trace.json > /tmp/gom_pr129_xdg_r1/s09_m2_1_r1.log 2>&1
 # -> exit 0, SCRIPT ERROR / ERROR / WARNING 0, M2-1 U3+R2+R3 RUNNER PASS
 python3 -B others/tests/gom_m2_1_owned_freight_check.py --self-test
 python3 -O others/tests/gom_m2_1_owned_freight_check.py --self-test   # -> exit 1
-python3 -B others/tests/gom_m2_1_owned_freight_check.py --audit /tmp/gom_pr129_xdg/m2_1_b04_trace.json
+python3 -B others/tests/gom_m2_1_owned_freight_check.py --audit /tmp/gom_pr129_xdg_r1/m2_1_b04_trace.json
 
-3. 証跡ファイル（Git外・保全場所 /tmp/gom_pr129_xdg/）
+3. 証跡ファイル（Git外・保全場所 /tmp/gom_pr129_xdg_r1/）
 ----------------------------------------------------------------------
-- m2_2_traces.json  : 947,117 B / 16d128fe212c3c5bc41e7fc79f9ebe5d145d843150c8eaa185c2906dc33c0bfc
-- m2_2_t1.log       :     285 B / 277f24962d0a9d7c4b10dfa17290e4cd3a276e4c2fed1acd8a8e4b1b1f2c2291
+- m2_2_traces.json   : 965,906 B / 8719ba93a08f4bb8d3792229bf9461b137fc1e61ac6aa2f5bd15ea97f03e7cf3
+- m2_2_t1_r1.log     :     381 B / dd3a48df2b68aaeb47780bbe3723a2e0db35736acec348851611cc31fae81fd5
 - m2_1_b04_trace.json: 101,438 B / 1feb4d6e51517b627888df8cedf633dd94393808eacc26c0ebe98bb5c440c61d
-- s09_m2_1.log      :     650 B / f072d6850fc44fd43bd0cf9c8182528dff43fc79c6a78f375307b08f7e287a25
+- s09_m2_1_r1.log    :     653 B / 38556e46dfeab6bee1f41fb1a519a1736caf976fa0aa911a2b05e6fcee2670c4
+
+スタイル確認（タブ0・三項演算子0）:
+- scripts/m2_scheduled_planner.gd                :  374 lines, tabs=0, tern=0
+- scripts/m2_owned_freight.gd                    : 3080 lines, tabs=0, tern=0
+- others/tests/gom_m2_2_scheduled_freight_run.gd :  915 lines, tabs=0, tern=0
 
 4. T2 既存経済回帰（再利用根拠・新規実走 0起動・0更新）
 ----------------------------------------------------------------------

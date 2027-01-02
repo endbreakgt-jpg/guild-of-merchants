@@ -494,7 +494,7 @@ func _commit_candidate(cand: Dictionary, op_id: String, payload_hash: String, da
     return final_res.duplicate(true)
 
 
-func _check_op_prelude(op_id: Variant, expected_version: Variant, day: Variant, payload_hash: String) -> Dictionary:
+func _check_op_prelude(op_id: Variant, expected_version: Variant, day: Variant, payload_hash: String, allow_day_advance: bool = false) -> Dictionary:
     if not _configured:
         return _err("not_initialized")
     if not _is_nonempty_str(op_id):
@@ -511,6 +511,8 @@ func _check_op_prelude(op_id: Variant, expected_version: Variant, day: Variant, 
         return _err("stale_version")
     if not _is_strict_int(day) or int(day) < int(_state["day"]) or int(day) > MAX_DAY:
         return _err("date_reversal")
+    if _is_sea_mode() and not allow_day_advance and int(day) > int(_state["day"]):
+        return _err("unprocessed_morning_day")
     return {"status": "proceed"}
 
 
@@ -845,7 +847,7 @@ func advance_morning(op_id: Variant, expected_version: Variant, day: Variant, fa
         "day": day,
     }
     var p_hash := _hash_dict(p_dict)
-    var pre := _check_op_prelude(op_id, expected_version, day, p_hash)
+    var pre := _check_op_prelude(op_id, expected_version, day, p_hash, true)
     if pre.has("ok") and not pre["ok"]:
         return pre
     if pre.get("status") == "replay":
@@ -2106,6 +2108,11 @@ func _verify_state(st: Dictionary, norm: Dictionary) -> Dictionary:
             sea_init_m_day = int(sea_cfg["first_day"]) - 1
         if sea_last_m_day < sea_init_m_day or sea_last_m_day > cur_day:
             return _err("bad_sea_last_morning_day")
+        if sea_last_m_day < int(norm["day"]):
+            if cur_day != int(norm["day"]):
+                return _err("sea_day_ahead_of_morning")
+        elif cur_day != sea_last_m_day:
+            return _err("sea_day_ahead_of_morning")
         sea_owner_cash = float(sea_d["owner_cash"])
         sea_next_seq = int(sea_d["next_sea_seq"])
         sailings_d = sea_d["sailings"]
@@ -2212,6 +2219,8 @@ func _verify_state(st: Dictionary, norm: Dictionary) -> Dictionary:
         var ev_type: String = String(ev["type"])
         if not valid_ev_types.has(ev_type):
             return _err("invalid_history_event_type", ev_type)
+        if has_sea and ev_type != "advance_morning" and ev_day > maxi(replay_m_day, int(norm["day"])):
+            return _err("history_unprocessed_morning_day", ev_id_str)
         if not ev.has("data") or typeof(ev["data"]) != TYPE_DICTIONARY:
             return _err("bad_history_data", ev_id_str)
         var ev_data: Dictionary = ev["data"]
