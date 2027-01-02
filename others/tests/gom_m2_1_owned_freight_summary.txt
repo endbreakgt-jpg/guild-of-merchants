@@ -1,50 +1,80 @@
 ======================================================================
-M2-1　所有済み貨物の委託輸送基盤　検証結果要約（U0〜U4 / レビューR1対応）
+M2-1　所有済み貨物の委託輸送基盤　検証結果要約（U0〜U4 / R1・R2対応）
 2027-01-02 / PR #128（Draft維持） / ブランチ: docs/m2-1-owned-freight-20270102
 基準 main: 3f4721c7e9d2a2881235da1f411cd86d288bf46d
-検証対象コードSHA: 4f97caff8a18e9f24d25a16949444d0cb278a7c4（R1で無変更）
+R2基準 head: d6ca52808dc3821e997993b483264ebcf8016a4c
 ======================================================================
 
 1. 冒頭結論
 ----------------------------------------------------------------------
-- 【T1 局所機能・原子性・復元・独立検算】全9ID（A-01, B-01[escrow検査], B-01a,
-  B-02, B-02a, B-02b, B-03, B-03a, B-04）PASS。Godot 4.3 警告・SCRIPT ERROR 0。
-- 【T2 既存経済回帰（M2未接続・seed40401・Day119->239・120更新）】全件 OK。
-  - base_on(3f4721c) vs impl_on(4f97caf) full 120u: OK（rng=197902706, ERROR 0）
-  - base_on(3f4721c) vs 5f1_old full 120u: OK（rng=197902706）
-  - base_on(3f4721c) vs impl_off(4f97caf) common 120u: OK（rng=197902706, ERROR 0）
-  - impl_on(4f97caf) vs impl_off(4f97caf) common 120u: OK（rng=197902706, ERROR 0）
-- 【既存境界の遵守】既存本体コード・既存runner・マスター・UI・Lab・project.godot・
-  scripts/m2_owned_freight.gd の R1 変更は 0 行。
+- 【T1 局所機能・原子性・復元・独立検算・R2】全9既存ID＋R2-1〜R2-4 すべて PASS。
+  Godot 4.3 終了コード 0、警告・ERROR・SCRIPT ERROR 0。
+- 【R2 修正前再現性】R2-1・R2-2・R2-3 いずれも基準 head (d6ca528) で再現確認済み。
+- 【T2 既存経済回帰（承認済みR1結果を再利用・R2追加実走0）】
+  - R2差分は scripts/m2_owned_freight.gd（既存経済・runner・scenes から完全隔離）と
+    others/tests/gom_m2_1_owned_freight_* のみ。既存経済処理・マスターへの影響 0。
+  - base_on(3f4721c) vs impl_on(4f97caf) full 120u: MATCH（rng=197902706）
+  - base_on(3f4721c) vs 5f1_old full 120u: MATCH（rng=197902706）
+  - base_on(3f4721c) vs impl_off(4f97caf) common 120u: MATCH（rng=197902706）
+  - impl_on(4f97caf) vs impl_off(4f97caf) common 120u: MATCH（rng=197902706）
+  - 累計T2実績: 4起動・完了3走・360更新（R2追加起動0・新規経済更新0）。
+- 【既存境界の遵守】既存本体コード・既存runner・マスター・UI・Lab・project.godot 変更 0 行。
 
-2. R1 修正内容（検証系限定）
+2. R2 修正内容と修正前再現確認（scripts/m2_owned_freight.gd 復元検査強化）
 ----------------------------------------------------------------------
-- R1-1（OFF条件の実効性確保）:
-  - 既存 logistics_evaluation_run.gd が m.advance(true,"",audit) を固定していたため、
-    専用入口 others/tests/gom_m2_1_owned_freight_t2_off.gd を新設（既存runner無変更）。
-  - m.advance(false,"",false)（detail OFF, audit OFF）、m.position_observe = false、
-    --quiet-position 必須検査、legacy 0.025（mr5bb_background.gd）確認を実装。
-  - 実走前に --check-only 構文検査・スタイル検査・静的チェック PASS。
-    なお mr5bb_background.gd は measured 属性を持たないため background_measured=na_legacy_0.025。
-  - 実測 impl_off.jsonl は 15,387,834 B（ON 版 307,755,061 B の約1/20）となり、
-    OFF時意図的除外8キー（arrivals/decisions/detail/flows/morning/npc/projection/us）が
-    全120行から完全に除外されていることを確認。
-- R1-2（T2 common 比較の欠落検出強化）:
-  - gom_m2_1_owned_freight_check.py で HEADER 11キー / initial 18キー /
-    日次必須19キーの両側必須検査を実装（片側・両側・initial内欠落は即拒否）。
-  - OFF時意図的除外8キーの漏出拒否および metrics_mode 全OFF検査を追加。
-  - Day 134 以降に検出された contracts.*.session 差分は mr5b_relay.gd:202 の
-    m.get_instance_id()（実行時オブジェクトID）であることをソースで確認し、
-    contracts.*.session のみに限定して明示正規化（他箇所の session・他フィールドは厳密比較）。
-  - --self-test で正常 + 9種の欠落/改変/漏出拒否（missing_cand/base/both/initial,
-    tampered_funds/rng/contract_qty, leaked_detail, metrics_mode_detail_on）と
-    python3 -O 拒否を確認。
-- R1-3（追加1走 impl_off 120更新）:
-  - 既存 base_on / impl_on 原本を再利用し、impl_off のみ追加1走・120更新を実行（再試行0）。
-  - 9m19.573s、exit 0、autonomy PASS 239、ERROR 0、終端 rng=197902706。
-  - 累計T2実績: 4起動・完了3走・360更新（うち旧3走目 infra_light は0更新停止）。累計上限 4走・360更新ちょうど。
+- R2-1（引渡可能日 available_day の整合性）:
+  - 修正前再現（d6ca528）: item.available_day の改変（8→5）およびキー削除が
+    restore_snapshot() で受理された（R2-1_TAMPER_AVAIL_ACCEPTED=true /
+    R2-1_MISSING_AVAIL_ACCEPTED=true）。
+  - 修正内容: 全 item の available_day について存在・厳密 int 型・範囲 [0, MAX_DAY]・
+    元荷 available_day 以上を検証。owner_origin は seq==0 かつ lot.available_day と一致、
+    預入済み item は預入 history の lot_id / available_day と一致、reserved/in_transit/
+    delivered は accept イベント日（および出発後は depart_day）以下を検証。
+  - 検証結果: ready_day=8 の預入を dict/bytes 双方で復元後、7日受注拒否・8日受注〜10日
+    納品成功を確認。改変・欠落・float・bool・負数・範囲外・元荷未満・owner_origin不一致・
+    預入履歴不一致・早期accept履歴の 10 ケースを拒否し元状態保持。
 
-3. 試験ID別判定一覧
+- R2-2（操作履歴・op_log・version・結果の整合性）:
+  - 修正前再現（d6ca528）: 孤立 op_log エントリ、空 history、op_log.result.event_id
+    不一致（EV-999999）がいずれも restore_snapshot() で受理された。
+  - 修正内容: next_event_id == version + 1、history.size() == version、
+    op_log.size() == history.size()、EV-%06d 連番・重複禁止、ev.version == idx + 1、
+    history 内 op_id 重複禁止、op_log[op_id].result の ok===true / replayed===false /
+    event_id・version 一致、および deposit/accept/depart/deliver 各操作の
+    ev_data と result の主要項目一致を検証。
+  - 検証結果: 欠落・空・重複op_id/event_id・順序入替・孤立op_log・op_log未登録・版不一致・
+    next_event_id不一致・result不一致（event_id/version/ok/replayed/post_id/contract_id/qty）
+    の 16 ケースを拒否し元状態保持。bytes復元後の deposit/accept 冪等再送
+    （replayed=true, 同一event_id, 状態不変）の維持を確認。
+
+- R2-3（破損データの安全な拒否・SCRIPT ERROR 0）:
+  - 修正前再現（d6ca528）: state["counters"] = "not_a_dict" で
+    SCRIPT ERROR: Trying to assign value of type 'String' to a variable of type 'Dictionary'
+    at: _verify_state (res://scripts/m2_owned_freight.gd:1271) が発生。
+  - 修正内容: _verify_state() と restore_snapshot() 内の型付き代入・辞書/配列参照前に
+    型・必須キー・参照先を検証（_is_strict_bool / _has_str_field / _has_nonempty_str 追加）。
+    top-level dict/history、counters/next_branch、owners、carriers、lots、posts、
+    trips/contract_ids、contracts/item_ids/lot_freight、items、op_log、history、
+    snap.schema/initial_hash を安全に検査。
+  - 検証結果: 代表 25 ケースすべてを SCRIPT ERROR / ERROR / WARNING 0 で拒否し、
+    元状態保持を確認。
+
+- R2-4（B-03a 外部シリアライズ往復検証）:
+  - 5 時点（預入・部分受注・出発・部分納品・完了）すべてについて、直接 Dictionary に加え
+    var_to_bytes() / bytes_to_var()（Godot 4.3 標準のオブジェクト展開禁止・整数型維持）
+    を経由した復元を実行。schema_version / state.version / state.day / next_event_id /
+    item.qty / item.available_day が TYPE_INT のまま保持され、中断なし実行と返値・
+    順序・残高・最終状態が完全一致。本編セーブ接続は対象外。
+
+3. R1 完了事項（承認済み・要約保持）
+----------------------------------------------------------------------
+- R1-1: 専用入口 others/tests/gom_m2_1_owned_freight_t2_off.gd（m.advance(false,"",false),
+  m.position_observe=false, --quiet-position）。impl_off.jsonl 15,387,834 B（除外8キー欠落確認）。
+- R1-2: gom_m2_1_owned_freight_check.py の common 厳密比較（必須キー欠落・漏出拒否、
+  contracts.*.session のみ明示正規化）。--self-test 正常+9拒否 & python3 -O 拒否 PASS。
+- R1-3: impl_off 120u 9m19.573s exit 0, autonomy PASS 239, rng=197902706, 全4比較 MATCH。
+
+4. 試験ID別判定一覧
 ----------------------------------------------------------------------
 - A-01  OK       : 初期化・非変異照会/見積り・外部改変隔離・不正入力10種拒否
 - B-01  OK(限定) : 実 mr4_sandbox.tscn の mr5b_dispatch.escrow() 検査・0商品代NAN拒否・
@@ -54,17 +84,23 @@ M2-1　所有済み貨物の委託輸送基盤　検証結果要約（U0〜U4 / 
 - B-02a OK       : 同便同依頼 4.5+1.5=6.0・別依頼別計上 9.0・1件納品で他契約保持
 - B-02b OK       : 4個一括5日発7日着 A=1, X=9, 取得費168, 運賃9・逆向き錫塊1個 4.5G
 - B-03  OK       : accept/depart/deliver 故障5種注入・全状態不変・再試行1回成功・再送べき等
-- B-03a OK       : 5時点復元完全一致＋仕様第4節破損15種拒否と元状態保持
-- B-04  OK       : 独立Python検算12ステップ一致・owner_swap等4故障検出・-O拒否
-- T2    OK       : base_on vs impl_on (full 120u) / base_on vs 5f1_old (full 120u) /
-                   base_on vs impl_off (common 120u) / impl_on vs impl_off (common 120u) 全MATCH
+- B-03a OK       : 5時点復元（直接Dict + var_to_bytes/bytes_to_var往復）完全一致＋
+                   仕様第4節破損15種拒否と元状態保持
+- R2-1  OK       : available_day 整合性（10破損拒否＋ready_day=8 延期維持・7日拒否/8日受理）
+- R2-2  OK       : history/op_log/version/event_id/result 整合性（16破損拒否＋冪等再送維持）
+- R2-3  OK       : 破損型・必須欠落 25種を SCRIPT ERROR 0 で安全拒否＋元状態保持
+- R2-4  OK       : B-03a 5時点 var_to_bytes/bytes_to_var 往復・TYPE_INT 維持一致
+- B-04  OK       : 独立Python検算12ステップ一致・owner_swap等4故障・common 9故障検出・-O拒否
+- T2    OK(再利用): R1承認済み結果（base_on/impl_on/impl_off/5f1_old 全MATCH）。R2追加実走0。
 - T3/T4 対象外   : 単独台帳に日次経済の有効条件がないため各0走
 - UI    対象外   : ヘッドレス基盤のみ
 
-4. 残リスク・未実施項目
+5. 残リスク・制約・R2差分の影響範囲
 ----------------------------------------------------------------------
+- R2差分は scripts/m2_owned_freight.gd の復元検査（_verify_state / restore_snapshot）と
+  M2-1専用試験・文書のみ。既存経済（world.gd / mr4_trade.gd / mr5b_* / マスター / T2 runner）
+  から一切参照されていないため、T2結果の再利用は妥当（追加実走不要）。
 - B-01 は mr5b_dispatch.escrow() 検査のみであり、日次 advance() 接続の合格証跡ではない。
 - M2-1 は本編セーブ形式非対応（試験用 export/restore_snapshot のみ）。
-- M2-2（船・時刻表）、M2-3（実NPC配車・実費・日次接続）、M2-4（仕入れ・税・売却）は未実装。
-- 貨物台帳本体（scripts/m2_owned_freight.gd）に R1 で新規不具合は検出されず。
+- M2-2〜M2-4（船・時刻表・実NPC配車・仕入れ/税/売却・本編接続）は未実装。
 - Godot 版: 4.3.stable.official.77dcf97d8。OS: Linux x86_64。AI使用量: 未取得。

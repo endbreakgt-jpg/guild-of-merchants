@@ -1,5 +1,5 @@
 ======================================================================
-M2-1　所有済み貨物の委託輸送基盤　再現手順・証跡指紋（R1反映版）
+M2-1　所有済み貨物の委託輸送基盤　再現手順・証跡指紋（R2反映版）
 2027-01-02 / PR #128 / ブランチ: docs/m2-1-owned-freight-20270102
 ======================================================================
 
@@ -7,81 +7,67 @@ M2-1　所有済み貨物の委託輸送基盤　再現手順・証跡指紋（R
 ----------------------------------------------------------------------
 - 基準 main SHA : 3f4721c7e9d2a2881235da1f411cd86d288bf46d
 - 開始 head SHA : d43fce038067a5c3b5f6b77ad0ea79d83ecc800b
-- 検証コード SHA: 4f97caff8a18e9f24d25a16949444d0cb278a7c4（R1で無変更）
+- R2基準 head   : d6ca52808dc3821e997993b483264ebcf8016a4c
+- T2対象コードSHA: 4f97caff8a18e9f24d25a16949444d0cb278a7c4（R2で経済非接続のため再利用）
 - Godot 実行ファイル:
   /home/antigravity/.local/share/godot/4.3-stable/Godot_v4.3-stable_linux.x86_64
   バージョン: 4.3.stable.official.77dcf97d8
   SHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd
-- OS: Linux x86_64 (2 vCPU, 空き81G, RAM 7.8GiB)
+- OS: Linux x86_64 (2 vCPU, RAM 7.8GiB)
 - クラスキャッシュ: .godot/global_script_class_cache.cfg（Git非登録・5f1キャッシュ再利用）
 - Python: Python 3 標準ライブラリのみ（python3 -O 拒否確認済み）
 
-2. T1 再現コマンド（変更なし）
+2. T1＋R2 再現コマンド
 ----------------------------------------------------------------------
 G="$(bash tools/godot/resolve_godot43.sh --check)"
-mkdir -p /tmp/gom_pr128_xdg_u3/{data,conf,cache}
+mkdir -p /tmp/gom_pr128_xdg_r2/{data,config,cache}
 
-XDG_DATA_HOME=/tmp/gom_pr128_xdg_u3/data \
-XDG_CONFIG_HOME=/tmp/gom_pr128_xdg_u3/conf \
-XDG_CACHE_HOME=/tmp/gom_pr128_xdg_u3/cache \
+XDG_DATA_HOME=/tmp/gom_pr128_xdg_r2/data \
+XDG_CONFIG_HOME=/tmp/gom_pr128_xdg_r2/config \
+XDG_CACHE_HOME=/tmp/gom_pr128_xdg_r2/cache \
   "$G" --headless --path . \
-  --script res://others/tests/gom_m2_1_owned_freight_run.gd \
-  -- /tmp/gom_pr128_xdg_u3/b04_trace.json
-# -> exit 0, 警告・SCRIPT ERROR 0, 全9ID PASS
+  -s res://others/tests/gom_m2_1_owned_freight_run.gd \
+  -- /tmp/gom_pr128_xdg_r2/b04_trace.json \
+  > /tmp/gom_pr128_xdg_r2/t1_r2.log 2>&1
+# -> exit 0, SCRIPT ERROR / ERROR / WARNING 0
+# -> A-01, U1, B-01(escrow限定), B-01a, B-02, B-02a, B-02b, B-03,
+#    B-03a(5cp dict+bytes + 15破損), R2-1(10破損+延期維持),
+#    R2-2(16破損+再送維持), R2-3(25型/欠落破損), B-04 TRACE EXPORTED,
+#    M2-1 U3+R2 RUNNER PASS
 
-python3 -B others/tests/gom_m2_1_owned_freight_check.py --self-test
+python3 others/tests/gom_m2_1_owned_freight_check.py --self-test
 # -> B-04 (good, owner_swap, bad_cost, bad_dup, bad_fr) PASS
 # -> T2 common (valid + 9 missing/tamper/leak rejections) PASS
 
 python3 -O others/tests/gom_m2_1_owned_freight_check.py --self-test
 # -> exit 1（Assertions required 拒否確認）
 
-python3 -B others/tests/gom_m2_1_owned_freight_check.py \
-  --audit /tmp/gom_pr128_xdg_u3/b04_trace.json
+python3 others/tests/gom_m2_1_owned_freight_check.py \
+  --audit /tmp/gom_pr128_xdg_r2/b04_trace.json
 # -> steps_audited=12, total_qty=8, total_cost=330.0, total_freight_delta=18.0, escrow_total=0.0, cash_total=40.0
 
-T1 証跡（Git外）:
-- /tmp/gom_pr128_xdg_u3/b04_trace.json : 1feb4d6e51517b627888df8cedf633dd94393808eacc26c0ebe98bb5c440c61d
-- /tmp/gom_pr128_xdg_u3/u3.log         : e3656e2253de80dadc6888acf1fb13b1ad413481f5cc6e8ffdcec5764e6468d9
+T1＋R2 証跡（Git外）:
+- /tmp/gom_pr128_xdg_r2/b04_trace.json : 1feb4d6e51517b627888df8cedf633dd94393808eacc26c0ebe98bb5c440c61d
+- /tmp/gom_pr128_xdg_r2/t1_r2.log      : a96c47046e9d2b876e0641b184f54c7be29994444fcfc6d7a85c42bb66f1e42a
 
-3. T2 再現コマンド・実績（seed40401, Day119->239, 120更新, 累計4起動360更新）
+スタイル確認（タブ0・三項演算子0）:
+- scripts/m2_owned_freight.gd               : 1921 lines, tabs=0, tern=0
+- others/tests/gom_m2_1_owned_freight_run.gd: 1051 lines, tabs=0, tern=0
+
+3. T2 再現コマンド・実績（承認済みR1結果を再利用・R2追加実走0）
 ----------------------------------------------------------------------
-# R1-1 事前静的構文検査（経済更新0）
-"$G" --headless --path . --check-only --script res://others/tests/gom_m2_1_owned_freight_t2_off.gd
-# -> exit 0, ERROR 0
+# R1までで累計4起動・完了3走・360更新（上限消化済み）。R2では追加起動0。
+# 保全場所 /tmp/gom_pr128_t2/ および /tmp/gom_5f1_runs/t2_120/
+# 1/4 base_on (3f4721c) 計測ON
+# 2/4 impl_on (4f97caf) 計測ON
+# 3/4 旧試行 infra_light（Day 119 assert 失敗・0更新・停止済み）
+# 4/4 impl_off (4f97caf) 計測OFF・detail OFF（9m19.573s, exit 0, rng=197902706）
 
-# 1/4 基準(3f4721c, /tmp/gom_pr128_base) 計測ON（再利用）
-bash others/tests/gom_c02c_mr5b2e1a5a_infra_run.sh /tmp/gom_pr128_t2 /tmp/gom_pr128_base base_on 120
-
-# 2/4 実装版(4f97caf, /tmp/gom_pr128_work) 計測ON（再利用）
-bash others/tests/gom_c02c_mr5b2e1a5a_infra_run.sh /tmp/gom_pr128_t2 /tmp/gom_pr128_work impl_on 120
-
-# 3/4 旧試行（Day 119 assert 失敗・0更新・停止済み）
-# gom_c02c_mr5b2e1a5a_infra_light.gd を --mr5b2e1a5=infra8 なしで起動
-
-# 4/4 R1追加承認: 実装版(4f97caf) 計測OFF・detail OFF（9m19.573s, exit 0）
-export XDG_DATA_HOME=/tmp/gom_pr128_t2/impl_off-data
-export XDG_CONFIG_HOME=/tmp/gom_pr128_t2/impl_off-conf
-export XDG_CACHE_HOME=/tmp/gom_pr128_t2/impl_off-cache
-"$G" --headless --path . \
-  --script res://others/tests/gom_m2_1_owned_freight_t2_off.gd \
-  -- /tmp/gom_pr128_t2/impl_off.jsonl 120 \
-  --mr5b2a=relay_v1 --mr5b2b=auto_v1 --mr5b2c=guard_v1 \
-  --mr5bb=background_v1 --mr5bb-factor=0.025 \
-  --mr5b2e1a2=reposition_v1 --quiet-position \
-  > /tmp/gom_pr128_t2/impl_off.log 2>&1
-# -> autonomy PASS 239, rng=197902706, ERROR 0
-
-# 比較検査
-python3 -B others/tests/gom_m2_1_owned_freight_check.py \
-  --t2-compare /tmp/gom_pr128_t2/base_on.jsonl /tmp/gom_pr128_t2/impl_on.jsonl full
-python3 -B others/tests/gom_m2_1_owned_freight_check.py \
-  --t2-compare /tmp/gom_pr128_t2/base_on.jsonl /tmp/gom_5f1_runs/t2_120/new_omitted.jsonl full
-python3 -B others/tests/gom_m2_1_owned_freight_check.py \
-  --t2-compare /tmp/gom_pr128_t2/base_on.jsonl /tmp/gom_pr128_t2/impl_off.jsonl common
-python3 -B others/tests/gom_m2_1_owned_freight_check.py \
-  --t2-compare /tmp/gom_pr128_t2/impl_on.jsonl /tmp/gom_pr128_t2/impl_off.jsonl common
-# -> 4本すべて status=MATCH, updates=120, day_start=120, day_end=239, terminal_rng=197902706
+# 比較結果（全4本 status=MATCH, updates=120, day_start=120, day_end=239, terminal_rng=197902706）:
+# - base_on vs impl_on (full)
+# - base_on vs 5f1_old (full)
+# - base_on vs impl_off (common)
+# - impl_on vs impl_off (common)
 
 # 除外一覧:
 # - 時刻系9キー: elapsed, elapsed_us, match_usec, ms, us, usec, usec_quote, usec_search, wall_ms

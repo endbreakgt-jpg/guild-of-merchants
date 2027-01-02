@@ -4,8 +4,8 @@ URL https://github.com/endbreakgt-jpg/guild-of-merchants/pull/128
 ブランチ docs/m2-1-owned-freight-20270102
 基準 main 3f4721c7e9d2a2881235da1f411cd86d288bf46d
 開始 head d43fce038067a5c3b5f6b77ad0ea79d83ecc800b
-検証対象コード SHA 4f97caff8a18e9f24d25a16949444d0cb278a7c4（R1で無変更）
-前工程 U4 SHA 0b035b1f397b482eb284e466ed130ffb3df58039
+R1承認 SHA d6ca52808dc3821e997993b483264ebcf8016a4c
+T2対象コード SHA 4f97caff8a18e9f24d25a16949444d0cb278a7c4（R2で既存経済非接続のため再利用）
 仕様 others/specs/gom_m2_1_owned_freight_spec_2027-01-02.txt
 検証 others/tests/gom_m2_1_owned_freight_test_2027-01-02.txt
 要約 others/tests/gom_m2_1_owned_freight_summary.txt
@@ -13,25 +13,24 @@ URL https://github.com/endbreakgt-jpg/guild-of-merchants/pull/128
 
 【工程別状況】
 - U0〜U3 完了（79c2065 / a37171e / b453f89 / 4f97caf）: 全9局所ID PASS、警告・SCRIPT ERROR 0。
-- U4 完了（0b035b1）: T2 base_on vs impl_on (full 120u) OK、base_on vs 5f1_old OK。
-- R1 完了（本コミット、累計T2 4起動・360更新上限内・再試行0）:
-  - R1-1 完了: 専用入口 others/tests/gom_m2_1_owned_freight_t2_off.gd を新設。
-    m.advance(false,"",false) / m.position_observe=false / --quiet-position 必須検査を実装。
-    --check-only 構文検査・静的検査 PASS。既存runner・本体無変更。
-  - R1-2 完了: gom_m2_1_owned_freight_check.py の common 比較を厳密化（ヘッダ11・initial 18・
-    日次必須19キーの両側必須検査、OFF除外8キーの漏出拒否、metrics_mode全OFF検査、
-    contracts.*.session のみ明示正規化）。--self-test 正常+9拒否 & python3 -O 拒否 PASS。
-  - R1-3 完了: 既存 base_on / impl_on 再利用＋impl_off 追加1走120更新（9m19.573s, exit 0,
-    autonomy PASS 239, rng=197902706, 15,387,834 B）。
-    base_on vs impl_off / impl_on vs impl_off とも common 120u 完全一致（MATCH）。
+- U4 完了（0b035b1）: T2 base_on vs impl_on (full 120u) MATCH、base_on vs 5f1_old MATCH。
+- R1 完了（d6ca528、承認済み）: 専用 t2_off.gd・common厳密比較・impl_off 120u 全4比較 MATCH。
+- R2 完了（本コミット、追加経済実走0）:
+  - 修正前再現（d6ca528）: R2-1（改変/欠落受理）・R2-2（孤立op_log/空history/結果event_id不一致受理）・R2-3（counters文字列でSCRIPT ERROR）のすべてを再現確認。
+  - R2-1 完了: item.available_day 存在・厳密int・範囲・元荷下限・owner_origin/deposit履歴/accept日整合性検証を追加。ready_day=8 延期維持（7日拒否・8日受理〜10日納品）＋10破損拒否 PASS。
+  - R2-2 完了: version/history/op_log/event_id/result 1:1対応と連番・重複・参照一致検証を追加。16破損拒否＋bytes復元後の冪等再送維持 PASS。
+  - R2-3 完了: _verify_state・restore_snapshot 全参照前の型・キー・参照先チェックを徹底。25異常ケースを SCRIPT ERROR 0 で拒否・元状態保持 PASS。
+  - R2-4 完了: B-03a 5時点すべてで var_to_bytes/bytes_to_var（Godot整数型維持）往復復元を追加検証し完全一致 PASS。
+  - 検証完了: Godot 4.3 exit 0 / 警告・ERROR・SCRIPT ERROR 0、独立Python検算 12ステップ一致・self-test PASS・-O拒否 PASS、スタイル（タブ0・三項演算子0）PASS。
 
 【試験ID状況】
-- OK: A-01, B-01（escrow検査のみ・日次未実施明記）, B-01a, B-02, B-02a, B-02b, B-03, B-03a, B-04, T2（base_on/impl_on/impl_off/5f1_old 全一致）
-- 対象外: T3, T4, 本編UI, 日次へのM2接続
+- OK: A-01, B-01（escrow検査のみ・日次未実施明記）, B-01a, B-02, B-02a, B-02b, B-03, B-03a（dict+bytes）, R2-1, R2-2, R2-3, R2-4, B-04
+- OK（再利用）: T2（base_on/impl_on/impl_off/5f1_old 全MATCH。R2差分は既存経済非参照のため追加実走0）
+- 対象外: T3, T4, 本編UI, 本編セーブ接続, 日次へのM2接続
 
 【制約順守】
-- 既存本体ファイル・既存runner・マスター・UI・Lab・project.godot・仕様/検証票・m2_owned_freight.gd(R1) の変更: 0行。
+- 既存本体コード・既存runner・マスター・UI・Lab・project.godot の変更: 0行。
 - PR #128 は Draft 維持、main 未マージ。
 
 【次の作業】
-- 制作責任者レビュー待ち（全承認試験完了）。
+- 制作責任者レビュー待ち（R2全項目完了）。

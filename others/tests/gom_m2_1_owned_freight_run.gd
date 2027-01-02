@@ -478,8 +478,38 @@ func _test_b03() -> void:
     print("B-03 PASS")
 
 
-func _run_checkpoint_scenario(target_step: int, restore_at: int) -> Dictionary:
-    # 5 steps: 1=deposit, 2=partial accept (X=1, Y=1), 3=depart X, 4=depart Y + deliver X, 5=deliver Y
+func _restore_via_mode(cfg: Dictionary, sp: Dictionary, use_bytes: bool, label: String):
+    var target: Variant = sp
+    if use_bytes:
+        var raw: PackedByteArray = var_to_bytes(sp)
+        _eq(raw.size() > 0, label + " var_to_bytes non-empty")
+        var decoded: Variant = bytes_to_var(raw)
+        _eq(typeof(decoded) == TYPE_DICTIONARY, label + " bytes_to_var returns Dictionary")
+        if typeof(decoded) == TYPE_DICTIONARY:
+            var dd: Dictionary = decoded
+            _eq(typeof(dd.get("schema_version")) == TYPE_INT, label + " schema_version stays TYPE_INT")
+            if typeof(dd.get("state")) == TYPE_DICTIONARY:
+                var dst: Dictionary = dd["state"]
+                _eq(typeof(dst.get("version")) == TYPE_INT, label + " state.version stays TYPE_INT")
+                _eq(typeof(dst.get("day")) == TYPE_INT, label + " state.day stays TYPE_INT")
+                if typeof(dst.get("counters")) == TYPE_DICTIONARY:
+                    _eq(typeof(dst["counters"].get("next_event_id")) == TYPE_INT, label + " next_event_id stays TYPE_INT")
+                if typeof(dst.get("items")) == TYPE_DICTIONARY:
+                    for iid in dst["items"].keys():
+                        var it: Dictionary = dst["items"][iid]
+                        _eq(typeof(it.get("qty")) == TYPE_INT, label + " item.qty stays TYPE_INT")
+                        _eq(typeof(it.get("available_day")) == TYPE_INT, label + " item.available_day stays TYPE_INT")
+        target = decoded
+    var restored = Ledger.new()
+    _eq(restored.restore_snapshot(target, cfg).ok, label + " restore ok")
+    return restored
+
+
+func _run_checkpoint_scenario(target_step: int, restore_at: int, use_bytes: bool = false) -> Dictionary:
+    # 5 steps: 1=deposit, 2=partial accept (X=1, Y=1), 3=depart X+Y, 4=deliver X, 5=deliver Y
+    var mode := "dict"
+    if use_bytes:
+        mode = "bytes"
     var cfg := _base_config()
     var l = Ledger.new()
     l.configure(cfg)
@@ -488,8 +518,7 @@ func _run_checkpoint_scenario(target_step: int, restore_at: int) -> Dictionary:
     results.append(r1)
     if restore_at == 1:
         var sp: Dictionary = l.export_snapshot().snapshot
-        l = Ledger.new()
-        _eq(l.restore_snapshot(sp, cfg).ok, "B-03a restore@1")
+        l = _restore_via_mode(cfg, sp, use_bytes, "B-03a " + mode + "@1")
     if target_step >= 2:
         var rx: Dictionary = l.accept("ck-ax", 1, 5, "X", r1.post_id, 1)
         var ry: Dictionary = l.accept("ck-ay", 2, 5, "Y", r1.post_id, 1)
@@ -497,8 +526,7 @@ func _run_checkpoint_scenario(target_step: int, restore_at: int) -> Dictionary:
         results.append(ry)
         if restore_at == 2:
             var sp2: Dictionary = l.export_snapshot().snapshot
-            l = Ledger.new()
-            _eq(l.restore_snapshot(sp2, cfg).ok, "B-03a restore@2")
+            l = _restore_via_mode(cfg, sp2, use_bytes, "B-03a " + mode + "@2")
         if target_step >= 3:
             var dx: Dictionary = l.depart("ck-dx", 3, 5, "X", rx.trip_id)
             var dy: Dictionary = l.depart("ck-dy", 4, 5, "Y", ry.trip_id)
@@ -506,31 +534,31 @@ func _run_checkpoint_scenario(target_step: int, restore_at: int) -> Dictionary:
             results.append(dy)
             if restore_at == 3:
                 var sp3: Dictionary = l.export_snapshot().snapshot
-                l = Ledger.new()
-                _eq(l.restore_snapshot(sp3, cfg).ok, "B-03a restore@3")
+                l = _restore_via_mode(cfg, sp3, use_bytes, "B-03a " + mode + "@3")
             if target_step >= 4:
                 var lx: Dictionary = l.deliver("ck-lx", 5, 7, "X", rx.contract_id, "RE0016")
                 results.append(lx)
                 if restore_at == 4:
                     var sp4: Dictionary = l.export_snapshot().snapshot
-                    l = Ledger.new()
-                    _eq(l.restore_snapshot(sp4, cfg).ok, "B-03a restore@4")
+                    l = _restore_via_mode(cfg, sp4, use_bytes, "B-03a " + mode + "@4")
                 if target_step >= 5:
                     var ly: Dictionary = l.deliver("ck-ly", 6, 7, "Y", ry.contract_id, "RE0016")
                     results.append(ly)
                     if restore_at == 5:
                         var sp5: Dictionary = l.export_snapshot().snapshot
-                        l = Ledger.new()
-                        _eq(l.restore_snapshot(sp5, cfg).ok, "B-03a restore@5")
+                        l = _restore_via_mode(cfg, sp5, use_bytes, "B-03a " + mode + "@5")
     return {"results": results, "state": l.get_state_view()}
 
 
 func _test_b03a() -> void:
-    var baseline := _run_checkpoint_scenario(5, 0)
+    var baseline := _run_checkpoint_scenario(5, 0, false)
     for cp in [1, 2, 3, 4, 5]:
-        var res := _run_checkpoint_scenario(5, cp)
-        _eq(res.results == baseline.results, "B-03a results match at checkpoint " + str(cp))
-        _eq(res.state == baseline.state, "B-03a final state matches at checkpoint " + str(cp))
+        var res := _run_checkpoint_scenario(5, cp, false)
+        _eq(res.results == baseline.results, "B-03a dict results match at checkpoint " + str(cp))
+        _eq(res.state == baseline.state, "B-03a dict final state matches at checkpoint " + str(cp))
+        var res_b := _run_checkpoint_scenario(5, cp, true)
+        _eq(res_b.results == baseline.results, "B-03a bytes results match at checkpoint " + str(cp))
+        _eq(res_b.state == baseline.state, "B-03a bytes final state matches at checkpoint " + str(cp))
 
     # Corruption rejection & existing live state preservation
     var cfg := _base_config()
@@ -615,7 +643,308 @@ func _test_b03a() -> void:
     # Valid restore into fresh ledger works with external config
     var fresh = Ledger.new()
     _eq(fresh.restore_snapshot(snap_valid, cfg).ok and fresh.get_state_view() == live_before, "B-03a valid restore into fresh ledger")
-    print("B-03a PASS (5 checkpoints + ", corruptions.size(), " corruptions rejected)")
+    print("B-03a PASS (5 checkpoints dict+bytes + ", corruptions.size(), " corruptions rejected)")
+
+
+func _test_r2_1_available_day() -> void:
+    # Deposit with postponed ready_day=8 (lot available_day=5); preserve postponement across dict & bytes restore.
+    var cfg := _base_config()
+    var l = Ledger.new()
+    _eq(l.configure(cfg).ok, "R2-1 configure")
+    var d: Dictionary = l.deposit("r21-d", 0, 5, "A", "LOT-FE-1", 2, 8)
+    _eq(d.ok and int(d.available_day) == 8, "R2-1 deposit ready_day=8 ok")
+    var sp: Dictionary = l.export_snapshot().snapshot
+
+    # Restore via dict and bytes; verify premature accept on day 7 rejected, day 8 succeeds.
+    var l_d = _restore_via_mode(cfg, sp, false, "R2-1 dict")
+    var pre_d: Dictionary = l_d.get_state_view()
+    _eq(not l_d.accept("r21-early-d", 1, 7, "X", d.post_id, 1).ok, "R2-1 dict reject accept on day 7")
+    _eq(l_d.get_state_view() == pre_d, "R2-1 dict state unchanged after day 7 reject")
+    var acc_d: Dictionary = l_d.accept("r21-ok-d", 1, 8, "X", d.post_id, 1)
+    _eq(acc_d.ok, "R2-1 dict accept on day 8 succeeds")
+
+    var l_b = _restore_via_mode(cfg, sp, true, "R2-1 bytes")
+    var pre_b: Dictionary = l_b.get_state_view()
+    _eq(not l_b.accept("r21-early-b", 1, 7, "X", d.post_id, 1).ok, "R2-1 bytes reject accept on day 7")
+    _eq(l_b.get_state_view() == pre_b, "R2-1 bytes state unchanged after day 7 reject")
+    var acc_b: Dictionary = l_b.accept("r21-ok-b", 1, 8, "X", d.post_id, 1)
+    _eq(acc_b.ok and l_b.depart("r21-dep-b", 2, 8, "X", acc_b.trip_id).ok and l_b.deliver("r21-del-b", 3, 10, "X", acc_b.contract_id, "RE0016").ok, "R2-1 bytes accept/depart/deliver on day 8->10 succeeds")
+
+    # Find port_open item (ready_day=8) and owner_origin item (available_day=5).
+    var port_iid := ""
+    var orig_iid := ""
+    for iid in sp["state"]["items"].keys():
+        var it: Dictionary = sp["state"]["items"][iid]
+        if String(it["state"]) == "port_open":
+            port_iid = String(iid)
+        elif String(it["state"]) == "owner_origin":
+            orig_iid = String(iid)
+    _eq(not port_iid.is_empty() and not orig_iid.is_empty(), "R2-1 found port_open and owner_origin items")
+
+    # Snapshot after day 8 accept for premature-accept history test
+    var sp_acc: Dictionary = l_d.export_snapshot().snapshot
+
+    var bad_cases := []
+    var s_tamper := sp.duplicate(true)
+    s_tamper["state"]["items"][port_iid]["available_day"] = 5
+    bad_cases.append(["tamper_available_day_8_to_5", s_tamper])
+
+    var s_miss := sp.duplicate(true)
+    s_miss["state"]["items"][port_iid].erase("available_day")
+    bad_cases.append(["missing_available_day", s_miss])
+
+    var s_float := sp.duplicate(true)
+    s_float["state"]["items"][port_iid]["available_day"] = 8.0
+    bad_cases.append(["float_available_day", s_float])
+
+    var s_bool := sp.duplicate(true)
+    s_bool["state"]["items"][port_iid]["available_day"] = true
+    bad_cases.append(["bool_available_day", s_bool])
+
+    var s_neg := sp.duplicate(true)
+    s_neg["state"]["items"][port_iid]["available_day"] = -1
+    bad_cases.append(["negative_available_day", s_neg])
+
+    var s_big := sp.duplicate(true)
+    s_big["state"]["items"][port_iid]["available_day"] = 100000000
+    bad_cases.append(["overflow_available_day", s_big])
+
+    var s_orig_low := sp.duplicate(true)
+    s_orig_low["state"]["items"][orig_iid]["available_day"] = 4
+    bad_cases.append(["origin_available_day_before_lot", s_orig_low])
+
+    var s_orig_hi := sp.duplicate(true)
+    s_orig_hi["state"]["items"][orig_iid]["available_day"] = 6
+    bad_cases.append(["origin_available_day_mismatch_lot", s_orig_hi])
+
+    var s_dep_hist := sp.duplicate(true)
+    s_dep_hist["state"]["history"][0]["data"]["available_day"] = 5
+    bad_cases.append(["deposit_history_available_day_mismatch", s_dep_hist])
+
+    var s_early_acc := sp_acc.duplicate(true)
+    s_early_acc["state"]["history"][1]["day"] = 7
+    bad_cases.append(["accept_event_before_available_day", s_early_acc])
+
+    var live_before: Dictionary = l.get_state_view()
+    for pair in bad_cases:
+        var rr: Dictionary = l.restore_snapshot(pair[1], cfg)
+        _eq(not rr.ok, "R2-1 reject " + String(pair[0]))
+        _eq(l.get_state_view() == live_before, "R2-1 live state preserved after " + String(pair[0]))
+    print("R2-1 PASS (", bad_cases.size(), " corruptions rejected + day 7/8 postponement preserved)")
+
+
+func _test_r2_2_history_consistency() -> void:
+    var cfg := _base_config()
+    var l = Ledger.new()
+    _eq(l.configure(cfg).ok, "R2-2 configure")
+    var d: Dictionary = l.deposit("r22-d", 0, 5, "A", "LOT-FE-1", 4, 5)
+    var a: Dictionary = l.accept("r22-a", 1, 5, "X", d.post_id, 1)
+    _eq(d.ok and a.ok, "R2-2 deposit & accept ok")
+    var sp: Dictionary = l.export_snapshot().snapshot
+    var live_before: Dictionary = l.get_state_view()
+
+    var bad_cases := []
+    var s_empty := sp.duplicate(true)
+    s_empty["state"]["history"] = []
+    bad_cases.append(["empty_history", s_empty])
+
+    var s_miss1 := sp.duplicate(true)
+    s_miss1["state"]["history"].remove_at(1)
+    bad_cases.append(["missing_history_entry", s_miss1])
+
+    var s_dup_op := sp.duplicate(true)
+    s_dup_op["state"]["history"][1]["op_id"] = "r22-d"
+    bad_cases.append(["duplicate_history_op_id", s_dup_op])
+
+    var s_dup_ev := sp.duplicate(true)
+    s_dup_ev["state"]["history"][1]["event_id"] = "EV-000001"
+    bad_cases.append(["duplicate_event_id", s_dup_ev])
+
+    var s_swap_ev := sp.duplicate(true)
+    var e0: Dictionary = s_swap_ev["state"]["history"][0]
+    var e1: Dictionary = s_swap_ev["state"]["history"][1]
+    s_swap_ev["state"]["history"] = [e1, e0]
+    bad_cases.append(["out_of_order_event_id", s_swap_ev])
+
+    var s_orphan_op := sp.duplicate(true)
+    s_orphan_op["state"]["op_log"]["op-orphan"] = {"payload_hash": "deadbeef", "result": {"ok": true, "replayed": false, "event_id": "EV-000099", "version": 99}}
+    bad_cases.append(["orphan_op_log_entry", s_orphan_op])
+
+    var s_op_miss := sp.duplicate(true)
+    s_op_miss["state"]["history"][1]["op_id"] = "r22-missing"
+    bad_cases.append(["history_op_id_not_in_op_log", s_op_miss])
+
+    var s_hver := sp.duplicate(true)
+    s_hver["state"]["history"][1]["version"] = 1
+    bad_cases.append(["history_version_mismatch", s_hver])
+
+    var s_ev_ctr := sp.duplicate(true)
+    s_ev_ctr["state"]["counters"]["next_event_id"] = 4
+    bad_cases.append(["next_event_id_version_mismatch", s_ev_ctr])
+
+    var s_res_ev := sp.duplicate(true)
+    s_res_ev["state"]["op_log"]["r22-a"]["result"]["event_id"] = "EV-999999"
+    bad_cases.append(["op_log_result_event_id_mismatch", s_res_ev])
+
+    var s_res_ver := sp.duplicate(true)
+    s_res_ver["state"]["op_log"]["r22-a"]["result"]["version"] = 99
+    bad_cases.append(["op_log_result_version_mismatch", s_res_ver])
+
+    var s_res_ok := sp.duplicate(true)
+    s_res_ok["state"]["op_log"]["r22-a"]["result"]["ok"] = false
+    bad_cases.append(["op_log_result_not_ok", s_res_ok])
+
+    var s_res_rep := sp.duplicate(true)
+    s_res_rep["state"]["op_log"]["r22-a"]["result"]["replayed"] = true
+    bad_cases.append(["op_log_result_replayed_true", s_res_rep])
+
+    var s_dep_post := sp.duplicate(true)
+    s_dep_post["state"]["op_log"]["r22-d"]["result"]["post_id"] = "POST-999999"
+    bad_cases.append(["deposit_result_post_id_mismatch", s_dep_post])
+
+    var s_acc_ct := sp.duplicate(true)
+    s_acc_ct["state"]["op_log"]["r22-a"]["result"]["contract_id"] = "CT-999999"
+    bad_cases.append(["accept_result_contract_id_mismatch", s_acc_ct])
+
+    var s_acc_qty := sp.duplicate(true)
+    s_acc_qty["state"]["op_log"]["r22-a"]["result"]["qty"] = 2
+    bad_cases.append(["accept_result_qty_mismatch", s_acc_qty])
+
+    for pair in bad_cases:
+        var rr: Dictionary = l.restore_snapshot(pair[1], cfg)
+        _eq(not rr.ok, "R2-2 reject " + String(pair[0]))
+        _eq(l.get_state_view() == live_before, "R2-2 live state preserved after " + String(pair[0]))
+
+    # Idempotent replay preserved after bytes restore
+    var l_r = _restore_via_mode(cfg, sp, true, "R2-2 replay bytes")
+    var before_rep: Dictionary = l_r.get_state_view()
+    var d_rep: Dictionary = l_r.deposit("r22-d", 0, 5, "A", "LOT-FE-1", 4, 5)
+    var a_rep: Dictionary = l_r.accept("r22-a", 1, 5, "X", d.post_id, 1)
+    _eq(d_rep.ok and bool(d_rep.replayed) and String(d_rep.event_id) == String(d.event_id), "R2-2 deposit replay ok")
+    _eq(a_rep.ok and bool(a_rep.replayed) and String(a_rep.event_id) == String(a.event_id), "R2-2 accept replay ok")
+    _eq(l_r.get_state_view() == before_rep, "R2-2 replay keeps state exact")
+    print("R2-2 PASS (", bad_cases.size(), " history/op_log corruptions rejected + replay preserved)")
+
+
+func _test_r2_3_corrupt_types() -> void:
+    var cfg := _base_config()
+    var l = Ledger.new()
+    _eq(l.configure(cfg).ok, "R2-3 configure")
+    var d: Dictionary = l.deposit("r23-d", 0, 5, "A", "LOT-FE-1", 4, 5)
+    var a: Dictionary = l.accept("r23-a", 1, 5, "X", d.post_id, 1)
+    var sp: Dictionary = l.export_snapshot().snapshot
+    var live_before: Dictionary = l.get_state_view()
+    var post_id: String = String(d.post_id)
+    var trip_id: String = String(a.trip_id)
+    var ct_id: String = String(a.contract_id)
+    var item_id: String = String(sp["state"]["contracts"][ct_id]["item_ids"][0])
+
+    var bad_cases := []
+    var s0 := sp.duplicate(true)
+    s0["schema"] = 123
+    bad_cases.append(["snap_schema_int", s0])
+
+    var s1 := sp.duplicate(true)
+    s1["initial_hash"] = 123
+    bad_cases.append(["snap_initial_hash_int", s1])
+
+    var s2 := sp.duplicate(true)
+    s2["state"] = "not_a_dict"
+    bad_cases.append(["snap_state_str", s2])
+
+    var s3 := sp.duplicate(true)
+    s3["state"]["counters"] = "not_a_dict"
+    bad_cases.append(["counters_str", s3])
+
+    var s4 := sp.duplicate(true)
+    s4["state"]["counters"].erase("next_branch")
+    bad_cases.append(["counters_missing_next_branch", s4])
+
+    var s5 := sp.duplicate(true)
+    s5["state"]["counters"]["next_branch"] = []
+    bad_cases.append(["counters_next_branch_array", s5])
+
+    var s6 := sp.duplicate(true)
+    s6["state"]["owners"] = []
+    bad_cases.append(["owners_array", s6])
+
+    var s7 := sp.duplicate(true)
+    s7["state"]["carriers"]["X"] = "not_a_dict"
+    bad_cases.append(["carrier_entry_str", s7])
+
+    var s8 := sp.duplicate(true)
+    s8["state"]["carriers"]["X"].erase("cash")
+    bad_cases.append(["carrier_missing_cash", s8])
+
+    var s9 := sp.duplicate(true)
+    s9["state"]["lots"]["LOT-FE-1"] = "not_a_dict"
+    bad_cases.append(["lot_entry_str", s9])
+
+    var s10 := sp.duplicate(true)
+    s10["state"]["lots"]["LOT-FE-1"]["owner"] = 123
+    bad_cases.append(["lot_owner_int", s10])
+
+    var s11 := sp.duplicate(true)
+    s11["state"]["posts"][post_id] = "not_a_dict"
+    bad_cases.append(["post_entry_str", s11])
+
+    var s12 := sp.duplicate(true)
+    s12["state"]["trips"][trip_id] = "not_a_dict"
+    bad_cases.append(["trip_entry_str", s12])
+
+    var s13 := sp.duplicate(true)
+    s13["state"]["trips"][trip_id]["depart_day"] = null
+    bad_cases.append(["trip_depart_day_null", s13])
+
+    var s14 := sp.duplicate(true)
+    s14["state"]["trips"][trip_id]["contract_ids"] = [123]
+    bad_cases.append(["trip_contract_ids_int_elem", s14])
+
+    var s15 := sp.duplicate(true)
+    s15["state"]["contracts"][ct_id] = "not_a_dict"
+    bad_cases.append(["contract_entry_str", s15])
+
+    var s16 := sp.duplicate(true)
+    s16["state"]["contracts"][ct_id].erase("days")
+    bad_cases.append(["contract_missing_days", s16])
+
+    var s17 := sp.duplicate(true)
+    s17["state"]["contracts"][ct_id]["item_ids"] = [123]
+    bad_cases.append(["contract_item_ids_int_elem", s17])
+
+    var s18 := sp.duplicate(true)
+    s18["state"]["items"][item_id] = "not_a_dict"
+    bad_cases.append(["item_entry_str", s18])
+
+    var s19 := sp.duplicate(true)
+    s19["state"]["items"][item_id].erase("location")
+    bad_cases.append(["item_missing_location", s19])
+
+    var s20 := sp.duplicate(true)
+    s20["state"]["items"][item_id]["state"] = 123
+    bad_cases.append(["item_state_int", s20])
+
+    var s21 := sp.duplicate(true)
+    s21["state"]["op_log"] = []
+    bad_cases.append(["op_log_array", s21])
+
+    var s22 := sp.duplicate(true)
+    s22["state"]["op_log"]["r23-d"] = "not_a_dict"
+    bad_cases.append(["op_log_entry_str", s22])
+
+    var s23 := sp.duplicate(true)
+    s23["state"]["history"] = {}
+    bad_cases.append(["history_dict", s23])
+
+    var s24 := sp.duplicate(true)
+    s24["state"]["history"] = ["not_a_dict"]
+    bad_cases.append(["history_entry_str", s24])
+
+    for pair in bad_cases:
+        var rr: Dictionary = l.restore_snapshot(pair[1], cfg)
+        _eq(not rr.ok, "R2-3 reject " + String(pair[0]))
+        _eq(l.get_state_view() == live_before, "R2-3 live state preserved after " + String(pair[0]))
+    print("R2-3 PASS (", bad_cases.size(), " corrupted type/field cases rejected without error)")
 
 
 func _test_b04_export(trace_path: String) -> void:
@@ -709,11 +1038,14 @@ func _process(_delta: float) -> bool:
     _test_b02b()
     _test_b03()
     _test_b03a()
+    _test_r2_1_available_day()
+    _test_r2_2_history_consistency()
+    _test_r2_3_corrupt_types()
     _test_b04_export(trace_path)
     if _failures.is_empty():
-        print("M2-1 U3 RUNNER PASS")
+        print("M2-1 U3+R2 RUNNER PASS")
         quit(0)
     else:
-        printerr("M2-1 U3 RUNNER FAIL count=", _failures.size())
+        printerr("M2-1 U3+R2 RUNNER FAIL count=", _failures.size())
         quit(1)
     return true

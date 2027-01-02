@@ -1248,6 +1248,18 @@ func verify_ledger() -> Dictionary:
     return _verify_state(_state, _initial_config)
 
 
+static func _is_strict_bool(v: Variant) -> bool:
+    return typeof(v) == TYPE_BOOL
+
+
+static func _has_str_field(d: Dictionary, k: String) -> bool:
+    return d.has(k) and typeof(d[k]) == TYPE_STRING
+
+
+static func _has_nonempty_str(d: Dictionary, k: String) -> bool:
+    return d.has(k) and _is_nonempty_str(d[k])
+
+
 static func _extract_id_num(id_str: String, prefix: String) -> int:
     var p := prefix + "-"
     if not id_str.begins_with(p):
@@ -1262,8 +1274,15 @@ func _verify_state(st: Dictionary, norm: Dictionary) -> Dictionary:
     for req_k in ["version", "day", "owners", "carriers", "lots", "items", "posts", "post_keys", "trips", "contracts", "op_log", "history", "counters"]:
         if not st.has(req_k):
             return _err("missing_state_key", req_k)
+    for dict_k in ["owners", "carriers", "lots", "items", "posts", "post_keys", "trips", "contracts", "op_log", "counters"]:
+        if typeof(st[dict_k]) != TYPE_DICTIONARY:
+            return _err("bad_state_dict_type", dict_k)
+    if typeof(st["history"]) != TYPE_ARRAY:
+        return _err("bad_history")
+
     if not _is_strict_int(st["version"]) or int(st["version"]) < 0:
         return _err("bad_version")
+    var cur_ver: int = int(st["version"])
     if not _is_strict_int(st["day"]) or int(st["day"]) < int(norm["day"]) or int(st["day"]) > MAX_DAY:
         return _err("date_reversal_state_day")
     var cur_day: int = int(st["day"])
@@ -1272,8 +1291,22 @@ func _verify_state(st: Dictionary, norm: Dictionary) -> Dictionary:
     for ck in ["next_item_id", "next_post_id", "next_contract_id", "next_trip_id", "next_seq", "next_event_id"]:
         if not ctrs.has(ck) or not _is_strict_int(ctrs[ck]) or int(ctrs[ck]) < 1:
             return _err("bad_counter", ck)
-    if typeof(ctrs.get("next_branch")) != TYPE_DICTIONARY:
+    if not ctrs.has("next_branch") or typeof(ctrs["next_branch"]) != TYPE_DICTIONARY:
         return _err("bad_next_branch")
+    if int(ctrs["next_event_id"]) != cur_ver + 1:
+        return _err("event_counter_version_mismatch")
+
+    var owners_d: Dictionary = st["owners"]
+    var carriers_d: Dictionary = st["carriers"]
+    var lots_d: Dictionary = st["lots"]
+    var items_d: Dictionary = st["items"]
+    var posts_d: Dictionary = st["posts"]
+    var post_keys_d: Dictionary = st["post_keys"]
+    var trips_d: Dictionary = st["trips"]
+    var contracts_d: Dictionary = st["contracts"]
+    var op_log_d: Dictionary = st["op_log"]
+    var history_a: Array = st["history"]
+    var next_branch_d: Dictionary = ctrs["next_branch"]
 
     var init_cash := 0.0
     var owner_init := {}
@@ -1281,9 +1314,9 @@ func _verify_state(st: Dictionary, norm: Dictionary) -> Dictionary:
         var v := float(norm["owners"][oid])
         owner_init[oid] = v
         init_cash += v
-        if not st["owners"].has(oid) or not _is_finite_nonneg(st["owners"][oid]):
+        if not owners_d.has(oid) or not _is_finite_nonneg(owners_d[oid]):
             return _err("bad_owner_cash", oid)
-    if st["owners"].size() != norm["owners"].size():
+    if owners_d.size() != norm["owners"].size():
         return _err("owner_set_mismatch")
 
     var carrier_init := {}
@@ -1291,25 +1324,26 @@ func _verify_state(st: Dictionary, norm: Dictionary) -> Dictionary:
         var cd: Dictionary = norm["carriers"][cid]
         carrier_init[cid] = float(cd["cash"])
         init_cash += float(cd["cash"])
-        if not st["carriers"].has(cid):
+        if not carriers_d.has(cid):
             return _err("missing_carrier", cid)
-        var sc: Dictionary = st["carriers"][cid]
-        if typeof(sc) != TYPE_DICTIONARY:
+        var raw_sc: Variant = carriers_d[cid]
+        if typeof(raw_sc) != TYPE_DICTIONARY:
             return _err("bad_carrier_entry", cid)
-        if not _is_finite_nonneg(sc.get("cash")):
+        var sc: Dictionary = raw_sc
+        if not sc.has("cash") or not _is_finite_nonneg(sc["cash"]):
             return _err("bad_carrier_cash", cid)
-        if not _is_strict_int(sc.get("capacity")) or int(sc["capacity"]) != int(cd["capacity"]):
+        if not sc.has("capacity") or not _is_strict_int(sc["capacity"]) or int(sc["capacity"]) != int(cd["capacity"]):
             return _err("carrier_capacity_tampered", cid)
-        if not _is_strict_int(sc.get("external_load")) or int(sc["external_load"]) != int(cd["external_load"]):
+        if not sc.has("external_load") or not _is_strict_int(sc["external_load"]) or int(sc["external_load"]) != int(cd["external_load"]):
             return _err("carrier_ext_load_tampered", cid)
-    if st["carriers"].size() != norm["carriers"].size():
+    if carriers_d.size() != norm["carriers"].size():
         return _err("carrier_set_mismatch")
 
     # Verify immutable parent lots match external initial definition
     var norm_lots_map := {}
     for nl in norm["lots"]:
         norm_lots_map[String(nl["lot_id"])] = nl
-    if st["lots"].size() != norm_lots_map.size():
+    if lots_d.size() != norm_lots_map.size():
         return _err("lot_set_mismatch")
     var lot_qty_sum := {}
     var lot_cost_sum := {}
@@ -1317,22 +1351,28 @@ func _verify_state(st: Dictionary, norm: Dictionary) -> Dictionary:
     var lot_freight_delivered := {}
     var branch_seen := {}
     for lid in norm_lots_map.keys():
-        if not st["lots"].has(lid):
+        if not lots_d.has(lid):
             return _err("missing_lot", lid)
+        var raw_sl: Variant = lots_d[lid]
+        if typeof(raw_sl) != TYPE_DICTIONARY:
+            return _err("bad_lot_entry", lid)
         var nl: Dictionary = norm_lots_map[lid]
-        var sl: Dictionary = st["lots"][lid]
-        if String(sl.get("lot_id", "")) != lid or String(sl.get("owner", "")) != String(nl["owner"]) \
-                or String(sl.get("pid", "")) != String(nl["pid"]) \
-                or not _is_strict_int(sl.get("initial_qty")) or int(sl["initial_qty"]) != int(nl["qty"]) \
-                or not _is_finite_nonneg(sl.get("initial_cost_total")) or abs(float(sl["initial_cost_total"]) - float(nl["cost_total"])) > EPS \
-                or not _is_finite_nonneg(sl.get("initial_paid_freight")) or abs(float(sl["initial_paid_freight"]) - float(nl["paid_freight"])) > EPS \
-                or String(sl.get("initial_location", "")) != String(nl["location"]) \
-                or String(sl.get("origin", "")) != String(nl["origin"]) \
-                or String(sl.get("port", "")) != String(nl["port"]) \
-                or String(sl.get("destination", "")) != String(nl["destination"]) \
-                or not _is_strict_int(sl.get("available_day")) or int(sl["available_day"]) != int(nl["available_day"]):
+        var sl: Dictionary = raw_sl
+        for str_fk in ["lot_id", "owner", "pid", "initial_location", "origin", "port", "destination"]:
+            if not _has_nonempty_str(sl, str_fk):
+                return _err("bad_lot_field_type", str_fk)
+        if String(sl["lot_id"]) != lid or String(sl["owner"]) != String(nl["owner"]) \
+                or String(sl["pid"]) != String(nl["pid"]) \
+                or not sl.has("initial_qty") or not _is_strict_int(sl["initial_qty"]) or int(sl["initial_qty"]) != int(nl["qty"]) \
+                or not sl.has("initial_cost_total") or not _is_finite_nonneg(sl["initial_cost_total"]) or abs(float(sl["initial_cost_total"]) - float(nl["cost_total"])) > EPS \
+                or not sl.has("initial_paid_freight") or not _is_finite_nonneg(sl["initial_paid_freight"]) or abs(float(sl["initial_paid_freight"]) - float(nl["paid_freight"])) > EPS \
+                or String(sl["initial_location"]) != String(nl["location"]) \
+                or String(sl["origin"]) != String(nl["origin"]) \
+                or String(sl["port"]) != String(nl["port"]) \
+                or String(sl["destination"]) != String(nl["destination"]) \
+                or not sl.has("available_day") or not _is_strict_int(sl["available_day"]) or int(sl["available_day"]) != int(nl["available_day"]):
             return _err("lot_definition_tampered", lid)
-        if not ctrs["next_branch"].has(lid) or not _is_strict_int(ctrs["next_branch"][lid]) or int(ctrs["next_branch"][lid]) < 2:
+        if not next_branch_d.has(lid) or not _is_strict_int(next_branch_d[lid]) or int(next_branch_d[lid]) < 2:
             return _err("bad_branch_counter", lid)
         lot_qty_sum[lid] = 0
         lot_cost_sum[lid] = 0.0
@@ -1340,171 +1380,335 @@ func _verify_state(st: Dictionary, norm: Dictionary) -> Dictionary:
         lot_freight_delivered[lid] = 0.0
         branch_seen[lid] = {}
 
+    # R2-2: Verify op_log structure and exact 1:1 correspondence with version & history
+    for op_k in op_log_d.keys():
+        if typeof(op_k) != TYPE_STRING or not _is_nonempty_str(op_k):
+            return _err("bad_op_log_key")
+        var op_entry: Variant = op_log_d[op_k]
+        if typeof(op_entry) != TYPE_DICTIONARY:
+            return _err("bad_op_log_entry", String(op_k))
+        var oed: Dictionary = op_entry
+        if not _has_nonempty_str(oed, "payload_hash") or not oed.has("result") or typeof(oed["result"]) != TYPE_DICTIONARY:
+            return _err("bad_op_log_fields", String(op_k))
+
+    if history_a.size() != cur_ver:
+        return _err("history_version_count_mismatch")
+    if op_log_d.size() != history_a.size():
+        return _err("op_log_history_count_mismatch")
+
+    var prev_hday := int(norm["day"])
+    var seen_ev_ids := {}
+    var seen_op_ids := {}
+    var deposit_avail_by_seq := {}
+    var accept_day_by_item := {}
+    var valid_ev_types := ["deposit", "accept", "depart", "deliver"]
+    for idx in range(history_a.size()):
+        var raw_ev: Variant = history_a[idx]
+        if typeof(raw_ev) != TYPE_DICTIONARY:
+            return _err("bad_history_entry")
+        var ev: Dictionary = raw_ev
+        for ev_sk in ["event_id", "op_id", "type"]:
+            if not _has_nonempty_str(ev, ev_sk):
+                return _err("bad_history_field_type", ev_sk)
+        var ev_id_str: String = String(ev["event_id"])
+        var exp_ev_id := _fmt_id("EV", idx + 1)
+        if ev_id_str != exp_ev_id or seen_ev_ids.has(ev_id_str):
+            return _err("bad_event_id_sequence", ev_id_str)
+        seen_ev_ids[ev_id_str] = true
+        if not ev.has("version") or not _is_strict_int(ev["version"]) or int(ev["version"]) != idx + 1:
+            return _err("history_version_mismatch", ev_id_str)
+        if not ev.has("day") or not _is_strict_int(ev["day"]) or int(ev["day"]) < prev_hday or int(ev["day"]) > cur_day:
+            return _err("history_date_reversal", ev_id_str)
+        var ev_day: int = int(ev["day"])
+        prev_hday = ev_day
+        var ev_type: String = String(ev["type"])
+        if not valid_ev_types.has(ev_type):
+            return _err("invalid_history_event_type", ev_type)
+        if not ev.has("data") or typeof(ev["data"]) != TYPE_DICTIONARY:
+            return _err("bad_history_data", ev_id_str)
+        var ev_data: Dictionary = ev["data"]
+        var h_op: String = String(ev["op_id"])
+        if seen_op_ids.has(h_op):
+            return _err("duplicate_history_op_id", h_op)
+        seen_op_ids[h_op] = true
+        if not op_log_d.has(h_op):
+            return _err("orphan_history_op", h_op)
+        var res: Dictionary = op_log_d[h_op]["result"]
+        if not res.has("ok") or not _is_strict_bool(res["ok"]) or not bool(res["ok"]):
+            return _err("op_log_result_not_ok", h_op)
+        if not res.has("replayed") or not _is_strict_bool(res["replayed"]) or bool(res["replayed"]):
+            return _err("op_log_result_replayed_flag", h_op)
+        if not _has_nonempty_str(res, "event_id") or String(res["event_id"]) != ev_id_str:
+            return _err("op_log_result_event_id_mismatch", h_op)
+        if not res.has("version") or not _is_strict_int(res["version"]) or int(res["version"]) != idx + 1:
+            return _err("op_log_result_version_mismatch", h_op)
+
+        if ev_type == "deposit":
+            for dk in ["lot_id", "post_id"]:
+                if not _has_nonempty_str(ev_data, dk) or not _has_nonempty_str(res, dk) or String(res[dk]) != String(ev_data[dk]):
+                    return _err("deposit_history_result_mismatch", dk)
+            for di in ["seq", "available_day", "qty"]:
+                if not ev_data.has(di) or not _is_strict_int(ev_data[di]) or not res.has(di) or not _is_strict_int(res[di]) or int(res[di]) != int(ev_data[di]):
+                    return _err("deposit_history_int_mismatch", di)
+            var d_lid: String = String(ev_data["lot_id"])
+            if not lots_d.has(d_lid):
+                return _err("deposit_history_unknown_lot", d_lid)
+            var d_seq: int = int(ev_data["seq"])
+            var d_avail: int = int(ev_data["available_day"])
+            var d_qty: int = int(ev_data["qty"])
+            if d_seq <= 0 or d_seq >= int(ctrs["next_seq"]) or deposit_avail_by_seq.has(d_seq):
+                return _err("deposit_history_bad_seq", str(d_seq))
+            var d_lot_avail: int = int((lots_d[d_lid] as Dictionary)["available_day"])
+            if d_avail < d_lot_avail or d_avail > MAX_DAY or d_qty <= 0:
+                return _err("deposit_history_bad_available_day", d_lid)
+            deposit_avail_by_seq[d_seq] = {"lot_id": d_lid, "available_day": d_avail}
+        elif ev_type == "accept":
+            for ak in ["trip_id", "contract_id", "post_id", "carrier_id"]:
+                if not _has_nonempty_str(ev_data, ak):
+                    return _err("accept_history_bad_field", ak)
+            for rk in ["trip_id", "contract_id"]:
+                if not _has_nonempty_str(res, rk) or String(res[rk]) != String(ev_data[rk]):
+                    return _err("accept_history_result_mismatch", rk)
+            if not ev_data.has("qty") or not _is_strict_int(ev_data["qty"]) or not res.has("qty") or not _is_strict_int(res["qty"]) or int(res["qty"]) != int(ev_data["qty"]):
+                return _err("accept_history_qty_mismatch", ev_id_str)
+            if not ev_data.has("item_ids") or typeof(ev_data["item_ids"]) != TYPE_ARRAY:
+                return _err("accept_history_bad_items", ev_id_str)
+            for raw_aiid in ev_data["item_ids"]:
+                if typeof(raw_aiid) != TYPE_STRING or not _is_nonempty_str(raw_aiid):
+                    return _err("accept_history_bad_item_id", ev_id_str)
+                var aiid: String = String(raw_aiid)
+                if accept_day_by_item.has(aiid):
+                    return _err("accept_history_dup_item_id", aiid)
+                accept_day_by_item[aiid] = ev_day
+        elif ev_type == "depart":
+            if not _has_nonempty_str(ev_data, "trip_id") or not _has_nonempty_str(res, "trip_id") or String(res["trip_id"]) != String(ev_data["trip_id"]):
+                return _err("depart_history_trip_mismatch", ev_id_str)
+            for di in ["depart_day", "eta"]:
+                if not ev_data.has(di) or not _is_strict_int(ev_data[di]) or not res.has(di) or not _is_strict_int(res[di]) or int(res[di]) != int(ev_data[di]):
+                    return _err("depart_history_day_mismatch", di)
+        elif ev_type == "deliver":
+            for lk in ["contract_id", "trip_id", "destination"]:
+                if not _has_nonempty_str(ev_data, lk) or not _has_nonempty_str(res, lk) or String(res[lk]) != String(ev_data[lk]):
+                    return _err("deliver_history_result_mismatch", lk)
+            if not ev_data.has("qty") or not _is_strict_int(ev_data["qty"]) or not res.has("qty") or not _is_strict_int(res["qty"]) or int(res["qty"]) != int(ev_data["qty"]):
+                return _err("deliver_history_qty_mismatch", ev_id_str)
+
     # Verify posts and post_keys consistency
     var post_key_check := {}
-    for p_id in st["posts"].keys():
-        var pnum := _extract_id_num(String(p_id), "POST")
+    for raw_pid_key in posts_d.keys():
+        if typeof(raw_pid_key) != TYPE_STRING:
+            return _err("bad_post_key_type")
+        var p_id: String = String(raw_pid_key)
+        var pnum := _extract_id_num(p_id, "POST")
         if pnum <= 0 or pnum >= int(ctrs["next_post_id"]):
-            return _err("bad_post_id_counter", String(p_id))
-        var post: Dictionary = st["posts"][p_id]
-        if String(post.get("post_id", "")) != String(p_id):
-            return _err("post_id_mismatch", String(p_id))
-        var p_owner: String = post.get("owner", "")
-        var p_pid: String = post.get("pid", "")
-        var p_port: String = post.get("port", "")
-        var p_dst: String = post.get("destination", "")
-        if not st["owners"].has(p_owner) or not norm["products"].has(p_pid):
-            return _err("bad_post_refs", String(p_id))
+            return _err("bad_post_id_counter", p_id)
+        var raw_post: Variant = posts_d[p_id]
+        if typeof(raw_post) != TYPE_DICTIONARY:
+            return _err("bad_post_entry", p_id)
+        var post: Dictionary = raw_post
+        for psk in ["post_id", "owner", "pid", "port", "destination", "group_key"]:
+            if not _has_nonempty_str(post, psk):
+                return _err("bad_post_field_type", psk)
+        if String(post["post_id"]) != p_id:
+            return _err("post_id_mismatch", p_id)
+        var p_owner: String = String(post["owner"])
+        var p_pid: String = String(post["pid"])
+        var p_port: String = String(post["port"])
+        var p_dst: String = String(post["destination"])
+        if not owners_d.has(p_owner) or not norm["products"].has(p_pid):
+            return _err("bad_post_refs", p_id)
         var rkey := "%s->%s" % [p_port, p_dst]
-        if not norm["routes"].has(rkey) or not _is_strict_int(post.get("days")) or int(post["days"]) != int(norm["routes"][rkey]):
-            return _err("bad_post_route", String(p_id))
+        if not norm["routes"].has(rkey) or not post.has("days") or not _is_strict_int(post["days"]) or int(post["days"]) != int(norm["routes"][rkey]):
+            return _err("bad_post_route", p_id)
         var gkey := _post_group_key(p_owner, p_pid, p_port, p_dst, int(post["days"]))
-        if String(post.get("group_key", "")) != gkey:
-            return _err("bad_post_group_key", String(p_id))
-        if post_key_check.has(gkey) or String(st["post_keys"].get(gkey, "")) != String(p_id):
-            return _err("post_key_mismatch", String(p_id))
-        post_key_check[gkey] = String(p_id)
-    if post_key_check.size() != st["post_keys"].size():
+        if String(post["group_key"]) != gkey:
+            return _err("bad_post_group_key", p_id)
+        if post_key_check.has(gkey) or not post_keys_d.has(gkey) or typeof(post_keys_d[gkey]) != TYPE_STRING or String(post_keys_d[gkey]) != p_id:
+            return _err("post_key_mismatch", p_id)
+        post_key_check[gkey] = p_id
+    if post_key_check.size() != post_keys_d.size():
         return _err("orphan_post_key")
 
     # Verify trips and active-trip uniqueness per carrier
     var active_trip_by_carrier := {}
     var seen_contract_in_trips := {}
-    for tid in st["trips"].keys():
-        var tnum := _extract_id_num(String(tid), "TR")
+    for raw_tid_key in trips_d.keys():
+        if typeof(raw_tid_key) != TYPE_STRING:
+            return _err("bad_trip_key_type")
+        var tid: String = String(raw_tid_key)
+        var tnum := _extract_id_num(tid, "TR")
         if tnum <= 0 or tnum >= int(ctrs["next_trip_id"]):
-            return _err("bad_trip_id_counter", String(tid))
-        var tr: Dictionary = st["trips"][tid]
-        if String(tr.get("trip_id", "")) != String(tid):
-            return _err("trip_id_mismatch", String(tid))
-        var cid: String = tr.get("carrier_id", "")
-        if not st["carriers"].has(cid):
-            return _err("orphan_trip_carrier", String(tid))
-        var rkey := "%s->%s" % [String(tr.get("port", "")), String(tr.get("destination", ""))]
-        if not norm["routes"].has(rkey) or not _is_strict_int(tr.get("days")) or int(tr["days"]) != int(norm["routes"][rkey]):
-            return _err("bad_trip_route", String(tid))
-        var tstate: String = tr.get("state", "")
+            return _err("bad_trip_id_counter", tid)
+        var raw_tr: Variant = trips_d[tid]
+        if typeof(raw_tr) != TYPE_DICTIONARY:
+            return _err("bad_trip_entry", tid)
+        var tr: Dictionary = raw_tr
+        for tsk in ["trip_id", "carrier_id", "port", "destination", "state"]:
+            if not _has_nonempty_str(tr, tsk):
+                return _err("bad_trip_field_type", tsk)
+        if String(tr["trip_id"]) != tid:
+            return _err("trip_id_mismatch", tid)
+        var cid: String = String(tr["carrier_id"])
+        if not carriers_d.has(cid):
+            return _err("orphan_trip_carrier", tid)
+        var rkey := "%s->%s" % [String(tr["port"]), String(tr["destination"])]
+        if not norm["routes"].has(rkey) or not tr.has("days") or not _is_strict_int(tr["days"]) or int(tr["days"]) != int(norm["routes"][rkey]):
+            return _err("bad_trip_route", tid)
+        var tstate: String = String(tr["state"])
         if not TRIP_STATES.has(tstate):
-            return _err("invalid_trip_state", String(tid))
+            return _err("invalid_trip_state", tid)
         if tstate != "closed":
             if active_trip_by_carrier.has(cid):
                 return _err("duplicate_active_trip_for_carrier", cid)
-            active_trip_by_carrier[cid] = String(tid)
+            active_trip_by_carrier[cid] = tid
+        if not tr.has("depart_day") or not _is_strict_int(tr["depart_day"]) \
+                or not tr.has("eta") or not _is_strict_int(tr["eta"]) \
+                or not tr.has("closed_day") or not _is_strict_int(tr["closed_day"]):
+            return _err("bad_trip_day_fields", tid)
         if tstate == "loading":
-            if int(tr.get("depart_day", -1)) != -1 or int(tr.get("eta", -1)) != -1 or int(tr.get("closed_day", -1)) != -1:
-                return _err("bad_loading_trip_days", String(tid))
+            if int(tr["depart_day"]) != -1 or int(tr["eta"]) != -1 or int(tr["closed_day"]) != -1:
+                return _err("bad_loading_trip_days", tid)
         else:
-            if not _is_strict_int(tr.get("depart_day")) or not _is_strict_int(tr.get("eta")):
-                return _err("bad_transit_trip_days", String(tid))
             if int(tr["depart_day"]) < int(norm["day"]) or int(tr["depart_day"]) > cur_day:
-                return _err("trip_depart_date_invalid", String(tid))
+                return _err("trip_depart_date_invalid", tid)
             if int(tr["eta"]) != int(tr["depart_day"]) + int(tr["days"]):
-                return _err("trip_eta_mismatch", String(tid))
+                return _err("trip_eta_mismatch", tid)
             if tstate == "closed":
-                if not _is_strict_int(tr.get("closed_day")) or int(tr["closed_day"]) < int(tr["eta"]) or int(tr["closed_day"]) > cur_day:
-                    return _err("trip_closed_date_invalid", String(tid))
-            elif int(tr.get("closed_day", -1)) != -1:
-                return _err("in_transit_trip_has_closed_day", String(tid))
-        if typeof(tr.get("contract_ids")) != TYPE_ARRAY:
-            return _err("bad_trip_contracts", String(tid))
-        if tstate != "loading" and (tr["contract_ids"] as Array).is_empty():
-            return _err("empty_departed_trip", String(tid))
-        for raw_ctid in tr["contract_ids"]:
-            var ctid := String(raw_ctid)
-            if not st["contracts"].has(ctid) or seen_contract_in_trips.has(ctid):
+                if int(tr["closed_day"]) < int(tr["eta"]) or int(tr["closed_day"]) > cur_day:
+                    return _err("trip_closed_date_invalid", tid)
+            elif int(tr["closed_day"]) != -1:
+                return _err("in_transit_trip_has_closed_day", tid)
+        if not tr.has("contract_ids") or typeof(tr["contract_ids"]) != TYPE_ARRAY:
+            return _err("bad_trip_contracts", tid)
+        var tr_ct_ids: Array = tr["contract_ids"]
+        if tstate != "loading" and tr_ct_ids.is_empty():
+            return _err("empty_departed_trip", tid)
+        for raw_ctid in tr_ct_ids:
+            if typeof(raw_ctid) != TYPE_STRING or not _is_nonempty_str(raw_ctid):
+                return _err("bad_trip_contract_id_type", tid)
+            var ctid: String = String(raw_ctid)
+            if not contracts_d.has(ctid) or seen_contract_in_trips.has(ctid):
                 return _err("bad_or_dup_trip_contract", ctid)
-            seen_contract_in_trips[ctid] = String(tid)
+            seen_contract_in_trips[ctid] = tid
 
     # Verify contracts, no double-reservation, rewards/escrow/paid, owner/carrier balance accounting
     var owner_spent := {}
-    for oid in st["owners"].keys():
+    for oid in owners_d.keys():
         owner_spent[oid] = 0.0
     var carrier_earned := {}
-    for cid in st["carriers"].keys():
+    for cid in carriers_d.keys():
         carrier_earned[cid] = 0.0
     var escrow_sum := 0.0
     var item_to_contract := {}
     var trip_active_load := {}
     var trip_all_delivered := {}
-    for tid in st["trips"].keys():
+    for tid in trips_d.keys():
         trip_active_load[tid] = 0
         trip_all_delivered[tid] = true
 
-    for ctid in st["contracts"].keys():
-        var cnum := _extract_id_num(String(ctid), "CT")
+    for raw_ctid_key in contracts_d.keys():
+        if typeof(raw_ctid_key) != TYPE_STRING:
+            return _err("bad_contract_key_type")
+        var ctid: String = String(raw_ctid_key)
+        var cnum := _extract_id_num(ctid, "CT")
         if cnum <= 0 or cnum >= int(ctrs["next_contract_id"]):
-            return _err("bad_contract_id_counter", String(ctid))
-        var ct: Dictionary = st["contracts"][ctid]
-        if String(ct.get("contract_id", "")) != String(ctid):
-            return _err("contract_id_mismatch", String(ctid))
-        var tid: String = ct.get("trip_id", "")
-        var p_id: String = ct.get("post_id", "")
-        if not st["trips"].has(tid) or not st["posts"].has(p_id):
-            return _err("orphan_contract_ref", String(ctid))
-        if String(seen_contract_in_trips.get(String(ctid), "")) != tid:
-            return _err("contract_trip_link_mismatch", String(ctid))
-        var tr: Dictionary = st["trips"][tid]
-        var post: Dictionary = st["posts"][p_id]
-        var cstate: String = ct.get("state", "")
+            return _err("bad_contract_id_counter", ctid)
+        var raw_ct: Variant = contracts_d[ctid]
+        if typeof(raw_ct) != TYPE_DICTIONARY:
+            return _err("bad_contract_entry", ctid)
+        var ct: Dictionary = raw_ct
+        for csk in ["contract_id", "trip_id", "post_id", "owner", "carrier_id", "pid", "port", "destination", "state"]:
+            if not _has_nonempty_str(ct, csk):
+                return _err("bad_contract_field_type", csk)
+        if String(ct["contract_id"]) != ctid:
+            return _err("contract_id_mismatch", ctid)
+        var tid: String = String(ct["trip_id"])
+        var p_id: String = String(ct["post_id"])
+        if not trips_d.has(tid) or not posts_d.has(p_id):
+            return _err("orphan_contract_ref", ctid)
+        if String(seen_contract_in_trips.get(ctid, "")) != tid:
+            return _err("contract_trip_link_mismatch", ctid)
+        var tr: Dictionary = trips_d[tid]
+        var post: Dictionary = posts_d[p_id]
+        var cstate: String = String(ct["state"])
         if not CONTRACT_STATES.has(cstate):
-            return _err("invalid_contract_state", String(ctid))
+            return _err("invalid_contract_state", ctid)
+        if not ct.has("days") or not _is_strict_int(ct["days"]):
+            return _err("bad_contract_days", ctid)
         if String(ct["owner"]) != String(post["owner"]) or String(ct["pid"]) != String(post["pid"]) \
                 or String(ct["port"]) != String(post["port"]) or String(ct["destination"]) != String(post["destination"]) \
                 or int(ct["days"]) != int(post["days"]) or String(ct["carrier_id"]) != String(tr["carrier_id"]) \
                 or String(ct["port"]) != String(tr["port"]) or String(ct["destination"]) != String(tr["destination"]):
-            return _err("contract_metadata_mismatch", String(ctid))
+            return _err("contract_metadata_mismatch", ctid)
         var sz: int = int(norm["products"][ct["pid"]]["size"])
-        if not _is_strict_int(ct.get("size")) or int(ct["size"]) != sz:
-            return _err("contract_size_tampered", String(ctid))
-        if not _is_strict_int(ct.get("qty")) or int(ct["qty"]) <= 0:
-            return _err("invalid_contract_qty", String(ctid))
+        if not ct.has("size") or not _is_strict_int(ct["size"]) or int(ct["size"]) != sz:
+            return _err("contract_size_tampered", ctid)
+        if not ct.has("qty") or not _is_strict_int(ct["qty"]) or int(ct["qty"]) <= 0:
+            return _err("invalid_contract_qty", ctid)
         var expected_reward := calc_reward(int(ct["qty"]), sz, int(ct["days"]))
-        if not is_finite(expected_reward) or not _is_finite_nonneg(ct.get("total_reward")) or abs(float(ct["total_reward"]) - expected_reward) > EPS:
-            return _err("contract_reward_tampered", String(ctid))
-        if not _is_finite_nonneg(ct.get("escrow_amount")) or not _is_finite_nonneg(ct.get("paid_amount")):
-            return _err("contract_amounts_invalid", String(ctid))
+        if not is_finite(expected_reward) or not ct.has("total_reward") or not _is_finite_nonneg(ct["total_reward"]) or abs(float(ct["total_reward"]) - expected_reward) > EPS:
+            return _err("contract_reward_tampered", ctid)
+        if not ct.has("escrow_amount") or not _is_finite_nonneg(ct["escrow_amount"]) \
+                or not ct.has("paid_amount") or not _is_finite_nonneg(ct["paid_amount"]):
+            return _err("contract_amounts_invalid", ctid)
+        if not ct.has("depart_day") or not _is_strict_int(ct["depart_day"]) \
+                or not ct.has("eta") or not _is_strict_int(ct["eta"]) \
+                or not ct.has("delivered_day") or not _is_strict_int(ct["delivered_day"]):
+            return _err("contract_day_fields_invalid", ctid)
         if cstate == "reserved":
             if String(tr["state"]) != "loading" or abs(float(ct["escrow_amount"]) - expected_reward) > EPS or float(ct["paid_amount"]) > EPS:
-                return _err("reserved_contract_mismatch", String(ctid))
+                return _err("reserved_contract_mismatch", ctid)
+            if int(ct["depart_day"]) != -1 or int(ct["eta"]) != -1 or int(ct["delivered_day"]) != -1:
+                return _err("reserved_contract_days_invalid", ctid)
             trip_all_delivered[tid] = false
         elif cstate == "in_transit":
             if String(tr["state"]) != "in_transit" or abs(float(ct["escrow_amount"]) - expected_reward) > EPS or float(ct["paid_amount"]) > EPS:
-                return _err("in_transit_contract_mismatch", String(ctid))
-            if int(ct["depart_day"]) != int(tr["depart_day"]) or int(ct["eta"]) != int(tr["eta"]):
-                return _err("contract_transit_days_mismatch", String(ctid))
+                return _err("in_transit_contract_mismatch", ctid)
+            if int(ct["depart_day"]) != int(tr["depart_day"]) or int(ct["eta"]) != int(tr["eta"]) or int(ct["delivered_day"]) != -1:
+                return _err("contract_transit_days_mismatch", ctid)
             trip_all_delivered[tid] = false
         elif cstate == "delivered":
             if float(ct["escrow_amount"]) > EPS or abs(float(ct["paid_amount"]) - expected_reward) > EPS:
-                return _err("delivered_contract_mismatch", String(ctid))
-            if not _is_strict_int(ct.get("delivered_day")) or int(ct["delivered_day"]) < int(ct["eta"]) or int(ct["delivered_day"]) > cur_day:
-                return _err("contract_delivered_day_invalid", String(ctid))
+                return _err("delivered_contract_mismatch", ctid)
+            if int(ct["depart_day"]) != int(tr["depart_day"]) or int(ct["eta"]) != int(tr["eta"]):
+                return _err("contract_transit_days_mismatch", ctid)
+            if int(ct["delivered_day"]) < int(ct["eta"]) or int(ct["delivered_day"]) > cur_day:
+                return _err("contract_delivered_day_invalid", ctid)
             var lf_sum := 0.0
-            if typeof(ct.get("lot_freight")) != TYPE_DICTIONARY:
-                return _err("missing_contract_lot_freight", String(ctid))
+            if not ct.has("lot_freight") or typeof(ct["lot_freight"]) != TYPE_DICTIONARY:
+                return _err("missing_contract_lot_freight", ctid)
             for lfk in (ct["lot_freight"] as Dictionary).keys():
-                if not lot_freight_delivered.has(String(lfk)) or not _is_finite_nonneg(ct["lot_freight"][lfk]):
-                    return _err("bad_contract_lot_freight", String(ctid))
+                if typeof(lfk) != TYPE_STRING or not lot_freight_delivered.has(String(lfk)) or not _is_finite_nonneg(ct["lot_freight"][lfk]):
+                    return _err("bad_contract_lot_freight", ctid)
                 var fv := float(ct["lot_freight"][lfk])
                 lot_freight_delivered[String(lfk)] = float(lot_freight_delivered[String(lfk)]) + fv
                 lf_sum += fv
             if abs(lf_sum - expected_reward) > EPS:
-                return _err("contract_lot_freight_sum_mismatch", String(ctid))
+                return _err("contract_lot_freight_sum_mismatch", ctid)
 
-        if typeof(ct.get("item_ids")) != TYPE_ARRAY or (ct["item_ids"] as Array).is_empty():
-            return _err("bad_contract_items", String(ctid))
+        if not ct.has("item_ids") or typeof(ct["item_ids"]) != TYPE_ARRAY or (ct["item_ids"] as Array).is_empty():
+            return _err("bad_contract_items", ctid)
         var ct_qsum := 0
         for raw_iid in ct["item_ids"]:
-            var iid := String(raw_iid)
-            if not st["items"].has(iid):
+            if typeof(raw_iid) != TYPE_STRING or not _is_nonempty_str(raw_iid):
+                return _err("bad_contract_item_id_type", ctid)
+            var iid: String = String(raw_iid)
+            if not items_d.has(iid):
                 return _err("orphan_contract_item", iid)
+            var raw_it_ref: Variant = items_d[iid]
+            if typeof(raw_it_ref) != TYPE_DICTIONARY:
+                return _err("bad_item_entry", iid)
             if item_to_contract.has(iid):
                 return _err("double_reserved_item", iid)
-            item_to_contract[iid] = String(ctid)
-            var it: Dictionary = st["items"][iid]
-            var it_lid := String(it.get("lot_id", ""))
-            if not st["lots"].has(it_lid):
+            item_to_contract[iid] = ctid
+            var it: Dictionary = raw_it_ref
+            if not _has_nonempty_str(it, "lot_id") or not _has_str_field(it, "post_id") \
+                    or not it.has("qty") or not _is_strict_int(it["qty"]) or int(it["qty"]) <= 0:
+                return _err("bad_contract_item_fields", iid)
+            var it_lid: String = String(it["lot_id"])
+            if not lots_d.has(it_lid):
                 return _err("orphan_item_lot", iid)
-            var lot: Dictionary = st["lots"][it_lid]
+            var lot: Dictionary = lots_d[it_lid]
             if String(lot["owner"]) != String(ct["owner"]) or String(lot["pid"]) != String(ct["pid"]) \
                     or String(it["post_id"]) != p_id:
                 return _err("contract_item_owner_mismatch", iid)
@@ -1515,93 +1719,130 @@ func _verify_state(st: Dictionary, norm: Dictionary) -> Dictionary:
                     return _err("load_overflow", iid)
                 trip_active_load[tid] = int(trip_active_load[tid]) + l
         if ct_qsum != int(ct["qty"]):
-            return _err("contract_qty_mismatch", String(ctid))
+            return _err("contract_qty_mismatch", ctid)
 
         owner_spent[ct["owner"]] = float(owner_spent[ct["owner"]]) + float(ct["escrow_amount"]) + float(ct["paid_amount"])
         carrier_earned[ct["carrier_id"]] = float(carrier_earned[ct["carrier_id"]]) + float(ct["paid_amount"])
         escrow_sum += float(ct["escrow_amount"])
 
-    if seen_contract_in_trips.size() != st["contracts"].size():
+    if seen_contract_in_trips.size() != contracts_d.size():
         return _err("orphan_trip_contract")
-    for tid in st["trips"].keys():
-        var tr: Dictionary = st["trips"][tid]
-        var cid: String = tr["carrier_id"]
-        var cap: int = int(st["carriers"][cid]["capacity"])
-        var ext_load: int = int(st["carriers"][cid]["external_load"])
+    for tid in trips_d.keys():
+        var tr: Dictionary = trips_d[tid]
+        var cid: String = String(tr["carrier_id"])
+        var cap: int = int(carriers_d[cid]["capacity"])
+        var ext_load: int = int(carriers_d[cid]["external_load"])
         if String(tr["state"]) != "closed":
             if ext_load + int(trip_active_load[tid]) > cap:
                 return _err("trip_over_capacity", String(tid))
         elif not bool(trip_all_delivered[tid]):
             return _err("closed_trip_has_undelivered", String(tid))
 
-    # Verify living items, branch uniqueness, counter bounds, and lot conservation
-    for iid in st["items"].keys():
-        var inum := _extract_id_num(String(iid), "IT")
+    # Verify living items, available_day consistency (R2-1), branch uniqueness, counter bounds, and lot conservation
+    for raw_iid_key in items_d.keys():
+        if typeof(raw_iid_key) != TYPE_STRING:
+            return _err("bad_item_key_type")
+        var iid: String = String(raw_iid_key)
+        var inum := _extract_id_num(iid, "IT")
         if inum <= 0 or inum >= int(ctrs["next_item_id"]):
-            return _err("bad_item_id_counter", String(iid))
-        var it: Dictionary = st["items"][iid]
-        if String(it.get("item_id", "")) != String(iid):
-            return _err("item_id_key_mismatch", String(iid))
-        var lid: String = it.get("lot_id", "")
-        if not st["lots"].has(lid):
-            return _err("orphan_item_lot", String(iid))
-        if not _is_strict_int(it.get("branch_id")) or int(it["branch_id"]) <= 0 or int(it["branch_id"]) >= int(ctrs["next_branch"][lid]):
-            return _err("bad_branch_id_counter", String(iid))
-        var br_key := int(it["branch_id"])
+            return _err("bad_item_id_counter", iid)
+        var raw_it: Variant = items_d[iid]
+        if typeof(raw_it) != TYPE_DICTIONARY:
+            return _err("bad_item_entry", iid)
+        var it: Dictionary = raw_it
+        for isk in ["item_id", "lot_id", "state", "location"]:
+            if not _has_nonempty_str(it, isk):
+                return _err("bad_item_field_type", isk)
+        for osk in ["carrier_id", "post_id", "contract_id", "trip_id"]:
+            if not _has_str_field(it, osk):
+                return _err("bad_item_ref_field_type", osk)
+        if String(it["item_id"]) != iid:
+            return _err("item_id_key_mismatch", iid)
+        var lid: String = String(it["lot_id"])
+        if not lots_d.has(lid):
+            return _err("orphan_item_lot", iid)
+        if not it.has("branch_id") or not _is_strict_int(it["branch_id"]) or int(it["branch_id"]) <= 0 or int(it["branch_id"]) >= int(next_branch_d[lid]):
+            return _err("bad_branch_id_counter", iid)
+        var br_key: int = int(it["branch_id"])
         if branch_seen[lid].has(br_key):
-            return _err("duplicate_branch_id", String(iid))
+            return _err("duplicate_branch_id", iid)
         branch_seen[lid][br_key] = true
-        if not ITEM_STATES.has(String(it.get("state", ""))):
-            return _err("invalid_item_state", String(iid))
-        if not _is_strict_int(it.get("qty")) or int(it["qty"]) <= 0:
-            return _err("invalid_item_qty", String(iid))
-        if not _is_finite_nonneg(it.get("cost_total")) or not _is_finite_nonneg(it.get("paid_freight")):
-            return _err("invalid_item_amount", String(iid))
-        if not _is_strict_int(it.get("seq")) or int(it["seq"]) < 0 or int(it["seq"]) >= int(ctrs["next_seq"]):
-            return _err("bad_seq_counter", String(iid))
-        var lot: Dictionary = st["lots"][lid]
-        var sname: String = it["state"]
-        var loc: String = it["location"]
+        var sname: String = String(it["state"])
+        if not ITEM_STATES.has(sname):
+            return _err("invalid_item_state", iid)
+        if not it.has("qty") or not _is_strict_int(it["qty"]) or int(it["qty"]) <= 0:
+            return _err("invalid_item_qty", iid)
+        if not it.has("cost_total") or not _is_finite_nonneg(it["cost_total"]) \
+                or not it.has("paid_freight") or not _is_finite_nonneg(it["paid_freight"]):
+            return _err("invalid_item_amount", iid)
+        if not it.has("seq") or not _is_strict_int(it["seq"]) or int(it["seq"]) < 0 or int(it["seq"]) >= int(ctrs["next_seq"]):
+            return _err("bad_seq_counter", iid)
+        # R2-1: Validate item available_day presence, strict int type, range, lot floor, and deposit/accept history
+        if not it.has("available_day") or not _is_strict_int(it["available_day"]):
+            return _err("missing_or_bad_item_available_day", iid)
+        var it_avail: int = int(it["available_day"])
+        if it_avail < 0 or it_avail > MAX_DAY:
+            return _err("item_available_day_out_of_range", iid)
+        var lot: Dictionary = lots_d[lid]
+        if it_avail < int(lot["available_day"]):
+            return _err("item_available_day_before_lot", iid)
+
+        var loc: String = String(it["location"])
+        var it_seq: int = int(it["seq"])
         if sname == "owner_origin":
             if loc != String(lot["initial_location"]) or not String(it["post_id"]).is_empty() \
                     or not String(it["contract_id"]).is_empty() or not String(it["trip_id"]).is_empty() \
-                    or item_to_contract.has(String(iid)):
-                return _err("bad_owner_origin_item", String(iid))
-        elif sname == "port_open":
-            if loc != String(lot["port"]) or not st["posts"].has(it["post_id"]) \
-                    or not String(it["contract_id"]).is_empty() or not String(it["trip_id"]).is_empty() \
-                    or item_to_contract.has(String(iid)):
-                return _err("bad_port_open_item", String(iid))
-        elif sname == "reserved":
-            var ctid: String = it["contract_id"]
-            if loc != String(lot["port"]) or not st["contracts"].has(ctid) \
-                    or String(item_to_contract.get(String(iid), "")) != ctid \
-                    or String(st["contracts"][ctid]["state"]) != "reserved" \
-                    or String(it["trip_id"]) != String(st["contracts"][ctid]["trip_id"]):
-                return _err("bad_reserved_item", String(iid))
-        elif sname == "in_transit":
-            var ctid: String = it["contract_id"]
-            if not st["contracts"].has(ctid) or loc != String(it["carrier_id"]) or not st["carriers"].has(loc) \
-                    or String(item_to_contract.get(String(iid), "")) != ctid \
-                    or String(st["contracts"][ctid]["state"]) != "in_transit" \
-                    or String(it["carrier_id"]) != String(st["contracts"][ctid]["carrier_id"]) \
-                    or String(it["trip_id"]) != String(st["contracts"][ctid]["trip_id"]):
-                return _err("bad_in_transit_item", String(iid))
-        elif sname == "delivered":
-            if loc != String(lot["destination"]) or not String(it["carrier_id"]).is_empty() \
-                    or not String(it["contract_id"]).is_empty() or not String(it["trip_id"]).is_empty():
-                return _err("bad_delivered_item", String(iid))
-            if not item_to_contract.has(String(iid)):
-                return _err("orphan_delivered_item", String(iid))
-            var dct_id: String = item_to_contract[String(iid)]
-            if String(st["contracts"][dct_id]["state"]) != "delivered":
-                return _err("delivered_item_contract_mismatch", String(iid))
+                    or item_to_contract.has(iid) or it_seq != 0 or it_avail != int(lot["available_day"]):
+                return _err("bad_owner_origin_item", iid)
+        else:
+            if it_seq <= 0 or not deposit_avail_by_seq.has(it_seq):
+                return _err("item_missing_deposit_history", iid)
+            var dep_info: Dictionary = deposit_avail_by_seq[it_seq]
+            if String(dep_info["lot_id"]) != lid or int(dep_info["available_day"]) != it_avail:
+                return _err("item_available_day_deposit_mismatch", iid)
+            if sname == "port_open":
+                if loc != String(lot["port"]) or not posts_d.has(it["post_id"]) \
+                        or not String(it["contract_id"]).is_empty() or not String(it["trip_id"]).is_empty() \
+                        or item_to_contract.has(iid):
+                    return _err("bad_port_open_item", iid)
+            elif sname == "reserved":
+                var ctid: String = String(it["contract_id"])
+                if loc != String(lot["port"]) or not contracts_d.has(ctid) \
+                        or String(item_to_contract.get(iid, "")) != ctid \
+                        or String(contracts_d[ctid]["state"]) != "reserved" \
+                        or String(it["trip_id"]) != String(contracts_d[ctid]["trip_id"]):
+                    return _err("bad_reserved_item", iid)
+                if not accept_day_by_item.has(iid) or it_avail > int(accept_day_by_item[iid]):
+                    return _err("item_accepted_before_available_day", iid)
+            elif sname == "in_transit":
+                var ctid: String = String(it["contract_id"])
+                if not contracts_d.has(ctid) or loc != String(it["carrier_id"]) or not carriers_d.has(loc) \
+                        or String(item_to_contract.get(iid, "")) != ctid \
+                        or String(contracts_d[ctid]["state"]) != "in_transit" \
+                        or String(it["carrier_id"]) != String(contracts_d[ctid]["carrier_id"]) \
+                        or String(it["trip_id"]) != String(contracts_d[ctid]["trip_id"]):
+                    return _err("bad_in_transit_item", iid)
+                if not accept_day_by_item.has(iid) or it_avail > int(accept_day_by_item[iid]) \
+                        or it_avail > int(contracts_d[ctid]["depart_day"]):
+                    return _err("item_in_transit_before_available_day", iid)
+            elif sname == "delivered":
+                if loc != String(lot["destination"]) or not String(it["carrier_id"]).is_empty() \
+                        or not String(it["contract_id"]).is_empty() or not String(it["trip_id"]).is_empty():
+                    return _err("bad_delivered_item", iid)
+                if not item_to_contract.has(iid):
+                    return _err("orphan_delivered_item", iid)
+                var dct_id: String = String(item_to_contract[iid])
+                if String(contracts_d[dct_id]["state"]) != "delivered":
+                    return _err("delivered_item_contract_mismatch", iid)
+                if not accept_day_by_item.has(iid) or it_avail > int(accept_day_by_item[iid]) \
+                        or it_avail > int(contracts_d[dct_id]["depart_day"]):
+                    return _err("item_delivered_before_available_day", iid)
         lot_qty_sum[lid] = int(lot_qty_sum[lid]) + int(it["qty"])
         lot_cost_sum[lid] = float(lot_cost_sum[lid]) + float(it["cost_total"])
         lot_freight_sum[lid] = float(lot_freight_sum[lid]) + float(it["paid_freight"])
 
-    for lid in st["lots"].keys():
-        var lot: Dictionary = st["lots"][lid]
+    for lid in lots_d.keys():
+        var lot: Dictionary = lots_d[lid]
         if int(lot_qty_sum[lid]) != int(lot["initial_qty"]):
             return _err("lot_qty_conservation", lid)
         if abs(float(lot_cost_sum[lid]) - float(lot["initial_cost_total"])) > EPS:
@@ -1610,52 +1851,18 @@ func _verify_state(st: Dictionary, norm: Dictionary) -> Dictionary:
             return _err("lot_freight_conservation", lid)
 
     var cur_cash := 0.0
-    for oid in st["owners"].keys():
-        var oc: float = float(st["owners"][oid])
+    for oid in owners_d.keys():
+        var oc: float = float(owners_d[oid])
         cur_cash += oc
         if abs(oc - (float(owner_init[oid]) - float(owner_spent[oid]))) > EPS:
             return _err("owner_cash_conservation", oid)
-    for cid in st["carriers"].keys():
-        var cc: float = float(st["carriers"][cid]["cash"])
+    for cid in carriers_d.keys():
+        var cc: float = float(carriers_d[cid]["cash"])
         cur_cash += cc
         if abs(cc - (float(carrier_init[cid]) + float(carrier_earned[cid]))) > EPS:
             return _err("carrier_cash_conservation", cid)
     if abs((cur_cash + escrow_sum) - init_cash) > EPS:
         return _err("cash_conservation")
-
-    # Verify op_log structure
-    if typeof(st["op_log"]) != TYPE_DICTIONARY:
-        return _err("bad_op_log")
-    for op_k in st["op_log"].keys():
-        if not _is_nonempty_str(op_k):
-            return _err("bad_op_log_key")
-        var op_entry: Variant = st["op_log"][op_k]
-        if typeof(op_entry) != TYPE_DICTIONARY:
-            return _err("bad_op_log_entry", String(op_k))
-        var oed: Dictionary = op_entry
-        if not _is_nonempty_str(oed.get("payload_hash")) or typeof(oed.get("result")) != TYPE_DICTIONARY:
-            return _err("bad_op_log_fields", String(op_k))
-
-    # Verify history event counter, op_log linkage & non-decreasing days
-    if typeof(st["history"]) != TYPE_ARRAY:
-        return _err("bad_history")
-    var prev_hday := int(norm["day"])
-    var seen_ev_ids := {}
-    for raw_ev in st["history"]:
-        if typeof(raw_ev) != TYPE_DICTIONARY:
-            return _err("bad_history_entry")
-        var ev: Dictionary = raw_ev
-        var ev_id_str := String(ev.get("event_id", ""))
-        var evnum := _extract_id_num(ev_id_str, "EV")
-        if evnum <= 0 or evnum >= int(ctrs["next_event_id"]) or seen_ev_ids.has(ev_id_str):
-            return _err("bad_event_id_counter", ev_id_str)
-        seen_ev_ids[ev_id_str] = true
-        if not _is_strict_int(ev.get("day")) or int(ev["day"]) < prev_hday or int(ev["day"]) > cur_day:
-            return _err("history_date_reversal")
-        var h_op := String(ev.get("op_id", ""))
-        if not st["op_log"].has(h_op):
-            return _err("orphan_history_op", h_op)
-        prev_hday = int(ev["day"])
 
     return _ok()
 
@@ -1681,8 +1888,8 @@ func restore_snapshot(snapshot: Variant, external_initial_def: Variant) -> Dicti
     for rk in ["schema", "schema_version", "initial_hash", "initial_config", "state"]:
         if not snap.has(rk):
             return _err("missing_snapshot_key", rk)
-    if String(snap["schema"]) != SCHEMA:
-        return _err("unsupported_schema", String(snap["schema"]))
+    if typeof(snap["schema"]) != TYPE_STRING or String(snap["schema"]) != SCHEMA:
+        return _err("unsupported_schema")
     if not _is_strict_int(snap["schema_version"]) or int(snap["schema_version"]) != SCHEMA_VERSION:
         return _err("unsupported_schema_version")
     var ext_chk := _validate_and_normalize_config(external_initial_def)
@@ -1690,7 +1897,7 @@ func restore_snapshot(snapshot: Variant, external_initial_def: Variant) -> Dicti
         return _err("invalid_external_initial_def", String(ext_chk.get("reason", "")))
     var ext_norm: Dictionary = ext_chk["config"]
     var ext_hash := _hash_dict(ext_norm)
-    if not _is_nonempty_str(snap["initial_hash"]) or String(snap["initial_hash"]) != ext_hash:
+    if typeof(snap["initial_hash"]) != TYPE_STRING or not _is_nonempty_str(snap["initial_hash"]) or String(snap["initial_hash"]) != ext_hash:
         return _err("initial_hash_mismatch")
     if typeof(snap["initial_config"]) != TYPE_DICTIONARY:
         return _err("invalid_snapshot_initial_config")

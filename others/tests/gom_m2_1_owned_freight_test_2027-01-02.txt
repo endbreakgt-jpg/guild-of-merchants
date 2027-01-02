@@ -26,3 +26,10 @@ T2　既存経済の回帰（M2未接続）
 ・T3/T4は今回の単独台帳に日次経済の有効条件がないため対象外（各0走）。M2接続時に別途設定。UI操作は対象外。局所試験が通っても船・実NPC・販売の成功とはしない。
 
 提出　Uごとの実装SHA、次の未完了単位、各IDのOK/NG/未実施/対象外、再現コマンド、設定と版、出力指紋・保全場所・性能記録、差分と制約を報告。結果は同prefixのsummary.txtとreproduce.txtに集約。異常は最初の不一致から診断。
+
+R2補遺（2027-01-02・基準head d6ca52808dc3821e997993b483264ebcf8016a4c）
+R2-1　個別明細available_dayの存在・厳密int型・範囲・元荷下限・預入履歴一致・ready_day延期維持（7日拒否・8日受理）および改変/欠落/型異常/早期受注履歴の拒否と元状態保持を確認。
+R2-2　version・history・op_log・event_id・操作結果の1:1対応と連番、履歴欠落/重複/孤立op_log/版不一致/結果参照不一致の拒否、および正常な冪等再送の維持を確認。
+R2-3　_verify_state・restore_snapshotにおける型付き代入・辞書/配列参照前の型・キー・参照先検証により、counters/owners/carriers/lots/posts/trips/contracts/items/op_log/history・snap先頭の異常をSCRIPT ERROR 0で拒否し元状態を保持。
+R2-4　B-03aの5時点復元について、直接Dictionary受渡しに加えvar_to_bytes/bytes_to_var（Godot整数型維持・allow_objects無効）経由の外部シリアライズ往復を検証。本編セーブ接続は対象外。
+T2　R2差分はscripts/m2_owned_freight.gdとM2-1専用試験のみに限定（既存経済・T2 runner非参照）のため追加実走0とし、承認済みR1のT2結果を再利用。
