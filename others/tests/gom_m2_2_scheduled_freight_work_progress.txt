@@ -1,0 +1,17 @@
+Guild of Merchants　M2-2 定期便・港荷役　作業進捗　2027-01-02
+ブランチ docs/m2-2-scheduled-freight-20270102
+基準 main de5970b40e4502822964a089b32e6160420d49ca（#128統合）
+仕様 others/specs/gom_m2_2_scheduled_freight_spec_2027-01-02.txt（d2b1a0f）
+検証 others/tests/gom_m2_2_scheduled_freight_test_2027-01-02.txt（8794fc2）
+
+現在　設計承認済み。文書のみ。実装・実走・検算は未着手。次はU0。
+境界　scripts/m2_owned_freight.gd、新規M2専用の運行・積付処理、others/tests/gom_m2_2_scheduled_freight_*。既存経済・旧試験の期待値は変更しない。main統合は責任者のみ。
+
+直列の再開単位
+□ U0　最新head・環境・既存台帳・検証原本・Lab対応・T2再利用条件を確認。変更予定とAPI、保存版を記録。
+□ U1　初期定義、預入、ダイヤ・非変異照会と積付計画。S01、S04の計画部分。
+□ U2　出航決済、入港予告、引渡し・募集合算。S02〜S06。途中の状態も保存則で検査。
+□ U3　故障注入・復元・旧版互換、独立検算。S07〜S09と全T1最終確認。
+□ U4　T2再利用判定（既存経済の新規起動予算0）、結果・再現手順・レビュー用差分確認。Draftのまま提出。
+
+各単位終了時に対象SHA、変更、成否・未実施、実行回数、原本、次の作業をここに記録し、同ブランチへcommit・pushしてPR headを確認。長い単位は分割。試験不成立は原因と残件を残す。
