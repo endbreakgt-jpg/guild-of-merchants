@@ -4,7 +4,7 @@ Guild of Merchants　M2-2 定期便・港荷役　作業進捗　2027-01-02
 仕様 others/specs/gom_m2_2_scheduled_freight_spec_2027-01-02.txt（d2b1a0f）
 検証 others/tests/gom_m2_2_scheduled_freight_test_2027-01-02.txt（8794fc2）
 
-現在　U0完了。次はU1（ダイヤ・非変異照会・積付計画）。
+現在　U0〜U2完了（m2_scheduled_planner.gd + m2_owned_freight.gd 拡張・構文検査・M2-1全件互換PASS）。次はU3（S01〜S09 T1ランナー・独立Python検算・全件検証）。
 境界　scripts/m2_owned_freight.gd、scripts/m2_scheduled_planner.gd（新規）、others/tests/gom_m2_2_scheduled_freight_*。既存経済・旧試験の期待値は変更しない。main統合は責任者のみ。
 
 【U0 確認結果】
@@ -14,14 +14,18 @@ Guild of Merchants　M2-2 定期便・港荷役　作業進捗　2027-01-02
 - 既存T2原本: /tmp/gom_pr128_t2/ に base_on.jsonl(307,755,084B) / impl_on.jsonl(307,755,061B) / impl_off.jsonl(15,387,834B) を確認（PR #128 R1結果）。既存経済新規実走予算: 0起動・0更新。
 - 設計・API方針:
   - 保存版: 陸送専用は SCHEMA="m2_owned_freight_v1", SCHEMA_VERSION=1 を無変更維持。海運有効（config.has("sea")）のみ SCHEMA_VERSION=2。
-  - 新規モジュール: scripts/m2_scheduled_planner.gd（RefCounted・純粋計算: get_morning_events / get_schedule_view / calc_sea_fee / plan_stowage）。
+  - 新規モジュール: scripts/m2_scheduled_planner.gd（RefCounted・純粋計算: get_morning_events / get_schedule_view / calc_sea_fee / plan_stowage / validate_sea_config）。
   - 台帳拡張API: deposit_sea / advance_morning / get_schedule_view / get_port_preview / get_sea_wait_queue / get_land_wait_summary / get_sea_owner_cash / get_sea_sailings / get_local_port_status。
   - 既存陸送API（configure/deposit/accept/depart/deliver/export_snapshot/restore_snapshot 等）は完全維持。
   - 資金不足更新（仕様第4節）: 海運出航時の利用可能残高<0は全件見送り（順位維持）、>=0は全量積付で一時赤字許可。赤字中も荷役・引渡・募集・既契約履行を継続し、新規有償受注は不可。初期負残高と根拠なき負残高は拒否。
 
+【U1〜U2 実施結果】
+- scripts/m2_scheduled_planner.gd 新設、scripts/m2_owned_freight.gd 拡張完了。
+- Godot 4.3 --check-only 構文検査 PASS、M2-1既存全9ID+R2+R3 無改変互換回帰 PASS（警告・ERROR・SCRIPT ERROR 0）。
+
 直列の再開単位
 ☑ U0　最新head・環境・既存台帳・検証原本・Lab対応・T2再利用条件を確認。変更予定とAPI、保存版を記録。
-□ U1　初期定義、預入、ダイヤ・非変異照会と積付計画。S01、S04の計画部分。
-□ U2　出航決済、入港予告、引渡し・募集合算。S02〜S06。途中の状態も保存則で検査。
+☑ U1　初期定義、預入、ダイヤ・非変異照会と積付計画。S01、S04の計画部分。
+☑ U2　出航決済、入港予告、引渡し・募集合算。S02〜S06。途中の状態も保存則で検査。
 □ U3　故障注入・復元・旧版互換、独立検算。S07〜S09と全T1最終確認。
 □ U4　T2再利用判定（既存経済の新規起動予算0）、結果・再現手順・レビュー用差分確認。Draftのまま提出。
