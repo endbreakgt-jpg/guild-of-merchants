@@ -282,10 +282,22 @@ def run_self_test() -> None:
 
 
 TIMING_KEYS = frozenset({"us", "usec", "usec_quote", "usec_search", "elapsed", "match_usec", "elapsed_us", "wall_ms", "ms"})
+HEADER_MANDATORY_KEYS = (
+    "areas", "auto", "geo", "homes", "master", "profit", "scale", "schema", "seed", "settings", "initial",
+)
+INITIAL_MANDATORY_KEYS = (
+    "bg", "book", "capacity", "contracts", "day", "digest", "events", "fleet",
+    "funds", "launch", "lots", "npc_lots", "player", "receipts", "revision",
+    "serial", "staple", "stock",
+)
 COMMON_STATE_KEYS = (
     "day", "digest", "revision", "serial", "funds", "stock", "book",
-    "receipts", "contracts", "fleet", "lots", "npc_lots", "player",
+    "receipts", "contracts", "events", "fleet", "lots", "npc_lots", "player",
     "bg", "capacity", "shipment", "received", "staple",
+)
+# Keys intentionally absent when advance(false, "", false) and position_observe = false.
+OFF_INTENTIONALLY_OMITTED_KEYS = (
+    "arrivals", "decisions", "detail", "flows", "morning", "npc", "projection", "us",
 )
 
 
@@ -297,7 +309,7 @@ def _strip_timing(obj):
     return obj
 
 
-def _load_t2_jsonl(path: Path) -> tuple[dict, list[dict], dict]:
+def _load_t2_jsonl(path: Path, expected_days: list[int] | None = None) -> tuple[dict, list[dict], dict]:
     init_row = None
     day_rows: list[dict] = []
     footer = None
@@ -316,20 +328,47 @@ def _load_t2_jsonl(path: Path) -> tuple[dict, list[dict], dict]:
             else:
                 day_rows.append(obj)
     _check(init_row is not None and footer is not None, f"{path}: missing header or footer")
+    exp = list(range(120, 240)) if expected_days is None else expected_days
     days = [_as_strict_int(r["day"], f"{path}.day") for r in day_rows]
-    _check(days == list(range(120, 240)), f"{path}: expected days 120..239, got n={len(days)} {days[:2]}..{days[-2:]}")
-    _check(_as_strict_int(footer["day"], f"{path}.footer.day") == 239, f"{path}: footer day != 239")
+    _check(days == exp, f"{path}: expected days {exp[0]}..{exp[-1]} (n={len(exp)}), got n={len(days)}")
+    _check(_as_strict_int(footer["day"], f"{path}.footer.day") == exp[-1], f"{path}: footer day != {exp[-1]}")
     return init_row, day_rows, footer
 
 
-def compare_t2_jsonl(base_path: Path, cand_path: Path, mode: str) -> dict:
-    """Compare two T2 JSONL traces. mode='full' strips only timing keys; mode='common' compares shared state keys (ON vs OFF/light)."""
-    b_init, b_days, b_foot = _load_t2_jsonl(base_path)
-    c_init, c_days, c_foot = _load_t2_jsonl(cand_path)
-    _check(b_init["seed"] == c_init["seed"] == 40401, "T2 seed mismatch")
+def _strip_contract_session(contracts_obj):
+    if not isinstance(contracts_obj, dict):
+        return contracts_obj
+    out = {}
+    for cid, cval in contracts_obj.items():
+        if isinstance(cval, dict):
+            out[cid] = {ck: cv for ck, cv in cval.items() if ck != "session"}
+        else:
+            out[cid] = cval
+    return out
+
+
+def compare_t2_rows(
+    b_init: dict,
+    b_days: list[dict],
+    b_foot: dict,
+    c_init: dict,
+    c_days: list[dict],
+    c_foot: dict,
+    mode: str,
+) -> dict:
+    """Compare parsed T2 traces.
+
+    mode='full': strips only timing keys.
+    mode='common': strictly requires ALL HEADER/INITIAL/COMMON_STATE keys on BOTH sides
+                   (missing on left, right, or both fails!), verifies OFF_INTENTIONALLY_OMITTED_KEYS
+                   are absent on candidate, verifies metrics_mode flags are all false, and strips
+                   only contracts.*.session (Godot m.get_instance_id() runtime handle).
+    """
+    _check(b_init.get("seed") == c_init.get("seed") == 40401, "T2 seed mismatch")
+    _check(len(b_days) == len(c_days), f"T2 day count mismatch: {len(b_days)} vs {len(c_days)}")
     if mode == "full":
         _check(_strip_timing(b_init) == _strip_timing(c_init), "T2 initial header mismatch")
-        for i, (br, cr) in enumerate(zip(b_days, c_days)):
+        for br, cr in zip(b_days, c_days):
             d = br["day"]
             sb = _strip_timing(br)
             sc = _strip_timing(cr)
@@ -337,19 +376,38 @@ def compare_t2_jsonl(base_path: Path, cand_path: Path, mode: str) -> dict:
                 diff_keys = sorted(k for k in (set(sb) | set(sc)) if sb.get(k) != sc.get(k))
                 raise AssertionError(f"T2 full mismatch at day={d} keys={diff_keys}")
     elif mode == "common":
-        for k in ("seed", "master", "geo", "scale"):
-            _check(b_init.get(k) == c_init.get(k), f"T2 common header mismatch on {k}")
-        for k in COMMON_STATE_KEYS:
-            if k in b_init["initial"] and k in c_init["initial"]:
-                _check(_strip_timing(b_init["initial"][k]) == _strip_timing(c_init["initial"][k]), f"T2 common initial.{k} mismatch")
+        mm = c_init.get("metrics_mode")
+        _check(isinstance(mm, dict), "T2 common missing candidate metrics_mode")
+        _check(mm.get("detail") is False and mm.get("audit") is False and mm.get("position_observe") is False,
+               f"T2 common candidate metrics_mode not all OFF: {mm}")
+        for k in HEADER_MANDATORY_KEYS:
+            _check(k in b_init, f"T2 common missing baseline header key: {k}")
+            _check(k in c_init, f"T2 common missing candidate header key: {k}")
+            if k != "initial":
+                _check(_strip_timing(b_init[k]) == _strip_timing(c_init[k]), f"T2 common header mismatch on {k}")
+        bi = b_init["initial"]
+        ci = c_init["initial"]
+        _check(isinstance(bi, dict) and isinstance(ci, dict), "T2 common initial must be dict")
+        for k in INITIAL_MANDATORY_KEYS:
+            _check(k in bi, f"T2 common missing baseline initial.{k}")
+            _check(k in ci, f"T2 common missing candidate initial.{k}")
+            bv = _strip_contract_session(_strip_timing(bi[k])) if k == "contracts" else _strip_timing(bi[k])
+            cv = _strip_contract_session(_strip_timing(ci[k])) if k == "contracts" else _strip_timing(ci[k])
+            _check(bv == cv, f"T2 common initial.{k} mismatch")
         for br, cr in zip(b_days, c_days):
+            _check("day" in br and "day" in cr, "T2 common missing day key")
             d = br["day"]
+            for ok in OFF_INTENTIONALLY_OMITTED_KEYS:
+                _check(ok not in cr, f"T2 common OFF key leaked on candidate at day={d}: {ok}")
             for k in COMMON_STATE_KEYS:
-                if k in br and k in cr:
-                    _check(_strip_timing(br[k]) == _strip_timing(cr[k]), f"T2 common mismatch at day={d} key={k}")
+                _check(k in br, f"T2 common missing baseline key at day={d}: {k}")
+                _check(k in cr, f"T2 common missing candidate key at day={d}: {k}")
+                bv = _strip_contract_session(_strip_timing(br[k])) if k == "contracts" else _strip_timing(br[k])
+                cv = _strip_contract_session(_strip_timing(cr[k])) if k == "contracts" else _strip_timing(cr[k])
+                _check(bv == cv, f"T2 common mismatch at day={d} key={k}")
     else:
         raise AssertionError(f"unknown compare mode: {mode}")
-    _check(b_foot["rng"] == c_foot["rng"], f"T2 terminal rng mismatch: {b_foot['rng']} vs {c_foot['rng']}")
+    _check(b_foot.get("rng") == c_foot.get("rng"), f"T2 terminal rng mismatch: {b_foot.get('rng')} vs {c_foot.get('rng')}")
     return {
         "mode": mode,
         "updates": len(b_days),
@@ -357,15 +415,98 @@ def compare_t2_jsonl(base_path: Path, cand_path: Path, mode: str) -> dict:
         "day_end": b_days[-1]["day"],
         "terminal_rng": b_foot["rng"],
         "excluded_timing_keys": sorted(TIMING_KEYS),
+        "excluded_runtime_paths": ["contracts.*.session (m.get_instance_id())"] if mode == "common" else [],
+        "omitted_off_keys": list(OFF_INTENTIONALLY_OMITTED_KEYS) if mode == "common" else [],
         "compared_keys": "all_except_timing" if mode == "full" else list(COMMON_STATE_KEYS),
         "status": "MATCH",
     }
+
+
+def compare_t2_jsonl(base_path: Path, cand_path: Path, mode: str) -> dict:
+    b_init, b_days, b_foot = _load_t2_jsonl(base_path)
+    c_init, c_days, c_foot = _load_t2_jsonl(cand_path)
+    return compare_t2_rows(b_init, b_days, b_foot, c_init, c_days, c_foot, mode)
+
+
+def _run_t2_common_self_tests() -> None:
+    init_body = {k: (119 if k == "day" else ({"x": 1} if k in ("funds", "stock") else ({"68": {"session": 1, "qty": 2}} if k == "contracts" else 0))) for k in INITIAL_MANDATORY_KEYS}
+    b_init = {k: (40401 if k == "seed" else (copy.deepcopy(init_body) if k == "initial" else 1)) for k in HEADER_MANDATORY_KEYS}
+    c_init = copy.deepcopy(b_init)
+    c_init["initial"]["contracts"]["68"]["session"] = 2
+    c_init["metrics_mode"] = {"detail": False, "audit": False, "position_observe": False}
+    day_common = {k: (120 if k == "day" else ({"RE0001": 10} if k == "funds" else ({"68": {"session": 10, "qty": 2}} if k == "contracts" else 1))) for k in COMMON_STATE_KEYS}
+    b_day = copy.deepcopy(day_common)
+    for ok in OFF_INTENTIONALLY_OMITTED_KEYS:
+        b_day[ok] = {"obs": 1}
+    c_day = copy.deepcopy(day_common)
+    c_day["contracts"]["68"]["session"] = 99
+    b_foot = {"complete": True, "day": 120, "rng": 999}
+    c_foot = {"complete": True, "day": 120, "rng": 999}
+
+    res = compare_t2_rows(b_init, [b_day], b_foot, c_init, [c_day], c_foot, "common")
+    _check(res["status"] == "MATCH", "T2 common valid match failed")
+
+    def _expect_fail(name: str, fn) -> None:
+        try:
+            fn()
+        except AssertionError:
+            return
+        raise AssertionError(f"T2 common self-test should reject: {name}")
+
+    # 1. Missing mandatory key on candidate
+    ci_m = copy.deepcopy(c_day)
+    del ci_m["funds"]
+    _expect_fail("missing_cand_funds", lambda: compare_t2_rows(b_init, [b_day], b_foot, c_init, [ci_m], c_foot, "common"))
+
+    # 2. Missing mandatory key on baseline
+    bi_m = copy.deepcopy(b_day)
+    del bi_m["stock"]
+    _expect_fail("missing_base_stock", lambda: compare_t2_rows(b_init, [bi_m], b_foot, c_init, [c_day], c_foot, "common"))
+
+    # 3. Missing mandatory key on BOTH sides
+    bb_m = copy.deepcopy(b_day)
+    cb_m = copy.deepcopy(c_day)
+    del bb_m["receipts"]
+    del cb_m["receipts"]
+    _expect_fail("missing_both_receipts", lambda: compare_t2_rows(b_init, [bb_m], b_foot, c_init, [cb_m], c_foot, "common"))
+
+    # 4. Missing mandatory key inside initial
+    ch_m = copy.deepcopy(c_init)
+    del ch_m["initial"]["book"]
+    _expect_fail("missing_initial_book", lambda: compare_t2_rows(b_init, [b_day], b_foot, ch_m, [c_day], c_foot, "common"))
+
+    # 5. Tampered mandatory value
+    ct_m = copy.deepcopy(c_day)
+    ct_m["funds"]["RE0001"] = 11
+    _expect_fail("tampered_funds", lambda: compare_t2_rows(b_init, [b_day], b_foot, c_init, [ct_m], c_foot, "common"))
+
+    # 6. Tampered terminal rng
+    cf_m = {"complete": True, "day": 120, "rng": 1000}
+    _expect_fail("tampered_rng", lambda: compare_t2_rows(b_init, [b_day], b_foot, c_init, [c_day], cf_m, "common"))
+
+    # 7. Intentionally omitted OFF key unexpectedly leaked on candidate
+    cl_m = copy.deepcopy(c_day)
+    cl_m["detail"] = {"leaked": True}
+    _expect_fail("leaked_detail", lambda: compare_t2_rows(b_init, [b_day], b_foot, c_init, [cl_m], c_foot, "common"))
+
+    # 8. Candidate metrics_mode.detail == True
+    cm_m = copy.deepcopy(c_init)
+    cm_m["metrics_mode"]["detail"] = True
+    _expect_fail("metrics_mode_detail_on", lambda: compare_t2_rows(b_init, [b_day], b_foot, cm_m, [c_day], c_foot, "common"))
+
+    # 9. Tampered non-session field inside contracts
+    cq_m = copy.deepcopy(c_day)
+    cq_m["contracts"]["68"]["qty"] = 3
+    _expect_fail("tampered_contract_qty", lambda: compare_t2_rows(b_init, [b_day], b_foot, c_init, [cq_m], c_foot, "common"))
+
+    print("M2-1 T2 COMMON CHECKER SELF-TEST PASS (valid + 9 missing/tamper/leak rejections)")
 
 
 def main() -> int:
     args = sys.argv[1:]
     if args == ["--self-test"]:
         run_self_test()
+        _run_t2_common_self_tests()
         return 0
     if len(args) == 2 and args[0] == "--audit":
         trace = json.loads(Path(args[1]).read_text(encoding="utf-8"))
