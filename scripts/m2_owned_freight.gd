@@ -956,6 +956,7 @@ func advance_morning(op_id: Variant, expected_version: Variant, day: Variant, fa
             arrived_sails.append({
                 "sail_key": sail_key,
                 "arrival_port": arr_port,
+                "arrival_day": cur_day,
                 "qty": arr_qty,
                 "release_day": int(ev["release_day"]),
             })

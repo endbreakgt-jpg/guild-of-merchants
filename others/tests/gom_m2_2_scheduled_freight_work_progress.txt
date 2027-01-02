@@ -1,31 +1,26 @@
 Guild of Merchants　M2-2 定期便・港荷役　作業進捗　2027-01-02
 ブランチ docs/m2-2-scheduled-freight-20270102
 基準 main de5970b40e4502881235da1f411cd86d288bf46d（#128統合）
+開始 head e1ebb76c0080eac04b95e3d1b0dc6dfe98408caa
 仕様 others/specs/gom_m2_2_scheduled_freight_spec_2027-01-02.txt（d2b1a0f）
 検証 others/tests/gom_m2_2_scheduled_freight_test_2027-01-02.txt（8794fc2）
+要約 others/tests/gom_m2_2_scheduled_freight_summary.txt
+再現 others/tests/gom_m2_2_scheduled_freight_reproduce.txt
 
-現在　U0〜U2完了（m2_scheduled_planner.gd + m2_owned_freight.gd 拡張・構文検査・M2-1全件互換PASS）。次はU3（S01〜S09 T1ランナー・独立Python検算・全件検証）。
-境界　scripts/m2_owned_freight.gd、scripts/m2_scheduled_planner.gd（新規）、others/tests/gom_m2_2_scheduled_freight_*。既存経済・旧試験の期待値は変更しない。main統合は責任者のみ。
+現在　U0〜U4 完了。制作責任者レビュー待ち（PR #129 Draft維持・main未マージ）。
+境界　scripts/m2_owned_freight.gd、scripts/m2_scheduled_planner.gd（新規）、others/tests/gom_m2_2_scheduled_freight_*。既存経済・旧試験の期待値は変更なし。
 
-【U0 確認結果】
-- 実行環境: Godot 4.3.stable.official.77dcf97d8（/home/antigravity/.local/share/godot/4.3-stable/Godot_v4.3-stable_linux.x86_64）。Linux x86_64。
-- 既存参照確認: rg 'm2_owned_freight|m2_scheduled' scripts/ scenes/ project.godot -> 既存経済・シーンからの参照 0 件。
-- Economy Test Lab確認: ET-1(#104 CSV) / ET-2(#104 I4 8u) / ET-3a(et3-audit-v1) / ET-3b(5d-jsonl-v1) は定期便トレース非対応のため偽装せず、M2-2専用runner + 独立Python検算を新設する（M2-1検算は互換回帰S09で継続利用）。
-- 既存T2原本: /tmp/gom_pr128_t2/ に base_on.jsonl(307,755,084B) / impl_on.jsonl(307,755,061B) / impl_off.jsonl(15,387,834B) を確認（PR #128 R1結果）。既存経済新規実走予算: 0起動・0更新。
-- 設計・API方針:
-  - 保存版: 陸送専用は SCHEMA="m2_owned_freight_v1", SCHEMA_VERSION=1 を無変更維持。海運有効（config.has("sea")）のみ SCHEMA_VERSION=2。
-  - 新規モジュール: scripts/m2_scheduled_planner.gd（RefCounted・純粋計算: get_morning_events / get_schedule_view / calc_sea_fee / plan_stowage / validate_sea_config）。
-  - 台帳拡張API: deposit_sea / advance_morning / get_schedule_view / get_port_preview / get_sea_wait_queue / get_land_wait_summary / get_sea_owner_cash / get_sea_sailings / get_local_port_status。
-  - 既存陸送API（configure/deposit/accept/depart/deliver/export_snapshot/restore_snapshot 等）は完全維持。
-  - 資金不足更新（仕様第4節）: 海運出航時の利用可能残高<0は全件見送り（順位維持）、>=0は全量積付で一時赤字許可。赤字中も荷役・引渡・募集・既契約履行を継続し、新規有償受注は不可。初期負残高と根拠なき負残高は拒否。
+【完了単位】
+☑ U0（c01a586）: 環境確認（Godot 4.3.stable.official.77dcf97d8）、既存参照0確認、Lab非対応確認、T2既存原本確認、API・保存版v1/v2方針記録。
+☑ U1（6206771）: scripts/m2_scheduled_planner.gd 新設（1航路RE0003<->RE0017、周期10/航行4/荷役1/容量60/0.02G、FIFO積付計画・非変異ダイヤ）。
+☑ U2（6206771 + arrival_day追記）: scripts/m2_owned_freight.gd 拡張（SCHEMA_VERSION=2、deposit_sea / advance_morning / 予告・待機・船主保留口座API、一時赤字許可と根拠検証、v1完全互換）。
+☑ U3（本コミット）: S01〜S08 ランナー + 独立Python検算 + S09 M2-1互換回帰。Godot 4.3 exit 0 / SCRIPT ERROR・ERROR・WARNING 0、Python self-test・-O拒否・6シナリオ105step検算 PASS、スタイル(タブ0・三項演算子0) PASS。
+☑ U4（本コミット）: T2再利用判定完了（既存経済からの参照0件、新規起動0・更新0、#128 R1結果再利用）、summary/reproduce/progress 更新。
 
-【U1〜U2 実施結果】
-- scripts/m2_scheduled_planner.gd 新設、scripts/m2_owned_freight.gd 拡張完了。
-- Godot 4.3 --check-only 構文検査 PASS、M2-1既存全9ID+R2+R3 無改変互換回帰 PASS（警告・ERROR・SCRIPT ERROR 0）。
+【試験ID状況】
+- OK: S01, S02, S03, S04, S05, S06, S07, S08（6cp dict+bytes + 17破損拒否）, S09（#128全9ID+R2+R3, B-01はescrow検査限定）
+- OK（再利用）: T2（#128 R1 4比較MATCH、新規実走0。海運動作保証外）
+- 対象外: T3, T4, 実NPC・RT16自動配車, 本編日次接続, 都市売買, 本編セーブ, 実画面UI
 
-直列の再開単位
-☑ U0　最新head・環境・既存台帳・検証原本・Lab対応・T2再利用条件を確認。変更予定とAPI、保存版を記録。
-☑ U1　初期定義、預入、ダイヤ・非変異照会と積付計画。S01、S04の計画部分。
-☑ U2　出航決済、入港予告、引渡し・募集合算。S02〜S06。途中の状態も保存則で検査。
-□ U3　故障注入・復元・旧版互換、独立検算。S07〜S09と全T1最終確認。
-□ U4　T2再利用判定（既存経済の新規起動予算0）、結果・再現手順・レビュー用差分確認。Draftのまま提出。
+【次の作業】
+- 制作責任者レビュー待ち。
