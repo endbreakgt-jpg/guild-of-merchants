@@ -1,0 +1,35 @@
+M2-1 所有済み貨物の委託輸送　作業進捗
+2027-01-02　PR #128（Draft維持）
+URL https://github.com/endbreakgt-jpg/guild-of-merchants/pull/128
+ブランチ docs/m2-1-owned-freight-20270102
+基準 main 3f4721c7e9d2a2881235da1f411cd86d288bf46d
+開始 head d43fce038067a5c3b5f6b77ad0ea79d83ecc800b
+R1承認 SHA d6ca52808dc3821e997993b483264ebcf8016a4c
+R2受入 SHA 31c41c3468dc905e9d401b5bf34d8f305f1616e9
+T2対象コード SHA 4f97caff8a18e9f24d25a16949444d0cb278a7c4（R2/R3で既存経済非接続のため再利用）
+仕様 others/specs/gom_m2_1_owned_freight_spec_2027-01-02.txt
+検証 others/tests/gom_m2_1_owned_freight_test_2027-01-02.txt
+要約 others/tests/gom_m2_1_owned_freight_summary.txt
+再現 others/tests/gom_m2_1_owned_freight_reproduce.txt
+
+【工程別状況】
+- U0〜U3 完了（79c2065 / a37171e / b453f89 / 4f97caf）: 全9局所ID PASS、警告・SCRIPT ERROR 0。
+- U4 完了（0b035b1）: T2 base_on vs impl_on (full 120u) MATCH、base_on vs 5f1_old MATCH。
+- R1 完了（d6ca528、承認済み）: 専用 t2_off.gd・common厳密比較・impl_off 120u 全4比較 MATCH。
+- R2 完了（31c41c3、受入済み）: R2-1〜R2-4 全項目 PASS・追加経済実走0。
+- R3 完了（本コミット、追加経済実走0）:
+  - 修正前再現（31c41c3）: port_open 明細の post_id を別所有者・別商品・別経路（逆方向/別宛先）の既存 post_id へ差し替えた 4 ケース、および履歴 post_id 不一致の計 5 ケースが受理されることを再現（post.days 改変は既存の bad_post_route で拒否）。
+  - R3-1 完了: _verify_state() で預入履歴 post_id を記録し、port_open 明細について元ロットと輸送依頼の owner/pid/port/destination/輸送日数一致および預入履歴 post_id 一致を検証。
+  - 検証完了: 10 破損拒否（item単独差替・履歴同期差替・履歴単独改変・days改変）＋元状態保持＋正常な分割受注/bytes復元/冪等再送/納品完了を確認。Godot 4.3 exit 0 / 警告・ERROR・SCRIPT ERROR 0、独立Python検算 PASS、スタイル（タブ0・三項演算子0）PASS。
+
+【試験ID状況】
+- OK: A-01, B-01（escrow検査のみ・日次未実施明記）, B-01a, B-02, B-02a, B-02b, B-03, B-03a（dict+bytes）, R2-1, R2-2, R2-3, R2-4, R3-1, B-04
+- OK（再利用）: T2（base_on/impl_on/impl_off/5f1_old 全MATCH。R2/R3差分は既存経済非参照のため追加実走0）
+- 対象外: T3, T4, 本編UI, 本編セーブ接続, 日次へのM2接続
+
+【制約順守】
+- 既存本体コード・既存runner・マスター・UI・Lab・project.godot の変更: 0行。
+- PR #128 は Draft 維持、main 未マージ。
+
+【次の作業】
+- 制作責任者レビュー待ち（R3-1完了）。
