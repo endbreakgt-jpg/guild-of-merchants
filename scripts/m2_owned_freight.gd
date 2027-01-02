@@ -1501,7 +1501,10 @@ func _verify_state(st: Dictionary, norm: Dictionary) -> Dictionary:
                 return _err("double_reserved_item", iid)
             item_to_contract[iid] = String(ctid)
             var it: Dictionary = st["items"][iid]
-            var lot: Dictionary = st["lots"][it["lot_id"]]
+            var it_lid := String(it.get("lot_id", ""))
+            if not st["lots"].has(it_lid):
+                return _err("orphan_item_lot", iid)
+            var lot: Dictionary = st["lots"][it_lid]
             if String(lot["owner"]) != String(ct["owner"]) or String(lot["pid"]) != String(ct["pid"]) \
                     or String(it["post_id"]) != p_id:
                 return _err("contract_item_owner_mismatch", iid)
@@ -1590,6 +1593,9 @@ func _verify_state(st: Dictionary, norm: Dictionary) -> Dictionary:
                 return _err("bad_delivered_item", String(iid))
             if not item_to_contract.has(String(iid)):
                 return _err("orphan_delivered_item", String(iid))
+            var dct_id: String = item_to_contract[String(iid)]
+            if String(st["contracts"][dct_id]["state"]) != "delivered":
+                return _err("delivered_item_contract_mismatch", String(iid))
         lot_qty_sum[lid] = int(lot_qty_sum[lid]) + int(it["qty"])
         lot_cost_sum[lid] = float(lot_cost_sum[lid]) + float(it["cost_total"])
         lot_freight_sum[lid] = float(lot_freight_sum[lid]) + float(it["paid_freight"])
@@ -1617,19 +1623,92 @@ func _verify_state(st: Dictionary, norm: Dictionary) -> Dictionary:
     if abs((cur_cash + escrow_sum) - init_cash) > EPS:
         return _err("cash_conservation")
 
-    # Verify history event counter & non-decreasing days
+    # Verify op_log structure
+    if typeof(st["op_log"]) != TYPE_DICTIONARY:
+        return _err("bad_op_log")
+    for op_k in st["op_log"].keys():
+        if not _is_nonempty_str(op_k):
+            return _err("bad_op_log_key")
+        var op_entry: Variant = st["op_log"][op_k]
+        if typeof(op_entry) != TYPE_DICTIONARY:
+            return _err("bad_op_log_entry", String(op_k))
+        var oed: Dictionary = op_entry
+        if not _is_nonempty_str(oed.get("payload_hash")) or typeof(oed.get("result")) != TYPE_DICTIONARY:
+            return _err("bad_op_log_fields", String(op_k))
+
+    # Verify history event counter, op_log linkage & non-decreasing days
     if typeof(st["history"]) != TYPE_ARRAY:
         return _err("bad_history")
     var prev_hday := int(norm["day"])
+    var seen_ev_ids := {}
     for raw_ev in st["history"]:
         if typeof(raw_ev) != TYPE_DICTIONARY:
             return _err("bad_history_entry")
         var ev: Dictionary = raw_ev
-        var evnum := _extract_id_num(String(ev.get("event_id", "")), "EV")
-        if evnum <= 0 or evnum >= int(ctrs["next_event_id"]):
-            return _err("bad_event_id_counter", String(ev.get("event_id", "")))
+        var ev_id_str := String(ev.get("event_id", ""))
+        var evnum := _extract_id_num(ev_id_str, "EV")
+        if evnum <= 0 or evnum >= int(ctrs["next_event_id"]) or seen_ev_ids.has(ev_id_str):
+            return _err("bad_event_id_counter", ev_id_str)
+        seen_ev_ids[ev_id_str] = true
         if not _is_strict_int(ev.get("day")) or int(ev["day"]) < prev_hday or int(ev["day"]) > cur_day:
             return _err("history_date_reversal")
+        var h_op := String(ev.get("op_id", ""))
+        if not st["op_log"].has(h_op):
+            return _err("orphan_history_op", h_op)
         prev_hday = int(ev["day"])
 
     return _ok()
+
+
+func export_snapshot() -> Dictionary:
+    if not _configured:
+        return _err("not_initialized")
+    var snap := {
+        "schema": SCHEMA,
+        "schema_version": SCHEMA_VERSION,
+        "initial_hash": _initial_hash,
+        "initial_config": _initial_config.duplicate(true),
+        "state": _state.duplicate(true),
+    }
+    return _ok({"snapshot": snap})
+
+
+func restore_snapshot(snapshot: Variant, external_initial_def: Variant) -> Dictionary:
+    # Build and verify everything on isolated candidates; never mutate live state on failure.
+    if typeof(snapshot) != TYPE_DICTIONARY:
+        return _err("invalid_snapshot_type")
+    var snap: Dictionary = snapshot
+    for rk in ["schema", "schema_version", "initial_hash", "initial_config", "state"]:
+        if not snap.has(rk):
+            return _err("missing_snapshot_key", rk)
+    if String(snap["schema"]) != SCHEMA:
+        return _err("unsupported_schema", String(snap["schema"]))
+    if not _is_strict_int(snap["schema_version"]) or int(snap["schema_version"]) != SCHEMA_VERSION:
+        return _err("unsupported_schema_version")
+    var ext_chk := _validate_and_normalize_config(external_initial_def)
+    if not ext_chk["ok"]:
+        return _err("invalid_external_initial_def", String(ext_chk.get("reason", "")))
+    var ext_norm: Dictionary = ext_chk["config"]
+    var ext_hash := _hash_dict(ext_norm)
+    if not _is_nonempty_str(snap["initial_hash"]) or String(snap["initial_hash"]) != ext_hash:
+        return _err("initial_hash_mismatch")
+    if typeof(snap["initial_config"]) != TYPE_DICTIONARY:
+        return _err("invalid_snapshot_initial_config")
+    var snap_cfg_hash := _hash_dict(snap["initial_config"])
+    if snap_cfg_hash != ext_hash:
+        return _err("initial_config_mismatch")
+    if typeof(snap["state"]) != TYPE_DICTIONARY:
+        return _err("invalid_snapshot_state_type")
+
+    var cand_state: Dictionary = (snap["state"] as Dictionary).duplicate(true)
+    var inv := _verify_state(cand_state, ext_norm)
+    if not inv["ok"]:
+        return inv
+
+    # Replace atomically after all checks succeed.
+    _initial_config = ext_norm.duplicate(true)
+    _initial_hash = ext_hash
+    _state = cand_state
+    _configured = true
+    return _ok({"version": int(_state["version"]), "day": int(_state["day"]), "initial_hash": _initial_hash})
+

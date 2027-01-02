@@ -337,15 +337,383 @@ func _test_b02b() -> void:
     print("B-02b PASS")
 
 
-func _initialize() -> void:
+func _test_b01() -> void:
+    # Real mr4_sandbox.tscn fixture verifying existing mr5b_dispatch.escrow() coexistence & 0-goods rejection.
+    # NOTE: Does NOT invoke daily advance(); clearly distinguishes escrow check from daily integration.
+    var scene = load("res://scenes/mr4_sandbox.tscn").instantiate()
+    scene.render = false
+    scene.competition = "carrier_v1"
+    root.add_child(scene)
+    var m = scene.market
+    var w = scene.world
+    _eq(m.ready(), "B-01 sandbox ready")
+    var baseline_stock: Dictionary = w.stock.duplicate(true)
+    var baseline_funds: Dictionary = w._market_trial_funds().duplicate(true)
+    var baseline_book: Dictionary = m.core._purpose_book.duplicate(true)
+    var baseline_escrow: float = m.dispatch.escrow(m)
+    _eq(is_finite(baseline_escrow), "B-01 baseline dispatch.escrow finite")
+
+    # Find an idle carrier trader managed by m.areas (and not in relay)
+    var actor := {}
+    for a in w.traders:
+        if not m.areas.has(a.id):
+            continue
+        if m.relay != null and not m.relay.assignment(a.id).is_empty():
+            continue
+        if not a.enroute and a.cargo.is_empty():
+            actor = a
+            break
+    _eq(not actor.is_empty(), "B-01 found idle carrier actor")
+    if not actor.is_empty():
+        var src_city: String = actor.city
+        var dst_city: String = ""
+        for c in w.cities.keys():
+            if String(c) != src_city:
+                dst_city = String(c)
+                break
+        var pid := "PR036"
+        var sz: int = int(w.products[pid].size)
+        var jid: int = int(m.core._purpose_book.next_reservation)
+        var j_ok := {
+            "job_id": jid,
+            "actor": actor.id,
+            "src": src_city,
+            "dest": dst_city,
+            "departure_day": w.day,
+            "eta": w.day + 2,
+            "buy": dst_city + "/smith/" + pid + "/buy",
+            "buy_id": 1001,
+            "purpose": "smith",
+            "pid": pid,
+            "size": sz,
+            "quantity": 1,
+            "ask": 42.0,
+            "goods": 42.0,
+            "reserved_goods": 42.0,
+            "reward": 4.5,
+            "reserved_reward": 4.5,
+        }
+        var trip_ok := {
+            "actor": actor.id,
+            "src": src_city,
+            "dest": dst_city,
+            "departure_day": w.day,
+            "eta": w.day + 2,
+            "load_used": sz,
+            "jobs": [j_ok],
+        }
+        var saved_enroute: bool = actor.enroute
+        var saved_dest: String = actor.dest
+        var saved_arr: int = actor.arrival_day
+        actor.enroute = true
+        actor.dest = dst_city
+        actor.arrival_day = w.day + 2
+        actor["carrier_job"] = trip_ok
+        m.core._purpose_book.reservations[str(jid)] = {
+            "id": jid, "city": dst_city, "key": j_ok.buy, "buy_id": 1001,
+            "purpose": "smith", "pid": pid, "eta": w.day + 2, "remaining": 1, "state": "reserved",
+        }
+        var esc_pos: float = m.dispatch.escrow(m)
+        _eq(is_finite(esc_pos) and absf(esc_pos - (baseline_escrow + 46.5)) <= EPS, "B-01 positive-goods COMMERCIAL escrow passes (+46.5G)")
+
+        # Adding independent M2-1 deposit of 4 iron must produce ZERO delta on existing sandbox
+        var stock_with_trip: Dictionary = w.stock.duplicate(true)
+        var funds_with_trip: Dictionary = w._market_trial_funds().duplicate(true)
+        var book_with_trip: Dictionary = m.core._purpose_book.duplicate(true)
+        var l = Ledger.new()
+        _eq(l.configure(_base_config()).ok, "B-01 ledger configure")
+        _eq(l.deposit("b1-dep", 0, 5, "A", "LOT-FE-1", 4, 5).ok, "B-01 ledger deposit 4")
+        _eq(l.get_sellable_qty("A", "RE0017", "PR036") == 0, "B-01 owner sellable=0 after deposit")
+        _eq(w.stock == stock_with_trip and w._market_trial_funds() == funds_with_trip and m.core._purpose_book == book_with_trip, "B-01 zero delta on world stock/funds/book")
+        _eq(absf(m.dispatch.escrow(m) - esc_pos) <= EPS, "B-01 zero delta on dispatch.escrow")
+
+        # Zero-goods COMMERCIAL trip must be rejected (NAN) by existing mr5b_dispatch.escrow
+        var j_zero: Dictionary = j_ok.duplicate(true)
+        j_zero["ask"] = 0.0
+        j_zero["goods"] = 0.0
+        j_zero["reserved_goods"] = 0.0
+        actor["carrier_job"]["jobs"] = [j_zero]
+        var esc_zero: float = m.dispatch.escrow(m)
+        _eq(is_nan(esc_zero), "B-01 zero-goods COMMERCIAL rejected (NAN) by dispatch.escrow")
+
+        # Cleanly restore actor & book
+        m.core._purpose_book.reservations.erase(str(jid))
+        actor.erase("carrier_job")
+        actor.enroute = saved_enroute
+        actor.dest = saved_dest
+        actor.arrival_day = saved_arr
+        _eq(w.stock == baseline_stock and w._market_trial_funds() == baseline_funds and m.core._purpose_book == baseline_book, "B-01 sandbox restored cleanly")
+    scene.free()
+    print("B-01 PASS (mr5b_dispatch.escrow check only; daily advance transition NOT executed)")
+
+
+func _test_b03() -> void:
+    var faults := ["stock_short", "cash_short", "id_collision", "stale_version", "replan_fail"]
+    # Fault injection on accept
+    var l = Ledger.new()
+    _eq(l.configure(_base_config()).ok, "B-03 configure")
+    var d: Dictionary = l.deposit("b3-d", 0, 5, "A", "LOT-FE-1", 4, 5)
+    var s_acc: Dictionary = l.get_state_view()
+    for f in faults:
+        _eq(not l.accept("b3-a", 1, 5, "X", d.post_id, 2, "", f).ok, "B-03 accept fault " + f)
+        _eq(l.get_state_view() == s_acc, "B-03 accept fault keeps exact state: " + f)
+    var a: Dictionary = l.accept("b3-a", 1, 5, "X", d.post_id, 2)
+    _eq(a.ok, "B-03 accept retry succeeds once")
+    _eq(bool(l.accept("b3-a", 1, 5, "X", d.post_id, 2).replayed), "B-03 accept resend replayed")
+
+    # Fault injection on depart
+    var s_dep: Dictionary = l.get_state_view()
+    for f in faults:
+        _eq(not l.depart("b3-dep", 2, 5, "X", a.trip_id, f).ok, "B-03 depart fault " + f)
+        _eq(l.get_state_view() == s_dep, "B-03 depart fault keeps exact state: " + f)
+    _eq(l.depart("b3-dep", 2, 5, "X", a.trip_id).ok, "B-03 depart retry succeeds once")
+
+    # Fault injection on deliver
+    var s_del: Dictionary = l.get_state_view()
+    for f in faults:
+        _eq(not l.deliver("b3-del", 3, 7, "X", a.contract_id, "RE0016", f).ok, "B-03 deliver fault " + f)
+        _eq(l.get_state_view() == s_del, "B-03 deliver fault keeps exact state: " + f)
+    _eq(l.deliver("b3-del", 3, 7, "X", a.contract_id, "RE0016").ok, "B-03 deliver retry succeeds once")
+    _eq(absf(l.get_carrier_cash("X") - 6.0) <= EPS and absf(l.get_owner_cash("A") - 4.0) <= EPS, "B-03 final balances exact")
+    print("B-03 PASS")
+
+
+func _run_checkpoint_scenario(target_step: int, restore_at: int) -> Dictionary:
+    # 5 steps: 1=deposit, 2=partial accept (X=1, Y=1), 3=depart X, 4=depart Y + deliver X, 5=deliver Y
+    var cfg := _base_config()
+    var l = Ledger.new()
+    l.configure(cfg)
+    var results := []
+    var r1: Dictionary = l.deposit("ck-d", 0, 5, "A", "LOT-FE-1", 4, 5)
+    results.append(r1)
+    if restore_at == 1:
+        var sp: Dictionary = l.export_snapshot().snapshot
+        l = Ledger.new()
+        _eq(l.restore_snapshot(sp, cfg).ok, "B-03a restore@1")
+    if target_step >= 2:
+        var rx: Dictionary = l.accept("ck-ax", 1, 5, "X", r1.post_id, 1)
+        var ry: Dictionary = l.accept("ck-ay", 2, 5, "Y", r1.post_id, 1)
+        results.append(rx)
+        results.append(ry)
+        if restore_at == 2:
+            var sp2: Dictionary = l.export_snapshot().snapshot
+            l = Ledger.new()
+            _eq(l.restore_snapshot(sp2, cfg).ok, "B-03a restore@2")
+        if target_step >= 3:
+            var dx: Dictionary = l.depart("ck-dx", 3, 5, "X", rx.trip_id)
+            var dy: Dictionary = l.depart("ck-dy", 4, 5, "Y", ry.trip_id)
+            results.append(dx)
+            results.append(dy)
+            if restore_at == 3:
+                var sp3: Dictionary = l.export_snapshot().snapshot
+                l = Ledger.new()
+                _eq(l.restore_snapshot(sp3, cfg).ok, "B-03a restore@3")
+            if target_step >= 4:
+                var lx: Dictionary = l.deliver("ck-lx", 5, 7, "X", rx.contract_id, "RE0016")
+                results.append(lx)
+                if restore_at == 4:
+                    var sp4: Dictionary = l.export_snapshot().snapshot
+                    l = Ledger.new()
+                    _eq(l.restore_snapshot(sp4, cfg).ok, "B-03a restore@4")
+                if target_step >= 5:
+                    var ly: Dictionary = l.deliver("ck-ly", 6, 7, "Y", ry.contract_id, "RE0016")
+                    results.append(ly)
+                    if restore_at == 5:
+                        var sp5: Dictionary = l.export_snapshot().snapshot
+                        l = Ledger.new()
+                        _eq(l.restore_snapshot(sp5, cfg).ok, "B-03a restore@5")
+    return {"results": results, "state": l.get_state_view()}
+
+
+func _test_b03a() -> void:
+    var baseline := _run_checkpoint_scenario(5, 0)
+    for cp in [1, 2, 3, 4, 5]:
+        var res := _run_checkpoint_scenario(5, cp)
+        _eq(res.results == baseline.results, "B-03a results match at checkpoint " + str(cp))
+        _eq(res.state == baseline.state, "B-03a final state matches at checkpoint " + str(cp))
+
+    # Corruption rejection & existing live state preservation
+    var cfg := _base_config()
+    var l = Ledger.new()
+    _eq(l.configure(cfg).ok, "B-03a guard configure")
+    var d: Dictionary = l.deposit("g-d", 0, 5, "A", "LOT-FE-1", 4, 5)
+    var ax: Dictionary = l.accept("g-ax", 1, 5, "X", d.post_id, 1)
+    var snap_valid: Dictionary = l.export_snapshot().snapshot
+    var live_before: Dictionary = l.get_state_view()
+
+    # Build corrupted variants covering Spec §4
+    var corruptions := []
+
+    var s_ver := snap_valid.duplicate(true)
+    s_ver["schema_version"] = 99
+    corruptions.append(["unsupported_version", s_ver])
+
+    var s_schema := snap_valid.duplicate(true)
+    s_schema["schema"] = "bad_schema"
+    corruptions.append(["unsupported_schema", s_schema])
+
+    var s_hash := snap_valid.duplicate(true)
+    s_hash["initial_hash"] = "0000"
+    corruptions.append(["initial_hash_mismatch", s_hash])
+
+    var s_dup_br := snap_valid.duplicate(true)
+    var iks: Array = s_dup_br["state"]["items"].keys()
+    s_dup_br["state"]["items"][iks[1]]["branch_id"] = s_dup_br["state"]["items"][iks[0]]["branch_id"]
+    corruptions.append(["duplicate_branch_id", s_dup_br])
+
+    var s_orphan := snap_valid.duplicate(true)
+    var first_item: String = s_orphan["state"]["items"].keys()[0]
+    s_orphan["state"]["items"][first_item]["lot_id"] = "LOT-GHOST"
+    corruptions.append(["orphan_item_lot", s_orphan])
+
+    var s_owner := snap_valid.duplicate(true)
+    s_owner["state"]["lots"]["LOT-FE-1"]["owner"] = "Z"
+    corruptions.append(["owner_change", s_owner])
+
+    var s_dup_res := snap_valid.duplicate(true)
+    var res_iid: String = s_dup_res["state"]["contracts"][ax.contract_id]["item_ids"][0]
+    s_dup_res["state"]["contracts"][ax.contract_id]["item_ids"].append(res_iid)
+    corruptions.append(["double_reservation", s_dup_res])
+
+    var s_loc := snap_valid.duplicate(true)
+    s_loc["state"]["items"][res_iid]["location"] = "RE0016"
+    corruptions.append(["location_mismatch", s_loc])
+
+    var s_ovf := snap_valid.duplicate(true)
+    s_ovf["state"]["carriers"]["X"]["capacity"] = 1
+    corruptions.append(["overload_capacity_tampered", s_ovf])
+
+    var s_date := snap_valid.duplicate(true)
+    s_date["state"]["day"] = 1
+    corruptions.append(["date_reversal", s_date])
+
+    var s_cash := snap_valid.duplicate(true)
+    s_cash["state"]["owners"]["A"] = float(s_cash["state"]["owners"]["A"]) + 1.0
+    corruptions.append(["cash_tampered", s_cash])
+
+    var s_cost := snap_valid.duplicate(true)
+    s_cost["state"]["items"][res_iid]["cost_total"] = float(s_cost["state"]["items"][res_iid]["cost_total"]) + 1.0
+    corruptions.append(["cost_tampered", s_cost])
+
+    var s_fr := snap_valid.duplicate(true)
+    s_fr["state"]["items"][res_iid]["paid_freight"] = 1.0
+    corruptions.append(["freight_tampered", s_fr])
+
+    var s_ctr := snap_valid.duplicate(true)
+    s_ctr["state"]["counters"]["next_contract_id"] = 1
+    corruptions.append(["counter_too_low", s_ctr])
+
+    var s_fqty := snap_valid.duplicate(true)
+    s_fqty["state"]["items"][res_iid]["qty"] = 1.0
+    corruptions.append(["float_qty", s_fqty])
+
+    for pair in corruptions:
+        var rr: Dictionary = l.restore_snapshot(pair[1], cfg)
+        _eq(not rr.ok, "B-03a reject corruption: " + String(pair[0]))
+        _eq(l.get_state_view() == live_before, "B-03a live state preserved after: " + String(pair[0]))
+
+    # Valid restore into fresh ledger works with external config
+    var fresh = Ledger.new()
+    _eq(fresh.restore_snapshot(snap_valid, cfg).ok and fresh.get_state_view() == live_before, "B-03a valid restore into fresh ledger")
+    print("B-03a PASS (5 checkpoints + ", corruptions.size(), " corruptions rejected)")
+
+
+func _test_b04_export(trace_path: String) -> void:
+    # Multi-lot, indivisible cost (100.0 / 3), partial multi-lot delivery, owner-balanced accounts
+    var cfg := {
+        "day": 10,
+        "locations": ["RE0017", "RE0016"],
+        "routes": [
+            {"from": "RE0017", "to": "RE0016", "days": 2},
+            {"from": "RE0016", "to": "RE0017", "days": 2},
+        ],
+        "products": {"PR036": {"size": 3}, "PR020": {"size": 3}},
+        "owners": {"A": 25.0, "B": 15.0},
+        "carriers": {
+            "X": {"cash": 0.0, "capacity": 12, "external_load": 0},
+            "Y": {"cash": 0.0, "capacity": 12, "external_load": 0},
+        },
+        "lots": [
+            {
+                "lot_id": "LOT-INDIV-1", "owner": "A", "pid": "PR036", "qty": 3,
+                "cost_total": 100.0, "paid_freight": 0.0, "location": "RE0017",
+                "origin": "RE0017", "port": "RE0017", "destination": "RE0016", "available_day": 10,
+            },
+            {
+                "lot_id": "LOT-INDIV-2", "owner": "A", "pid": "PR036", "qty": 2,
+                "cost_total": 85.0, "paid_freight": 0.0, "location": "RE0017",
+                "origin": "RE0017", "port": "RE0017", "destination": "RE0016", "available_day": 10,
+            },
+            {
+                "lot_id": "LOT-B-TIN", "owner": "B", "pid": "PR020", "qty": 3,
+                "cost_total": 145.0, "paid_freight": 0.0, "location": "RE0016",
+                "origin": "RE0016", "port": "RE0016", "destination": "RE0017", "available_day": 10,
+            },
+        ],
+    }
+    var l = Ledger.new()
+    _eq(l.configure(cfg).ok, "B-04 configure")
+    var steps := []
+    var d1: Dictionary = l.deposit("b4-d1", 0, 10, "A", "LOT-INDIV-1", 3, 10)
+    steps.append({"op": "deposit", "res": d1, "state": l.get_state_view()})
+    var d2: Dictionary = l.deposit("b4-d2", 1, 10, "A", "LOT-INDIV-2", 2, 10)
+    steps.append({"op": "deposit", "res": d2, "state": l.get_state_view()})
+    var d3: Dictionary = l.deposit("b4-d3", 2, 10, "B", "LOT-B-TIN", 3, 10)
+    steps.append({"op": "deposit", "res": d3, "state": l.get_state_view()})
+    # Accept 1 from A (splits LOT-INDIV-1: 1/3 cost), then accept 3 more on X (spans remaining 2 of LOT-INDIV-1 + 1 of LOT-INDIV-2 -> indivisible freight!)
+    var a1: Dictionary = l.accept("b4-a1", 3, 10, "Y", d1.post_id, 1)
+    steps.append({"op": "accept", "res": a1, "state": l.get_state_view()})
+    var a2: Dictionary = l.accept("b4-a2", 4, 10, "X", d1.post_id, 3)
+    steps.append({"op": "accept", "res": a2, "state": l.get_state_view()})
+    var dep_y: Dictionary = l.depart("b4-dy", 5, 10, "Y", a1.trip_id)
+    steps.append({"op": "depart", "res": dep_y, "state": l.get_state_view()})
+    var dep_x: Dictionary = l.depart("b4-dx", 6, 10, "X", a2.trip_id)
+    steps.append({"op": "depart", "res": dep_x, "state": l.get_state_view()})
+    var del_y: Dictionary = l.deliver("b4-ly", 7, 12, "Y", a1.contract_id, "RE0016")
+    steps.append({"op": "deliver", "res": del_y, "state": l.get_state_view()})
+    var del_x: Dictionary = l.deliver("b4-lx", 8, 12, "X", a2.contract_id, "RE0016")
+    steps.append({"op": "deliver", "res": del_x, "state": l.get_state_view()})
+    # Reuse Y (now closed) for B's reverse tin 2 units
+    var ab: Dictionary = l.accept("b4-ab", 9, 12, "Y", d3.post_id, 2)
+    steps.append({"op": "accept", "res": ab, "state": l.get_state_view()})
+    var dep_b: Dictionary = l.depart("b4-db", 10, 12, "Y", ab.trip_id)
+    steps.append({"op": "depart", "res": dep_b, "state": l.get_state_view()})
+    var del_b: Dictionary = l.deliver("b4-lb", 11, 14, "Y", ab.contract_id, "RE0017")
+    steps.append({"op": "deliver", "res": del_b, "state": l.get_state_view()})
+
+    var payload := {"initial_config": cfg, "steps": steps, "final_state": l.get_state_view()}
+    var f := FileAccess.open(trace_path, FileAccess.WRITE)
+    _eq(f != null, "B-04 trace file open: " + trace_path)
+    if f != null:
+        f.store_string(JSON.stringify(payload, "", true, true))
+        f.close()
+    print("B-04 TRACE EXPORTED -> ", trace_path)
+
+
+var _started := false
+
+
+func _process(_delta: float) -> bool:
+    if _started:
+        return false
+    _started = true
+    var args := OS.get_cmdline_user_args()
+    var trace_path := "user://b04_trace.json"
+    if args.size() >= 1 and not String(args[0]).is_empty():
+        trace_path = String(args[0])
     _test_a01_and_u1()
+    _test_b01()
     _test_b01a()
     _test_b02()
     _test_b02a()
     _test_b02b()
+    _test_b03()
+    _test_b03a()
+    _test_b04_export(trace_path)
     if _failures.is_empty():
-        print("M2-1 U2 RUNNER PASS")
+        print("M2-1 U3 RUNNER PASS")
         quit(0)
     else:
-        printerr("M2-1 U2 RUNNER FAIL count=", _failures.size())
+        printerr("M2-1 U3 RUNNER FAIL count=", _failures.size())
         quit(1)
+    return true
