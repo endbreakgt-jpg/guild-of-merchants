@@ -1,0 +1,95 @@
+======================================================================
+M2-1　所有済み貨物の委託輸送基盤　検証結果要約（U0〜U4）
+2027-01-02 / PR #128（Draft維持） / ブランチ: docs/m2-1-owned-freight-20270102
+基準 main: 3f4721c7e9d2a2881235da1f411cd86d288bf46d
+検証対象コードSHA: 4f97caff8a18e9f24d25a16949444d0cb278a7c4
+======================================================================
+
+1. 冒頭結論
+----------------------------------------------------------------------
+- 【T1 局所機能・原子性・復元・独立検算】全9ID（A-01, B-01[escrow検査], B-01a,
+  B-02, B-02a, B-02b, B-03, B-03a, B-04）PASS。Godot 4.3 警告・SCRIPT ERROR 0。
+- 【既存境界の遵守】既存本体コード（world.gd / finance_system.gd / mr4_trade.gd /
+  mr5b_dispatch.gd / マスター / UI / Lab / project.godot）の変更は 0 行。
+  新規追加の独立 RefCounted（scripts/m2_owned_freight.gd）と試験資産のみ。
+- 【T2 既存経済回帰（M2未接続・seed40401・Day119->239・120更新）】
+  - 基準(3f4721c) 計測ON vs 実装版(4f97caf) 計測ON: OK（全120更新・非時刻全キー・
+    終端 rng=197902706 が完全一致、ERROR 0）。
+  - 基準(3f4721c) 計測ON vs 保存済み 5f1_old: OK（全120更新・非時刻全キー・
+    終端 rng=197902706 が完全一致）。
+  - 実装版 計測OFF・detail OFF（3走目）: 未実施（下記 §4 の理由で上限3走に到達し停止）。
+- 【未実施・追加判断要】T2 の 3走目（計測OFF・detail OFF、120更新）は、
+  再試行を含む上限3走を消化したため承認なしでの4走目起動を行っていない。
+
+2. 試験ID別判定一覧
+----------------------------------------------------------------------
+- A-01  OK       : 初期化(1回限定)・反復読取/見積りの非変異性・外部辞書改変隔離・
+                   負数/NaN/INF/float数量/boolサイズ/未知品/重複元荷/自己経路/積載オーバーフロー/
+                   口座ID衝突の拒否。
+- B-01  OK(限定) : mr4_sandbox.tscn 実インスタンスの mr5b_dispatch.escrow() 検査。
+                   正の商品代(+46.5G)受理・0商品代(NAN)拒否・独立M2-1預入4個での
+                   world.stock / funds / _purpose_book / dispatch.escrow 差分0を確認。
+                   ※日次 advance() 実遷移は未実施（M2未接続）。
+- B-01a OK       : 先着2個中1個受注→後着2個到着で open=3 / reserved=1・既存契約不変。
+                   別荷主/品目/逆経路の分離。引渡可能日前・量0・残数超過・未知担当・
+                   他担当便指定・使用済み7+6>12・他人荷預入・重複預入を拒否。
+- B-02  OK       : 17->16 鉄塊4個(残高10G)。X/Y別便各1個で預託4.5×2、残1G。
+                   Zは資金不足で拒否・状態不変。納品後 A=1, X=Y=4.5, Z=0, 預託0, 港2, 終点2。
+- B-02a OK       : 同一依頼・担当・便 1+1 = 4.5+1.5 = 6.0。過積載・別便重複・出発後追加拒否。
+                   別依頼同便各1個 = 9.0(負荷6)。1件納品時に他契約を解放しない。
+- B-02b OK       : 4個一括5日発→6日着・誤着地・別担当拒否→7日着 A=1, X=9, 取得費168, 運賃9。
+                   再送べき等。逆向き16->17 錫塊1個=4.5G。
+- B-03  OK       : accept / depart / deliver への故障5種(stock_short / cash_short /
+                   id_collision / stale_version / replan_fail)注入。全状態・履歴・次ID不変、
+                   再試行1回成功・再送べき等。
+- B-03a OK       : 預入/部分確保/出発/部分納品/完了の5時点で export/restore_snapshot。
+                   中断なしと返値・順序・残高・最終状態が完全一致。
+                   破損15種(版/schema/initial_hash/重複branch/孤児/所有者変更/二重拘束/
+                   位置不整合/容量改竄/日付逆転/現金/原価/運賃/counter/float数量)を拒否し
+                   既存稼働状態を完全保持。
+- B-04  OK       : 独立Python検算器 gom_m2_1_owned_freight_check.py（Godot側 verify_ledger
+                   非依存、python3 -O 拒否確認済み）。
+                   割切れない原価(100.0/3)・複数元荷・跨ぎ納品を含む12ステップを独立再集計し
+                   qty=8, cost=330.0, freight_delta=18.0, escrow=0.0, cash=40.0 一致。
+                   --self-test で owner_swap / bad_cost / bad_dup / bad_fr を全件検出。
+- T2    一部実施 :
+    * base_on(3f4721c) vs impl_on(4f97caf) 120更新: OK（全非時刻キー・rng=197902706 一致）
+    * base_on(3f4721c) vs 5f1_old(57272da8...) 120更新: OK（全非時刻キー・rng=197902706 一致）
+    * impl_off（計測OFF・detail OFF）120更新: 未実施（§4参照）
+- T3/T4 対象外   : 単独台帳に日次経済の有効条件がないため各0走。
+- UI    対象外   : M2-1 はヘッドレス基盤のみ。
+
+3. 実装構造（scripts/m2_owned_freight.gd / 1,714行）
+----------------------------------------------------------------------
+- 独立 RefCounted、class_name / Autoload 不使用、スペースインデント、三項演算子 0。
+- 公開API: configure, is_configured, deposit, accept, depart, deliver,
+  get_owner_cash, get_carrier_cash, get_escrow_total, get_sellable_qty,
+  get_location_summary, get_post_quote, get_state_view, get_history,
+  verify_ledger, export_snapshot, restore_snapshot, calc_reward。
+- 金額許容誤差 EPS=1e-7、数量・ID・順序・可否は厳密一致。
+- 検出・修正済みの実装不具合（U3実テストで検出）:
+  - _verify_state() 内の contract item ループで st.lots.has(lot_id) より前に参照していた順序不備を修正。
+
+4. T2 予算消化状況と 3走目未実施の理由
+----------------------------------------------------------------------
+- 上限: 3走・360更新（再試行を含む）。
+- 実績: 3起動（完了2走・240更新、異常終了1走・0更新）。
+  1. base_on   (3f4721c, 計測ON, 120u): 完了 (autonomy PASS 239, rng=197902706, ERROR 0)
+  2. impl_on   (4f97caf, 計測ON, 120u): 完了 (autonomy PASS 239, rng=197902706, ERROR 0)
+  3. impl_light(4f97caf, --infra-light): Day 119 初期化時に
+     res://others/tests/gom_c02c_mr5b2e1a5a_infra_light.gd:12 の
+     assert(m.background.coefficient()=="infra8") で失敗（0更新停止、PID停止済み）。
+     ※infra_light.gd は --mr5b2e1a5=infra8 専用のため、旧既定モードの計測OFF/detail OFFには
+     既定 carrier_position_run.gd に --quiet-position と --infra-no-metrics を渡す構成が必要。
+- 承認枠（再試行含む上限3走）に到達したため、4走目の自動起動を停止した。
+  impl_off（120更新）の実施要否は制作責任者の判断待ち。
+- なお M2-1 は既存ファイルを1行も変更していないため、base_on と impl_on の完全一致は
+  実測確認済み。
+
+5. 残リスク・次工程への引継
+----------------------------------------------------------------------
+- T2 の 3走目（計測OFF・detail OFF）は未実施（追加1走・120更新の承認があれば実行可能）。
+- B-01 は mr5b_dispatch.escrow() 検査のみであり、日次 advance() 接続の合格証跡ではない。
+- M2-1 は本編セーブ形式非対応（試験用 export/restore_snapshot のみ）。
+- M2-2（船・時刻表）、M2-3（実NPC配車・実費・日次接続）、M2-4（仕入れ・税・売却）は未実装。
+- Godot 版: 4.3.stable.official.77dcf97d8。OS: Linux x86_64。AI使用量: 環境取得不能のため未取得。

@@ -1,0 +1,79 @@
+======================================================================
+M2-1　所有済み貨物の委託輸送基盤　再現手順・証跡指紋
+2027-01-02 / PR #128 / ブランチ: docs/m2-1-owned-freight-20270102
+======================================================================
+
+1. 環境・基準
+----------------------------------------------------------------------
+- 基準 main SHA : 3f4721c7e9d2a2881235da1f411cd86d288bf46d
+- 開始 head SHA : d43fce038067a5c3b5f6b77ad0ea79d83ecc800b
+- 検証コード SHA: 4f97caff8a18e9f24d25a16949444d0cb278a7c4
+- Godot 実行ファイル:
+  /home/antigravity/.local/share/godot/4.3-stable/Godot_v4.3-stable_linux.x86_64
+  バージョン: 4.3.stable.official.77dcf97d8
+  SHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd
+- OS: Linux x86_64 (2 vCPU, 空き81G, RAM 7.8GiB)
+- クラスキャッシュ: .godot/global_script_class_cache.cfg（Git非登録・5f1キャッシュ再利用）
+- Python: Python 3 標準ライブラリのみ（python3 -O 拒否確認済み）
+
+2. T1 再現コマンド（局所機能・復元・B-01 escrow・B-04 独立検算）
+----------------------------------------------------------------------
+G="$(bash tools/godot/resolve_godot43.sh --check)"
+mkdir -p /tmp/gom_pr128_xdg_u3/{data,conf,cache}
+
+XDG_DATA_HOME=/tmp/gom_pr128_xdg_u3/data \
+XDG_CONFIG_HOME=/tmp/gom_pr128_xdg_u3/conf \
+XDG_CACHE_HOME=/tmp/gom_pr128_xdg_u3/cache \
+  "$G" --headless --path . \
+  --script res://others/tests/gom_m2_1_owned_freight_run.gd \
+  -- /tmp/gom_pr128_xdg_u3/b04_trace.json
+# -> exit 0, 警告・SCRIPT ERROR 0
+# -> A-01 / U1 / B-01 / B-01a / B-02 / B-02a / B-02b / B-03 / B-03a (5cp + 15 corruptions) PASS
+
+python3 -B others/tests/gom_m2_1_owned_freight_check.py --self-test
+# -> M2-1 B-04 CHECKER SELF-TEST PASS (good, owner_swap, bad_cost, bad_dup, bad_fr)
+
+python3 -O others/tests/gom_m2_1_owned_freight_check.py --self-test
+# -> exit 1（Assertions required 拒否確認）
+
+python3 -B others/tests/gom_m2_1_owned_freight_check.py \
+  --audit /tmp/gom_pr128_xdg_u3/b04_trace.json
+# -> steps_audited=12, total_qty=8, total_cost=330.0, total_freight_delta=18.0, escrow_total=0.0, cash_total=40.0
+
+T1 証跡（Git外）:
+- /tmp/gom_pr128_xdg_u3/b04_trace.json : 1feb4d6e51517b627888df8cedf633dd94393808eacc26c0ebe98bb5c440c61d
+- /tmp/gom_pr128_xdg_u3/u3.log         : e3656e2253de80dadc6888acf1fb13b1ad413481f5cc6e8ffdcec5764e6468d9
+
+3. T2 再現コマンド・実績（seed40401, Day119->239, 120更新, M2未接続）
+----------------------------------------------------------------------
+# 1/3 基準(3f4721c, 別worktree /tmp/gom_pr128_base) 計測ON
+bash others/tests/gom_c02c_mr5b2e1a5a_infra_run.sh /tmp/gom_pr128_t2 /tmp/gom_pr128_base base_on 120
+# -> autonomy PASS 239, rng=197902706, ERROR 0
+
+# 2/3 実装版(4f97caf, /tmp/gom_pr128_work) 計測ON
+bash others/tests/gom_c02c_mr5b2e1a5a_infra_run.sh /tmp/gom_pr128_t2 /tmp/gom_pr128_work impl_on 120
+# -> autonomy PASS 239, rng=197902706, ERROR 0
+
+# 厳密比較（除外は時刻系9キーのみ: elapsed, elapsed_us, match_usec, ms, us, usec, usec_quote, usec_search, wall_ms）
+python3 -B others/tests/gom_m2_1_owned_freight_check.py \
+  --t2-compare /tmp/gom_pr128_t2/base_on.jsonl /tmp/gom_pr128_t2/impl_on.jsonl full
+# -> status=MATCH, updates=120, day_start=120, day_end=239, terminal_rng=197902706
+
+python3 -B others/tests/gom_m2_1_owned_freight_check.py \
+  --t2-compare /tmp/gom_pr128_t2/base_on.jsonl /tmp/gom_5f1_runs/t2_120/new_omitted.jsonl full
+# -> status=MATCH, updates=120, day_start=120, day_end=239, terminal_rng=197902706
+
+# 3/3 異常終了記録（0更新・予算上限3走到達のため再実行停止）
+bash others/tests/gom_c02c_mr5b2e1a5a_infra_run.sh /tmp/gom_pr128_t2 /tmp/gom_pr128_work impl_light 120 --infra-light --quiet-position
+# -> Day 119 assert(m.background.coefficient()=="infra8") 失敗（0更新、PID停止済み）
+
+T2 証跡（Git外・保全場所 /tmp/gom_pr128_t2/）:
+- base_on.jsonl  : 307,755,084 B / 6aa30909b047be52bb22fef81d76660dcf2c3823cb575a5be1ba582402fce756
+- base_on.log    :       2,249 B / f94dad7e9691adaf353d51c128eb24dbb1713a08e7804b1de1120f027bb12e05
+- impl_on.jsonl  : 307,755,061 B / 6126c510bc7ecd2edc73b5c86d268a093ea1e064b8aa5bfe5008c75276f18970
+- impl_on.log    :       2,249 B / f94dad7e9691adaf353d51c128eb24dbb1713a08e7804b1de1120f027bb12e05
+- impl_light.log :         181 B / 328cf28b60eeb06a02ec34654679b0a5031642ed874d31746cb7d6adf89f80b4
+
+※ 上記 base_on.log / impl_on.log は sha256sum 出力値と照合済み。
+※ 2プロセス並行実行時のシェル600秒ラッパー制限により親シェルは -1 終了したが、子Godotプロセスは完了まで実行され autonomy PASS 239・完全footerを確認済み（所要約16分・ピークRSS未取得）。
+※ AI使用量: 実行環境から取得不能のため未取得。

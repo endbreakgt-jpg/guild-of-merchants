@@ -281,6 +281,87 @@ def run_self_test() -> None:
     print("M2-1 B-04 CHECKER SELF-TEST PASS (good, owner_swap, bad_cost, bad_dup, bad_fr)")
 
 
+TIMING_KEYS = frozenset({"us", "usec", "usec_quote", "usec_search", "elapsed", "match_usec", "elapsed_us", "wall_ms", "ms"})
+COMMON_STATE_KEYS = (
+    "day", "digest", "revision", "serial", "funds", "stock", "book",
+    "receipts", "contracts", "fleet", "lots", "npc_lots", "player",
+    "bg", "capacity", "shipment", "received", "staple",
+)
+
+
+def _strip_timing(obj):
+    if isinstance(obj, dict):
+        return {k: _strip_timing(v) for k, v in obj.items() if k not in TIMING_KEYS}
+    if isinstance(obj, list):
+        return [_strip_timing(x) for x in obj]
+    return obj
+
+
+def _load_t2_jsonl(path: Path) -> tuple[dict, list[dict], dict]:
+    init_row = None
+    day_rows: list[dict] = []
+    footer = None
+    with path.open(encoding="utf-8") as f:
+        for idx, line in enumerate(f):
+            s = line.strip()
+            if not s:
+                continue
+            obj = json.loads(s)
+            if idx == 0:
+                _check("initial" in obj, f"{path}: missing initial header")
+                init_row = obj
+            elif obj.get("complete") is True:
+                _check(footer is None, f"{path}: duplicate complete footer")
+                footer = obj
+            else:
+                day_rows.append(obj)
+    _check(init_row is not None and footer is not None, f"{path}: missing header or footer")
+    days = [_as_strict_int(r["day"], f"{path}.day") for r in day_rows]
+    _check(days == list(range(120, 240)), f"{path}: expected days 120..239, got n={len(days)} {days[:2]}..{days[-2:]}")
+    _check(_as_strict_int(footer["day"], f"{path}.footer.day") == 239, f"{path}: footer day != 239")
+    return init_row, day_rows, footer
+
+
+def compare_t2_jsonl(base_path: Path, cand_path: Path, mode: str) -> dict:
+    """Compare two T2 JSONL traces. mode='full' strips only timing keys; mode='common' compares shared state keys (ON vs OFF/light)."""
+    b_init, b_days, b_foot = _load_t2_jsonl(base_path)
+    c_init, c_days, c_foot = _load_t2_jsonl(cand_path)
+    _check(b_init["seed"] == c_init["seed"] == 40401, "T2 seed mismatch")
+    if mode == "full":
+        _check(_strip_timing(b_init) == _strip_timing(c_init), "T2 initial header mismatch")
+        for i, (br, cr) in enumerate(zip(b_days, c_days)):
+            d = br["day"]
+            sb = _strip_timing(br)
+            sc = _strip_timing(cr)
+            if sb != sc:
+                diff_keys = sorted(k for k in (set(sb) | set(sc)) if sb.get(k) != sc.get(k))
+                raise AssertionError(f"T2 full mismatch at day={d} keys={diff_keys}")
+    elif mode == "common":
+        for k in ("seed", "master", "geo", "scale"):
+            _check(b_init.get(k) == c_init.get(k), f"T2 common header mismatch on {k}")
+        for k in COMMON_STATE_KEYS:
+            if k in b_init["initial"] and k in c_init["initial"]:
+                _check(_strip_timing(b_init["initial"][k]) == _strip_timing(c_init["initial"][k]), f"T2 common initial.{k} mismatch")
+        for br, cr in zip(b_days, c_days):
+            d = br["day"]
+            for k in COMMON_STATE_KEYS:
+                if k in br and k in cr:
+                    _check(_strip_timing(br[k]) == _strip_timing(cr[k]), f"T2 common mismatch at day={d} key={k}")
+    else:
+        raise AssertionError(f"unknown compare mode: {mode}")
+    _check(b_foot["rng"] == c_foot["rng"], f"T2 terminal rng mismatch: {b_foot['rng']} vs {c_foot['rng']}")
+    return {
+        "mode": mode,
+        "updates": len(b_days),
+        "day_start": b_days[0]["day"],
+        "day_end": b_days[-1]["day"],
+        "terminal_rng": b_foot["rng"],
+        "excluded_timing_keys": sorted(TIMING_KEYS),
+        "compared_keys": "all_except_timing" if mode == "full" else list(COMMON_STATE_KEYS),
+        "status": "MATCH",
+    }
+
+
 def main() -> int:
     args = sys.argv[1:]
     if args == ["--self-test"]:
@@ -289,6 +370,10 @@ def main() -> int:
     if len(args) == 2 and args[0] == "--audit":
         trace = json.loads(Path(args[1]).read_text(encoding="utf-8"))
         res = audit_trace(trace)
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+    if len(args) == 4 and args[0] == "--t2-compare":
+        res = compare_t2_jsonl(Path(args[1]), Path(args[2]), args[3])
         print(json.dumps(res, ensure_ascii=False, indent=2))
         return 0
     print(__doc__, file=sys.stderr)

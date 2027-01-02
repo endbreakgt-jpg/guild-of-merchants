@@ -4,29 +4,32 @@ URL https://github.com/endbreakgt-jpg/guild-of-merchants/pull/128
 ブランチ docs/m2-1-owned-freight-20270102
 基準 main 3f4721c7e9d2a2881235da1f411cd86d288bf46d
 開始 head d43fce038067a5c3b5f6b77ad0ea79d83ecc800b
-直前完了 U2 SHA b453f89465de284e560ed3a9ff7f8dc4d55fe817
+検証対象コード SHA 4f97caff8a18e9f24d25a16949444d0cb278a7c4
 仕様 others/specs/gom_m2_1_owned_freight_spec_2027-01-02.txt
 検証 others/tests/gom_m2_1_owned_freight_test_2027-01-02.txt
+要約 others/tests/gom_m2_1_owned_freight_summary.txt
+再現 others/tests/gom_m2_1_owned_freight_reproduce.txt
 
 【工程別状況】
-- U0 完了（79c2065）: 環境(Godot 4.3.stable.official.77dcf97d8)・境界・マスター・Lab/T2予算確認。
-- U1 完了（a37171e）: 台帳コア・非変異照会・預入・分割・募集グループ化（A-01 PASS）。
-- U2 完了（b453f89）: accept / depart / deliver・預託・差額精算・不変条件検証（B-01a/B-02/B-02a/B-02b PASS）。
-- U3 完了（本コミット）:
-  - export_snapshot() / restore_snapshot() 実装（別候補上で外部初期定義照合・op_log/history/delivered契約状態整合・全保存不変条件）。
-  - _verify_state() で contract内 item の orphan_item_lot 順序バグを修正（実テストで検出）。
-  - B-01 PASS（mr4_sandbox.tscn 実インスタンスの mr5b_dispatch.escrow 検査＋0商品代 NAN 拒否＋独立M2-1預入4個で既存在庫/資金/book/escrow差0。日次advance実遷移は未実施/対象外）。
-  - B-03 PASS（accept/depart/deliver への故障5種注入・前後状態完全一致・再試行1回成功・再送べき等）。
-  - B-03a PASS（預入/部分確保/出発/部分納品/完了の5時点復元完全一致＋仕様第4節破損15種拒否と元状態保持）。
-  - B-04 PASS（独立Python検算器 gom_m2_1_owned_freight_check.py: 12ステップ/final qty=8, cost=330.0, freight_delta=18.0, escrow=0.0, cash=40.0。--self-test PASS [owner_swap/bad_cost/bad_dup/bad_fr], python3 -O 拒否確認）。
-  - Godot 4.3 警告・SCRIPT ERROR 0、終了コード 0。スタイル検査（スペースのみ・三項演算子0）OK。
-  - 証跡: /tmp/gom_pr128_xdg_u3/b04_trace.json (sha256 1feb4d6e51517b627888df8cedf633dd94393808eacc26c0ebe98bb5c440c61d), u3.log (sha256 e3656e2253de80dadc6888acf1fb13b1ad413481f5cc6e8ffdcec5764e6468d9)。
-- U4 未着手（T2回帰 3走360更新: 基準3f4721c 計測ON / 実装版 計測ON / 実装版 --infra-light → 比較監査 → summary/reproduce整理 → PR報告）
+- U0 完了（79c2065）: Godot 4.3.stable.official.77dcf97d8・境界・マスター・Lab/T2予算確認。
+- U1 完了（a37171e）: scripts/m2_owned_freight.gd 初期化・非変異照会・預入・分割・募集グループ化（A-01 PASS）。
+- U2 完了（b453f89）: accept / depart / deliver・預託・差額精算・全不変条件検証（B-01a/B-02/B-02a/B-02b PASS）。
+- U3 完了（4f97caf）: export_snapshot / restore_snapshot、B-01 escrow共存、B-03 故障注入、B-03a 5時点復元+15破損拒否、B-04 独立Python検算器（全PASS）。
+- U4 完了（一部未実施あり・本コミット）:
+  - T2 1/3 base_on (3f4721c, 計測ON, 120u): 完了・OK（autonomy PASS 239, rng=197902706）。
+  - T2 2/3 impl_on (4f97caf, 計測ON, 120u): 完了・OK（base_on および 5f1_old と非時刻全キー完全一致）。
+  - T2 3/3 impl_light (4f97caf, --infra-light): Day 119 の assert(coefficient()=="infra8") で 0更新異常終了（再試行含む上限3走到達のため4走目停止）。
+  - summary.txt / reproduce.txt / progress を作成・更新。
 
 【試験ID状況】
 - OK: A-01, B-01（escrow検査のみ・日次未実施明記）, B-01a, B-02, B-02a, B-02b, B-03, B-03a, B-04
-- 未実施: T2（U4で実施予定、上限3走360更新）
+- T2 一部実施: base_on vs impl_on (OK) / base_on vs 5f1_old (OK) / impl_off（計測OFF・detail OFF）(未実施・追加1走承認待ち)
 - 対象外: T3, T4, 本編UI, 日次へのM2接続
 
-【次の作業】
-- U4: T2 既存経済回帰（基準 3f4721c 別worktree + 実装版 ON + 実装版 light、seed40401, Day119->239, 120u×3=360u）を実行・比較し、summary.txt / reproduce.txt / progress 更新後にPR #128へ報告。
+【制約順守】
+- 既存本体ファイル・マスター・UI・Lab・project.godot・仕様/検証票の変更: 0行。
+- PR #128 は Draft 維持、main 未マージ。
+
+【次の作業・確認事項】
+- 制作責任者レビュー待ち。
+- T2 の 3走目（計測OFF・detail OFF、既定 runner + --quiet-position + --infra-no-metrics 構成、120更新）を追加承認して実施するか、既存ファイル無変更＋ON/ON完全一致で可とするかの判断を仰ぐ。
