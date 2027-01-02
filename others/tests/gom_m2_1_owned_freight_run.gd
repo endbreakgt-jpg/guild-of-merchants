@@ -159,11 +159,193 @@ func _test_a01_and_u1() -> void:
     print("U1 PASS")
 
 
+func _test_b01a() -> void:
+    var cfg := _base_config()
+    cfg["owners"]["B"] = 100.0
+    cfg["lots"].append({
+        "lot_id": "LOT-FE-2", "owner": "A", "pid": "PR036", "qty": 2,
+        "cost_total": 84.0, "paid_freight": 0.0, "location": "RE0017",
+        "origin": "RE0017", "port": "RE0017", "destination": "RE0016", "available_day": 5,
+    })
+    cfg["lots"].append({
+        "lot_id": "LOT-FE-B", "owner": "B", "pid": "PR036", "qty": 1,
+        "cost_total": 42.0, "paid_freight": 0.0, "location": "RE0017",
+        "origin": "RE0017", "port": "RE0017", "destination": "RE0016", "available_day": 5,
+    })
+    cfg["lots"].append({
+        "lot_id": "LOT-TIN-A", "owner": "A", "pid": "PR020", "qty": 1,
+        "cost_total": 48.0, "paid_freight": 0.0, "location": "RE0017",
+        "origin": "RE0017", "port": "RE0017", "destination": "RE0016", "available_day": 5,
+    })
+    cfg["lots"].append({
+        "lot_id": "LOT-TIN-REV", "owner": "A", "pid": "PR020", "qty": 1,
+        "cost_total": 48.0, "paid_freight": 0.0, "location": "RE0016",
+        "origin": "RE0016", "port": "RE0016", "destination": "RE0017", "available_day": 5,
+    })
+    cfg["carriers"]["W"] = {"cash": 0.0, "capacity": 12, "external_load": 7}
+    var l = Ledger.new()
+    _eq(l.configure(cfg).ok, "B-01a configure")
+    var d1: Dictionary = l.deposit("b1a-d1", 0, 5, "A", "LOT-FE-1", 2, 6)
+    _eq(d1.ok, "B-01a dep1 2 ready=6")
+    # Day 5 (before ready_day=6) must reject accept
+    _eq(not l.accept("b1a-early", 1, 5, "X", d1.post_id, 1).ok, "B-01a reject before ready_day")
+    var a1: Dictionary = l.accept("b1a-a1", 1, 6, "X", d1.post_id, 1)
+    _eq(a1.ok, "B-01a accept 1 on day 6")
+    var ct1_before: Dictionary = l.get_state_view().contracts[a1.contract_id]
+    # Deposit 2 more of same owner/pid/route/terms -> open=3, reserved=1, existing contract unchanged!
+    var d2: Dictionary = l.deposit("b1a-d2", 2, 6, "A", "LOT-FE-2", 2, 6)
+    _eq(d2.ok and String(d2.post_id) == String(d1.post_id), "B-01a later deposit merges into same post_id")
+    var q: Dictionary = l.get_post_quote(String(d1.post_id), 6)
+    _eq(int(q.open_qty) == 3 and int(q.reserved_qty) == 1, "B-01a open=3 reserved=1")
+    _eq(l.get_state_view().contracts[a1.contract_id] == ct1_before, "B-01a later deposit does not mutate existing contract")
+    # Distinct owner/pid/route must NOT mix into A's iron post_id
+    var db: Dictionary = l.deposit("b1a-db", 3, 6, "B", "LOT-FE-B", 1, 6)
+    var dt: Dictionary = l.deposit("b1a-dt", 4, 6, "A", "LOT-TIN-A", 1, 6)
+    var dr: Dictionary = l.deposit("b1a-dr", 5, 6, "A", "LOT-TIN-REV", 1, 6)
+    _eq(db.ok and String(db.post_id) != String(d1.post_id), "B-01a owner B separate post")
+    _eq(dt.ok and String(dt.post_id) != String(d1.post_id), "B-01a tin separate post")
+    _eq(dr.ok and String(dr.post_id) != String(dt.post_id), "B-01a reverse route separate post")
+    # Reject invalid ops: wrong carrier, qty 0, over open qty, dup withdraw/deposit, ext_load 7 + 6 > 12
+    _eq(not l.accept("b1a-bad-qty0", 6, 6, "Y", d1.post_id, 0).ok, "B-01a reject qty=0")
+    _eq(not l.accept("b1a-over-open", 6, 6, "Y", d1.post_id, 4).ok, "B-01a reject qty>open")
+    _eq(not l.accept("b1a-bad-car", 6, 6, "NOPE", d1.post_id, 1).ok, "B-01a reject unknown carrier")
+    _eq(not l.accept("b1a-wrong-trip-car", 6, 6, "Y", d1.post_id, 1, a1.trip_id).ok, "B-01a reject wrong carrier on trip")
+    _eq(not l.accept("b1a-ext-ovf", 6, 6, "W", d1.post_id, 2).ok, "B-01a reject 7+6>12")
+    _eq(not l.deposit("b1a-other-lot", 6, 6, "A", "LOT-FE-B", 1).ok, "B-01a reject taking B's lot")
+    _eq(not l.deposit("b1a-dup-take", 6, 6, "B", "LOT-FE-B", 1).ok, "B-01a reject double deposit of B's lot")
+    print("B-01a PASS")
+
+
+func _test_b02() -> void:
+    var l = Ledger.new()
+    _eq(l.configure(_base_config()).ok, "B-02 configure")
+    var d: Dictionary = l.deposit("b2-d", 0, 5, "A", "LOT-FE-1", 4, 5)
+    _eq(d.ok, "B-02 deposit 4")
+    var ax: Dictionary = l.accept("b2-ax", 1, 5, "X", d.post_id, 1)
+    var ay: Dictionary = l.accept("b2-ay", 2, 5, "Y", d.post_id, 1)
+    _eq(ax.ok and absf(float(ax.delta_reward) - 4.5) <= EPS, "B-02 X accept 1 = 4.5")
+    _eq(ay.ok and absf(float(ay.delta_reward) - 4.5) <= EPS, "B-02 Y accept 1 = 4.5")
+    _eq(absf(l.get_owner_cash("A") - 1.0) <= EPS and absf(l.get_escrow_total() - 9.0) <= EPS, "B-02 A=1 escrow=9")
+    var q0: Dictionary = l.get_post_quote(String(d.post_id), 5)
+    _eq(int(q0.open_qty) == 2 and int(q0.reserved_qty) == 2, "B-02 port 4 (res=2 open=2)")
+    # Z fails due to insufficient cash (1.0 < 4.5); state untouched
+    var snap_pre_z: Dictionary = l.get_state_view()
+    var az: Dictionary = l.accept("b2-az", 3, 5, "Z", d.post_id, 1)
+    _eq(not az.ok and String(az.reason) == "insufficient_owner_cash", "B-02 Z rejected cash")
+    _eq(l.get_state_view() == snap_pre_z, "B-02 Z rejection keeps exact state")
+    # Deliver X and Y; undeparted/unaccepted earn 0
+    _eq(l.depart("b2-dx", 3, 5, "X", ax.trip_id).ok, "B-02 X depart")
+    _eq(l.depart("b2-dy", 4, 5, "Y", ay.trip_id).ok, "B-02 Y depart")
+    _eq(l.deliver("b2-lx", 5, 7, "X", ax.contract_id, "RE0016").ok, "B-02 X deliver")
+    _eq(l.deliver("b2-ly", 6, 7, "Y", ay.contract_id, "RE0016").ok, "B-02 Y deliver")
+    _eq(absf(l.get_owner_cash("A") - 1.0) <= EPS, "B-02 end A=1")
+    _eq(absf(l.get_carrier_cash("X") - 4.5) <= EPS and absf(l.get_carrier_cash("Y") - 4.5) <= EPS and absf(l.get_carrier_cash("Z")) <= EPS, "B-02 end X=Y=4.5 Z=0")
+    _eq(absf(l.get_escrow_total()) <= EPS, "B-02 end escrow=0")
+    _eq(l.get_sellable_qty("A", "RE0016", "PR036") == 2, "B-02 end dest=2")
+    var loc: Dictionary = l.get_location_summary("PR036")
+    _eq(int(loc.by_state.get("port_open", 0)) == 2 and int(loc.by_state.get("delivered", 0)) == 2, "B-02 end port=2 dest=2")
+    print("B-02 PASS")
+
+
+func _test_b02a() -> void:
+    # Same post, same carrier, same trip: 1+1 = 4.5 + 1.5 = 6.0
+    var l = Ledger.new()
+    _eq(l.configure(_base_config()).ok, "B-02a configure")
+    var d: Dictionary = l.deposit("b2a-d", 0, 5, "A", "LOT-FE-1", 4, 5)
+    var a1: Dictionary = l.accept("b2a-a1", 1, 5, "X", d.post_id, 1)
+    _eq(a1.ok and absf(float(a1.delta_reward) - 4.5) <= EPS, "B-02a first 1 = 4.5")
+    var a2: Dictionary = l.accept("b2a-a2", 2, 5, "X", d.post_id, 1, a1.trip_id)
+    _eq(a2.ok and String(a2.contract_id) == String(a1.contract_id) and absf(float(a2.delta_reward) - 1.5) <= EPS and absf(float(a2.total_reward) - 6.0) <= EPS, "B-02a second 1 on same trip = +1.5 total 6.0")
+    # Busy carrier cannot open a second trip
+    _eq(not l.accept("b2a-dup-trip", 3, 5, "X", d.post_id, 1).ok, "B-02a reject second active trip for X")
+    # Over capacity on same trip (6 + 9 = 15 > 12)
+    _eq(not l.accept("b2a-ovf", 3, 5, "X", d.post_id, 3, a1.trip_id).ok, "B-02a reject overload on same trip")
+    # Depart and reject post-departure add
+    _eq(l.depart("b2a-dep", 3, 5, "X", a1.trip_id).ok, "B-02a depart")
+    _eq(not l.accept("b2a-post-dep", 4, 5, "X", d.post_id, 1, a1.trip_id).ok, "B-02a reject add after depart")
+
+    # Different posts on same trip: each 1 unit -> 4.5 + 4.5 = 9.0, load=6, delivering 1 does NOT release the other
+    var cfg2 := _base_config()
+    cfg2["lots"].append({
+        "lot_id": "LOT-TIN-1", "owner": "A", "pid": "PR020", "qty": 1,
+        "cost_total": 48.0, "paid_freight": 0.0, "location": "RE0017",
+        "origin": "RE0017", "port": "RE0017", "destination": "RE0016", "available_day": 5,
+    })
+    var l2 = Ledger.new()
+    _eq(l2.configure(cfg2).ok, "B-02a l2 configure")
+    var df: Dictionary = l2.deposit("m-df", 0, 5, "A", "LOT-FE-1", 4, 5)
+    var dt: Dictionary = l2.deposit("m-dt", 1, 5, "A", "LOT-TIN-1", 1, 5)
+    var c1: Dictionary = l2.accept("m-c1", 2, 5, "X", df.post_id, 1)
+    var c2: Dictionary = l2.accept("m-c2", 3, 5, "X", dt.post_id, 1, c1.trip_id)
+    _eq(c1.ok and c2.ok and String(c1.contract_id) != String(c2.contract_id), "B-02a distinct posts create distinct contracts")
+    _eq(absf(l2.get_escrow_total() - 9.0) <= EPS and absf(l2.get_owner_cash("A") - 1.0) <= EPS, "B-02a distinct posts escrow=9.0")
+    var q_cap: Dictionary = l2.get_post_quote(String(df.post_id), 5, "X", 1, c1.trip_id)
+    _eq(int(q_cap.carrier_remaining_capacity) == 6, "B-02a used load=6 remaining=6")
+    _eq(l2.depart("m-dep", 4, 5, "X", c1.trip_id).ok, "B-02a l2 depart")
+    var del1: Dictionary = l2.deliver("m-del1", 5, 7, "X", c1.contract_id, "RE0016")
+    _eq(del1.ok and not bool(del1.trip_closed), "B-02a delivering ct1 does not close trip")
+    _eq(absf(l2.get_carrier_cash("X") - 4.5) <= EPS and absf(l2.get_escrow_total() - 4.5) <= EPS, "B-02a ct2 escrow still held")
+    _eq(l2.get_state_view().contracts[c2.contract_id].state == "in_transit", "B-02a ct2 remains in_transit")
+    var del2: Dictionary = l2.deliver("m-del2", 6, 7, "X", c2.contract_id, "RE0016")
+    _eq(del2.ok and bool(del2.trip_closed), "B-02a delivering ct2 closes trip")
+    _eq(absf(l2.get_carrier_cash("X") - 9.0) <= EPS and absf(l2.get_escrow_total()) <= EPS, "B-02a final X=9 escrow=0")
+    print("B-02a PASS")
+
+
+func _test_b02b() -> void:
+    # 4 units bulk depart day 5 -> reject day 6, wrong dest, wrong carrier; deliver day 7 -> A=1, X=9, dest=4, cost=168, freight=9
+    var l = Ledger.new()
+    _eq(l.configure(_base_config()).ok, "B-02b configure")
+    var d: Dictionary = l.deposit("b2b-d", 0, 5, "A", "LOT-FE-1", 4, 5)
+    var a: Dictionary = l.accept("b2b-a", 1, 5, "X", d.post_id, 4)
+    _eq(a.ok and absf(float(a.total_reward) - 9.0) <= EPS, "B-02b accept 4 = 9.0")
+    _eq(l.depart("b2b-dep", 2, 5, "X", a.trip_id).ok, "B-02b depart day 5")
+    _eq(not l.deliver("b2b-d6", 3, 6, "X", a.contract_id, "RE0016").ok, "B-02b reject day 6 early")
+    _eq(not l.deliver("b2b-wrong-dst", 3, 7, "X", a.contract_id, "RE0017").ok, "B-02b reject wrong dest")
+    _eq(not l.deliver("b2b-wrong-car", 3, 7, "Y", a.contract_id, "RE0016").ok, "B-02b reject wrong carrier")
+    var del: Dictionary = l.deliver("b2b-ok", 3, 7, "X", a.contract_id, "RE0016")
+    _eq(del.ok and bool(del.trip_closed), "B-02b deliver day 7 ok")
+    # Resend must be idempotent
+    var del_r: Dictionary = l.deliver("b2b-ok", 3, 7, "X", a.contract_id, "RE0016")
+    _eq(del_r.ok and bool(del_r.replayed), "B-02b deliver replay ok")
+    _eq(absf(l.get_owner_cash("A") - 1.0) <= EPS and absf(l.get_carrier_cash("X") - 9.0) <= EPS, "B-02b A=1 X=9")
+    var loc: Dictionary = l.get_location_summary("PR036")
+    _eq(int(loc.total_qty) == 4 and absf(float(loc.total_cost) - 168.0) <= EPS and absf(float(loc.total_paid_freight) - 9.0) <= EPS, "B-02b cost=168 freight=9")
+
+    # Reverse route 16->17 tin 1 unit = 4.5G
+    var cfg_rev := {
+        "day": 5,
+        "locations": ["RE0016", "RE0017"],
+        "routes": [{"from": "RE0016", "to": "RE0017", "days": 2}],
+        "products": {"PR020": {"size": 3}},
+        "owners": {"A": 10.0},
+        "carriers": {"X": {"cash": 0.0, "capacity": 12}},
+        "lots": [{
+            "lot_id": "LOT-TIN-R", "owner": "A", "pid": "PR020", "qty": 1,
+            "cost_total": 48.0, "paid_freight": 0.0, "location": "RE0016",
+            "origin": "RE0016", "port": "RE0016", "destination": "RE0017", "available_day": 5,
+        }],
+    }
+    var lr = Ledger.new()
+    _eq(lr.configure(cfg_rev).ok, "B-02b reverse configure")
+    var dr: Dictionary = lr.deposit("rev-d", 0, 5, "A", "LOT-TIN-R", 1, 5)
+    var ar: Dictionary = lr.accept("rev-a", 1, 5, "X", dr.post_id, 1)
+    _eq(ar.ok and absf(float(ar.total_reward) - 4.5) <= EPS, "B-02b reverse tin 1 = 4.5")
+    _eq(lr.depart("rev-dep", 2, 5, "X", ar.trip_id).ok, "B-02b reverse depart")
+    _eq(lr.deliver("rev-del", 3, 7, "X", ar.contract_id, "RE0017").ok, "B-02b reverse deliver")
+    _eq(absf(lr.get_carrier_cash("X") - 4.5) <= EPS and lr.get_sellable_qty("A", "RE0017", "PR020") == 1, "B-02b reverse end")
+    print("B-02b PASS")
+
+
 func _initialize() -> void:
     _test_a01_and_u1()
+    _test_b01a()
+    _test_b02()
+    _test_b02a()
+    _test_b02b()
     if _failures.is_empty():
-        print("M2-1 U1 RUNNER PASS")
+        print("M2-1 U2 RUNNER PASS")
         quit(0)
     else:
-        printerr("M2-1 U1 RUNNER FAIL count=", _failures.size())
+        printerr("M2-1 U2 RUNNER FAIL count=", _failures.size())
         quit(1)

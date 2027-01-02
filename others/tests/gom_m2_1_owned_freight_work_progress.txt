@@ -4,22 +4,22 @@ URL https://github.com/endbreakgt-jpg/guild-of-merchants/pull/128
 ブランチ docs/m2-1-owned-freight-20270102
 基準 main 3f4721c7e9d2a2881235da1f411cd86d288bf46d
 開始 head d43fce038067a5c3b5f6b77ad0ea79d83ecc800b
-直前完了 U0 SHA 79c2065cc375c7d6780f1aafff055e886f5a2be2
+直前完了 U1 SHA a37171e674b965a0f294effcaa928a5445045d16
 仕様 others/specs/gom_m2_1_owned_freight_spec_2027-01-02.txt
 検証 others/tests/gom_m2_1_owned_freight_test_2027-01-02.txt
 
 【工程別状況】
-- U0 完了（79c2065）: 環境(Godot 4.3.stable.official.77dcf97d8)・境界・マスター・Lab/T2予算(上限3走360更新)確認。
-- U1 完了（本コミット）: scripts/m2_owned_freight.gd（configure / 非変異照会・見積り / deposit / 分割 / 募集グループ化 / べき等・版検査・不変条件）および gom_m2_1_owned_freight_run.gd 作成・実行。
-  - 結果: A-01 PASS / U1 PASS / 警告・SCRIPT ERROR 0 / 終了コード 0。
-- U2 未着手（accept / depart / deliver / 預託・差額精算・同便複数依頼・到着判定）
+- U0 完了（79c2065）: 環境(Godot 4.3.stable.official.77dcf97d8)・境界・マスター・Lab/T2予算確認。
+- U1 完了（a37171e）: 台帳コア・非変異照会・預入・分割・募集グループ化（A-01 PASS）。
+- U2 完了（本コミット）: accept / depart / deliver・預託・同一便同一依頼差額精算・別依頼別計上・到着日判定・全不変条件検証(_verify_state)。
+  - 結果: A-01 / U1 / B-01a / B-02 / B-02a / B-02b PASS、警告・SCRIPT ERROR 0、終了コード 0。
 - U3 未着手（export_snapshot / restore_snapshot / 破損拒否 / B-01既存直送共存 / B-03故障注入 / B-04独立検算）
 - U4 未着手（T2回帰 3走360更新・summary/reproduce整理・PR報告）
 
 【試験ID状況】
-- OK: A-01（U1時点局所）
-- 未実施: B-01, B-01a, B-02, B-02a, B-02b, B-03, B-03a, B-04, T2
+- OK: A-01, B-01a, B-02, B-02a, B-02b
+- 未実施: B-01, B-03, B-03a, B-04, T2
 - 対象外: T3, T4, 本編UI, 日次へのM2接続
 
 【次の作業】
-- U2: scripts/m2_owned_freight.gd に accept / depart / deliver と納品運賃按分・不変条件検証を実装し、B-01a / B-02 / B-02a / B-02b を検証してコミット・push。
+- U3: export_snapshot / restore_snapshot 実装と、B-01（既存 mr5b_dispatch.escrow 共存・0商品代拒否）、B-03（故障注入・原子性・再試行）、B-03a（各時点復元・全破損パターン拒否）、B-04（試験側独立再集計・Python独立検算）を実施しコミット・push。
