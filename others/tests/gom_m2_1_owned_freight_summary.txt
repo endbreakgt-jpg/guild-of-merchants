@@ -1,23 +1,24 @@
 ======================================================================
-M2-1　所有済み貨物の委託輸送基盤　検証結果要約（U0〜U4 / R1・R2対応）
+M2-1　所有済み貨物の委託輸送基盤　検証結果要約（U0〜U4 / R1・R2・R3対応）
 2027-01-02 / PR #128（Draft維持） / ブランチ: docs/m2-1-owned-freight-20270102
 基準 main: 3f4721c7e9d2a2881235da1f411cd86d288bf46d
 R2基準 head: d6ca52808dc3821e997993b483264ebcf8016a4c
+R3基準 head: 31c41c3468dc905e9d401b5bf34d8f305f1616e9
 ======================================================================
 
 1. 冒頭結論
 ----------------------------------------------------------------------
-- 【T1 局所機能・原子性・復元・独立検算・R2】全9既存ID＋R2-1〜R2-4 すべて PASS。
+- 【T1 局所機能・原子性・復元・独立検算・R2・R3】全9既存ID＋R2-1〜R2-4＋R3-1 すべて PASS。
   Godot 4.3 終了コード 0、警告・ERROR・SCRIPT ERROR 0。
-- 【R2 修正前再現性】R2-1・R2-2・R2-3 いずれも基準 head (d6ca528) で再現確認済み。
-- 【T2 既存経済回帰（承認済みR1結果を再利用・R2追加実走0）】
-  - R2差分は scripts/m2_owned_freight.gd（既存経済・runner・scenes から完全隔離）と
+- 【R2/R3 修正前再現性】R2-1〜R2-3（d6ca528）、R3-1（31c41c3）いずれも修正前再現を確認済み。
+- 【T2 既存経済回帰（承認済みR1結果を再利用・R2/R3追加実走0）】
+  - R2/R3差分は scripts/m2_owned_freight.gd（既存経済・runner・scenes から完全隔離）と
     others/tests/gom_m2_1_owned_freight_* のみ。既存経済処理・マスターへの影響 0。
   - base_on(3f4721c) vs impl_on(4f97caf) full 120u: MATCH（rng=197902706）
   - base_on(3f4721c) vs 5f1_old full 120u: MATCH（rng=197902706）
   - base_on(3f4721c) vs impl_off(4f97caf) common 120u: MATCH（rng=197902706）
   - impl_on(4f97caf) vs impl_off(4f97caf) common 120u: MATCH（rng=197902706）
-  - 累計T2実績: 4起動・完了3走・360更新（R2追加起動0・新規経済更新0）。
+  - 累計T2実績: 4起動・完了3走・360更新（R2/R3追加起動0・新規経済更新0）。
 - 【既存境界の遵守】既存本体コード・既存runner・マスター・UI・Lab・project.godot 変更 0 行。
 
 2. R2 修正内容と修正前再現確認（scripts/m2_owned_freight.gd 復元検査強化）
@@ -66,6 +67,21 @@ R2基準 head: d6ca52808dc3821e997993b483264ebcf8016a4c
     item.qty / item.available_day が TYPE_INT のまま保持され、中断なし実行と返値・
     順序・残高・最終状態が完全一致。本編セーブ接続は対象外。
 
+2b. R3 修正内容と修正前再現確認（R2-1〜R2-4 は受入済み）
+----------------------------------------------------------------------
+- R3-1（port_open 明細と輸送依頼・元ロット・預入履歴の整合性）:
+  - 修正前再現（31c41c3）: port_open 明細の post_id を別所有者・別商品・別経路（逆方向/
+    別宛先）の既存 post_id へ差し替えた 4 ケース、および預入履歴 post_id 不一致の
+    計 5 ケースが restore_snapshot() で受理された（post.days 改変は既存の
+    bad_post_route で拒否）。
+  - 修正内容: _verify_state() で預入 history の post_id を deposit_avail_by_seq に記録し、
+    port_open 分岐で (1) 預入履歴 post_id との一致（item_post_deposit_mismatch）、および
+    (2) 元ロットと輸送依頼の owner / pid / port / destination / 輸送日数（norm.routes）一致
+    （port_open_post_lot_mismatch）を検証。
+  - 検証結果: item 単独差替 4 種・履歴同期差替 4 種・履歴単独改変・post.days 改変の
+    計 10 ケースを拒否し元状態保持を確認。正常な分割受注（1/2）→ var_to_bytes/bytes_to_var
+    復元 → 冪等再送（replayed=true, 状態不変）→ 残り受注・納品完了（終点 qty=2）を確認。
+
 3. R1 完了事項（承認済み・要約保持）
 ----------------------------------------------------------------------
 - R1-1: 専用入口 others/tests/gom_m2_1_owned_freight_t2_off.gd（m.advance(false,"",false),
@@ -90,14 +106,15 @@ R2基準 head: d6ca52808dc3821e997993b483264ebcf8016a4c
 - R2-2  OK       : history/op_log/version/event_id/result 整合性（16破損拒否＋冪等再送維持）
 - R2-3  OK       : 破損型・必須欠落 25種を SCRIPT ERROR 0 で安全拒否＋元状態保持
 - R2-4  OK       : B-03a 5時点 var_to_bytes/bytes_to_var 往復・TYPE_INT 維持一致
+- R3-1  OK       : port_open 明細と post/lot/預入履歴整合（10破損拒否＋分割/復元/再送維持）
 - B-04  OK       : 独立Python検算12ステップ一致・owner_swap等4故障・common 9故障検出・-O拒否
-- T2    OK(再利用): R1承認済み結果（base_on/impl_on/impl_off/5f1_old 全MATCH）。R2追加実走0。
+- T2    OK(再利用): R1承認済み結果（base_on/impl_on/impl_off/5f1_old 全MATCH）。R2/R3追加実走0。
 - T3/T4 対象外   : 単独台帳に日次経済の有効条件がないため各0走
 - UI    対象外   : ヘッドレス基盤のみ
 
-5. 残リスク・制約・R2差分の影響範囲
+5. 残リスク・制約・R2/R3差分の影響範囲
 ----------------------------------------------------------------------
-- R2差分は scripts/m2_owned_freight.gd の復元検査（_verify_state / restore_snapshot）と
+- R2/R3差分は scripts/m2_owned_freight.gd の復元検査（_verify_state / restore_snapshot）と
   M2-1専用試験・文書のみ。既存経済（world.gd / mr4_trade.gd / mr5b_* / マスター / T2 runner）
   から一切参照されていないため、T2結果の再利用は妥当（追加実走不要）。
 - B-01 は mr5b_dispatch.escrow() 検査のみであり、日次 advance() 接続の合格証跡ではない。

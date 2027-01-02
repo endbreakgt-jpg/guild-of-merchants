@@ -33,3 +33,6 @@ R2-2　version・history・op_log・event_id・操作結果の1:1対応と連番
 R2-3　_verify_state・restore_snapshotにおける型付き代入・辞書/配列参照前の型・キー・参照先検証により、counters/owners/carriers/lots/posts/trips/contracts/items/op_log/history・snap先頭の異常をSCRIPT ERROR 0で拒否し元状態を保持。
 R2-4　B-03aの5時点復元について、直接Dictionary受渡しに加えvar_to_bytes/bytes_to_var（Godot整数型維持・allow_objects無効）経由の外部シリアライズ往復を検証。本編セーブ接続は対象外。
 T2　R2差分はscripts/m2_owned_freight.gdとM2-1専用試験のみに限定（既存経済・T2 runner非参照）のため追加実走0とし、承認済みR1のT2結果を再利用。
+
+R3補遺（2027-01-02・基準head 31c41c3468dc905e9d401b5bf34d8f305f1616e9）
+R3-1　_verify_state()のport_open明細検証において、post_id存在確認に加え元ロットと輸送依頼のowner/pid/port/destination/輸送日数一致および預入履歴post_idとの整合を検証。別所有者・別商品・別経路post_id差替（item単独・履歴同期双方）・履歴post_id改変・post.days改変の拒否、元状態保持、正常な分割受注・復元・再送の維持を確認。T2追加実走なし（R1結果再利用）。

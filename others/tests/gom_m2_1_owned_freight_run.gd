@@ -947,6 +947,110 @@ func _test_r2_3_corrupt_types() -> void:
     print("R2-3 PASS (", bad_cases.size(), " corrupted type/field cases rejected without error)")
 
 
+func _test_r3_1_port_open_post_consistency() -> void:
+    var cfg := {
+        "day": 5,
+        "locations": ["RE0017", "RE0016", "RE0018"],
+        "routes": [
+            {"from": "RE0017", "to": "RE0016", "days": 2},
+            {"from": "RE0016", "to": "RE0017", "days": 2},
+            {"from": "RE0017", "to": "RE0018", "days": 3},
+        ],
+        "products": {"PR036": {"size": 3}, "PR020": {"size": 3}},
+        "owners": {"A": 50.0, "B": 50.0},
+        "carriers": {
+            "X": {"cash": 0.0, "capacity": 12, "external_load": 0},
+            "Y": {"cash": 0.0, "capacity": 12, "external_load": 0},
+        },
+        "lots": [
+            {"lot_id": "L-A-FE", "owner": "A", "pid": "PR036", "qty": 2, "cost_total": 84.0, "paid_freight": 0.0, "location": "RE0017", "origin": "RE0017", "port": "RE0017", "destination": "RE0016", "available_day": 5},
+            {"lot_id": "L-B-FE", "owner": "B", "pid": "PR036", "qty": 1, "cost_total": 42.0, "paid_freight": 0.0, "location": "RE0017", "origin": "RE0017", "port": "RE0017", "destination": "RE0016", "available_day": 5},
+            {"lot_id": "L-A-TIN", "owner": "A", "pid": "PR020", "qty": 1, "cost_total": 48.0, "paid_freight": 0.0, "location": "RE0017", "origin": "RE0017", "port": "RE0017", "destination": "RE0016", "available_day": 5},
+            {"lot_id": "L-A-REV", "owner": "A", "pid": "PR036", "qty": 1, "cost_total": 42.0, "paid_freight": 0.0, "location": "RE0016", "origin": "RE0016", "port": "RE0016", "destination": "RE0017", "available_day": 5},
+            {"lot_id": "L-A-DST", "owner": "A", "pid": "PR036", "qty": 1, "cost_total": 42.0, "paid_freight": 0.0, "location": "RE0017", "origin": "RE0017", "port": "RE0017", "destination": "RE0018", "available_day": 5},
+        ],
+    }
+    var l = Ledger.new()
+    _eq(l.configure(cfg).ok, "R3-1 configure")
+    var da: Dictionary = l.deposit("r31-a", 0, 5, "A", "L-A-FE", 2, 5)
+    var db: Dictionary = l.deposit("r31-b", 1, 5, "B", "L-B-FE", 1, 5)
+    var dt: Dictionary = l.deposit("r31-t", 2, 5, "A", "L-A-TIN", 1, 5)
+    var dr: Dictionary = l.deposit("r31-r", 3, 5, "A", "L-A-REV", 1, 5)
+    var dd: Dictionary = l.deposit("r31-d", 4, 5, "A", "L-A-DST", 1, 5)
+    _eq(da.ok and db.ok and dt.ok and dr.ok and dd.ok, "R3-1 deposits ok")
+    var sp: Dictionary = l.export_snapshot().snapshot
+    var live_before: Dictionary = l.get_state_view()
+    var a_iid := ""
+    for iid in sp["state"]["items"].keys():
+        if String(sp["state"]["items"][iid]["lot_id"]) == "L-A-FE":
+            a_iid = String(iid)
+            break
+    _eq(not a_iid.is_empty(), "R3-1 found L-A-FE port_open item")
+
+    var swap_targets := [
+        ["owner", String(db.post_id)],
+        ["pid", String(dt.post_id)],
+        ["route_rev", String(dr.post_id)],
+        ["dest_days", String(dd.post_id)],
+    ]
+    var checked := 0
+    for pair in swap_targets:
+        var tag: String = String(pair[0])
+        var bad_post: String = String(pair[1])
+
+        # 1) Swap item.post_id only (caught by deposit history post_id check)
+        var s_item_only := sp.duplicate(true)
+        s_item_only["state"]["items"][a_iid]["post_id"] = bad_post
+        var r1: Dictionary = l.restore_snapshot(s_item_only, cfg)
+        _eq(not r1.ok and String(r1.get("reason", "")) == "item_post_deposit_mismatch", "R3-1 reject item-only swap " + tag)
+        _eq(l.get_state_view() == live_before, "R3-1 live preserved item-only swap " + tag)
+        checked += 1
+
+        # 2) Swap item.post_id AND deposit history/op_log post_id together (caught by lot vs post metadata check)
+        var s_both := sp.duplicate(true)
+        s_both["state"]["items"][a_iid]["post_id"] = bad_post
+        s_both["state"]["history"][0]["data"]["post_id"] = bad_post
+        s_both["state"]["op_log"]["r31-a"]["result"]["post_id"] = bad_post
+        var r2: Dictionary = l.restore_snapshot(s_both, cfg)
+        _eq(not r2.ok and String(r2.get("reason", "")) == "port_open_post_lot_mismatch", "R3-1 reject synced swap " + tag)
+        _eq(l.get_state_view() == live_before, "R3-1 live preserved synced swap " + tag)
+        checked += 1
+
+    # 3) Tamper deposit history/op_log post_id while leaving item.post_id valid
+    var s_hist := sp.duplicate(true)
+    s_hist["state"]["history"][0]["data"]["post_id"] = String(db.post_id)
+    s_hist["state"]["op_log"]["r31-a"]["result"]["post_id"] = String(db.post_id)
+    var rh: Dictionary = l.restore_snapshot(s_hist, cfg)
+    _eq(not rh.ok and String(rh.get("reason", "")) == "item_post_deposit_mismatch", "R3-1 reject history post_id mismatch")
+    _eq(l.get_state_view() == live_before, "R3-1 live preserved history post_id mismatch")
+    checked += 1
+
+    # 4) Tamper post days (2 -> 3)
+    var s_days := sp.duplicate(true)
+    s_days["state"]["posts"][String(da.post_id)]["days"] = 3
+    var rd: Dictionary = l.restore_snapshot(s_days, cfg)
+    _eq(not rd.ok and String(rd.get("reason", "")) == "bad_post_route", "R3-1 reject post days tamper")
+    _eq(l.get_state_view() == live_before, "R3-1 live preserved post days tamper")
+    checked += 1
+
+    # Normal split accept -> bytes restore -> idempotent resend -> remaining accept & deliver
+    var acc1: Dictionary = l.accept("r31-acc1", 5, 5, "X", da.post_id, 1)
+    _eq(acc1.ok and int(acc1.qty) == 1, "R3-1 split accept 1 ok")
+    var sp_split: Dictionary = l.export_snapshot().snapshot
+    var l_rest = _restore_via_mode(cfg, sp_split, true, "R3-1 split bytes")
+    var pre_rep: Dictionary = l_rest.get_state_view()
+    var rep_d: Dictionary = l_rest.deposit("r31-a", 0, 5, "A", "L-A-FE", 2, 5)
+    var rep_a: Dictionary = l_rest.accept("r31-acc1", 5, 5, "X", da.post_id, 1)
+    _eq(rep_d.ok and bool(rep_d.replayed) and String(rep_d.post_id) == String(da.post_id), "R3-1 deposit replay preserved")
+    _eq(rep_a.ok and bool(rep_a.replayed) and String(rep_a.contract_id) == String(acc1.contract_id), "R3-1 accept replay preserved")
+    _eq(l_rest.get_state_view() == pre_rep, "R3-1 replay keeps state exact")
+    var acc2: Dictionary = l_rest.accept("r31-acc2", 6, 5, "Y", da.post_id, 1)
+    _eq(acc2.ok and l_rest.depart("r31-dx", 7, 5, "X", acc1.trip_id).ok and l_rest.depart("r31-dy", 8, 5, "Y", acc2.trip_id).ok, "R3-1 remaining accept & depart ok")
+    _eq(l_rest.deliver("r31-lx", 9, 7, "X", acc1.contract_id, "RE0016").ok and l_rest.deliver("r31-ly", 10, 7, "Y", acc2.contract_id, "RE0016").ok, "R3-1 split deliveries ok")
+    _eq(l_rest.get_sellable_qty("A", "RE0016", "PR036") == 2, "R3-1 dest qty=2")
+    print("R3-1 PASS (", checked, " corruptions rejected + split/restore/replay preserved)")
+
+
 func _test_b04_export(trace_path: String) -> void:
     # Multi-lot, indivisible cost (100.0 / 3), partial multi-lot delivery, owner-balanced accounts
     var cfg := {
@@ -1041,11 +1145,12 @@ func _process(_delta: float) -> bool:
     _test_r2_1_available_day()
     _test_r2_2_history_consistency()
     _test_r2_3_corrupt_types()
+    _test_r3_1_port_open_post_consistency()
     _test_b04_export(trace_path)
     if _failures.is_empty():
-        print("M2-1 U3+R2 RUNNER PASS")
+        print("M2-1 U3+R2+R3 RUNNER PASS")
         quit(0)
     else:
-        printerr("M2-1 U3+R2 RUNNER FAIL count=", _failures.size())
+        printerr("M2-1 U3+R2+R3 RUNNER FAIL count=", _failures.size())
         quit(1)
     return true

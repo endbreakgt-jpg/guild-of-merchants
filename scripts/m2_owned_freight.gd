@@ -1461,7 +1461,7 @@ func _verify_state(st: Dictionary, norm: Dictionary) -> Dictionary:
             var d_lot_avail: int = int((lots_d[d_lid] as Dictionary)["available_day"])
             if d_avail < d_lot_avail or d_avail > MAX_DAY or d_qty <= 0:
                 return _err("deposit_history_bad_available_day", d_lid)
-            deposit_avail_by_seq[d_seq] = {"lot_id": d_lid, "available_day": d_avail}
+            deposit_avail_by_seq[d_seq] = {"lot_id": d_lid, "available_day": d_avail, "post_id": String(ev_data["post_id"])}
         elif ev_type == "accept":
             for ak in ["trip_id", "contract_id", "post_id", "carrier_id"]:
                 if not _has_nonempty_str(ev_data, ak):
@@ -1801,10 +1801,22 @@ func _verify_state(st: Dictionary, norm: Dictionary) -> Dictionary:
             if String(dep_info["lot_id"]) != lid or int(dep_info["available_day"]) != it_avail:
                 return _err("item_available_day_deposit_mismatch", iid)
             if sname == "port_open":
-                if loc != String(lot["port"]) or not posts_d.has(it["post_id"]) \
+                var it_post_id: String = String(it["post_id"])
+                if loc != String(lot["port"]) or not posts_d.has(it_post_id) \
                         or not String(it["contract_id"]).is_empty() or not String(it["trip_id"]).is_empty() \
                         or item_to_contract.has(iid):
                     return _err("bad_port_open_item", iid)
+                if it_post_id != String(dep_info["post_id"]):
+                    return _err("item_post_deposit_mismatch", iid)
+                var port_post: Dictionary = posts_d[it_post_id]
+                var lot_rkey := "%s->%s" % [String(lot["port"]), String(lot["destination"])]
+                if String(port_post["owner"]) != String(lot["owner"]) \
+                        or String(port_post["pid"]) != String(lot["pid"]) \
+                        or String(port_post["port"]) != String(lot["port"]) \
+                        or String(port_post["destination"]) != String(lot["destination"]) \
+                        or not norm["routes"].has(lot_rkey) \
+                        or int(port_post["days"]) != int(norm["routes"][lot_rkey]):
+                    return _err("port_open_post_lot_mismatch", iid)
             elif sname == "reserved":
                 var ctid: String = String(it["contract_id"])
                 if loc != String(lot["port"]) or not contracts_d.has(ctid) \

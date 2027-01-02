@@ -1,5 +1,5 @@
 ======================================================================
-M2-1　所有済み貨物の委託輸送基盤　再現手順・証跡指紋（R2反映版）
+M2-1　所有済み貨物の委託輸送基盤　再現手順・証跡指紋（R3反映版）
 2027-01-02 / PR #128 / ブランチ: docs/m2-1-owned-freight-20270102
 ======================================================================
 
@@ -8,7 +8,8 @@ M2-1　所有済み貨物の委託輸送基盤　再現手順・証跡指紋（R
 - 基準 main SHA : 3f4721c7e9d2a2881235da1f411cd86d288bf46d
 - 開始 head SHA : d43fce038067a5c3b5f6b77ad0ea79d83ecc800b
 - R2基準 head   : d6ca52808dc3821e997993b483264ebcf8016a4c
-- T2対象コードSHA: 4f97caff8a18e9f24d25a16949444d0cb278a7c4（R2で経済非接続のため再利用）
+- R3基準 head   : 31c41c3468dc905e9d401b5bf34d8f305f1616e9
+- T2対象コードSHA: 4f97caff8a18e9f24d25a16949444d0cb278a7c4（R2/R3で経済非接続のため再利用）
 - Godot 実行ファイル:
   /home/antigravity/.local/share/godot/4.3-stable/Godot_v4.3-stable_linux.x86_64
   バージョン: 4.3.stable.official.77dcf97d8
@@ -17,23 +18,24 @@ M2-1　所有済み貨物の委託輸送基盤　再現手順・証跡指紋（R
 - クラスキャッシュ: .godot/global_script_class_cache.cfg（Git非登録・5f1キャッシュ再利用）
 - Python: Python 3 標準ライブラリのみ（python3 -O 拒否確認済み）
 
-2. T1＋R2 再現コマンド
+2. T1＋R2＋R3 再現コマンド
 ----------------------------------------------------------------------
 G="$(bash tools/godot/resolve_godot43.sh --check)"
-mkdir -p /tmp/gom_pr128_xdg_r2/{data,config,cache}
+mkdir -p /tmp/gom_pr128_xdg_r3/{data,config,cache}
 
-XDG_DATA_HOME=/tmp/gom_pr128_xdg_r2/data \
-XDG_CONFIG_HOME=/tmp/gom_pr128_xdg_r2/config \
-XDG_CACHE_HOME=/tmp/gom_pr128_xdg_r2/cache \
+XDG_DATA_HOME=/tmp/gom_pr128_xdg_r3/data \
+XDG_CONFIG_HOME=/tmp/gom_pr128_xdg_r3/config \
+XDG_CACHE_HOME=/tmp/gom_pr128_xdg_r3/cache \
   "$G" --headless --path . \
   -s res://others/tests/gom_m2_1_owned_freight_run.gd \
-  -- /tmp/gom_pr128_xdg_r2/b04_trace.json \
-  > /tmp/gom_pr128_xdg_r2/t1_r2.log 2>&1
+  -- /tmp/gom_pr128_xdg_r3/b04_trace.json \
+  > /tmp/gom_pr128_xdg_r3/t1_r3.log 2>&1
 # -> exit 0, SCRIPT ERROR / ERROR / WARNING 0
 # -> A-01, U1, B-01(escrow限定), B-01a, B-02, B-02a, B-02b, B-03,
 #    B-03a(5cp dict+bytes + 15破損), R2-1(10破損+延期維持),
-#    R2-2(16破損+再送維持), R2-3(25型/欠落破損), B-04 TRACE EXPORTED,
-#    M2-1 U3+R2 RUNNER PASS
+#    R2-2(16破損+再送維持), R2-3(25型/欠落破損),
+#    R3-1(10破損+分割/復元/再送維持), B-04 TRACE EXPORTED,
+#    M2-1 U3+R2+R3 RUNNER PASS
 
 python3 others/tests/gom_m2_1_owned_freight_check.py --self-test
 # -> B-04 (good, owner_swap, bad_cost, bad_dup, bad_fr) PASS
@@ -43,20 +45,20 @@ python3 -O others/tests/gom_m2_1_owned_freight_check.py --self-test
 # -> exit 1（Assertions required 拒否確認）
 
 python3 others/tests/gom_m2_1_owned_freight_check.py \
-  --audit /tmp/gom_pr128_xdg_r2/b04_trace.json
+  --audit /tmp/gom_pr128_xdg_r3/b04_trace.json
 # -> steps_audited=12, total_qty=8, total_cost=330.0, total_freight_delta=18.0, escrow_total=0.0, cash_total=40.0
 
-T1＋R2 証跡（Git外）:
-- /tmp/gom_pr128_xdg_r2/b04_trace.json : 1feb4d6e51517b627888df8cedf633dd94393808eacc26c0ebe98bb5c440c61d
-- /tmp/gom_pr128_xdg_r2/t1_r2.log      : a96c47046e9d2b876e0641b184f54c7be29994444fcfc6d7a85c42bb66f1e42a
+T1＋R2＋R3 証跡（Git外）:
+- /tmp/gom_pr128_xdg_r3/b04_trace.json : 1feb4d6e51517b627888df8cedf633dd94393808eacc26c0ebe98bb5c440c61d
+- /tmp/gom_pr128_xdg_r3/t1_r3.log      : f7c0fc6f4214dbf31cf189f7e25d00f72703dcb8b65c808ddc245d2d81494900
 
 スタイル確認（タブ0・三項演算子0）:
-- scripts/m2_owned_freight.gd               : 1921 lines, tabs=0, tern=0
-- others/tests/gom_m2_1_owned_freight_run.gd: 1051 lines, tabs=0, tern=0
+- scripts/m2_owned_freight.gd               : 1933 lines, tabs=0, tern=0
+- others/tests/gom_m2_1_owned_freight_run.gd: 1156 lines, tabs=0, tern=0
 
-3. T2 再現コマンド・実績（承認済みR1結果を再利用・R2追加実走0）
+3. T2 再現コマンド・実績（承認済みR1結果を再利用・R2/R3追加実走0）
 ----------------------------------------------------------------------
-# R1までで累計4起動・完了3走・360更新（上限消化済み）。R2では追加起動0。
+# R1までで累計4起動・完了3走・360更新（上限消化済み）。R2/R3では追加起動0。
 # 保全場所 /tmp/gom_pr128_t2/ および /tmp/gom_5f1_runs/t2_120/
 # 1/4 base_on (3f4721c) 計測ON
 # 2/4 impl_on (4f97caf) 計測ON
