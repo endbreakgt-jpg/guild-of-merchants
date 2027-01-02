@@ -1,0 +1,69 @@
+======================================================================
+M2-2　定期便・港荷役（Pilton〜港17）　再現手順・証跡指紋（R1反映版）
+2027-01-02 / PR #129（Draft維持） / ブランチ: docs/m2-2-scheduled-freight-20270102
+======================================================================
+
+1. 環境・基準
+----------------------------------------------------------------------
+- 基準 main SHA  : de5970b40e4502822964a089b32e6160420d49ca（PR #128 統合・R1-2訂正済み）
+- 開始 head SHA  : e1ebb76c0080eac04b95e3d1b0dc6dfe98408caa
+- R1基準 head    : bedf74795f4b07c71694d75cae76978522eea109
+- Godot 実行ファイル:
+  /home/antigravity/.local/share/godot/4.3-stable/Godot_v4.3-stable_linux.x86_64
+  バージョン: 4.3.stable.official.77dcf97d8
+  SHA-256: 6e100966e49c69a2d4c163673f606eec1bafe54b4c6170eec5a6a2ee50756ddd
+- OS: Linux x86_64 (2 vCPU, RAM 7.8GiB)
+- クラスキャッシュ: .godot/global_script_class_cache.cfg（Git非登録・#128 B-01用再利用）
+- Python: Python 3 標準ライブラリのみ（python3 -O 拒否確認済み）
+
+2. T1（S01〜S09）＋R1＋独立検算 再現コマンド
+----------------------------------------------------------------------
+G="$(bash tools/godot/resolve_godot43.sh --check)"
+mkdir -p /tmp/gom_pr129_xdg_r1/{data,config,cache}
+
+# M2-2 T1+R1 実行（S01〜S08 + R1-1）
+XDG_DATA_HOME=/tmp/gom_pr129_xdg_r1/data XDG_CONFIG_HOME=/tmp/gom_pr129_xdg_r1/config XDG_CACHE_HOME=/tmp/gom_pr129_xdg_r1/cache \
+  "$G" --headless --path . -s res://others/tests/gom_m2_2_scheduled_freight_run.gd \
+  -- /tmp/gom_pr129_xdg_r1/m2_2_traces.json > /tmp/gom_pr129_xdg_r1/m2_2_t1_r1.log 2>&1
+# -> exit 0, SCRIPT ERROR / ERROR / WARNING 0, M2-2 T1+R1 RUNNER PASS (S01-S08+R1-1)
+
+# M2-2 独立 Python 検算
+python3 -B others/tests/gom_m2_2_scheduled_freight_check.py --self-test
+# -> PASS (good + dup_qty, owner_swap, double_charge, early_release, bad_negative_cash, over_capacity)
+python3 -O others/tests/gom_m2_2_scheduled_freight_check.py --self-test
+# -> exit 1 (Assertions required)
+python3 -B others/tests/gom_m2_2_scheduled_freight_check.py --audit /tmp/gom_pr129_xdg_r1/m2_2_traces.json
+# -> 6 scenarios audited (S01:21, S02:12, S03:23, S04A:14, S05A:17, S06:20; 計107step) PASS
+
+# S09: M2-1 互換回帰（無改変）
+XDG_DATA_HOME=/tmp/gom_pr129_xdg_r1/data XDG_CONFIG_HOME=/tmp/gom_pr129_xdg_r1/config XDG_CACHE_HOME=/tmp/gom_pr129_xdg_r1/cache \
+  "$G" --headless --path . -s res://others/tests/gom_m2_1_owned_freight_run.gd \
+  -- /tmp/gom_pr129_xdg_r1/m2_1_b04_trace.json > /tmp/gom_pr129_xdg_r1/s09_m2_1_r1.log 2>&1
+# -> exit 0, SCRIPT ERROR / ERROR / WARNING 0, M2-1 U3+R2+R3 RUNNER PASS
+python3 -B others/tests/gom_m2_1_owned_freight_check.py --self-test
+python3 -O others/tests/gom_m2_1_owned_freight_check.py --self-test   # -> exit 1
+python3 -B others/tests/gom_m2_1_owned_freight_check.py --audit /tmp/gom_pr129_xdg_r1/m2_1_b04_trace.json
+
+3. 証跡ファイル（Git外・保全場所 /tmp/gom_pr129_xdg_r1/）
+----------------------------------------------------------------------
+- m2_2_traces.json   : 965,906 B / 8719ba93a08f4bb8d3792229bf9461b137fc1e61ac6aa2f5bd15ea97f03e7cf3
+- m2_2_t1_r1.log     :     381 B / dd3a48df2b68aaeb47780bbe3723a2e0db35736acec348851611cc31fae81fd5
+- m2_1_b04_trace.json: 101,438 B / 1feb4d6e51517b627888df8cedf633dd94393808eacc26c0ebe98bb5c440c61d
+- s09_m2_1_r1.log    :     653 B / 38556e46dfeab6bee1f41fb1a519a1736caf976fa0aa911a2b05e6fcee2670c4
+
+スタイル確認（タブ0・三項演算子0）:
+- scripts/m2_scheduled_planner.gd                :  374 lines, tabs=0, tern=0
+- scripts/m2_owned_freight.gd                    : 3080 lines, tabs=0, tern=0
+- others/tests/gom_m2_2_scheduled_freight_run.gd :  915 lines, tabs=0, tern=0
+
+4. T2 既存経済回帰（再利用根拠・新規実走 0起動・0更新）
+----------------------------------------------------------------------
+- 依存確認: rg -n 'm2_owned_freight|m2_scheduled' scripts/ scenes/ project.godot | grep -v '^scripts/m2_'
+  -> 0 件（ZERO_EXISTING_ECON_REFS）。
+- 再利用元: PR #128 R1 証跡（/tmp/gom_pr128_t2/、詳細は gom_m2_1_owned_freight_reproduce.txt）。
+  - base_on.jsonl  : 307,755,084 B / 6aa30909b047be52bb22fef81d76660dcf2c3823cb575a5be1ba582402fce756
+  - impl_on.jsonl  : 307,755,061 B / 6126c510bc7ecd2edc73b5c86d268a093ea1e064b8aa5bfe5008c75276f18970
+  - impl_off.jsonl :  15,387,834 B / 063c2463d0f175c96c8ac70cfe181dede15e10ee33de4585f8f073f2a32f0020
+  - 4比較（full×2, common×2）すべて MATCH（rng=197902706）。
+
+※ ピークRSS・AI使用量は環境から取得不能のため未取得。
